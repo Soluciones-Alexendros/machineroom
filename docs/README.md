@@ -16,18 +16,19 @@
 
 ## Canon de flota
 
-| Documento                                            | Contenido                                                            |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| [REUTILIZACION.md](REUTILIZACION.md)                 | Alinear un repo existente; crear desde `templates/product/`          |
-| [architecture/overview.md](architecture/overview.md) | Diseño del canon                                                     |
-| [architecture/diagrams/](architecture/diagrams/)     | Diagramas D01–D04: fuentes JSON + `make diagrams` (HTML = artefacto) |
-| [architecture/decisions/](architecture/decisions/)   | ADRs (0001…0016)                                                     |
-| [guides/](guides/)                                   | Setup, estilo, tests                                                 |
-| [runbooks/](runbooks/)                               | Deploy, rollback, secretos                                           |
-| [plan-template.md](plan-template.md)                 | Cabecera NORMA DE FLOTA + esqueleto de plan-prompt                   |
-| [GLOSARIO.md](GLOSARIO.md)                           | Términos canónicos + bloque de terminología validado                 |
-| [plans/](plans/)                                     | Plan-prompts P1–P11 (Notion → `NOTION_POLICY_PAGE`)                  |
-| [archives/](archives/)                               | Documentos históricos retirados (`skill-spec-v3`, `migration-v2-v3`) |
+| Documento                                                                | Contenido                                                            |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| [REUTILIZACION.md](REUTILIZACION.md)                                     | Alinear un repo existente; crear desde `templates/product/`          |
+| [architecture/overview.md](architecture/overview.md)                     | Diseño del canon                                                     |
+| [architecture/diagrams/](architecture/diagrams/)                         | Diagramas D01–D04: fuentes JSON + `make diagrams` (HTML = artefacto) |
+| [architecture/decisions/](architecture/decisions/)                       | ADRs (0001…0016)                                                     |
+| [guides/](guides/)                                                       | Setup, estilo, tests                                                 |
+| [runbooks/](runbooks/)                                                   | Deploy, rollback, secretos                                           |
+| [runbooks/next-ola-actualizacion.md](runbooks/next-ola-actualizacion.md) | Pines de la ola Next 16.4.6                                          |
+| [plan-template.md](plan-template.md)                                     | Cabecera NORMA DE FLOTA + esqueleto de plan-prompt                   |
+| [GLOSARIO.md](GLOSARIO.md)                                               | Términos canónicos + bloque de terminología validado                 |
+| [plans/](plans/)                                                         | Plan-prompts P1–P11 (Notion → `NOTION_POLICY_PAGE`)                  |
+| [archives/](archives/)                                                   | Documentos históricos retirados (`skill-spec-v3`, `migration-v2-v3`) |
 
 Política vigente: check único `ci-gate`, merge `gh pr merge --auto --squash`, **sin** exigir etiqueta `automerge` ([ADR-0012](architecture/decisions/ADR-0012-solo-dev-automerge-sin-revision.md), [ADR-0013](architecture/decisions/ADR-0013-check-unico-ci-gate.md)).
 
