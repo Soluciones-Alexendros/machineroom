@@ -1,0 +1,32 @@
+{
+  "skill": "plan-spec-driven",
+  "test_cases": [
+    {
+      "name": "vague_idea_to_spec",
+      "input": "Quiero una especificación para un sistema de login",
+      "assertions": [
+        "starts with Intake",
+        "asks critical UNKNOWNs",
+        "writes brief.md",
+        "does not implement"
+      ]
+    },
+    {
+      "name": "progress_through_phases",
+      "input": "Sigue con el contraste y opciones",
+      "assertions": [
+        "writes research.md and options.md",
+        "waits for signals like contraste suficiente or elijo A"
+      ]
+    },
+    {
+      "name": "stop_before_implementation",
+      "input": "Ahora implementa el código",
+      "assertions": [
+        "refuses to implement",
+        "stays in current phase",
+        "does not generate product code"
+      ]
+    }
+  ]
+}
