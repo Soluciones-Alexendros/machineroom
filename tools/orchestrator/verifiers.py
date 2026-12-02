@@ -7,11 +7,11 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
-import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from defusedxml.ElementTree import ParseError, parse
 from execution.ops import OpResult
 from execution.registry import get_operation
 
@@ -112,7 +112,9 @@ def _bwrap_args(sandbox: str, command: tuple[str, ...], snapshot: Path, reports:
     return args
 
 
-def _verdict(proc: subprocess.CompletedProcess[bytes], reports: Path, command: tuple[str, ...]) -> tuple[bool, str, str]:
+def _verdict(
+    proc: subprocess.CompletedProcess[bytes], reports: Path, command: tuple[str, ...]
+) -> tuple[bool, str, str]:
     unavailable = proc.stderr.startswith(b"bwrap:") or b"No module named pytest" in proc.stderr
     status = "not_run" if unavailable else ("pass" if proc.returncode == 0 else "fail")
     detail = f"{' '.join(command)}: exit {proc.returncode}"
@@ -120,8 +122,8 @@ def _verdict(proc: subprocess.CompletedProcess[bytes], reports: Path, command: t
         detail += " (sandbox or pytest unavailable)"
     if proc.returncode == 0:
         try:
-            cases = ET.parse(reports / "pytest.xml").findall(".//testcase")
-        except (OSError, ET.ParseError):
+            cases = parse(reports / "pytest.xml").findall(".//testcase")
+        except (OSError, ParseError):
             return False, "fail", detail + ": missing or invalid pytest report"
         skipped = sum(case.find("skipped") is not None for case in cases)
         detail += f": {len(cases)} cases, {skipped} skipped"
