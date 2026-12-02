@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -179,5 +180,8 @@ def test_failed_staging_verification_prevents_close(tmp_path: Path) -> None:
         assert status["tasks"]["define-spec"]["state"] == "succeeded"
         assert status["tasks"]["implement-output"]["state"] == "succeeded"
         assert status["tasks"]["validate-output"]["state"] == "failed"
+        manifests = list((repo / ".machineroom/runs").glob("*/integrated.manifest.json"))
+        assert len(manifests) == 1
+        assert "validate-output" not in json.loads(manifests[0].read_text())["order"]
     finally:
         _cleanup_fixture(repo)

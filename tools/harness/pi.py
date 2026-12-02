@@ -261,11 +261,9 @@ class PiSubagentAdapter:
         prompt = f"/skill:{operation.skill}\n\nExecute exactly this task packet:\n{packet}"
         if policy.write_scope:
             paths = ", ".join(policy.write_scope)
-            expected = "\n".join(f"{path} must contain exactly: {task['id']}" for path in policy.write_scope)
             prompt += (
                 f"\nWrite only these files under the workspace ({paths}).\n"
-                f"{expected}\n"
-                "Do not publish, push, tag or open PRs. Stop when the files exist."
+                "Do not publish, push, tag or open PRs. Meet the acceptance criteria in the task packet."
             )
         return [
             self.binary,

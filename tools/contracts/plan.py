@@ -75,6 +75,11 @@ def validate_plan(data: dict[str, Any]) -> None:
     _validate_dependencies(tasks)
 
 
+def render_plan(data: dict[str, Any]) -> str:
+    validate_plan(data)
+    return "# Propuesta\n\n```yaml aw-plan\n" + str(yaml.safe_dump(data, allow_unicode=True)) + "```\n"
+
+
 def parse_plan(text: str) -> PlanDocument:
     blocks = _BLOCK_RE.findall(text)
     if len(blocks) != 1:

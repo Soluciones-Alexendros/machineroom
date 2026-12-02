@@ -53,7 +53,8 @@ class WorktreeAdapter:
         run_dir.mkdir(parents=True, exist_ok=True)
 
         if not write_scope:
-            return self._execute_readonly(task, context, workspace, input_digest, run_dir)
+            with workspace.candidate(str(task["id"])) as candidate:
+                return self._execute_readonly(task, replace(context, repo=candidate), input_digest, run_dir)
 
         writer: Path | None = None
         try:
@@ -72,25 +73,31 @@ class WorktreeAdapter:
                 json.dumps({"harness": context.adapter, "task_id": task["id"]}, indent=2) + "\n",
                 encoding="utf-8",
             )
-            workspace.integrate(str(task["id"]), patch_artifact, manifest)
-            operation_result: OpResult = delegated.operation_result
-            verified = verify_and_store(
-                operation_result,
-                repo=self.repo,
-                input_digest=input_digest,
-                phase=str(task["phase"]),
-                skill=get_operation(str(task["operation"])).skill,
-                target=str(self.repo),
-                plan_id=context.plan_id,
-                task_id=str(task["id"]),
-                artifacts=[
-                    str(patch_artifact.relative_to(self.repo)),
-                    str(manifest_artifact.relative_to(self.repo)),
-                    str(policy_artifact.relative_to(self.repo)),
-                ],
-                verifier=self.verifier_for(task),
-                verification_repo=workspace.staging,
-            )
+            # Rebase the candidate on the latest accepted patches. Hold the lock
+            # through verification and promotion so the checked base cannot change.
+            with workspace.lock, workspace.candidate(str(task["id"])) as candidate:
+                workspace.manager.validate_patch_manifest(patch_artifact, manifest)
+                workspace.manager.apply_patch(candidate, patch_artifact)
+                operation_result: OpResult = delegated.operation_result
+                verified = verify_and_store(
+                    operation_result,
+                    repo=self.repo,
+                    input_digest=input_digest,
+                    phase=str(task["phase"]),
+                    skill=get_operation(str(task["operation"])).skill,
+                    target=str(self.repo),
+                    plan_id=context.plan_id,
+                    task_id=str(task["id"]),
+                    artifacts=[
+                        str(patch_artifact.relative_to(self.repo)),
+                        str(manifest_artifact.relative_to(self.repo)),
+                        str(policy_artifact.relative_to(self.repo)),
+                    ],
+                    verifier=self.verifier_for(task),
+                    verification_repo=candidate,
+                )
+                if verified.outcome == "succeeded":
+                    workspace.integrate(str(task["id"]), patch_artifact, manifest)
             return AdapterResult(
                 verified.outcome,
                 run_id=verified.run_id,
@@ -111,7 +118,6 @@ class WorktreeAdapter:
         self,
         task: dict[str, Any],
         context: RunContext,
-        workspace: RunWorkspace,
         input_digest: str,
         run_dir: Path,
     ) -> AdapterResult:
@@ -139,7 +145,7 @@ class WorktreeAdapter:
                 task_id=str(task["id"]),
                 artifacts=[str(artifact.relative_to(self.repo))],
                 verifier=self.verifier_for(task),
-                verification_repo=workspace.staging,
+                verification_repo=context.repo,
             )
             return AdapterResult(
                 verified.outcome,

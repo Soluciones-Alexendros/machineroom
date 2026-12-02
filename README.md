@@ -6,7 +6,7 @@
 - **Estructura:** Esta meta-sección → qué es el producto → inicio rápido → skills por dominio → nomenclatura → validación.
 - **Contenido a integrar según contexto:** El canon de flota vive en este mismo repo (`docs/architecture/`, `stacks/`, `templates/product/`). Este README presenta el producto y apunta al índice del canon.
 
-**Machineroom** (antes machineroom) es el workspace agéntico de Soluciones-Alexendros (MIT): no es una vitrina de skills, sino un pipeline preprogramado con variables por proyecto — especificación → esquemas/tests → código → validación → integración → status declarativo versionado. También es el **host público del canon de flota** (antes `repo-standard`).
+**Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
 Versión **9.2.1**. 14 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
@@ -14,14 +14,32 @@ Versión **9.2.1**. 14 skills en 5 dominios (`plan`, `local`, `project`, `web`, 
 
 ## Inicio rápido
 
-Runtime de máquina (release verificada en `~/.machineroom`):
+Desde el checkout puedes preparar un plan para otro proyecto. `--out` crea un archivo nuevo que podrás revisar y ejecutar.
 
 ```bash
-bash scripts/runtime-sync.sh install --version 9.0.2
-# o, cuando haya una release más nueva publicada:
+./machineroom plan "audita el repositorio" --repo ~/Work/mi-proyecto --out /tmp/plan-auditoria.json
+./machineroom run /tmp/plan-auditoria.json
+```
+
+| Intención                                                | Qué obtienes                                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Audita el repositorio»                                  | Inventario en JSON y Markdown, comprobación estructural P1 y ruta del informe.                                                              |
+| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `run` usa Pi o Cursor para producir un parche y guardar la evidencia. |
+| «Quiero instalar las habilidades en Pi»                  | Diagnóstico de la instalación y comando para instalar una versión publicada.                                                                |
+
+Elige el agente con `--harness pi|cursor|opencode`. Si mencionas uno en la intención, el CLI lo selecciona. El valor predeterminado es Pi. Ante dos rutinas posibles se muestran las alternativas. Una petición fuera de catálogo termina con código 3.
+
+**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación. Cursor instala los componentes de proyecto, OpenCode enlaza sus habilidades y Pi registra el paquete en su entorno de usuario.
+
+```bash
+tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
+./machineroom install --version "${tag#v}" --harness cursor --repo ~/Work/mi-proyecto
+```
+
+Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness cursor` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El diagnóstico compara el runtime de usuario cuando existe. El runtime compartido de solo habilidades conserva su propia entrada de actualización:
+
+```bash
 bash scripts/runtime-sync.sh update --latest
-# desde el propio runtime (sin checkout):
-# ~/.machineroom/scripts/runtime-sync.sh update --latest
 ```
 
 Desarrollo del checkout o instalación de solo skills (Cursor, OpenCode o Pi):
@@ -34,6 +52,8 @@ bash machineroom/scripts/install-cursor.sh --user
 ```
 
 Pi también admite `pi install git:github.com/Soluciones-Alexendros/machineroom@vX.Y.Z` pineado a un tag publicado.
+
+[Informe de auditoría por subsistema](docs/auditoria-operacion.md)
 
 ## Configuración en Cursor, OpenCode y Pi
 
@@ -103,7 +123,7 @@ roles.
 
 - Estructura plana: `skills/<nombre-de-la-skill>/SKILL.md`.
 - El campo `name` es idéntico al nombre del directorio: `<dominio>-<slug>` en kebab-case. El prefijo es el dominio (normativo, no orientativo).
-- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "cursor, pi"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central).
+- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "cursor, pi, opencode"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central de `tools/execution/registry.yaml`).
 - Conjunto cerrado de tipos: `atomic` (una sola capacidad) · `orchestrator` (flujo de varios pasos) · `router` (deriva a otras skills) · `audit` (evaluación de solo lectura con informe).
 - Máximo de `allowed-tools` por tipo (mínimo privilegio; gate en `skill_spec.py`): `audit` → Read, Grep, Glob; `atomic` → Read, Write, Grep, Glob (+ Bash si muta); `orchestrator` → Read, Grep, Glob, Bash, Write; `router` → Read, Glob.
 
@@ -123,7 +143,7 @@ name: <nombre-de-la-skill>
 description: >-
   Qué hace. Use when the operator requests it. Not for other families.
 license: MIT
-compatibility: "cursor, pi"
+compatibility: "cursor, pi, opencode"
 allowed-tools: "Read, Grep, Glob"
 metadata:
   author: Soluciones-Alexendros
@@ -132,6 +152,7 @@ metadata:
   type: audit
   language: en
   keywords: <nombre-de-la-skill>
+  # execution: <tool_id>  # opcional, referencia al registry central cuando aplica
 ---
 ```
 

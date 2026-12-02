@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import errno
+import hashlib
+import json
 import shutil
+import sys
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 MAX_FILES = 10_000
@@ -73,15 +78,56 @@ def safe_extract(  # noqa: C901, PLR0912  # zip slip + size gates need explicit 
         raise
 
 
+def persist_release(archive: Path, store: Path, version: str) -> Path:
+    """Atomically publish a verified archive to a stable, content-addressed path."""
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    store.mkdir(mode=0o700, parents=True, exist_ok=True)
+    package = store / digest
+    with tempfile.TemporaryDirectory(dir=store) as tmp:
+        extracted = Path(tmp) / "extracted"
+        safe_extract(archive, extracted)
+        source = extracted / f"machineroom-{version}"
+        if json.loads((source / "package.json").read_text())["version"] != version:
+            raise ValueError("archive version differs from requested release")
+        try:
+            source.rename(package)
+        except OSError as exc:
+            if exc.errno not in {errno.ENOTEMPTY, errno.EEXIST} or package.is_symlink():
+                raise
+            # Reuse only a byte-identical installation, including executable modes.
+            if _inventory(source) != _inventory(package):
+                raise ValueError(f"installed release has changed: {package}") from exc
+    return package.resolve()
+
+
+def _inventory(root: Path) -> dict[Path, tuple[int, str]]:
+    inventory = {}
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"unexpected release symlink: {path}")
+        if path.is_file():
+            with path.open("rb") as stream:
+                inventory[path.relative_to(root)] = (
+                    path.stat().st_mode,
+                    hashlib.file_digest(stream, "sha256").hexdigest(),
+                )
+    return inventory
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Safely extract a verified machineroom archive")
     parser.add_argument("archive", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--persist-version")
     args = parser.parse_args()
     try:
+        if args.persist_version:
+            print(persist_release(args.archive, args.destination, args.persist_version))
+            return 0
         safe_extract(args.archive, args.destination)
     except (ValueError, OSError, tarfile.TarError) as exc:
-        print(f"ERROR: {exc}")
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     print(str(args.destination.resolve()))
     return 0

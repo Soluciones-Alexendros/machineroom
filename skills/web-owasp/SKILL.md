@@ -8,7 +8,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.3"
+  version: "7.1.4"
   domain: web
   type: audit
   language: en
@@ -40,8 +40,8 @@ in this code.
 
 ## Not for:
 
-not for dependency CVEs (→ role-linux) nor web compliance (→ web-compliance). Compliance overlap (→ web-compliance).
-
+- Dependency CVEs (→ role-linux)
+- Web compliance (→ web-compliance)
 - OS hardening (→ local-security)
 - Release closure (→ project-status)
 - Dependency audit/SCA (→ role-linux)

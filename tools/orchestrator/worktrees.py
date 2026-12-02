@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -226,6 +228,14 @@ class RunWorkspace:
                 )
             return writer
 
+    @contextmanager
+    def candidate(self, task_id: str) -> Iterator[Path]:
+        candidate = self.create_writer(f"{task_id}.candidate")
+        try:
+            yield candidate
+        finally:
+            self.drop_writer(candidate)
+
     def drop_writer(self, writer: Path) -> None:
         with self.lock:
             self.manager.remove(writer)
@@ -303,6 +313,7 @@ class RunWorkspace:
     def rebuild_staging_from_artifacts(self, items: list[dict[str, Any]]) -> str:
         with self.lock:
             before = self._digest
+            previous = self.accepted
             self.accepted = []
             try:
                 self.manager.remove(self.staging)
@@ -327,6 +338,7 @@ class RunWorkspace:
                 self.write_integrated_manifest()
                 return self._digest
             except Exception:
+                self.accepted = previous
                 self._restore_to_digest(before)
                 raise
 

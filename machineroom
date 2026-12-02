@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+# Keep the release tree immutable and reuse a version-specific operator environment.
+export PYTHONDONTWRITEBYTECODE=1
+export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/machineroom/envs/$(basename "$ROOT")"
+exec uv run --project "$ROOT/tools" --frozen --no-dev python "$ROOT/tools/operator_cli.py" "$@"
