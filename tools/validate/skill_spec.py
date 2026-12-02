@@ -283,7 +283,7 @@ def check_compatibility(skill: str, fm: dict[str, Any]) -> None:
     raw = str(fm.get("compatibility", ""))
     parts = {part.strip() for part in raw.split(",") if part.strip()}
     if parts != {"grok-build", "codex", "opencode"}:
-        err(skill, f"compatibility debe ser cursor, pi, opencode: {raw!r}")
+        err(skill, f"compatibility debe ser grok-build, codex, opencode: {raw!r}")
 
 
 def check_skill_md_locations(root: Path) -> None:
