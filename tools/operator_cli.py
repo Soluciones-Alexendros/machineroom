@@ -90,8 +90,13 @@ def change_tasks(text: str, revision: str) -> dict[str, Any]:
 
 
 def prepare(repo: Path, data: dict[str, Any], harness: str) -> int:
-    if harness == "opencode" or not shutil.which(HARNESS_BINARIES[harness]):
-        print(f"blocked: adaptador de ejecución no disponible para {harness}", file=sys.stderr)
+    # Orchestration adapters exist for Grok Build (and legacy Cursor). Codex and
+    # OpenCode are installation targets; their model adapters are not wired yet.
+    if harness not in {"grok-build"}:
+        print(f"blocked: adaptador de orquestación no disponible para {harness}", file=sys.stderr)
+        return 3
+    if not shutil.which(HARNESS_BINARIES[harness]):
+        print(f"blocked: binario de {harness} no disponible", file=sys.stderr)
         return 3
     state = state_dir(repo)
     path = state / "plans" / f"{data['plan_id']}.md"
