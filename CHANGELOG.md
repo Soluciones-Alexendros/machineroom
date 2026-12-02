@@ -35,6 +35,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
   `diagnose`, `repair`, `verify` and `status` (JSON output everywhere).
 - `diagnose` compares the local runtime and harness links with GitHub, reports
   version/digest/link deviations, and `repair` reinstalls the affected piece.
+- `repair --source DIR` repairs from a local release-shaped tree without network,
+  which also enables a pre-publication migration of `~/.machineroom`.
 - Frozen catalog snapshot `docs/architecture/skill-index-10.0.0.json`.
 
 ## [9.2.1] - 2026-11-18

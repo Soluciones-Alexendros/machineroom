@@ -76,6 +76,8 @@ El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → 
 ./machineroom-install verify --repo ~/Work/mi-proyecto
 ```
 
+`repair --source DIR` reinstala desde un árbol release-shaped local (útil sin red o antes de publicar), y `repair` sin `--harness` repara runtime y los tres harnesses.
+
 Comprueba el enrutado con:
 
 ```bash

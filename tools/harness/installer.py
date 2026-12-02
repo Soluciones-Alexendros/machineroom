@@ -165,6 +165,20 @@ def json_version(path: Path) -> str | None:
     return str(value) if value is not None else None
 
 
+def _semver_key(version: str | None) -> tuple[int, int, int] | None:
+    if not version:
+        return None
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+def _is_newer(candidate: str | None, current: str | None) -> bool:
+    left, right = _semver_key(candidate), _semver_key(current)
+    return bool(left is not None and right is not None and left > right)
+
+
 def _digest_payload(root: Path) -> str:
     """SHA-256 of the payload tree, excluding the manifest that records it."""
     hasher = hashlib.sha256()
@@ -753,6 +767,8 @@ def _link_status(target: Path, runtime: Path) -> dict[str, Any]:
     foreign: list[str] = []
     if skills_dir.is_dir():
         for entry in skills_dir.iterdir():
+            if entry.name not in expected:
+                continue
             if entry.is_symlink():
                 if entry.resolve().exists():
                     found.add(entry.name)
@@ -789,8 +805,10 @@ class Diagnostician:
             except (InstallFailure, subprocess.SubprocessError, OSError):
                 latest = None
         runtime_report = self.runtime.verify()
+        local_version = runtime_report.get("version")
         runtime_report["latest_version"] = latest
-        runtime_report["update_available"] = bool(latest and runtime_report.get("version") != latest)
+        runtime_report["update_available"] = _is_newer(latest, local_version)
+        runtime_report["ahead_of_latest"] = _is_newer(local_version, latest)
         harnesses = {}
         for harness in ([self.harness] if self.harness else list(Harness)):
             harnesses[harness.value] = self._diagnose_harness(harness)
@@ -840,7 +858,7 @@ def _deviations(report: dict[str, Any]) -> list[str]:
     if runtime.get("status") != "ok":
         deviations.append(f"runtime:{runtime.get('status')}")
     if runtime.get("version") and runtime.get("latest_version"):
-        if runtime.get("version") != runtime.get("latest_version"):
+        if runtime.get("update_available"):
             deviations.append(f"runtime-version:{runtime['version']}->{runtime['latest_version']}")
     if runtime.get("digest_matches") is False:
         deviations.append("runtime-digest:mismatch")
@@ -861,7 +879,15 @@ class Repairer:
     dry_run: bool = False
     home: Path | None = None
 
-    def repair_runtime(self, version: str | None = None) -> dict[str, Any]:
+    def repair_runtime(self, version: str | None = None, source: Path | None = None) -> dict[str, Any]:
+        if source is not None:
+            resolved = source.resolve()
+            target_version = version or json_version(resolved / "package.json")
+            if target_version is None:
+                raise InstallFailure("package.json", "repair_runtime", f"no version in {resolved / 'package.json'}")
+            return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(
+                target_version, source=resolved
+            )
         target = version or self.fetcher.latest_version()
         return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(target)
 
@@ -883,8 +909,8 @@ class Repairer:
             results[current.value] = installer.install()
         return {"harness": harness.value, "scopes": results}
 
-    def repair(self, harness: Harness | None = None) -> dict[str, Any]:
-        runtime_result = self.repair_runtime()
+    def repair(self, harness: Harness | None = None, source: Path | None = None) -> dict[str, Any]:
+        runtime_result = self.repair_runtime(source=source)
         harness_results = {}
         for current in ([harness] if harness else list(Harness)):
             harness_results[current.value] = self.repair_harness(current)

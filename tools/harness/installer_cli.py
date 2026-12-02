@@ -157,7 +157,10 @@ def cmd_repair(args: argparse.Namespace) -> int:
         repo=_repo(args),
         dry_run=args.dry_run,
     )
-    result = repairer.repair(Harness(args.harness) if args.harness else None)
+    result = repairer.repair(
+        Harness(args.harness) if args.harness else None,
+        source=Path(args.source).resolve() if args.source else None,
+    )
     _emit(result, as_json=args.json)
     if not args.json:
         print(f"repair: {'simulado' if args.dry_run else 'aplicado'}")
@@ -243,6 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
     repair = sub.add_parser("repair", help="Reparar desviaciones reinstalando runtime/harness")
     _common(repair, repo=True)
     repair.add_argument("--version", help="Versión de runtime a reinstalar (default: latest)")
+    repair.add_argument("--source", type=Path, help="Origen local release-shaped en vez de descargar")
     repair.add_argument("--dry-run", action="store_true")
     repair.set_defaults(func=cmd_repair)
 

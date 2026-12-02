@@ -206,6 +206,15 @@ def test_repair_restores_broken_links(tmp_path: Path) -> None:
     assert verify["outcome"] == "pass", verify["checks"]
 
 
+def test_repair_runtime_from_local_source(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+    (manager.root / "skills" / "project-status" / "SKILL.md").unlink()
+    result = Repairer(manager, _fetcher(tmp_path)).repair_runtime(source=ROOT)
+    assert result["status"] == "ok"
+    assert (manager.root / "skills" / "project-status" / "SKILL.md").is_file()
+    assert manager.digest_matches_manifest()
+
+
 def test_verify_fails_when_runtime_digest_drifts(tmp_path: Path) -> None:
     manager = _runtime(tmp_path)
     target = manager.root / "skills" / "project-status" / "SKILL.md"
@@ -213,6 +222,19 @@ def test_verify_fails_when_runtime_digest_drifts(tmp_path: Path) -> None:
     report = Verifier(manager).verify()
     assert report["outcome"] == "fail"
     assert any(check["id"] == "runtime-digest" and check["outcome"] == "fail" for check in report["checks"])
+
+
+def test_diagnose_does_not_flag_a_local_version_ahead_of_github(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+
+    class _OlderRelease(ReleaseFetcher):
+        def latest_version(self) -> str:
+            return "1.0.0"
+
+    report = Diagnostician(manager, _OlderRelease(work_dir=tmp_path / "rel"), offline=False).diagnose()
+    assert report["runtime"]["ahead_of_latest"] is True
+    assert report["runtime"]["update_available"] is False
+    assert "runtime-version" not in " ".join(report["deviations"])
 
 
 def test_absolute_hook_commands_uses_final_path(tmp_path: Path) -> None:
