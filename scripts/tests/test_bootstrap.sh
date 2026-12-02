@@ -15,6 +15,10 @@ git -C "$ROOT" archive --format=tar --prefix="machineroom-${VERSION}/" HEAD | ta
 cp -a "$ROOT/tools/harness/." "$PACKAGE/tools/harness/"
 cp -a "$ROOT/tools/structured_failure.py" "$PACKAGE/tools/structured_failure.py"
 mkdir -p "$PACKAGE/scripts"
+cp "$ROOT/tools/contracts/plan.py" "$PACKAGE/tools/contracts/"
+cp "$ROOT/tools/orchestrator/"{runner,verifiers,worktrees}.py "$PACKAGE/tools/orchestrator/"
+cp "$ROOT/machineroom" "$PACKAGE/"
+cp "$ROOT/tools/"{operator_cli.py,operator_routines.py,pyproject.toml,uv.lock} "$PACKAGE/tools/"
 cp -a "$ROOT/scripts/runtime-sync.sh" "$PACKAGE/scripts/runtime-sync.sh"
 tar -czf "$RELEASE/machineroom-${VERSION}.tar.gz" -C "$PACKAGE_ROOT" "machineroom-${VERSION}"
 (
@@ -40,6 +44,10 @@ if args[0] == "attestation" and args[1] == "verify":
 raise SystemExit(2)
 PY
 chmod +x "$TMP/bin/gh"
+UV_PYTHON=$(python3 -c 'import sys; print(sys._base_executable)')
+export UV_PYTHON
+export XDG_CACHE_HOME="$TMP/cache"
+export XDG_DATA_HOME="$TMP/data"
 export PATH="$TMP/bin:$PATH"
 export MR_BOOTSTRAP_REPOSITORY="fixture/machineroom"
 export AW_BOOTSTRAP_RELEASE_DIR="$RELEASE"
@@ -70,6 +78,40 @@ result=json.load(open(sys.argv[1]))
 assert result["status"]=="installed" and result["doctor"]=="pass", result
 print("bootstrap Cursor full + doctor: PASS")
 PY
+
+test -r "$TMP/project-cursor/.cursor/skills/project-status/SKILL.md"
+(cd "$TMP" && bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor --target "$TMP/project-cursor" --json >/dev/null)
+
+CLI=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["cli"])' "$TMP/cursor.json")
+(cd "$TMP/project-cursor" && "$CLI" plan 'diagnosticar la instalación de Cursor' --out "$TMP/plan.json" && HOME="$TMP/doctor-home" "$CLI" run "$TMP/plan.json")
+touch "$TMP/project-cursor/.cursor/foreign"
+PACKAGE_INSTALLED=$(dirname "$CLI")
+# Upgrade to a different signed-fixture version after the first process exited.
+NEXT_VERSION="${VERSION}-fixture.1"
+NEXT="$PACKAGE_ROOT/machineroom-$NEXT_VERSION"
+cp -a "$PACKAGE" "$NEXT"
+python3 - "$NEXT" "$NEXT_VERSION" <<'PYUP'
+import json, sys
+from pathlib import Path
+for name in ("package.json", ".cursor-plugin/plugin.json"):
+    path = Path(sys.argv[1]) / name
+    data = json.loads(path.read_text())
+    data["version"] = sys.argv[2]
+    path.write_text(json.dumps(data))
+PYUP
+UPGRADE="$TMP/upgrade"
+mkdir "$UPGRADE"
+tar -czf "$UPGRADE/machineroom-$NEXT_VERSION.tar.gz" -C "$PACKAGE_ROOT" "machineroom-$NEXT_VERSION"
+(cd "$UPGRADE" && sha256sum "machineroom-$NEXT_VERSION.tar.gz" > SHA256SUMS)
+AW_BOOTSTRAP_RELEASE_DIR="$UPGRADE" bash "$ROOT/scripts/bootstrap.sh" --version "$NEXT_VERSION" --harness cursor --target "$TMP/project-cursor" --json >"$TMP/upgrade.json"
+NEXT_CLI=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["cli"])' "$TMP/upgrade.json")
+test "$NEXT_CLI" != "$CLI"
+PACKAGE_INSTALLED=$(dirname "$NEXT_CLI")
+test "$(realpath "$TMP/project-cursor/.cursor/skills/project-status")" = "$PACKAGE_INSTALLED/skills/project-status"
+test -r "$TMP/project-cursor/.cursor/skills/project-status/SKILL.md"
+bash "$PACKAGE_INSTALLED/scripts/install.sh" --harness cursor --components full --target "$TMP/project-cursor" --uninstall --yes >/dev/null
+test -f "$TMP/project-cursor/.cursor/foreign"
+test ! -L "$TMP/project-cursor/.cursor/skills/project-status"
 
 # Checksum mismatch must stop before target installation.
 BAD_SUM="$TMP/bad-sum"

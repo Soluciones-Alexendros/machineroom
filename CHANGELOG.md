@@ -6,6 +6,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+- CLI de operación por intención para planificar, diagnosticar, instalar y ejecutar rutinas desde un proyecto consumidor.
+- El bootstrap conserva el paquete verificado después del diagnóstico, admite OpenCode y permite reparar enlaces propios de instalaciones antiguas de Cursor.
+- El orquestador verifica cada parche en una candidata antes de integrarlo y guarda el resultado de cada comprobación solicitada.
+
 ## [9.2.1] - 2026-11-18
 
 ### Added

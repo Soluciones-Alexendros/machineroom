@@ -43,8 +43,9 @@ auditing web compliance, dictating web compliance or remediation plan for SEO/ac
 
 ## Not for:
 
-not for performance audits (→ web-performance) nor dependency scanning (→ role-linux). Security overlap (→ web-owasp).
-
+- Performance audits (→ web-performance)
+- Dependency scanning (→ role-linux)
+- Security overlap (→ web-owasp)
 - Core Web Vitals (→ web-performance)
 - Application security review (→ web-owasp)
 - Dependency SCA (→ role-linux)

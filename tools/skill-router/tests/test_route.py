@@ -31,3 +31,16 @@ def test_prompt_routes_to_expected_skill(prompt, expected):
     router = load()
     ranked = router.route(prompt, top=1)
     assert ranked[0][1]["name"] == expected
+
+
+def test_operator_intentions_and_abstention():
+    router = load()
+    cases = {
+        "quiero instalar las habilidades en Pi": ["project-machineroom"],
+        "audita el repositorio": ["project-status"],
+        "prepara un cambio con pruebas": ["plan-specification"],
+        "audita el proyecto y prepara un cambio con pruebas": ["project-status", "plan-specification"],
+        "qué tiempo hace mañana": [],
+    }
+    for text, expected in cases.items():
+        assert [skill["name"] for _, skill in router.route(text)] == expected

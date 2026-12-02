@@ -11,7 +11,22 @@ if ! command -v opencode >/dev/null 2>&1; then
   exit 3
 fi
 
-VERSION=$(opencode --version)
+TMP=$(mktemp -d /tmp/machineroom-opencode-native-XXXXXX)
+cleanup() {
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+mkdir -p "$TMP/project" "$TMP/home" "$TMP/xdg"
+export HOME="$TMP/home"
+export XDG_DATA_HOME="$TMP/data"
+export XDG_CACHE_HOME="$TMP/cache"
+export XDG_STATE_HOME="$TMP/state"
+export XDG_CONFIG_HOME="$TMP/xdg"
+
+if ! VERSION=$(opencode --version); then
+  echo "blocked: OpenCode version unavailable in isolated environment" >&2
+  exit 3
+fi
 echo "opencode --version → ${VERSION}"
 if ! printf '%s' "$VERSION" | grep -Eq 'v?2\.[0-9]+'; then
   echo "blocked: OpenCode V2 required (V1 config differs): ${VERSION}" >&2
@@ -21,15 +36,6 @@ if [ "${MR_OPENCODE_NATIVE_OPT_IN:-0}" != "1" ]; then
   echo "not_run: MR_OPENCODE_NATIVE_OPT_IN=1 required" >&2
   exit 3
 fi
-
-TMP=$(mktemp -d /tmp/machineroom-opencode-native-XXXXXX)
-cleanup() {
-  rm -rf "$TMP"
-}
-trap cleanup EXIT
-mkdir -p "$TMP/project" "$TMP/home" "$TMP/xdg"
-export HOME="$TMP/home"
-export XDG_CONFIG_HOME="$TMP/xdg"
 
 bash "$ROOT/scripts/install.sh" --harness opencode \
   --target "$TMP/project" --yes --json >"$TMP/install.json"

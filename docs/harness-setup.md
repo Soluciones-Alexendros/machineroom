@@ -144,6 +144,8 @@ With `gh`, `uv` and the selected harness available, this one-line flow clones th
 git clone --depth 1 --branch v7.1.1 https://github.com/Soluciones-Alexendros/machineroom.git /tmp/machineroom-7.1.1 && bash /tmp/machineroom-7.1.1/scripts/bootstrap.sh --version 7.1.1 --harness cursor --target /path/to/project --json
 ```
 
+The bootstrap also accepts `--harness opencode` for project skills. Verified releases live under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/releases/<archive-sha256>`. Reinstalling the same archive checks the existing files. Upgrading Cursor switches owned links to the new release and preserves other project files. Diagnostic environments are outside the release. A JSON installation result contains `cli` when the selected release ships the launcher.
+
 Use `--harness pi` for the bootstrap flow, or the simpler native `pi install git:…@vX.Y.Z` command above. `--dry-run` performs no writes. A checksum, attestation, extraction or doctor failure prevents installation or triggers owned-resource rollback. No `curl | bash` is used.
 
 ## Release readiness vs publication

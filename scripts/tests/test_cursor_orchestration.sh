@@ -74,7 +74,7 @@ plan = {
             "read_scope": ["README.md"],
             "write_scope": ["cursor-orchestration-sentinel.txt"],
             "artifacts": ["write-sentinel-patch"],
-            "acceptance": ["sentinel-content"],
+            "acceptance": ["Write exactly write-sentinel followed by a newline."],
             "verification": ["independent-content-check"],
             "on_failure": "stop",
         }

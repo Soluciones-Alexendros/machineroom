@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -175,3 +176,21 @@ def test_uninstall_only_owned_unchanged_links(tmp_path: Path) -> None:
     assert changed.read_text(encoding="utf-8") == "changed"
     assert foreign.read_text(encoding="utf-8") == "keep"
     assert not (target / ".cursor" / "skills" / "plan-testing").exists()
+
+
+def test_repair_owned_links_after_old_bootstrap_directory_disappears(tmp_path: Path) -> None:
+    extracted = tmp_path / "extracted"
+    for relative in (
+        "skills/project-status/SKILL.md",
+        ".cursor/hooks.json",
+        ".cursor/rules/machineroom.mdc",
+        "package.json",
+    ):
+        dest = extracted / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, dest)
+    target = tmp_path / "project"
+    install_full(extracted, target)
+    extracted.rename(tmp_path / "saved-extract")
+    install_full(ROOT, target)
+    assert (target / ".cursor/skills/project-status/SKILL.md").is_file()

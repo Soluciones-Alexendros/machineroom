@@ -382,7 +382,14 @@ def verify_and_store(  # noqa: PLR0913  # API pública: evidencia de una ejecuci
                 not isinstance(v, dict) or v.get("ok") is not True or not str(v.get("kind", "")).strip()
                 for v in verifications
             ):
-                result = _failed_verification(result, "verification failed or returned an invalid result")
+                details = [
+                    f"{v.get('kind')}: {v.get('status', 'fail')} ({v.get('detail', '')})"
+                    for v in verifications
+                    if isinstance(v, dict) and v.get("ok") is not True
+                ]
+                result = _failed_verification(
+                    result, "verification failed: " + ("; ".join(details) or "invalid result")
+                )
             elif set(spec.required_verifications) - kinds:
                 missing = sorted(set(spec.required_verifications) - kinds)
                 result = _failed_verification(result, f"missing required verifications: {missing}")
