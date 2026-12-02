@@ -579,6 +579,32 @@ class HarnessInstaller:
                 changed += 1
         return {"installed": len(skills), "changed": changed, "skipped": skipped}
 
+    def _previous_manifest(self, target: Path) -> dict[str, Any] | None:
+        manifest_path = target / INSTALL_MANIFEST
+        if not manifest_path.is_file():
+            return None
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _owned_link(self, destination: Path, previous: dict[str, Any] | None, name: str) -> bool:
+        resources = previous.get("resources") if previous else None
+        if not destination.exists():
+            return isinstance(resources, list) and name in resources
+        target = destination.resolve()
+        roots = [self.runtime.root]
+        if previous and isinstance(previous.get("source_root"), str):
+            roots.append(Path(previous["source_root"]).resolve())
+        for root in roots:
+            try:
+                target.relative_to(root)
+                return True
+            except ValueError:
+                continue
+        return False
+
     def _install_skills_only(self, target: Path) -> dict[str, Any]:
         skills = catalog_skills(self.runtime.root)
         if not skills:
@@ -599,6 +625,7 @@ class HarnessInstaller:
         if self.dry_run:
             return result
 
+        previous_manifest = self._previous_manifest(target)
         skills_dir.mkdir(parents=True, exist_ok=True)
         journal: dict[str, Any] = {"schema_version": 1, "entries": []}
         journal_path = target / INSTALL_JOURNAL
@@ -610,6 +637,12 @@ class HarnessInstaller:
                     previous = {"type": "symlink", "target": os.readlink(destination)}
                     if destination.resolve() == source:
                         continue
+                    if not self._owned_link(destination, previous_manifest, name):
+                        raise InstallFailure(
+                            name,
+                            "harness_install",
+                            f"foreign symlink conflict: {destination} -> {destination.resolve()}",
+                        )
                 elif destination.exists():
                     raise InstallFailure(
                         name,

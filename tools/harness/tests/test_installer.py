@@ -131,6 +131,22 @@ def test_codex_install_preserves_foreign_directory(tmp_path: Path) -> None:
     assert (foreign / "SKILL.md").is_file()
 
 
+def test_codex_install_refuses_foreign_symlink(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+    repo = tmp_path / "repo"
+    foreign = tmp_path / "outside" / "project-status"
+    foreign.mkdir(parents=True)
+    (foreign / "SKILL.md").write_text("---\nname: project-status\n---\n", encoding="utf-8")
+    link = repo / ".codex" / "skills" / "project-status"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(foreign)
+    installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
+    with pytest.raises(ValueError, match="foreign symlink"):
+        installer.install()
+    assert link.is_symlink()
+    assert link.resolve() == foreign.resolve()
+
+
 def test_grok_build_user_install_reuses_full_manifest(tmp_path: Path) -> None:
     manager = _runtime(tmp_path)
     home = tmp_path / "home"
