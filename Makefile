@@ -42,7 +42,7 @@ smoke:
 	fi
 
 validate-harnesses:
-	bash scripts/tests/test_cursor_native.sh
+	bash scripts/tests/test_grok_native.sh
 	bash scripts/tests/test_opencode_native.sh
 
 e2e-orchestration:

@@ -462,9 +462,9 @@ def collect_checks(  # noqa: PLR0913  # doctor entry: keyword-only harness/nativ
         if full:
             checks.append(cursor_full_check(root))
         if native:
-            from harness.cursor import capability_checks  # noqa: PLC0415
+            from harness.grok import grok_discovery_check  # noqa: PLC0415
 
-            checks.extend(capability_checks(root, expected_skills, require_auth=False))
+            checks.append(grok_discovery_check(root, expected_skills))
     if harness in {"opencode", "all"}:
         checks.append(opencode_source_collision_check(root, source, expected_skills))
         # Level A links always; --native adds B discovery (parity with Grok Build).

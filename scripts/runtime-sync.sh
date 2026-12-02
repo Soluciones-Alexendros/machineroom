@@ -79,6 +79,38 @@ migrate_legacy() {
 
 migrate_legacy
 
+# install/update are implemented once in Python (tools/harness/installer_cli.py).
+# Delegate instead of keeping a second download/verify/sync path.
+if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
+  for dependency in gh python3; do
+    if ! command -v "$dependency" >/dev/null 2>&1; then
+      echo "not_run: required dependency not found: $dependency" >&2
+      if [[ "$JSON_OUT" == true ]]; then
+        printf '{"status":"not_run","action":"%s","detail":"required dependency not found: %s"}\n' "$CMD" "$dependency"
+      fi
+      exit 3
+    fi
+  done
+  if [[ "$CMD" == "update" ]]; then
+    if [[ "$LATEST" == true && -n "$VERSION" ]]; then
+      echo "ERROR: use either --latest or --version, not both" >&2
+      exit 2
+    fi
+    if [[ "$LATEST" != true && -z "$VERSION" ]]; then
+      echo "ERROR: update requires --latest or --version X.Y.Z" >&2
+      usage
+      exit 2
+    fi
+    ARGS=(runtime-update)
+    if [[ "$LATEST" == true ]]; then ARGS+=(--latest); else ARGS+=(--version "$VERSION"); fi
+  else
+    ARGS=(runtime-install --version "$VERSION")
+  fi
+  if [[ "$DRY_RUN" == true ]]; then ARGS+=(--dry-run); fi
+  if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
+  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+fi
+
 if [[ "$CMD" == "sync" ]]; then
   FROM=$(cd "$FROM" && pwd)
   if [[ "$DRY_RUN" == true ]]; then

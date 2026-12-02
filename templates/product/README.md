@@ -36,12 +36,13 @@ En GitHub: **Use this template**.
 gh repo create Soluciones-Alexendros/<n> --template Soluciones-Alexendros/machineroom --private --clone
 ```
 
-Eso clona el canon entero (skills, tools, docs), no solo este esqueleto. En ese clon, Pi se instala así (la segunda línea escribe `$HOME/.pi/agent/skills`):
+Eso clona el canon entero (skills, tools, docs), no solo este esqueleto. En ese clon, el runtime único se instala así y los harnesses beben de `~/.machineroom`:
 
 ```bash
-bash scripts/install-pi.sh
-bash scripts/install-pi.sh --user
-bash scripts/install.sh --harness pi --target /tmp/ai-pi --yes --json | jq .installed
+./machineroom-install runtime-install --version 10.0.0
+./machineroom-install harness-install --harness grok-build --user
+./machineroom-install harness-install --harness codex --user
+./machineroom-install harness-install --harness opencode --user
 ```
 
 ### Esqueleto de producto

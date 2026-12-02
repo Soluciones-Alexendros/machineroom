@@ -96,4 +96,20 @@ if MR_FIXTURE_ATTESTATION_FAIL=1 cli runtime-install --version "$VERSION" --runt
 fi
 test ! -e "$HOME_DIR/denied"
 
+# Legacy entrypoint delegates to the same Python lifecycle.
+HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" install --version "$VERSION" --json >"$TMP/rs-install.json"
+python3 - "$TMP/rs-install.json" "$VERSION" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["status"] == "ok" and d["version"] == sys.argv[2], d
+print("runtime-sync install delegation OK")
+PY
+HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" update --latest --json >"$TMP/rs-update.json"
+python3 - "$TMP/rs-update.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["status"] == "ok", d
+print("runtime-sync update delegation OK")
+PY
+
 echo "test_runtime_cross_version: PASS"

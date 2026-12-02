@@ -256,7 +256,12 @@ class RuntimeManager:
 class ReleaseFetcher:
     """Resolve and download verified releases from GitHub (via ``gh``)."""
 
-    repository: str = REPOSITORY
+    repository: str = field(
+        default_factory=lambda: os.environ.get(
+            "MR_BOOTSTRAP_REPOSITORY",
+            os.environ.get("AW_BOOTSTRAP_REPOSITORY", REPOSITORY),
+        )
+    )
     work_dir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="mr-release-")))
     gh: str = "gh"
 
