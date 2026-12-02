@@ -66,7 +66,7 @@ Convention: `ServerName:tool_name` (e.g. `firecrawl:firecrawl_search`, `github:g
 
 ## Versions (two axes)
 
-1. **Skill** — `metadata.version` in each `SKILL.md`. CI (`version.yml`) requires a bump in PRs touching that skill.
+1. **Skill** — `metadata.version` in each `SKILL.md`. CI (`ci.yml` job `gates`) requires a bump in PRs touching that skill.
 2. **Repo** — `package.json` `version` + annotated tag `vX.Y.Z` + [CHANGELOG.md](../CHANGELOG.md) section. The release workflow cuts the tag and publishes the GitHub Release when the manifest is ahead of the last tag and the changelog has notes.
 
 Skill autoversioning with `tools/version/bump.py`:

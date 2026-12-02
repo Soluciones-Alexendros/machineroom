@@ -66,11 +66,12 @@ cli harness-install --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >
 json_assert "$TMP/codex2.json" "d['changed']==0 and d['skipped']==$SKILL_COUNT"
 
 # --- opencode: user scope relative links under XDG ---
+# Pin XDG for the rest of the script so diagnose/verify match the install path
+# even when the parent shell already exports XDG_CONFIG_HOME (Omarchy/desktop).
 XDG="$HOME_DIR/.config"
 mkdir -p "$XDG"
-HOME="$HOME_DIR" XDG_CONFIG_HOME="$XDG" PYTHONPATH="$ROOT/tools" \
-  python3 "$ROOT/tools/harness/installer_cli.py" harness-install --harness opencode --user \
-  --runtime "$RUNTIME" --json >"$TMP/opencode.json"
+export XDG_CONFIG_HOME="$XDG"
+cli harness-install --harness opencode --user --runtime "$RUNTIME" --json >"$TMP/opencode.json"
 json_assert "$TMP/opencode.json" "d['status']=='ok' and d['installed']==$SKILL_COUNT"
 OC="$XDG/opencode/skills"
 test "$(find "$OC" -maxdepth 1 -type l | wc -l | tr -d ' ')" = "$SKILL_COUNT"

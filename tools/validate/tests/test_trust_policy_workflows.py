@@ -9,7 +9,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 CI = ROOT / ".github" / "workflows" / "ci.yml"
-QUALITY = ROOT / ".github" / "workflows" / "quality.yml"
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 
 
@@ -19,19 +18,20 @@ def _load(path: Path) -> dict[str, Any]:
     return data
 
 
-def test_g14_pr_hygiene_job_has_no_secret_env() -> None:
+def test_g14_pr_gates_job_has_no_secret_env() -> None:
     data = _load(CI)
-    hygiene = data["jobs"]["hygiene"]
-    for step in hygiene["steps"]:
+    gates = data["jobs"]["gates"]
+    for step in gates["steps"]:
         env = step.get("env") or {}
         assert "HYGIENE_DENYLIST" not in env
         assert "secrets.HYGIENE_DENYLIST" not in yaml.dump(step)
 
 
-def test_g14_quality_pr_path_has_no_inline_pattern_print() -> None:
-    text = QUALITY.read_text(encoding="utf-8")
-    assert "git grep -nEe" not in text
-    assert "exit 0" not in text or "PRIVATE_CHECK_NOT_APPLICABLE_TO_PR" in text
+def test_g14_gates_pr_path_has_no_inline_pattern_print() -> None:
+    text = CI.read_text(encoding="utf-8")
+    gates_block = text.split("gates:", 1)[1].split("\nzizmor:", 1)[0]
+    assert "git grep -nEe" not in gates_block
+    assert "PRIVATE_CHECK_NOT_APPLICABLE_TO_PR" in gates_block
 
 
 def test_g15_private_job_only_on_main_push() -> None:
