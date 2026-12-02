@@ -298,7 +298,7 @@ jobs:
           mapfile -t ASSETS < <(gh release view "v${VERSION}" --json assets --jq '.assets[].name')
           printf '%s\n' "${ASSETS[@]}" | grep -qx "${SBOM}"
           echo "Public assets + checksum + attestation + cosign + SBOM OK for v${VERSION}"
-      - name: Bootstrap smoke (Pi + Cursor, no models)
+      - name: Bootstrap smoke (Grok Build + Codex + OpenCode, no models)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -308,7 +308,7 @@ jobs:
           # reported, never promoted to pass, and never fails the release gate;
           # the artifact verification above stays strict.
           status=0
-          for harness in pi cursor; do
+          for harness in grok-build codex opencode; do
             rc=0
             bash scripts/bootstrap.sh --version "${VERSION}" --harness "$harness" --target "$TMP/$harness" --json || rc=$?
             case "$rc" in
