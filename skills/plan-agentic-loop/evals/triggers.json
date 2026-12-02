@@ -1,0 +1,29 @@
+{
+  "skill": "plan-agentic-loop",
+  "test_cases": [
+    {
+      "input": "pon el repo en loop hasta DoD",
+      "should_trigger": true
+    },
+    {
+      "input": "ejecuta el loop autónomo industrial de desarrollo",
+      "should_trigger": true
+    },
+    {
+      "input": "toma contexto y genera automáticamente las especificaciones y el roadmap profesional",
+      "should_trigger": true
+    },
+    {
+      "input": "sigue iterando hasta que pase la definition of done",
+      "should_trigger": true
+    },
+    {
+      "input": "explica qué es un loop de agentes",
+      "should_trigger": false
+    },
+    {
+      "input": "haz un commit normal",
+      "should_trigger": false
+    }
+  ]
+}

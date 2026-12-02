@@ -1,0 +1,37 @@
+{
+  "skill": "project-definition-of-done",
+  "test_cases": [
+    {
+      "input": "Run definition-of-done on this repo",
+      "should_trigger": true
+    },
+    {
+      "input": "What is the Definition of Done status?",
+      "should_trigger": true
+    },
+    {
+      "input": "Are we done with this project? Check DoD",
+      "should_trigger": true
+    },
+    {
+      "input": "Assess repository readiness and gaps to Done",
+      "should_trigger": true
+    },
+    {
+      "input": "How close is this codebase to being production ready?",
+      "should_trigger": true
+    },
+    {
+      "input": "Write a new feature for user login",
+      "should_trigger": false
+    },
+    {
+      "input": "Explain what Definition of Done means in agile",
+      "should_trigger": false
+    },
+    {
+      "input": "List all open GitHub issues",
+      "should_trigger": false
+    }
+  ]
+}
