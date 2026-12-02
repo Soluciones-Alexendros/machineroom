@@ -37,8 +37,8 @@ sirve al árbol de desarrollo, no al runtime `~/.machineroom`.
 `Proposed`):
 
 - `main` no contiene `herdr/` ni el paso `[10]` de `run-validation.sh`.
-- El trabajo se conserva actualizado al catálogo de 14 skills en la rama
-  `feat/herdr-plugin-14` y en un PR draft.
+- El trabajo se conserva en la rama `feat/herdr-plugin-14` y en un PR draft;
+  al retomarlo hay que alinearlo al catálogo vivo de 18 skills.
 - El PR #72 original quedó cerrado por estar construido sobre el catálogo
   anterior (17–18 skills, snapshot `skill-index-8.0.0.json`, pytest con
   `tools/email/`).

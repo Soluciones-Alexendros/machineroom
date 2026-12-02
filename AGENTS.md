@@ -29,7 +29,8 @@ Legacy `--bump` on the workspace router is rejected (`project-status`).
 
 - Ambiguous "¿por dónde empiezo?" or "pon al día este proyecto" → project-status (loads/creates `.machineroom/`)
 - Mix status+release ("audítalo y publícalo") → project-status observe stage, then its own close stage
-- WEB AUDITS → web-* · LOCAL (local OS) → local-*
+- WEB AUDITS → web-* (including `web-design-system-audit`) · LOCAL (local OS) → local-*
+- Additive plan/project skills (do **not** replace phase handoffs; `define` stays `plan-specification`): readiness / Definition of Done → `project-definition-of-done`; approval-gated SDD → `plan-spec-driven`; autonomous loop until DoD (no publish) → `plan-agentic-loop` then → `project-status`
 - At plan start and before EVERY task or independent implementation action, re-evaluate the scope and invoke all matching roles: backend/API/jobs → role-back; frontend/client routes → role-front; Linux app, packaging, dependencies, compatibility → role-linux; clean-code/refactoring → role-clean-code. Visual direction and design systems are external: use the Impeccable skill (`impeccable-design-polish`). Previous role invocations do not cover later actions. Mixed work requires explicit contracts and handoffs. The phase router's single skill is only a fallback, never a substitute for per-task role selection.
 
 ## Harness discovery
@@ -98,7 +99,7 @@ SKILL.md body should stay focused (repo gate: ≤500 lines / token budget in `to
 
 ## Learned Workspace Facts
 
-- El catálogo canónico son 14 skills en 5 dominios: `plan`, `local`, `project`, `web`, `role` (prefijo del nombre = dominio).
+- El catálogo canónico son 18 skills en 5 dominios: `plan`, `local`, `project`, `web`, `role` (prefijo del nombre = dominio).
 - Producto: **machineroom** — pipeline agéntico, no vitrina de skills.
 - Fuente canónica de skills en el checkout: `skills/<nombre>/SKILL.md`; no asumir que `.agents/skills/` existe o apunta al destino correcto sin resolver el enlace.
 - Actualización de dependencias: Renovate (no Dependabot).

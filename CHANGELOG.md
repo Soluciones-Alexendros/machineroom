@@ -6,6 +6,19 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Added
+
+- Catálogo 14 → 18 skills: `project-definition-of-done`, `plan-agentic-loop`,
+  `plan-spec-driven`, `web-design-system-audit` (ADR-0021).
+- Snapshot `docs/architecture/skill-index-10.1.0.json`.
+
+### Changed
+
+- Product version 10.0.1 → 10.1.0.
+- Docs and harness prose updated to 18 skills; `compatibility` closed-set docs
+  aligned to `grok-build, codex, opencode`.
+- Archived obsolete `.machineroom/SPEC.md` as `docs/archives/SPEC-taxonomia-v5.md`.
+
 - `local-maintenance` 8.0.3 -> 9.0.0 (major)
 - `local-security` 7.1.5 -> 8.0.0 (major)
 - `plan-specification` 7.1.3 -> 8.0.0 (major)

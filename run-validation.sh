@@ -60,7 +60,7 @@ if [ "$FULL" = 1 ]; then
   uv run --project tools python3 tools/skill-index/generate.py --check --root "$ROOT"
 
   echo "[5b] frozen catalog snapshot"
-  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.0.0.json
+  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
 fi
 
 if [ "$CHECK_INDEX" = 1 ] && [ "$FULL" = 0 ]; then
