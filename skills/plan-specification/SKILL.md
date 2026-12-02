@@ -21,7 +21,7 @@ metadata:
     - acceptance-criteria
     - capability-map
   execution: plan-specification
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

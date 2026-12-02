@@ -287,7 +287,7 @@ def handoff_check(root: Path) -> Check:
 def skill_link_check(root: Path, harness: str, *, source_root: Path | None = None) -> Check:
     root = root.resolve()
     source = (source_root or root).resolve() / "skills"
-    skills_dir = {"pi": ".pi/skills", "opencode": ".opencode/skills"}.get(harness, ".cursor/skills")
+    skills_dir = {"codex": ".codex/skills", "opencode": ".opencode/skills"}.get(harness, ".cursor/skills")
     destination = root / skills_dir
     expected = (
         sorted(path for path in source.iterdir() if path.is_dir() and (path / "SKILL.md").is_file())
@@ -296,6 +296,9 @@ def skill_link_check(root: Path, harness: str, *, source_root: Path | None = Non
     )
     if not expected or not destination.is_dir():
         return Check(f"{harness}-skill-links", "A", "fail", "catalog or destination missing")
+    from harness import naming  # noqa: PLC0415
+
+    runtime_catalog = (Path.home() / naming.RUNTIME_DIRNAME / "skills").resolve()
     relative_count = 0
     for skill in expected:
         link = destination / skill.name
@@ -303,7 +306,12 @@ def skill_link_check(root: Path, harness: str, *, source_root: Path | None = Non
             return Check(f"{harness}-skill-links", "A", "fail", f"not a symlink: {link}")
         if not Path(link.readlink()).is_absolute():
             relative_count += 1
-        if not link.exists() or link.resolve() != skill.resolve():
+        if not link.exists():
+            return Check(f"{harness}-skill-links", "A", "fail", f"broken target: {link}")
+        target = link.resolve()
+        runtime_skill = runtime_catalog / skill.name
+        runtime_ok = runtime_skill.exists() and target == runtime_skill.resolve()
+        if target != skill.resolve() and not runtime_ok:
             return Check(f"{harness}-skill-links", "A", "fail", f"wrong or broken target: {link}")
     detail = f"{len(expected)} links resolve to catalog"
     if relative_count:
@@ -449,15 +457,8 @@ def collect_checks(  # noqa: PLR0913  # doctor entry: keyword-only harness/nativ
     expected_skills = {
         path.name for path in (source / "skills").iterdir() if path.is_dir() and (path / "SKILL.md").is_file()
     }
-    if harness in {"pi", "all"}:
-        if not native:
-            checks.append(skill_link_check(root, "pi", source_root=source))
-        else:
-            from harness.pi import pi_discovery_check  # noqa: PLC0415
-
-            checks.append(pi_discovery_check(root, expected_skills))
-    if harness in {"cursor", "all"}:
-        checks.append(skill_link_check(root, "cursor", source_root=source))
+    if harness in {"grok-build", "all"}:
+        checks.append(skill_link_check(root, "grok-build", source_root=source))
         if full:
             checks.append(cursor_full_check(root))
         if native:
@@ -466,16 +467,18 @@ def collect_checks(  # noqa: PLR0913  # doctor entry: keyword-only harness/nativ
             checks.extend(capability_checks(root, expected_skills, require_auth=False))
     if harness in {"opencode", "all"}:
         checks.append(opencode_source_collision_check(root, source, expected_skills))
-        # Level A links always; --native adds B discovery (parity with Cursor).
+        # Level A links always; --native adds B discovery (parity with Grok Build).
         checks.append(skill_link_check(root, "opencode", source_root=source))
         if native:
             checks.append(opencode_discovery_check(root, expected_skills))
+    if harness in {"codex", "all"}:
+        checks.append(skill_link_check(root, "codex", source_root=source))
     return checks
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Machineroom harness doctor")
-    parser.add_argument("--harness", choices=("pi", "cursor", "opencode", "all"), default="all")
+    parser.add_argument("--harness", choices=("grok-build", "codex", "opencode", "all"), default="all")
     parser.add_argument("--target", type=Path, default=Path("."))
     parser.add_argument("--source", type=Path, help="Package/catalog source when it differs from target")
     parser.add_argument(

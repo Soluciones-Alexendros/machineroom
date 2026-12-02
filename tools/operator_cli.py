@@ -165,7 +165,7 @@ def main() -> int:
         if not args.harness and len(mentioned) > 1:
             print("Aclara el agente con --harness.", file=sys.stderr)
             return 3
-        harness = args.harness or next(iter(mentioned), "pi")
+        harness = args.harness or next(iter(mentioned), "grok-build")
         saved = plan(args.intention, harness, matches[0], repo)
         content = json.dumps(saved, ensure_ascii=False, indent=2)
         if args.out:
@@ -179,7 +179,7 @@ def main() -> int:
         return 0
     if args.command == "install":
         return call(
-            "scripts/bootstrap.sh", "--version", args.version, "--harness", args.harness or "pi", "--target", str(repo)
+            "scripts/bootstrap.sh", "--version", args.version, "--harness", args.harness or "grok-build", "--target", str(repo)
         )
     return call(
         "tools/harness/doctor.py",

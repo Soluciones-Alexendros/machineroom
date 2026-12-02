@@ -13,8 +13,8 @@ help:
 	@echo "  make lint      — hygiene (quality local)"
 	@echo "  make test      — pytest tools/ + skill script tests"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
-	@echo "  make validate-harnesses — Pi/Cursor native A/B/C (exit 3 = blocked/not_run)"
-	@echo "  make e2e-orchestration — core + Pi/Cursor native orchestration"
+	@echo "  make validate-harnesses — Grok Build/OpenCode native A/B/C (exit 3 = blocked/not_run)"
+	@echo "  make e2e-orchestration — core + native orchestration"
 	@echo "  make readiness — validate+test+smoke+typecheck+lint+native+e2e (blocks on exit 3)"
 	@echo "  make new-product DEST=dir — copy templates/product/"
 	@echo "  make new-harness DEST=dir — copy harness yaml into DEST/.machineroom/"
@@ -42,7 +42,6 @@ smoke:
 	fi
 
 validate-harnesses:
-	bash scripts/tests/test_pi_native.sh
 	bash scripts/tests/test_cursor_native.sh
 	bash scripts/tests/test_opencode_native.sh
 

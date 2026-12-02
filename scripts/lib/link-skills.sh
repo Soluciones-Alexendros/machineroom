@@ -106,8 +106,9 @@ while [ $# -gt 0 ]; do
     --harness)
       HARNESS="${2:-}"
       case "$HARNESS" in
-        cursor|pi|opencode) ;;
-        *) echo "ERROR: --harness must be cursor|pi|opencode" >&2; exit 2 ;;
+        cursor|opencode) ;;
+        pi) echo "ERROR: Pi is no longer supported; use cursor or opencode" >&2; exit 2 ;;
+        *) echo "ERROR: --harness must be cursor|opencode" >&2; exit 2 ;;
       esac
       shift 2
       ;;

@@ -23,7 +23,7 @@ metadata:
     - optimization
   execution: local-maintenance
   health: integrated
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 disable-model-invocation: true
 ---

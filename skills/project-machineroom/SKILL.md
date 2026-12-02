@@ -22,7 +22,7 @@ metadata:
     - control-plane
     - doctor
   execution: project-machineroom
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash
 ---
 

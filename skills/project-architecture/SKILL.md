@@ -19,7 +19,7 @@ metadata:
     - dependency-mapping
     - drift
     - metrics
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

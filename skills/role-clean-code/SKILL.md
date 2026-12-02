@@ -22,7 +22,7 @@ metadata:
     - smells
     - protocols
   execution: role-clean-code
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

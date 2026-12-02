@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -131,52 +130,3 @@ def test_install_full_conflict_json_lists_failures(tmp_path: Path, capsys: pytes
     assert out["failures"][0]["function"] == "install_full"
 
 
-def test_link_skills_user_without_runtime_json_failures(tmp_path: Path) -> None:
-    home = tmp_path / "home-miss"
-    home.mkdir()
-    proc = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "install-pi.sh"), "--user", "--yes", "--json"],
-        cwd=str(ROOT),
-        env={**os.environ, "HOME": str(home)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode != 0
-    payload = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert payload["status"] == "failed"
-    assert payload["failures"][0]["component"] == "runtime"
-    assert "FAIL runtime" in proc.stderr
-
-
-def test_pi_extension_foreign_conflict_names_component(tmp_path: Path) -> None:
-    home = tmp_path / "home"
-    home.mkdir()
-    sync_payload(ROOT, home / ".machineroom", origin="sync")
-    # Install skills first
-    proc = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "install-pi.sh"), "--user", "--yes", "--json"],
-        cwd=str(ROOT),
-        env={**os.environ, "HOME": str(home)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode == 0, proc.stderr
-    ext = home / ".pi" / "agent" / "extensions" / "machineroom.ts"
-    if ext.is_symlink() or ext.exists():
-        ext.unlink()
-    ext.write_text("// foreign\n", encoding="utf-8")
-    # Re-run only the extension step by invoking install-pi again (skills skip, extension conflicts)
-    proc2 = subprocess.run(
-        ["bash", str(ROOT / "scripts" / "install-pi.sh"), "--user", "--yes", "--json"],
-        cwd=str(ROOT),
-        env={**os.environ, "HOME": str(home)},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc2.returncode != 0
-    # Skills JSON may print ok on stdout before extension fails — prefer stderr FAIL line
-    assert "extensions/machineroom.ts" in proc2.stderr
-    assert "FAIL" in proc2.stderr

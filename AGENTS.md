@@ -4,7 +4,7 @@
 
 All skills live in `skills/<skill-name>/SKILL.md`. Flat layout, one folder per skill. Name == directory name.
 
-## Mandatory Rule — Cursor, Pi and Code Harness
+## Mandatory Rule — Grok Build, Codex and Code Harness
 
 Before ANY action, you MUST evaluate if a skill in `skills/` applies.
 
@@ -34,42 +34,45 @@ Legacy `--bump` on the workspace router is rejected (`project-status`).
 
 ## Harness discovery
 
-`skills/` is the only versioned catalog. Cursor, OpenCode and Pi load symlinks created by the installers; those directories are not committed.
+`skills/` is the only versioned catalog. Grok Build, Codex CLI and OpenCode CLI consume the same `~/.machineroom` runtime through symlinks created by `machineroom-install` (or `scripts/install.sh`); those directories are not committed. Pi is not supported.
 
-Cursor:
+Grok Build (Cursor-compatible layout):
 
 - `.cursor/skills/<name>/SKILL.md`
 - `~/.cursor/skills/<name>/SKILL.md`
+
+Codex CLI:
+
+- `.codex/skills/<name>/SKILL.md`
+- `~/.codex/skills/<name>/SKILL.md`
 
 OpenCode (V2):
 
 - `.opencode/skills/<name>/SKILL.md`
 - `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/<name>/SKILL.md`
 
-Pi ([skills](https://pi.dev/docs/latest/skills)):
-
-- `.pi/skills/<name>/SKILL.md`
-- `~/.pi/agent/skills/<name>/SKILL.md`
-
-Install:
+Install (project or user scope):
 
 ```bash
-bash scripts/install-cursor.sh --target .cursor/skills
-bash scripts/install-opencode.sh --target .opencode/skills
-bash scripts/install-pi.sh --target .pi/skills
+bash scripts/install.sh --harness grok-build --target .cursor/skills
+bash scripts/install.sh --harness codex --target .codex/skills
+bash scripts/install.sh --harness opencode --target .opencode/skills
+bash scripts/install.sh --harness grok-build --user
 ```
+
+Lifecycle: `./machineroom-install runtime-install|runtime-update`, `harness-install|harness-uninstall`, `diagnose`, `repair`, `verify`. `diagnose` compares the local runtime and harness links with GitHub; `verify` is the post-install gate.
 
 An explicit `skills` entry in `opencode.json` takes precedence over `opencode/skills` links. If both register the same catalog ids, `doctor.py --harness opencode` fails with `opencode-source-collision` and the OpenCode user installer refuses to shadow them.
 
-## Cursor
+## Grok Build
 
-Cursor discovers project skills from `.cursor/skills/` after `install-cursor.sh` (symlinks into `skills/`). Invoke by matching `description` or with `/<name>` in Agent chat. Cursor has no `skill` tool; do not ask for one. OpenCode V2 does have one, and treats `disable-model-invocation: true` as `opencode/autoinvoke: false` (hidden from the model, still loadable by id).
+Grok Build discovers project skills from `.cursor/skills/` after `install.sh --harness grok-build` (symlinks into `~/.machineroom`). Invoke by matching `description` or with `/<name>` in the TUI. Grok has no `skill` tool; do not ask for one. OpenCode V2 does have one, and treats `disable-model-invocation: true` as `opencode/autoinvoke: false` (hidden from the model, still loadable by id).
 
-Product-mutating skill operations go only through `tools/execution` and `run_registered`. Do not invoke skill scripts ad hoc. Frontmatter `allowed-tools` does not authorize anything in Cursor.
+Product-mutating skill operations go only through `tools/execution` and `run_registered`. Do not invoke skill scripts ad hoc. Frontmatter `allowed-tools` does not authorize anything in Grok Build.
 
-Re-evaluate matching `role-*` skills before every task as required under Lifecycle Enforcement above; do not skip that rule when working in Cursor.
+Re-evaluate matching `role-*` skills before every task as required under Lifecycle Enforcement above; do not skip that rule when working in Grok Build.
 
-Project hooks live under `.cursor/hooks.json` and run from the repository root. `sessionStart` is fire-and-forget and does not run on Cloud Agents — durable contract text belongs in the always-apply project rule, not only in the hook.
+Project hooks live under `.cursor/hooks.json` (Cursor-compatible layout) and run from the repository root. `sessionStart` is fire-and-forget and does not run on Cloud Agents — durable contract text belongs in the always-apply project rule, not only in the hook.
 
 ## Language
 

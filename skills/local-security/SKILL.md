@@ -21,7 +21,7 @@ metadata:
     - forensics
     - cve
   execution: local-security
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 disable-model-invocation: true
 ---

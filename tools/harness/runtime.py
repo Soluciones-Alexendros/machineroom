@@ -23,18 +23,19 @@ from harness import naming
 RUNTIME_DIRNAME = naming.RUNTIME_DIRNAME
 LEGACY_RUNTIME_DIRNAME = naming.LEGACY_RUNTIME_DIRNAME
 MANIFEST_NAME = ".runtime-manifest.json"
-PAYLOAD_DIRS = ("skills", f"extensions/{naming.EXTENSION_DIR}")
+PAYLOAD_DIRS = ("skills",)
 PAYLOAD_CURSOR = (".cursor/agents", ".cursor/hooks", ".cursor/rules")
 PAYLOAD_FILES = (
     "package.json",
     ".cursor/hooks.json",
+    ".cursor/rules/machineroom.mdc",
+    # Shared shell-gate policy (not a Pi extension).
+    "extensions/machineroom/deny-list.json",
     # User hooks resolve into this runtime, which has no checkout. The shell
     # gate imports this module, so the engine has to travel with the payload.
     "tools/execution/__init__.py",
     "tools/execution/deny_list.py",
     "tools/structured_failure.py",
-    # Self-update entry: wrapper only; harness code comes from the next extract.
-    "scripts/runtime-sync.sh",
 )
 # Payload members present from v9.0.2 onward (doctor uses this when versions diverge).
 STABLE_PAYLOAD_DIRS = PAYLOAD_DIRS + PAYLOAD_CURSOR
@@ -404,18 +405,21 @@ def write_user_hooks_config(runtime: Path) -> Path:
             command = str(entry.get("command", ""))
             entry["command"] = command.replace("python3 .cursor/", "python3 ", 1)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    # Post-write validation: user-scope commands must not retain the project prefix.
+    # Post-write validation: user-scope commands must be runnable from ~/.cursor.
+    # Absolute runtime commands are self-contained; relative ones must drop the
+    # project prefix (.cursor/).
     rewritten = json.loads(path.read_text(encoding="utf-8"))
     for entries in rewritten.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))
-            if not command.startswith("python3 hooks/"):
+            absolute = command.startswith(("python3 /", "python3 ~/"))
+            if not absolute and not command.startswith("python3 hooks/"):
                 raise InstallFailure(
                     "hooks.json",
                     "write_user_hooks_config",
-                    f"user hook command must start with 'python3 hooks/': {command!r}",
+                    f"user hook command must be absolute or start with 'python3 hooks/': {command!r}",
                 )
-            if ".cursor/hooks/" in command:
+            if not absolute and ".cursor/hooks/" in command:
                 raise InstallFailure(
                     "hooks.json",
                     "write_user_hooks_config",

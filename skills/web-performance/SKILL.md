@@ -21,7 +21,7 @@ metadata:
     - lighthouse
     - caching
     - rendering
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

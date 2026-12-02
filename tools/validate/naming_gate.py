@@ -98,7 +98,6 @@ ALLOWED_FILES = {
     "tools/harness/tests/test_pi_catalog_discovery.py",
     # Installers and gates must recognise the pre-8.0 runtime and prefixes.
     "scripts/runtime-sync.sh",
-    "scripts/install-pi.sh",
     "scripts/install-cursor.sh",
     "scripts/tests/test_bootstrap.sh",
     "scripts/tests/test_install.sh",

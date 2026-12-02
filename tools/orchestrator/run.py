@@ -27,6 +27,7 @@ _boot.ensure_on_path(WORKSPACE_ROUTER)
 
 from contracts.plan import load_plan  # noqa: E402
 from harness.cursor import CursorSubagentAdapter  # noqa: E402
+from harness.grok import GrokSubagentAdapter  # noqa: E402
 from harness.model_scope import resolve_pi_model  # noqa: E402
 from harness.pi import PiSubagentAdapter  # noqa: E402
 from status_bump import activate_plan, load_status  # noqa: E402
@@ -45,6 +46,8 @@ def _build_adapter(name: str) -> SubagentAdapter:
     if name == "pi":
         model = resolve_pi_model(os.environ.get("MR_PI_MODEL"))
         inner: SubagentAdapter = PiSubagentAdapter(model=model)
+    elif name == "grok-build":
+        inner = GrokSubagentAdapter(model=os.environ.get("MR_GROK_MODEL"))
     else:
         if os.environ.get("MR_CURSOR_FORCE", "0") == "1":
             raise ValueError("MR_CURSOR_FORCE is forbidden; auto-approval cannot produce PASS")
@@ -89,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Plan document with aw-plan block (validated; activates when not dry-run)",
     )
-    parser.add_argument("--adapter", choices=("pi", "cursor"), required=True)
+    parser.add_argument("--adapter", choices=("pi", "cursor", "grok-build"), required=True)
     parser.add_argument("--max-parallel", type=int, default=4)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--resume", action="store_true", default=True)

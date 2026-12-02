@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **9.2.1**. 14 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **10.0.0**. 14 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -21,58 +21,59 @@ Desde el checkout puedes preparar un plan para otro proyecto. `--out` crea un ar
 ./machineroom run /tmp/plan-auditoria.json
 ```
 
-| Intención                                                | Qué obtienes                                                                                                                                |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| «Audita el repositorio»                                  | Inventario en JSON y Markdown, comprobación estructural P1 y ruta del informe.                                                              |
-| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `run` usa Pi o Cursor para producir un parche y guardar la evidencia. |
-| «Quiero instalar las habilidades en Pi»                  | Diagnóstico de la instalación y comando para instalar una versión publicada.                                                                |
+| Intención                                                | Qué obtienes                                                                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| «Audita el repositorio»                                  | Inventario en JSON y Markdown, comprobación estructural P1 y ruta del informe.                                                             |
+| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `run` usa Grok Build para producir un parche y guardar la evidencia. |
+| «Quiero instalar las habilidades en Grok Build»          | Diagnóstico de la instalación y comando para instalar una versión publicada.                                                               |
 
-Elige el agente con `--harness pi|cursor|opencode`. Si mencionas uno en la intención, el CLI lo selecciona. El valor predeterminado es Pi. Ante dos rutinas posibles se muestran las alternativas. Una petición fuera de catálogo termina con código 3.
+Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona. El valor predeterminado es Grok Build. Ante dos rutinas posibles se muestran las alternativas. Una petición fuera de catálogo termina con código 3.
 
-**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación. Cursor instala los componentes de proyecto, OpenCode enlaza sus habilidades y Pi registra el paquete en su entorno de usuario.
+**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación, materializa el runtime único en `~/.machineroom` y enlaza el harness solicitado.
 
 ```bash
 tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
-./machineroom install --version "${tag#v}" --harness cursor --repo ~/Work/mi-proyecto
+./machineroom install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
 ```
 
-Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness cursor` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El diagnóstico compara el runtime de usuario cuando existe. El runtime compartido de solo habilidades conserva su propia entrada de actualización:
+Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness grok-build` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El runtime compartido se actualiza con:
 
 ```bash
-bash scripts/runtime-sync.sh update --latest
+./machineroom-install runtime-update --latest
 ```
 
-Desarrollo del checkout o instalación de solo skills (Cursor, OpenCode o Pi):
+Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git
-bash machineroom/scripts/install-cursor.sh --user
-# o: bash machineroom/scripts/install-opencode.sh --user
-# o: bash machineroom/scripts/install-pi.sh --user
+bash machineroom/scripts/install.sh --harness grok-build --user
+# o: bash machineroom/scripts/install.sh --harness codex --user
+# o: bash machineroom/scripts/install.sh --harness opencode --user
 ```
-
-Pi también admite `pi install git:github.com/Soluciones-Alexendros/machineroom@vX.Y.Z` pineado a un tag publicado.
 
 [Informe de auditoría por subsistema](docs/auditoria-operacion.md)
 
-## Configuración en Cursor, OpenCode y Pi
+## Configuración en Grok Build, Codex CLI y OpenCode CLI
 
-Cursor (IDE), OpenCode (terminal, V2) y Pi (terminal) son los tres harnesses, todos en nivel A: la puerta es el symlink, no un binario en CI. El catálogo versionado es solo `skills/`. Cursor versiona hooks, rules y agents bajo `.cursor/`; los symlinks de skills se crean con `install-cursor.sh`, `install-opencode.sh` o `install-pi.sh`.
-
-OpenCode instala en `.opencode/skills/` (proyecto) o `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/` (global). La verificación nativa B es opt-in (`MR_OPENCODE_NATIVE_OPT_IN=1`) y usa un binario OpenCode V2 real; sin él se informa `not_run`, nunca PASS. Cargar una skill no autoriza herramientas ni mutaciones.
+Los tres harnesses beben del mismo catálogo: `~/.machineroom` es la única fuente de instalación y conocimiento. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git
 cd machineroom
-bash scripts/install-cursor.sh --target .cursor/skills
-bash scripts/install-cursor.sh --user
-bash scripts/install-opencode.sh --target .opencode/skills
-bash scripts/install-opencode.sh --user
-bash scripts/install-pi.sh --target .pi/skills
-bash scripts/install-pi.sh --user
+bash scripts/install.sh --harness grok-build --target .cursor/skills
+bash scripts/install.sh --harness grok-build --user
+bash scripts/install.sh --harness codex --user
+bash scripts/install.sh --harness opencode --user
 bash scripts/install.sh --harness opencode --target /tmp/ai-opencode --yes --json
-bash scripts/install.sh --harness pi --target /tmp/ai-pi --yes --json
 bash run-validation.sh
+```
+
+El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → `repair` → `verify`. `diagnose` compara el runtime local con la última release de GitHub, revisa digest y enlaces, y enumera desviaciones; `repair` reinstala runtime o harness; `verify` es la postvalidación (exit 0 solo si todo pasa).
+
+```bash
+./machineroom-install diagnose --repo ~/Work/mi-proyecto --json
+./machineroom-install repair --harness grok-build --repo ~/Work/mi-proyecto
+./machineroom-install verify --repo ~/Work/mi-proyecto
 ```
 
 Comprueba el enrutado con:
@@ -83,7 +84,7 @@ python tools/workspace-router/run.py --init --repo .   # scaffold once
 python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route
 ```
 
-La ejecución mutadora se declara en `tools/execution/registry.yaml` (schema validado). Las skills enlazan con `metadata.execution: <tool_id>` cuando aplica; las de tipo `audit` no tienen entrada. Mutación solo vía `run_registered` + aprobación. Migraciones del cierre verificable: `docs/verifiable-closure-migrations.md`. Harnesses: `docs/harness-integration.md` (Cursor, OpenCode y Pi, nivel A). [ADR-0017](docs/architecture/decisions/ADR-0017-centralizacion-execution-min-priv.md).
+La ejecución mutadora se declara en `tools/execution/registry.yaml` (schema validado). Las skills enlazan con `metadata.execution: <tool_id>` cuando aplica; las de tipo `audit` no tienen entrada. Mutación solo vía `run_registered` + aprobación. Migraciones del cierre verificable: `docs/verifiable-closure-migrations.md`. Harnesses: `docs/harness-integration.md` (Grok Build, Codex y OpenCode, nivel A). [ADR-0017](docs/architecture/decisions/ADR-0017-centralizacion-execution-min-priv.md).
 
 Plantillas de proyecto: `templates/harness/` → copiar a `<repo>/.machineroom/`.
 
@@ -123,7 +124,7 @@ roles.
 
 - Estructura plana: `skills/<nombre-de-la-skill>/SKILL.md`.
 - El campo `name` es idéntico al nombre del directorio: `<dominio>-<slug>` en kebab-case. El prefijo es el dominio (normativo, no orientativo).
-- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "cursor, pi, opencode"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central de `tools/execution/registry.yaml`).
+- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "grok-build, codex, opencode"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central de `tools/execution/registry.yaml`).
 - Conjunto cerrado de tipos: `atomic` (una sola capacidad) · `orchestrator` (flujo de varios pasos) · `router` (deriva a otras skills) · `audit` (evaluación de solo lectura con informe).
 - Máximo de `allowed-tools` por tipo (mínimo privilegio; gate en `skill_spec.py`): `audit` → Read, Grep, Glob; `atomic` → Read, Write, Grep, Glob (+ Bash si muta); `orchestrator` → Read, Grep, Glob, Bash, Write; `router` → Read, Glob.
 
@@ -143,7 +144,7 @@ name: <nombre-de-la-skill>
 description: >-
   Qué hace. Use when the operator requests it. Not for other families.
 license: MIT
-compatibility: "cursor, pi, opencode"
+compatibility: "grok-build, codex, opencode"
 allowed-tools: "Read, Grep, Glob"
 metadata:
   author: Soluciones-Alexendros

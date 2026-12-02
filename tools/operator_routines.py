@@ -22,7 +22,7 @@ ROUTINES = {
         "Preparar una especificación con alcance y casos de prueba verificables.",
     ),
 }
-HARNESS_BINARIES = {"cursor": "agent", "pi": "pi", "opencode": "opencode"}
+HARNESS_BINARIES = {"grok-build": "grok", "codex": "codex", "opencode": "opencode"}
 
 
 def words(text: str) -> set[str]:
@@ -35,8 +35,8 @@ def choices(text: str) -> list[str]:
     found = []
     if tokens & {"instalar", "instalacion", "diagnostica", "diagnosticar", "diagnostico"} and tokens & {
         "agente",
-        "cursor",
-        "pi",
+        "grok",
+        "codex",
         "opencode",
         "habilidades",
         "skills",

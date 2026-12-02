@@ -20,7 +20,7 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
         cwd=repo,
         check=True,
     )
-    fixture = tmp_path / "pi"
+    fixture = tmp_path / "grok"
     fixture.write_text(
         "#!/usr/bin/env python3\n"
         "from pathlib import Path\n"

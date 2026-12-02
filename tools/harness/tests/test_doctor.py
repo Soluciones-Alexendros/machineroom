@@ -182,7 +182,7 @@ def test_collect_checks_skips_legacy_home_by_default(tmp_path: Path, monkeypatch
     isolated.mkdir()
     monkeypatch.setattr(Path, "home", lambda: isolated)
     monkeypatch.delenv("MR_CHECK_HOME_RUNTIME", raising=False)
-    checks = collect_checks(tmp_path, "cursor", "1.2.3")
+    checks = collect_checks(tmp_path, "grok-build", "1.2.3")
     assert not any(check.check_id == "legacy-runtime-home" for check in checks)
     runtime_checks = {check.check_id: check for check in checks if check.check_id.startswith("runtime-")}
     assert runtime_checks["runtime-version"].outcome == "not_applicable"
@@ -199,7 +199,7 @@ def test_collect_checks_runs_home_when_injected(tmp_path: Path, monkeypatch: Any
     home.mkdir()
     (home / ".machineroom").mkdir()
     monkeypatch.delenv("MR_CHECK_HOME_RUNTIME", raising=False)
-    checks = collect_checks(tmp_path, "cursor", "1.2.3", home=home)
+    checks = collect_checks(tmp_path, "grok-build", "1.2.3", home=home)
     home_checks = [check for check in checks if check.check_id == "legacy-runtime-home"]
     assert len(home_checks) == 1
     assert home_checks[0].outcome == "pass"
@@ -265,17 +265,17 @@ def test_missing_payload_file_names_relative_path(tmp_path: Path) -> None:
 
 def test_skill_links_must_resolve_to_catalog(tmp_path: Path) -> None:
     _versioned_repo(tmp_path)
-    destination = tmp_path / ".pi" / "skills"
+    destination = tmp_path / ".codex" / "skills"
     destination.mkdir(parents=True)
     (destination / "fixture-skill").symlink_to(tmp_path / "skills" / "fixture-skill")
-    check = skill_link_check(tmp_path, "pi")
+    check = skill_link_check(tmp_path, "codex")
     assert check.outcome == "pass"
     (destination / "fixture-skill").unlink()
     make_relative_symlink(tmp_path / "skills" / "fixture-skill", destination / "fixture-skill")
-    check = skill_link_check(tmp_path, "pi")
+    check = skill_link_check(tmp_path, "codex")
     assert check.outcome == "pass"
     assert "relative" in check.detail
     (destination / "fixture-skill").unlink()
     (destination / "fixture-skill").symlink_to("relative-target")
-    check = skill_link_check(tmp_path, "pi")
+    check = skill_link_check(tmp_path, "codex")
     assert check.outcome == "fail"

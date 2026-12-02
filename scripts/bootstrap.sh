@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Download, authenticate, install and verify an immutable machineroom release.
+# Supported harnesses: grok-build | codex | opencode (Pi removed).
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 VERSION=""
@@ -7,7 +8,7 @@ HARNESS=""
 TARGET_INPUT=""
 DRY_RUN=false
 JSON_OUT=false
-REPOSITORY="${MR_BOOTSTRAP_REPOSITORY:-${AW_BOOTSTRAP_REPOSITORY:-Soluciones-Alexendros/machineroom}}"
+REPOSITORY="${MR_BOOTSTRAP_REPOSITORY:-Soluciones-Alexendros/machineroom}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -17,9 +18,8 @@ while [[ $# -gt 0 ]]; do
     --dry-run) DRY_RUN=true; shift ;;
     --json) JSON_OUT=true; shift ;;
     --help|-h)
-      echo "Usage: bash scripts/bootstrap.sh --version X.Y.Z --harness pi|cursor|opencode --target DIR [--dry-run] [--json]"
-      exit 0
-      ;;
+      echo "Usage: bash scripts/bootstrap.sh --version X.Y.Z --harness grok-build|codex|opencode --target DIR [--dry-run] [--json]"
+      exit 0 ;;
     *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -28,10 +28,14 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
   echo "ERROR: --version must be an exact SemVer release" >&2
   exit 2
 fi
-if [[ "$HARNESS" != "pi" && "$HARNESS" != "cursor" && "$HARNESS" != "opencode" ]]; then
-  echo "ERROR: --harness pi|cursor|opencode required" >&2
-  exit 2
-fi
+case "$HARNESS" in
+  cursor) HARNESS="grok-build" ;;
+  pi) echo "ERROR: Pi is no longer supported; use grok-build, codex or opencode" >&2; exit 2 ;;
+esac
+case "$HARNESS" in
+  grok-build|codex|opencode) ;;
+  *) echo "ERROR: --harness grok-build|codex|opencode required" >&2; exit 2 ;;
+esac
 if [[ -z "$TARGET_INPUT" ]]; then
   echo "ERROR: --target DIR required" >&2
   exit 2
@@ -77,10 +81,6 @@ for dependency in gh python3 uv; do
     exit 3
   fi
 done
-if [[ "$HARNESS" == "pi" ]] && ! command -v pi >/dev/null 2>&1; then
-  echo "not_run: Pi binary not found" >&2
-  exit 3
-fi
 
 WORK=$(mktemp -d /tmp/machineroom-bootstrap-XXXXXX)
 chmod 700 "$WORK"
@@ -90,17 +90,14 @@ on_exit() {
   trap - EXIT
   if [[ "$rc" -ne 0 ]]; then
     set +e
-    if [[ "$INSTALLED" == "pi" ]]; then
-      pi remove "$PACKAGE" >>"$WORK/rollback.log" 2>&1
-    elif [[ "$INSTALLED" == "cursor" ]]; then
-      bash "$PACKAGE/scripts/install.sh" --harness cursor --components full --target "$TARGET" --uninstall --yes >>"$WORK/rollback.log" 2>&1
-    elif [[ "$INSTALLED" == "opencode" ]]; then
-      bash "$PACKAGE/scripts/install.sh" --harness opencode --target "$TARGET" --uninstall --yes >>"$WORK/rollback.log" 2>&1
+    if [[ -n "$INSTALLED" && -f "$PACKAGE/machineroom-install" ]]; then
+      bash "$PACKAGE/machineroom-install" harness-uninstall --harness "$INSTALLED" --repo "$TARGET" --json \
+        >>"$WORK/rollback.log" 2>&1
     fi
     if [[ "$JSON_OUT" == true ]]; then
       report_json failed
     else
-      echo "ERROR: bootstrap failed; owned installation rollback attempted when applicable" >&2
+      echo "ERROR: bootstrap failed; owned harness rollback attempted when applicable" >&2
     fi
   else
     if [[ "$JSON_OUT" == true ]]; then
@@ -129,40 +126,24 @@ STORE="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/releases"
 export PYTHONDONTWRITEBYTECODE=1
 PACKAGE=$(PYTHONPATH="$ROOT/tools" python3 -m harness.bootstrap "$ARCHIVE" "$STORE" --persist-version "$VERSION")
 export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
-# Older releases still declare the doctor's dependencies in the dev group.
-GROUP_ARGS=()
-if [[ -f "$PACKAGE/machineroom" ]]; then GROUP_ARGS=(--no-dev); fi
 mkdir -p "$TARGET"
 
-case "$HARNESS" in
-  pi)
-    pi install "$PACKAGE" >"$WORK/install.log" 2>&1
-    INSTALLED="pi"
-    mkdir -p "$WORK/doctor-home"
-    uv run --project "$PACKAGE/tools" --frozen "${GROUP_ARGS[@]}" python "$PACKAGE/tools/harness/doctor.py" --harness pi --native \
-      --source "$PACKAGE" --target "$TARGET" --expected-version "$VERSION" \
-      --home "$WORK/doctor-home" --json >"$WORK/doctor.json"
-    ;;
-  opencode)
-    bash "$PACKAGE/scripts/install.sh" --harness opencode --target "$TARGET" --yes --json >"$WORK/install.log"
-    INSTALLED="opencode"
-    uv run --project "$PACKAGE/tools" --frozen "${GROUP_ARGS[@]}" python "$PACKAGE/tools/harness/doctor.py" --harness opencode \
-      --source "$PACKAGE" --target "$TARGET" --expected-version "$VERSION" --home "$WORK/doctor-home" --json >"$WORK/doctor.json"
-    ;;
-  cursor)
-    bash "$PACKAGE/scripts/install.sh" --harness cursor --components full \
-      --target "$TARGET" --yes --json >"$WORK/install.log"
-    INSTALLED="cursor"
-    mkdir -p "$WORK/doctor-home"
-    uv run --project "$PACKAGE/tools" --frozen "${GROUP_ARGS[@]}" python "$PACKAGE/tools/harness/doctor.py" --harness cursor --full \
-      --source "$PACKAGE" --target "$TARGET" --expected-version "$VERSION" \
-      --home "$WORK/doctor-home" --json >"$WORK/doctor.json"
-    ;;
-esac
-python3 - "$WORK/doctor.json" <<'PY'
+# 1. Materialise the single shared runtime at $HOME/.machineroom.
+uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+  runtime-install --version "$VERSION" --source "$PACKAGE" --json >"$WORK/runtime.json"
+
+# 2. Link the requested harness to the runtime.
+INSTALLED="$HARNESS"
+uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+  harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
+
+# 3. Post-install verification (runtime + harness links).
+uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+  verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
+python3 - "$WORK/verify.json" <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
 if report.get("outcome") != "pass":
-    print(f"doctor failed: {report.get('reasons')}", file=sys.stderr)
+    print(f"verify failed: {report.get('checks')}", file=sys.stderr)
     raise SystemExit(1)
 PY
