@@ -14,7 +14,9 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
   `grok-build` (Grok Build, Cursor-compatible layout), `codex` (Codex CLI) and
   `opencode` (OpenCode CLI). Pi is removed from `scripts/install.sh`,
   `scripts/bootstrap.sh`, `tools/harness/doctor.py`, `tools/operator_cli.py`,
-  `tools/operator_routines.py` and the runtime payload.
+  `tools/operator_routines.py`, the runtime payload, the orchestrator adapter
+  (`tools/harness/pi.py`) and the TypeScript extension (`extensions/machineroom/`).
+  Only the shared `extensions/machineroom/deny-list.json` policy remains.
 - `~/.machineroom` is the single installation and knowledge source. Every
   harness consumes the same `skills/` catalog through symlinks; project links
   are absolute and user links are relative, with no copied catalogs.

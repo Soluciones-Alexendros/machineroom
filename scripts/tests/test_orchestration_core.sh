@@ -17,7 +17,7 @@ STATUS_BEFORE=$(sha256sum .machineroom/status.yaml | awk '{print $1}')
 uv run --project tools --frozen python tools/orchestrator/run.py \
   --repo "$ROOT" \
   --plan tasks/plan-autoworkspace-remediation.md \
-  --adapter pi \
+  --adapter grok-build \
   --dry-run \
   --json >/tmp/mr-orch-dry-run.json
 STATUS_AFTER=$(sha256sum .machineroom/status.yaml | awk '{print $1}')

@@ -93,9 +93,7 @@ ALLOWED_FILES = {
     "tools/validate/naming_gate.py",
     "tools/validate/tests/test_naming_gate.py",
     "tools/execution/tests/test_deny_list.py",
-    "tools/execution/tests/test_pi_gate_parity.py",
     "tools/execution/tests/test_env_legacy.py",
-    "tools/harness/tests/test_pi_catalog_discovery.py",
     # Installers and gates must recognise the pre-8.0 runtime and prefixes.
     "scripts/runtime-sync.sh",
     "tools/harness/installer.py",
@@ -105,8 +103,6 @@ ALLOWED_FILES = {
     "scripts/tests/test_install_journal_wa.sh",
     "scripts/tests/test_standalone_package.sh",
     "scripts/tests/fixtures/release/release.json",
-    "extensions/machineroom/gates.ts",
-    "extensions/machineroom/path-guard.ts",
     # Contract loader accepts the pre-8.0 dialect.
     "tools/contracts/loader.py",
     "tools/contracts/schemas/execution.schema.json",
@@ -134,7 +130,6 @@ ALLOWED_FILES = {
     "tools/orchestrator/tests/test_orchestration_red.py",
     "tools/orchestrator/tests/test_scheduler.py",
     "scripts/tests/test_cursor_orchestration.sh",
-    "scripts/tests/test_pi_orchestration.sh",
     "scripts/tests/test_orchestration_core.sh",
     "tools/workspace-router/tests/test_task_lifecycle.py",
     # Bootstrap keeps a documented fallback to the pre-8.0 repository variable.

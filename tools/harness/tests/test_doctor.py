@@ -43,7 +43,7 @@ def _schema() -> dict[str, Any]:
 
 
 def test_valid_report_matches_schema() -> None:
-    report = build_report("pi", [Check("native", "B", "pass", "loaded")], package_version="1.2.3")
+    report = build_report("grok-build", [Check("native", "B", "pass", "loaded")], package_version="1.2.3")
     jsonschema.validate(report, _schema())
     assert report["outcome"] == "pass"
     assert report_exit_code(report) == 0
@@ -63,7 +63,7 @@ def test_required_not_run_is_never_pass() -> None:
 
 def test_optional_not_run_does_not_hide_required_pass() -> None:
     report = build_report(
-        "pi",
+        "grok-build",
         [
             Check("native", "B", "pass", "loaded"),
             Check("optional-ui", "C", "not_run", "not applicable", required=False),

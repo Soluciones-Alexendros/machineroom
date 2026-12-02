@@ -47,14 +47,11 @@ validate-harnesses:
 
 e2e-orchestration:
 	bash scripts/tests/test_orchestration_core.sh
-	@status=0; \
-	bash scripts/tests/test_pi_orchestration.sh || status=$$?; \
-	if [ $$status -ne 0 ] && [ $$status -ne 3 ]; then exit $$status; fi; \
-	cstatus=0; \
+	@cstatus=0; \
 	bash scripts/tests/test_cursor_orchestration.sh || cstatus=$$?; \
 	if [ $$cstatus -ne 0 ] && [ $$cstatus -ne 3 ]; then exit $$cstatus; fi; \
-	if [ $$status -eq 3 ] || [ $$cstatus -eq 3 ]; then \
-	  echo "e2e-orchestration: core pass; native lanes not_run/blocked (need MR_NATIVE_OPT_IN=1)" >&2; \
+	if [ $$cstatus -eq 3 ]; then \
+	  echo "e2e-orchestration: core pass; native lane not_run/blocked (need MR_NATIVE_OPT_IN=1)" >&2; \
 	  exit 3; \
 	fi
 
