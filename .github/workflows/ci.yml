@@ -470,6 +470,6 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # PR: private-denylist skipped by contract. Push main: check-bump skipped.
-          ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist' || 'check-bump' }}
+          ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist' || (github.event_name == 'workflow_dispatch' && 'check-bump private-denylist' || 'check-bump') }}
           HOLD: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'hold') }}
         run: python3 tools/validate/ci_gate.py
