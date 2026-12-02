@@ -10,7 +10,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.4"
+  version: "8.0.0"
   domain: web
   type: audit
   language: en

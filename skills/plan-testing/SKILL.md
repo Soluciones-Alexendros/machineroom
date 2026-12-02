@@ -10,7 +10,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "9.0.0"
   domain: plan
   type: orchestrator
   language: en

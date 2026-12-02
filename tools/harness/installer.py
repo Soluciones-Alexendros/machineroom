@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +33,6 @@ from harness.bootstrap import safe_extract
 from harness.cursor_install import install_full, uninstall_full
 from harness.runtime import (
     InstallFailure,
-    format_failure,
     make_relative_symlink,
     read_runtime_manifest,
 )
@@ -60,7 +59,7 @@ RUNTIME_PAYLOAD_FILES = (
 )
 
 
-class Harness(str, Enum):
+class Harness(StrEnum):
     """Harnesses the installer is allowed to touch."""
 
     GROK_BUILD = "grok-build"
@@ -68,7 +67,7 @@ class Harness(str, Enum):
     OPENCODE = "opencode"
 
 
-class Scope(str, Enum):
+class Scope(StrEnum):
     PROJECT = "project"
     USER = "user"
 
@@ -137,10 +136,7 @@ def project_target(spec: HarnessSpec, repo: Path) -> Path:
 
 def user_target(spec: HarnessSpec, home: Path | None = None) -> Path:
     home = (home or Path.home()).resolve()
-    if spec.xdg_config:
-        base = Path(os.environ.get("XDG_CONFIG_HOME") or (home / ".config"))
-    else:
-        base = home
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") if spec.xdg_config else home
     return base / spec.user_root
 
 
@@ -150,9 +146,7 @@ def catalog_skills(runtime: Path) -> dict[str, Path]:
     if not root.is_dir():
         return {}
     return {
-        path.name: path.resolve()
-        for path in sorted(root.iterdir())
-        if path.is_dir() and (path / "SKILL.md").is_file()
+        path.name: path.resolve() for path in sorted(root.iterdir()) if path.is_dir() and (path / "SKILL.md").is_file()
     }
 
 
@@ -530,12 +524,7 @@ class RuntimeSyncer:
     def update(self, version: str | None = None, *, allow_downgrade: bool = False) -> dict[str, Any]:
         target = version or self.fetcher.latest_version()
         current = self.runtime.version()
-        if (
-            version is None
-            and not allow_downgrade
-            and current is not None
-            and _is_newer(current, target)
-        ):
+        if version is None and not allow_downgrade and current is not None and _is_newer(current, target):
             raise InstallFailure(
                 "runtime",
                 "update",
@@ -823,7 +812,7 @@ class Diagnostician:
         runtime_report["update_available"] = _is_newer(latest, local_version)
         runtime_report["ahead_of_latest"] = _is_newer(local_version, latest)
         harnesses = {}
-        for harness in ([self.harness] if self.harness else list(Harness)):
+        for harness in [self.harness] if self.harness else list(Harness):
             harnesses[harness.value] = self._diagnose_harness(harness)
         report: dict[str, Any] = {
             "schema_version": 1,
@@ -844,7 +833,9 @@ class Diagnostician:
             if scope is Scope.PROJECT and self.repo is None:
                 report["scopes"][scope.value] = {"status": "not_checked"}
                 continue
-            target = user_target(spec, self.home) if scope is Scope.USER else project_target(spec, self.repo or Path.cwd())
+            target = (
+                user_target(spec, self.home) if scope is Scope.USER else project_target(spec, self.repo or Path.cwd())
+            )
             if not target.exists():
                 report["scopes"][scope.value] = {"status": "not_installed", "target": str(target)}
                 continue
@@ -870,9 +861,8 @@ def _deviations(report: dict[str, Any]) -> list[str]:
     runtime = report.get("runtime") or {}
     if runtime.get("status") != "ok":
         deviations.append(f"runtime:{runtime.get('status')}")
-    if runtime.get("version") and runtime.get("latest_version"):
-        if runtime.get("update_available"):
-            deviations.append(f"runtime-version:{runtime['version']}->{runtime['latest_version']}")
+    if runtime.get("version") and runtime.get("latest_version") and runtime.get("update_available"):
+        deviations.append(f"runtime-version:{runtime['version']}->{runtime['latest_version']}")
     if runtime.get("digest_matches") is False:
         deviations.append("runtime-digest:mismatch")
     for name, harness in (report.get("harnesses") or {}).items():
@@ -909,9 +899,7 @@ class Repairer:
             )
         if version is not None:
             return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(version)
-        return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).update(
-            allow_downgrade=allow_downgrade
-        )
+        return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).update(allow_downgrade=allow_downgrade)
 
     def repair_harness(self, harness: Harness, scope: Scope | None = None) -> dict[str, Any]:
         scopes = [scope] if scope is not None else [Scope.PROJECT, Scope.USER]
@@ -940,7 +928,7 @@ class Repairer:
     ) -> dict[str, Any]:
         runtime_result = self.repair_runtime(source=source, allow_downgrade=allow_downgrade)
         harness_results = {}
-        for current in ([harness] if harness else list(Harness)):
+        for current in [harness] if harness else list(Harness):
             harness_results[current.value] = self.repair_harness(current)
         return {"runtime": runtime_result, "harnesses": harness_results}
 
@@ -968,7 +956,7 @@ class Verifier:
             ),
         ]
         harness_reports = {}
-        for current in ([harness] if harness else list(Harness)):
+        for current in [harness] if harness else list(Harness):
             harness_reports[current.value] = self._verify_harness(current, checks)
         outcome = "pass" if all(check.outcome == "pass" for check in checks) else "fail"
         return {
@@ -985,7 +973,9 @@ class Verifier:
         for scope in (Scope.PROJECT, Scope.USER):
             if scope is Scope.PROJECT and self.repo is None:
                 continue
-            target = user_target(spec, self.home) if scope is Scope.USER else project_target(spec, self.repo or Path.cwd())
+            target = (
+                user_target(spec, self.home) if scope is Scope.USER else project_target(spec, self.repo or Path.cwd())
+            )
             if not target.exists():
                 scopes[scope.value] = {"status": "not_installed", "target": str(target)}
                 continue

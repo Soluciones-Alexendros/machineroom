@@ -5,19 +5,20 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 import time
 import uuid
 from pathlib import Path
 from typing import Any
 
-from harness.base import Check
-from harness.policy import assert_argv_policy, build_policy
-from harness.subprocess_run import run_cancellable_subprocess
+from execution.ops import OpResult
+from execution.registry import get_operation
 from orchestrator.model import RunContext
 from orchestrator.ports import AdapterResult
 
-from execution.ops import OpResult
-from execution.registry import get_operation
+from harness.base import Check
+from harness.policy import assert_argv_policy, build_policy
+from harness.subprocess_run import run_cancellable_subprocess
 
 
 def resolve_grok_binary() -> str | None:
@@ -25,8 +26,6 @@ def resolve_grok_binary() -> str | None:
 
 
 def grok_version(binary: str | None = None) -> str | None:
-    import subprocess
-
     binary = binary or resolve_grok_binary()
     if not binary:
         return None
@@ -42,8 +41,6 @@ def grok_discovery_check(root: Path, expected_skills: set[str]) -> Check:
     binary = resolve_grok_binary()
     if binary is None:
         return Check("grok-build-native-discovery", "B", "not_run", "grok binary missing")
-    import subprocess
-
     try:
         proc = subprocess.run(
             [binary, "inspect", "--json"],
@@ -90,10 +87,10 @@ class GrokSubagentAdapter:
         operation = get_operation(str(task["operation"]))
         packet = json.dumps({"task": task, "plan_id": context.plan_id, "run_id": context.run_id}, sort_keys=True)
         plan_digest = hashlib.sha256(packet.encode("utf-8")).hexdigest()
-        policy = build_policy(harness="grok-build", task=task, timeout_s=self.timeout, credential_names=self.credential_names)
-        prompt = (
-            f"Use skill {operation.skill}. Execute exactly this task packet and stop:\n{packet}\n"
+        policy = build_policy(
+            harness="grok-build", task=task, timeout_s=self.timeout, credential_names=self.credential_names
         )
+        prompt = f"Use skill {operation.skill}. Execute exactly this task packet and stop:\n{packet}\n"
         if policy.write_scope:
             prompt += "Write only these files under the workspace: " + ", ".join(policy.write_scope) + "\n"
             permission = "acceptEdits"

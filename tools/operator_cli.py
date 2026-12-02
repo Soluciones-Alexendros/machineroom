@@ -184,7 +184,13 @@ def main() -> int:
         return 0
     if args.command == "install":
         return call(
-            "scripts/bootstrap.sh", "--version", args.version, "--harness", args.harness or "grok-build", "--target", str(repo)
+            "scripts/bootstrap.sh",
+            "--version",
+            args.version,
+            "--harness",
+            args.harness or "grok-build",
+            "--target",
+            str(repo),
         )
     return call(
         "tools/harness/doctor.py",

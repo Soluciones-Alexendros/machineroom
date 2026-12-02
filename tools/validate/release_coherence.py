@@ -409,7 +409,11 @@ def check_installer_contract(root: Path) -> None:
     if tools not in sys.path:
         sys.path.insert(0, tools)
     try:
-        from harness.installer import HARNESS_SPECS, RUNTIME_PAYLOAD_DIRS, RUNTIME_PAYLOAD_FILES
+        from harness.installer import (  # noqa: PLC0415
+            HARNESS_SPECS,
+            RUNTIME_PAYLOAD_DIRS,
+            RUNTIME_PAYLOAD_FILES,
+        )
     except Exception as exc:  # pragma: no cover - import of the product module
         err(f"no se pudo importar harness.installer: {exc}")
         return

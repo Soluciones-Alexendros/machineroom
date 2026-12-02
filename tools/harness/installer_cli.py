@@ -29,7 +29,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from harness.installer import (
+from harness.installer import (  # noqa: E402
     HARNESS_SPECS,
     Diagnostician,
     Harness,
@@ -41,7 +41,7 @@ from harness.installer import (
     Scope,
     Verifier,
 )
-from harness.runtime import InstallFailure, format_failure
+from harness.runtime import InstallFailure, format_failure  # noqa: E402
 
 HARNESS_CHOICES = [harness.value for harness in Harness]
 
@@ -141,9 +141,7 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
             f" (última {runtime.get('latest_version') or 'desconocida'})"
         )
         for name, harness in report["harnesses"].items():
-            scopes = ", ".join(
-                f"{scope}={data.get('status')}" for scope, data in harness["scopes"].items()
-            )
+            scopes = ", ".join(f"{scope}={data.get('status')}" for scope, data in harness["scopes"].items())
             print(f"{name}: {scopes or 'sin scopes'} · binario={harness.get('binary') or 'ausente'}")
         for deviation in report["deviations"]:
             print(f"  desviación: {deviation}")
@@ -169,9 +167,7 @@ def cmd_repair(args: argparse.Namespace) -> int:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    report = Verifier(runtime=_runtime(args), repo=_repo(args)).verify(
-        Harness(args.harness) if args.harness else None
-    )
+    report = Verifier(runtime=_runtime(args), repo=_repo(args)).verify(Harness(args.harness) if args.harness else None)
     _emit(report, as_json=args.json)
     if not args.json:
         print(f"verify: {report['outcome']}")
@@ -217,7 +213,9 @@ def build_parser() -> argparse.ArgumentParser:
     group = update.add_mutually_exclusive_group()
     group.add_argument("--version")
     group.add_argument("--latest", action="store_true")
-    update.add_argument("--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior")
+    update.add_argument(
+        "--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior"
+    )
     update.add_argument("--runtime", type=Path)
     update.add_argument("--dry-run", action="store_true")
     update.add_argument("--json", action="store_true")
@@ -249,7 +247,9 @@ def build_parser() -> argparse.ArgumentParser:
     _common(repair, repo=True)
     repair.add_argument("--version", help="Versión de runtime a reinstalar (default: latest)")
     repair.add_argument("--source", type=Path, help="Origen local release-shaped en vez de descargar")
-    repair.add_argument("--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior")
+    repair.add_argument(
+        "--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior"
+    )
     repair.add_argument("--dry-run", action="store_true")
     repair.set_defaults(func=cmd_repair)
 

@@ -17,7 +17,6 @@ LATEST=false
 DRY_RUN=false
 JSON_OUT=false
 HOME_DIR="${HOME}"
-REPOSITORY="${MR_BOOTSTRAP_REPOSITORY:-${AW_BOOTSTRAP_REPOSITORY:-Soluciones-Alexendros/machineroom}}"
 RUNTIME_NAME=".machineroom"
 LEGACY_RUNTIME_NAME=".autoworkspace"
 

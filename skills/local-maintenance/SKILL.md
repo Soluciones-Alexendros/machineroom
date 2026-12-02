@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.3"
+  version: "9.0.0"
   domain: local
   type: atomic
   language: en

@@ -128,5 +128,3 @@ def test_install_full_conflict_json_lists_failures(tmp_path: Path, capsys: pytes
     assert out["failures"]
     assert out["failures"][0]["component"] == "hooks.json"
     assert out["failures"][0]["function"] == "install_full"
-
-

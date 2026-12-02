@@ -6,6 +6,21 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+- `local-maintenance` 8.0.3 -> 9.0.0 (major)
+- `local-security` 7.1.5 -> 8.0.0 (major)
+- `plan-specification` 7.1.3 -> 8.0.0 (major)
+- `plan-testing` 8.0.1 -> 9.0.0 (major)
+- `project-architecture` 7.1.4 -> 8.0.0 (major)
+- `project-machineroom` 3.0.1 -> 4.0.0 (major)
+- `project-status` 9.0.4 -> 10.0.0 (major)
+- `role-back` 7.1.3 -> 8.0.0 (major)
+- `role-clean-code` 7.1.3 -> 8.0.0 (major)
+- `role-front` 7.1.3 -> 8.0.0 (major)
+- `role-linux` 8.0.1 -> 9.0.0 (major)
+- `web-compliance` 7.1.4 -> 8.0.0 (major)
+- `web-owasp` 7.1.4 -> 8.0.0 (major)
+- `web-performance` 7.1.3 -> 8.0.0 (major)
+
 ## [10.0.0] - 2026-12-02
 
 ### Changed
