@@ -191,6 +191,11 @@ def _preflight_symlink(
     if state != "symlink":
         raise ConflictError(f"real file/dir conflict: {destination}", component=component)
     if not destination.exists():
+        if manifest and _manifest_owns(resource.relative, manifest):
+            previous = Path(str(manifest.get("source_root", "")))
+            relative = _source_of(resource).relative_to(source_root)
+            if previous.is_absolute() and destination.resolve() == (previous / relative).resolve():
+                return "changed"
         raise ConflictError(f"broken symlink conflict: {destination}", component=component)
     if destination.resolve() == _source_of(resource).resolve():
         return "skipped"

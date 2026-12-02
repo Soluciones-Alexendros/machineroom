@@ -16,7 +16,7 @@ bash scripts/install-cursor.sh --target "$MISS" --dry-run
 test ! -e "$MISS"
 
 echo "[E2E] mutator blocked without ApprovalProvider (deny path)"
-python3 - <<'PY'
+uv run --project tools python3 - <<'PY'
 import sys
 sys.path.insert(0, "tools")
 from execution.ops import run_registered
@@ -26,7 +26,7 @@ print("blocked OK:", r.detail[:60])
 PY
 
 echo "[E2E] free-form run_operation rejected"
-python3 - <<'PY'
+uv run --project tools python3 - <<'PY'
 import sys
 sys.path.insert(0, "tools")
 from execution.ops import run_operation
@@ -38,13 +38,13 @@ print("free-form reject OK")
 PY
 
 echo "[E2E] complete without evidence fails"
-python3 tools/workspace-router/run.py --repo "$TMP" --init >/dev/null
-if python3 tools/workspace-router/run.py --repo "$TMP" --phase DEFINE --complete 2>/dev/null; then
+uv run --project tools python3 tools/workspace-router/run.py --repo "$TMP" --init >/dev/null
+if uv run --project tools python3 tools/workspace-router/run.py --repo "$TMP" --phase DEFINE --complete 2>/dev/null; then
   echo "FAIL: complete without run-id"; exit 1
 fi
 
 echo "[E2E] positive path: registry handler → verify → evidence → complete"
-python3 - <<PY
+uv run --project tools python3 - <<PY
 from pathlib import Path
 import sys
 sys.path.insert(0, "tools")

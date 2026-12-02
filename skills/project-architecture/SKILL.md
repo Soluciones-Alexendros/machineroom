@@ -8,7 +8,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.3"
+  version: "7.1.4"
   domain: project
   type: audit
   language: en
@@ -40,10 +40,9 @@ operator requests architectural analysis, dependency mapping, or code health ass
 
 ## Not for
 
-not for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux); minor implementation without architecture analysis uses role-* skills (→ role-clean-code for refactoring outcome).
-
-- Security code review (use web-owasp)
-- Minor implementation changes without architectural analysis (use the matching role-* skill; dependency advisories → role-linux)
+- Security code review (→ web-owasp)
+- SCA/CVE dependency audits (→ role-linux)
+- Minor implementation without architecture analysis (use the matching role-* skill; dependency advisories → role-linux)
 
 ## Architectural Analysis
 

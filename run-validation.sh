@@ -34,33 +34,33 @@ echo "=== Machineroom validation (canonical) ==="
 
 if [ "$FULL" = 1 ]; then
   echo "[1] skill_spec.py (catalog + frontmatter + domain)"
-  python3 tools/validate/skill_spec.py --root "$ROOT"
+  uv run --project tools python3 tools/validate/skill_spec.py --root "$ROOT"
 
   echo "[2] skill_links.py"
-  python3 tools/validate/skill_links.py --root "$ROOT"
+  uv run --project tools python3 tools/validate/skill_links.py --root "$ROOT"
 
   echo "[3] release_coherence.py"
-  python3 tools/validate/release_coherence.py --root "$ROOT"
+  uv run --project tools python3 tools/validate/release_coherence.py --root "$ROOT"
 
   echo "[3a] naming_gate.py (pre-8.0 name only where it is load-bearing)"
-  python3 tools/validate/naming_gate.py
+  uv run --project tools python3 tools/validate/naming_gate.py
 
   echo "[3b] contract_parity.py (rule SSOT vs sessionStart pointer)"
-  python3 tools/validate/contract_parity.py
+  uv run --project tools python3 tools/validate/contract_parity.py
 
   echo "[4] hygiene.py"
-  python3 tools/validate/hygiene.py --root "$ROOT"
+  uv run --project tools python3 tools/validate/hygiene.py --root "$ROOT"
 
   echo "[4b] execution registry (required)"
   PYTHONPATH="$ROOT/tools${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m execution.registry --check --root "$ROOT"
-  python3 tools/contracts/validate_contracts.py --root "$ROOT"
+    uv run --project tools python3 -m execution.registry --check --root "$ROOT"
+  uv run --project tools python3 tools/contracts/validate_contracts.py --root "$ROOT"
 
   echo "[5] skill-index.json generate + marker check"
-  python3 tools/skill-index/generate.py --check --root "$ROOT"
+  uv run --project tools python3 tools/skill-index/generate.py --check --root "$ROOT"
 
   echo "[5b] frozen catalog snapshot"
-  python3 tools/skill-index/generate.py --json | diff -q - docs/architecture/skill-index-9.0.0.json
+  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-9.0.0.json
 fi
 
 if [ "$CHECK_INDEX" = 1 ] && [ "$FULL" = 0 ]; then
@@ -76,7 +76,7 @@ fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_PYTEST" = 1 ]; then
   echo "[7] Pytest tools/ + skills (install + execution included)"
-  python3 -m pytest tools/ \
+  uv run --project tools pytest tools/ \
     skills/local-maintenance/scripts/tests/ \
     skills/web-compliance/tests/ \
     skills/local-security/scripts/tests/ \
@@ -85,7 +85,6 @@ fi
 
 if [ "$FULL" = 1 ]; then
   echo "[8] Install scripts matrix"
-  echo "HARNESS_MATRIX: cursor,pi"
   bash scripts/tests/test_install.sh
 
   echo "[8b] Execution E2E mínimo"
@@ -100,7 +99,7 @@ if [ "$FULL" = 1 ]; then
   echo "[9] Bash syntax (scripts/ + root wrappers)"
   while IFS= read -r -d '' f; do
     bash -n "$f"
-  done < <(find scripts skills tools -name '*.sh' -print0 2>/dev/null; printf '%s\0' run-validation.sh)
+  done < <(find scripts skills tools -name '*.sh' -print0 2>/dev/null; printf '%s\0' run-validation.sh machineroom)
 fi
 
 echo "=== All checks passed ==="

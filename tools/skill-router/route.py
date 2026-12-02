@@ -28,6 +28,7 @@ _boot = importlib.util.module_from_spec(_boot_spec)
 _boot_spec.loader.exec_module(_boot)
 _boot.ensure_tools_on_path()
 
+from operator_routines import ROUTINES, choices  # noqa: E402
 from skill_index_load import load_skill_index  # noqa: E402
 
 
@@ -55,7 +56,32 @@ def tfidf_score(query_tokens, doc_tokens, query_counter):
 
 def route(prompt: str, top: int = 3):
     data = load_index()
-    qtok = tokenize(prompt)
+    routines = choices(prompt)
+    if routines:
+        names = [ROUTINES[routine][1] for routine in routines]
+        return [(1.0, skill) for name in names for skill in data["skills"] if skill["name"] == name][:top]
+    qtok = [
+        word
+        for word in tokenize(prompt)
+        if word
+        not in {
+            "de",
+            "del",
+            "el",
+            "la",
+            "las",
+            "los",
+            "en",
+            "con",
+            "un",
+            "una",
+            "y",
+            "que",
+            "qué",
+            "a",
+            "mi",
+        }
+    ]
     qcounter = Counter(qtok)
     ranked = []
     for sk in data.get("skills", []):
@@ -75,7 +101,7 @@ def route(prompt: str, top: int = 3):
             if trig.lower() in pl:
                 score += 5.0
         for kw in sk.get("keywords", []):
-            if kw.lower() in pl:
+            if kw.lower() in qtok or (" " in kw and kw.lower() in pl):
                 score += 2.0
         ranked.append((score, sk))
     ranked.sort(key=lambda x: x[0], reverse=True)
