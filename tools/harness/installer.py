@@ -527,8 +527,21 @@ class RuntimeSyncer:
         package = source.resolve() if source is not None else self.fetcher.fetch(version)
         return sync_runtime(package, self.runtime.root, origin=f"release:{version}", dry_run=self.dry_run)
 
-    def update(self, version: str | None = None) -> dict[str, Any]:
+    def update(self, version: str | None = None, *, allow_downgrade: bool = False) -> dict[str, Any]:
         target = version or self.fetcher.latest_version()
+        current = self.runtime.version()
+        if (
+            version is None
+            and not allow_downgrade
+            and current is not None
+            and _is_newer(current, target)
+        ):
+            raise InstallFailure(
+                "runtime",
+                "update",
+                f"local runtime {current} is newer than latest release {target}; "
+                "pass --version X.Y.Z or --allow-downgrade to overwrite",
+            )
         return self.install(target)
 
 
@@ -879,7 +892,13 @@ class Repairer:
     dry_run: bool = False
     home: Path | None = None
 
-    def repair_runtime(self, version: str | None = None, source: Path | None = None) -> dict[str, Any]:
+    def repair_runtime(
+        self,
+        version: str | None = None,
+        source: Path | None = None,
+        *,
+        allow_downgrade: bool = False,
+    ) -> dict[str, Any]:
         if source is not None:
             resolved = source.resolve()
             target_version = version or json_version(resolved / "package.json")
@@ -888,8 +907,11 @@ class Repairer:
             return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(
                 target_version, source=resolved
             )
-        target = version or self.fetcher.latest_version()
-        return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(target)
+        if version is not None:
+            return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).install(version)
+        return RuntimeSyncer(self.runtime, self.fetcher, dry_run=self.dry_run).update(
+            allow_downgrade=allow_downgrade
+        )
 
     def repair_harness(self, harness: Harness, scope: Scope | None = None) -> dict[str, Any]:
         scopes = [scope] if scope is not None else [Scope.PROJECT, Scope.USER]
@@ -909,8 +931,14 @@ class Repairer:
             results[current.value] = installer.install()
         return {"harness": harness.value, "scopes": results}
 
-    def repair(self, harness: Harness | None = None, source: Path | None = None) -> dict[str, Any]:
-        runtime_result = self.repair_runtime(source=source)
+    def repair(
+        self,
+        harness: Harness | None = None,
+        source: Path | None = None,
+        *,
+        allow_downgrade: bool = False,
+    ) -> dict[str, Any]:
+        runtime_result = self.repair_runtime(source=source, allow_downgrade=allow_downgrade)
         harness_results = {}
         for current in ([harness] if harness else list(Harness)):
             harness_results[current.value] = self.repair_harness(current)

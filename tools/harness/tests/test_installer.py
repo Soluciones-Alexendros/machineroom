@@ -20,6 +20,7 @@ from harness.installer import (  # noqa: E402
     ReleaseFetcher,
     Repairer,
     RuntimeManager,
+    RuntimeSyncer,
     Scope,
     Verifier,
     absolute_hook_commands,
@@ -235,6 +236,18 @@ def test_diagnose_does_not_flag_a_local_version_ahead_of_github(tmp_path: Path) 
     assert report["runtime"]["ahead_of_latest"] is True
     assert report["runtime"]["update_available"] is False
     assert "runtime-version" not in " ".join(report["deviations"])
+
+
+def test_update_latest_refuses_to_downgrade_a_newer_runtime(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+
+    class _OlderRelease(ReleaseFetcher):
+        def latest_version(self) -> str:
+            return "1.0.0"
+
+    syncer = RuntimeSyncer(manager, _OlderRelease(work_dir=tmp_path / "rel"))
+    with pytest.raises(ValueError, match="newer than latest"):
+        syncer.update()
 
 
 def test_absolute_hook_commands_uses_final_path(tmp_path: Path) -> None:

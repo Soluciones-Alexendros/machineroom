@@ -86,7 +86,7 @@ def cmd_runtime_update(args: argparse.Namespace) -> int:
     runtime = _runtime(args)
     fetcher = ReleaseFetcher()
     syncer = RuntimeSyncer(runtime, fetcher, dry_run=args.dry_run)
-    result = syncer.update(args.version)
+    result = syncer.update(args.version, allow_downgrade=args.allow_downgrade)
     _emit(result, as_json=args.json)
     if not args.json:
         print(f"runtime: {'simulado' if args.dry_run else 'actualizado'} a v{result.get('version')}")
@@ -160,6 +160,7 @@ def cmd_repair(args: argparse.Namespace) -> int:
     result = repairer.repair(
         Harness(args.harness) if args.harness else None,
         source=Path(args.source).resolve() if args.source else None,
+        allow_downgrade=args.allow_downgrade,
     )
     _emit(result, as_json=args.json)
     if not args.json:
@@ -216,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     group = update.add_mutually_exclusive_group()
     group.add_argument("--version")
     group.add_argument("--latest", action="store_true")
+    update.add_argument("--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior")
     update.add_argument("--runtime", type=Path)
     update.add_argument("--dry-run", action="store_true")
     update.add_argument("--json", action="store_true")
@@ -247,6 +249,7 @@ def build_parser() -> argparse.ArgumentParser:
     _common(repair, repo=True)
     repair.add_argument("--version", help="Versión de runtime a reinstalar (default: latest)")
     repair.add_argument("--source", type=Path, help="Origen local release-shaped en vez de descargar")
+    repair.add_argument("--allow-downgrade", action="store_true", help="Permitir sobrescribir una versión local superior")
     repair.add_argument("--dry-run", action="store_true")
     repair.set_defaults(func=cmd_repair)
 

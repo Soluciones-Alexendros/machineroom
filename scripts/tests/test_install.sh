@@ -107,7 +107,7 @@ json_assert "$TMP/verify.json" "d['outcome']=='pass'"
 rm -f "$REPO/.codex/skills/project-status"
 cli diagnose --repo "$REPO" --runtime "$RUNTIME" --offline --json >"$TMP/diag-broken.json" || true
 json_assert "$TMP/diag-broken.json" "'codex:project' in d['deviations']"
-cli repair --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/repair.json"
+cli repair --harness codex --repo "$REPO" --runtime "$RUNTIME" --source "$RELEASE" --json >"$TMP/repair.json"
 test -L "$REPO/.codex/skills/project-status"
 cli verify --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/verify2.json"
 json_assert "$TMP/verify2.json" "d['outcome']=='pass'"
