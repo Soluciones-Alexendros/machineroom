@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
@@ -419,13 +420,20 @@ jobs:
         run: |
           set -euo pipefail
           find scripts -maxdepth 1 -name 'install*.sh' -print0 | xargs -0 -n1 bash -n
-      - name: install.sh dry-run (cursor opencode pi)
+      - name: install.sh dry-run (grok-build codex opencode)
         shell: bash
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
-          for harness in cursor opencode pi; do
-            bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
+          version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+          mkdir -p "$tmp/stage" "$tmp/home"
+          git config --global --add safe.directory "$PWD"
+          git archive HEAD | tar -x -C "$tmp/stage"
+          HOME="$tmp/home" PYTHONPATH="$PWD/tools" python3 tools/harness/installer_cli.py \
+            runtime-install --version "$version" --source "$tmp/stage" \
+            --runtime "$tmp/home/.machineroom" --json >/dev/null
+          for harness in grok-build codex opencode; do
+            HOME="$tmp/home" bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
           done
 
   ci-gate:

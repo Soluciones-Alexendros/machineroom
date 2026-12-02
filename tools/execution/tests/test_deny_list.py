@@ -139,15 +139,13 @@ def test_invalid_json_is_a_structured_failure(tmp_path: Path) -> None:
 
 
 def test_shell_matcher_is_the_single_formula() -> None:
-    """Cursor and the loaded policy share one prefilter string. Pi must not copy it."""
+    """The Cursor-compatible gate and the loaded policy share one prefilter string."""
     raw = json.loads(POLICY.read_text(encoding="utf-8"))
     hooks = json.loads((ROOT / ".cursor" / "hooks.json").read_text(encoding="utf-8"))
     hook_matcher = hooks["hooks"]["beforeShellExecution"][0]["matcher"]
     assert raw["matcher"] == hook_matcher
     policy = load_policy(ROOT)
     assert policy.matcher.pattern == hook_matcher
-    source = (ROOT / "extensions" / "machineroom" / "index.ts").read_text(encoding="utf-8")
-    assert "apt-get|sshd" not in source
     for command in ("echo ~/.ssh/config", "ssh host", "sshd", "git status"):
         assert bool(policy.matcher.search(command)) == bool(re.compile(hook_matcher).search(command))
 

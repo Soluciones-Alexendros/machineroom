@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.3"
+  version: "8.0.0"
   domain: web
   type: audit
   language: en
@@ -21,7 +21,7 @@ metadata:
     - lighthouse
     - caching
     - rendering
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

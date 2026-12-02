@@ -6,6 +6,56 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+- `local-maintenance` 8.0.3 -> 9.0.0 (major)
+- `local-security` 7.1.5 -> 8.0.0 (major)
+- `plan-specification` 7.1.3 -> 8.0.0 (major)
+- `plan-testing` 8.0.1 -> 9.0.0 (major)
+- `project-architecture` 7.1.4 -> 8.0.0 (major)
+- `project-machineroom` 3.0.1 -> 4.0.0 (major)
+- `project-status` 9.0.4 -> 10.0.0 (major)
+- `role-back` 7.1.3 -> 8.0.0 (major)
+- `role-clean-code` 7.1.3 -> 8.0.0 (major)
+- `role-front` 7.1.3 -> 8.0.0 (major)
+- `role-linux` 8.0.1 -> 9.0.0 (major)
+- `web-compliance` 7.1.4 -> 8.0.0 (major)
+- `web-owasp` 7.1.4 -> 8.0.0 (major)
+- `web-performance` 7.1.3 -> 8.0.0 (major)
+
+## [10.0.0] - 2026-12-02
+
+### Changed
+
+- **Breaking:** the installer/synchronizer now supports exactly three harnesses:
+  `grok-build` (Grok Build, Cursor-compatible layout), `codex` (Codex CLI) and
+  `opencode` (OpenCode CLI). Pi is removed from `scripts/install.sh`,
+  `scripts/bootstrap.sh`, `tools/harness/doctor.py`, `tools/operator_cli.py`,
+  `tools/operator_routines.py`, the runtime payload, the orchestrator adapter
+  (`tools/harness/pi.py`) and the TypeScript extension (`extensions/machineroom/`).
+  Only the shared `extensions/machineroom/deny-list.json` policy remains.
+- `~/.machineroom` is the single installation and knowledge source. Every
+  harness consumes the same `skills/` catalog through symlinks; project links
+  are absolute and user links are relative, with no copied catalogs.
+- Skill frontmatter `compatibility` is now `grok-build, codex, opencode`.
+- The runtime payload no longer ships Pi extensions; it keeps the shared
+  `extensions/machineroom/deny-list.json` policy used by the shell gate.
+- Hook commands are materialised with absolute runtime paths so project and
+  user scopes share one `hooks.json` without mutating the runtime.
+
+### Added
+
+- `tools/harness/installer.py`: runtime manager, verified release fetcher,
+  atomic runtime sync, harness installer, diagnostician, repairer and verifier.
+- `tools/harness/installer_cli.py` and `./machineroom-install`: unified commands
+  `runtime-install`, `runtime-update`, `harness-install`, `harness-uninstall`,
+  `diagnose`, `repair`, `verify` and `status` (JSON output everywhere).
+- `diagnose` compares the local runtime and harness links with GitHub, reports
+  version/digest/link deviations, and `repair` reinstalls the affected piece.
+- `repair --source DIR` repairs from a local release-shaped tree without network,
+  which also enables a pre-publication migration of `~/.machineroom`.
+- `runtime-update --latest` refuses to downgrade a local runtime that is newer
+  than the latest GitHub release; `--allow-downgrade` makes it explicit.
+- Frozen catalog snapshot `docs/architecture/skill-index-10.0.0.json`.
+
 ## [9.2.1] - 2026-11-18
 
 ### Added

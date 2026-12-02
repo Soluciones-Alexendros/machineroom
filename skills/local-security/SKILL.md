@@ -8,7 +8,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.5"
+  version: "8.0.0"
   domain: local
   type: atomic
   language: en
@@ -21,7 +21,7 @@ metadata:
     - forensics
     - cve
   execution: local-security
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 disable-model-invocation: true
 ---

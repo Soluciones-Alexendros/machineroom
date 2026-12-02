@@ -47,8 +47,10 @@ def test_sync_payload_copies_harness_payload(tmp_path: Path) -> None:
     assert runtime.is_dir() and not runtime.is_symlink()
     assert (runtime / "skills" / "project-status" / "SKILL.md").is_file()
     assert (runtime / ".cursor" / "agents" / "mr-verifier.md").is_file()
-    assert (runtime / "extensions" / "machineroom" / "index.ts").is_file()
+    assert (runtime / ".cursor" / "rules" / "machineroom.mdc").is_file()
     assert (runtime / "tools" / "execution" / "deny_list.py").is_file()
+    assert (runtime / "extensions" / "machineroom" / "deny-list.json").is_file()
+    assert not (runtime / "extensions" / "machineroom" / "index.ts").exists()
     assert manifest["origin"] == "sync"
     assert (runtime / ".runtime-manifest.json").is_file()
 

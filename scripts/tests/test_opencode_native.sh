@@ -37,6 +37,25 @@ if [ "${MR_OPENCODE_NATIVE_OPT_IN:-0}" != "1" ]; then
   exit 3
 fi
 
+# The unified installer reads the catalog from ~/.machineroom, not the checkout.
+PKG_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/package.json")
+RELEASE="$TMP/release"
+PYTHONPATH="$ROOT/tools" python3 - "$ROOT" "$RELEASE" <<'PY'
+import shutil, sys
+from pathlib import Path
+from harness.installer import RUNTIME_PAYLOAD_DIRS, RUNTIME_PAYLOAD_FILES
+root, stage = Path(sys.argv[1]), Path(sys.argv[2])
+for relative in RUNTIME_PAYLOAD_DIRS:
+    shutil.copytree(root / relative, stage / relative, symlinks=False)
+for relative in RUNTIME_PAYLOAD_FILES:
+    target = stage / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / relative, target)
+PY
+PYTHONPATH="$ROOT/tools" python3 "$ROOT/tools/harness/installer_cli.py" \
+  runtime-install --version "$PKG_VERSION" --source "$RELEASE" \
+  --runtime "$HOME/.machineroom" --json >"$TMP/runtime.json"
+
 bash "$ROOT/scripts/install.sh" --harness opencode \
   --target "$TMP/project" --yes --json >"$TMP/install.json"
 python3 - "$TMP/install.json" <<'PY'

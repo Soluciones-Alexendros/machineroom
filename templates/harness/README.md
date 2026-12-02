@@ -14,4 +14,4 @@ cp templates/harness/status.yaml .machineroom/status.yaml
 
 Flujo: DEFINE → SCHEMAS → IMPLEMENT → VALIDATE → INTEGRATE → STATUS.
 
-Skills de Pi: proyecto `.pi/skills`, usuario `~/.pi/agent/skills`. Comandos en [`docs/harness-setup.md`](../../docs/harness-setup.md).
+Skills de Grok Build, Codex CLI y OpenCode CLI: el runtime único es `~/.machineroom`. Comandos en [`docs/harness-setup.md`](../../docs/harness-setup.md).

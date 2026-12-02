@@ -9,7 +9,7 @@ Fluidez en invocación automatizada por agentes de código sin depender solo del
 1. `skill-index.json` — índice machine-readable con keywords, triggers, routes
 2. `tools/skill-router/intent-map.yaml` — patrones ES/EN
 3. `tools/skill-router/route.py` — scoring TF + trigger boost (0 dependencias)
-4. `scripts/install-cursor.sh` y `scripts/install-pi.sh` — publican el catálogo; el agente lee `SKILL.md` desde el symlink
+4. `scripts/install.sh` (o `machineroom-install harness-install`) — publican el catálogo; el agente lee `SKILL.md` desde el symlink
 
 ## Flujo
 
@@ -36,7 +36,7 @@ Prompt: "audita y publica este repo"
 - route.py:
   9.5 project-status -> skills/project-status/SKILL.md
   4.2 role-linux -> skills/role-linux/SKILL.md
-- El agente (Cursor o Pi) ejecuta project-status en su etapa de observación y,
+- El agente (Grok Build, Codex u OpenCode) ejecuta project-status en su etapa de observación y,
   tras higienizar, cierra y publica en su propia etapa de cierre
 
 ## Añadir triggers

@@ -31,7 +31,8 @@ def test_doc_lists_every_canonical_server() -> None:
 
 def test_doc_sends_secrets_to_user_files() -> None:
     text = DOC.read_text(encoding="utf-8")
-    assert "~/.pi/agent/mcp.json" in text
+    assert "~/.codex/mcp.json" in text
+    assert "~/.grok/.mcp.json" in text
     assert "~/.cursor/mcp.json" in text
     assert "not part of this repository's diff" in text
 

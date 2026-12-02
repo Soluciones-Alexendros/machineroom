@@ -401,6 +401,37 @@ def check_workflows(root: Path) -> None:
                 err(error)
 
 
+def check_installer_contract(root: Path) -> None:
+    """The installer surface must expose exactly the three supported harnesses."""
+    if not (root / "tools" / "harness" / "installer.py").is_file():
+        return
+    tools = str(root / "tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    try:
+        from harness.installer import (  # noqa: PLC0415
+            HARNESS_SPECS,
+            RUNTIME_PAYLOAD_DIRS,
+            RUNTIME_PAYLOAD_FILES,
+        )
+    except Exception as exc:  # pragma: no cover - import of the product module
+        err(f"no se pudo importar harness.installer: {exc}")
+        return
+    expected = {"grok-build", "codex", "opencode"}
+    actual = {spec.harness.value for spec in HARNESS_SPECS.values()}
+    if actual != expected:
+        err(f"installer harnesses {sorted(actual)} != {sorted(expected)}")
+    for relative in (*RUNTIME_PAYLOAD_DIRS, *RUNTIME_PAYLOAD_FILES):
+        if not (root / relative).exists():
+            err(f"runtime payload path missing: {relative}")
+    if (root / "scripts" / "install-pi.sh").exists():
+        err("installer surface must not ship scripts/install-pi.sh")
+    for relative in ("scripts/install.sh", "scripts/bootstrap.sh"):
+        path = root / relative
+        if path.is_file() and "--harness pi" in path.read_text(encoding="utf-8"):
+            err(f"{relative} must not offer --harness pi")
+
+
 def run_coherence(root: Path, *, release_gate: bool = False) -> int:
     """API de prueba: no modifica archivos; limpia estado entre invocaciones."""
     ERRORS.clear()
@@ -411,6 +442,7 @@ def run_coherence(root: Path, *, release_gate: bool = False) -> int:
     check_uv_lock_version(root, version)
     check_changelog(root, version, release_gate)
     check_workflows(root)
+    check_installer_contract(root)
     print(f"errores: {len(ERRORS)}")
     for e in ERRORS:
         print("FAIL", e)

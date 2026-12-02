@@ -22,7 +22,7 @@
     "schema_version": { "type": "integer", "const": 1 },
     "harness": {
       "type": "string",
-      "enum": ["pi", "cursor", "opencode", "all"]
+      "enum": ["grok-build", "codex", "opencode", "cursor", "all"]
     },
     "harness_version": { "type": ["string", "null"] },
     "package_version": { "type": ["string", "null"] },

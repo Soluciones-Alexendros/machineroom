@@ -1,6 +1,6 @@
 [project]
 name = "machineroom"
-version = "9.2.1"
+version = "10.0.0"
 description = "Machineroom — agentic pipeline and fleet canon host"
 requires-python = ">=3.12"
 dependencies = ["defusedxml>=0.7.1", "jsonschema==4.26.0", "pyyaml>=6.0"]

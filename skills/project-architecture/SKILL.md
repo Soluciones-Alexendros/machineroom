@@ -8,7 +8,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "7.1.4"
+  version: "8.0.0"
   domain: project
   type: audit
   language: en
@@ -19,7 +19,7 @@ metadata:
     - dependency-mapping
     - drift
     - metrics
-compatibility: cursor, pi, opencode
+compatibility: grok-build, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

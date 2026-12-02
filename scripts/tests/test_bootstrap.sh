@@ -3,7 +3,7 @@
 # Fixture is built with `git archive HEAD` so it matches a published tarball layout.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-VERSION=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])' "$ROOT")
+VERSION=$(git -C "$ROOT" show HEAD:package.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
 TMP=$(mktemp -d /tmp/machineroom-bootstrap-test-XXXXXX)
 trap 'rm -rf "$TMP"' EXIT
 RELEASE="$TMP/release"
@@ -18,6 +18,7 @@ mkdir -p "$PACKAGE/scripts"
 cp "$ROOT/tools/contracts/plan.py" "$PACKAGE/tools/contracts/"
 cp "$ROOT/tools/orchestrator/"{runner,verifiers,worktrees}.py "$PACKAGE/tools/orchestrator/"
 cp "$ROOT/machineroom" "$PACKAGE/"
+cp "$ROOT/machineroom-install" "$PACKAGE/"
 cp "$ROOT/tools/"{operator_cli.py,operator_routines.py,pyproject.toml,uv.lock} "$PACKAGE/tools/"
 cp -a "$ROOT/scripts/runtime-sync.sh" "$PACKAGE/scripts/runtime-sync.sh"
 tar -czf "$RELEASE/machineroom-${VERSION}.tar.gz" -C "$PACKAGE_ROOT" "machineroom-${VERSION}"
@@ -57,33 +58,34 @@ DRY=$(bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor --
 echo "$DRY" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="simulated" and d["dry_run"] is True'
 test ! -e "$DRY_TARGET"
 
-if command -v pi >/dev/null 2>&1; then
-  HOME="$TMP/home-pi" bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness pi \
-    --target "$TMP/project-pi" --json >"$TMP/pi.json"
-  python3 - "$TMP/pi.json" <<'PY'
+if ! command -v codex >/dev/null 2>&1; then
+  echo "not_run: Codex binary not found — skipping Codex bootstrap lane"
+else
+  HOME="$TMP/home-codex" bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness codex \
+    --target "$TMP/project-codex" --json >"$TMP/codex.json"
+  python3 - "$TMP/codex.json" <<'PY'
 import json,sys
 result=json.load(open(sys.argv[1]))
 assert result["status"]=="installed" and result["doctor"]=="pass", result
-print("bootstrap Pi + native doctor: PASS")
+print("bootstrap Codex + verify: PASS")
 PY
-else
-  echo "not_run: Pi binary not found — skipping Pi bootstrap lane (Cursor lane still required)"
+  test -L "$TMP/project-codex/.codex/skills/project-status"
 fi
 
-bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor \
+HOME="$TMP/home-grok" bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor \
   --target "$TMP/project-cursor" --json >"$TMP/cursor.json"
 python3 - "$TMP/cursor.json" <<'PY'
 import json,sys
 result=json.load(open(sys.argv[1]))
 assert result["status"]=="installed" and result["doctor"]=="pass", result
-print("bootstrap Cursor full + doctor: PASS")
+print("bootstrap Grok Build full + verify: PASS")
 PY
 
 test -r "$TMP/project-cursor/.cursor/skills/project-status/SKILL.md"
-(cd "$TMP" && bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor --target "$TMP/project-cursor" --json >/dev/null)
+(cd "$TMP" && HOME="$TMP/home-grok" bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor --target "$TMP/project-cursor" --json >/dev/null)
 
 CLI=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["cli"])' "$TMP/cursor.json")
-(cd "$TMP/project-cursor" && "$CLI" plan 'diagnosticar la instalación de Cursor' --out "$TMP/plan.json" && HOME="$TMP/doctor-home" "$CLI" run "$TMP/plan.json")
+(cd "$TMP/project-cursor" && "$CLI" plan 'diagnosticar la instalación de Grok' --out "$TMP/plan.json" && HOME="$TMP/home-grok" "$CLI" run "$TMP/plan.json")
 touch "$TMP/project-cursor/.cursor/foreign"
 PACKAGE_INSTALLED=$(dirname "$CLI")
 # Upgrade to a different signed-fixture version after the first process exited.
@@ -103,13 +105,13 @@ UPGRADE="$TMP/upgrade"
 mkdir "$UPGRADE"
 tar -czf "$UPGRADE/machineroom-$NEXT_VERSION.tar.gz" -C "$PACKAGE_ROOT" "machineroom-$NEXT_VERSION"
 (cd "$UPGRADE" && sha256sum "machineroom-$NEXT_VERSION.tar.gz" > SHA256SUMS)
-AW_BOOTSTRAP_RELEASE_DIR="$UPGRADE" bash "$ROOT/scripts/bootstrap.sh" --version "$NEXT_VERSION" --harness cursor --target "$TMP/project-cursor" --json >"$TMP/upgrade.json"
+AW_BOOTSTRAP_RELEASE_DIR="$UPGRADE" HOME="$TMP/home-grok" bash "$ROOT/scripts/bootstrap.sh" --version "$NEXT_VERSION" --harness cursor --target "$TMP/project-cursor" --json >"$TMP/upgrade.json"
 NEXT_CLI=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["cli"])' "$TMP/upgrade.json")
 test "$NEXT_CLI" != "$CLI"
 PACKAGE_INSTALLED=$(dirname "$NEXT_CLI")
-test "$(realpath "$TMP/project-cursor/.cursor/skills/project-status")" = "$PACKAGE_INSTALLED/skills/project-status"
+test "$(realpath "$TMP/project-cursor/.cursor/skills/project-status")" = "$(realpath "$TMP/home-grok/.machineroom/skills/project-status")"
 test -r "$TMP/project-cursor/.cursor/skills/project-status/SKILL.md"
-bash "$PACKAGE_INSTALLED/scripts/install.sh" --harness cursor --components full --target "$TMP/project-cursor" --uninstall --yes >/dev/null
+HOME="$TMP/home-grok" "$PACKAGE_INSTALLED/machineroom-install" harness-uninstall --harness grok-build --repo "$TMP/project-cursor" --json >/dev/null
 test -f "$TMP/project-cursor/.cursor/foreign"
 test ! -L "$TMP/project-cursor/.cursor/skills/project-status"
 

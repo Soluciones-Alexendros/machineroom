@@ -18,7 +18,7 @@ Increment: `machineroom-verifiable-closure-v2` (see `tasks/plan-verifiable-closu
 
 ## Installers
 
-- `scripts/lib/link-skills.sh` (via `install-cursor.sh` and `install-pi.sh`) journals per-resource prior symlink targets and restores them on rollback.
+- `scripts/lib/link-skills.sh` (via `install-cursor.sh` and `install-opencode.sh`) journals per-resource prior symlink targets and restores them on rollback.
 - Only planned skill names are conflicts; foreign non-colliding entries coexist.
 
 ## Standalone / preflight

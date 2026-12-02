@@ -13,8 +13,8 @@ help:
 	@echo "  make lint      — hygiene (quality local)"
 	@echo "  make test      — pytest tools/ + skill script tests"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
-	@echo "  make validate-harnesses — Pi/Cursor native A/B/C (exit 3 = blocked/not_run)"
-	@echo "  make e2e-orchestration — core + Pi/Cursor native orchestration"
+	@echo "  make validate-harnesses — Grok Build/OpenCode native A/B/C (exit 3 = blocked/not_run)"
+	@echo "  make e2e-orchestration — core + native orchestration"
 	@echo "  make readiness — validate+test+smoke+typecheck+lint+native+e2e (blocks on exit 3)"
 	@echo "  make new-product DEST=dir — copy templates/product/"
 	@echo "  make new-harness DEST=dir — copy harness yaml into DEST/.machineroom/"
@@ -42,20 +42,16 @@ smoke:
 	fi
 
 validate-harnesses:
-	bash scripts/tests/test_pi_native.sh
-	bash scripts/tests/test_cursor_native.sh
+	bash scripts/tests/test_grok_native.sh
 	bash scripts/tests/test_opencode_native.sh
 
 e2e-orchestration:
 	bash scripts/tests/test_orchestration_core.sh
-	@status=0; \
-	bash scripts/tests/test_pi_orchestration.sh || status=$$?; \
-	if [ $$status -ne 0 ] && [ $$status -ne 3 ]; then exit $$status; fi; \
-	cstatus=0; \
+	@cstatus=0; \
 	bash scripts/tests/test_cursor_orchestration.sh || cstatus=$$?; \
 	if [ $$cstatus -ne 0 ] && [ $$cstatus -ne 3 ]; then exit $$cstatus; fi; \
-	if [ $$status -eq 3 ] || [ $$cstatus -eq 3 ]; then \
-	  echo "e2e-orchestration: core pass; native lanes not_run/blocked (need MR_NATIVE_OPT_IN=1)" >&2; \
+	if [ $$cstatus -eq 3 ]; then \
+	  echo "e2e-orchestration: core pass; native lane not_run/blocked (need MR_NATIVE_OPT_IN=1)" >&2; \
 	  exit 3; \
 	fi
 
