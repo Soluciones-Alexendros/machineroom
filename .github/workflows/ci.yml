@@ -426,6 +426,7 @@ jobs:
           tmp="$(mktemp -d)"
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
           mkdir -p "$tmp/stage" "$tmp/home"
+          git config --global --add safe.directory "$PWD"
           git archive HEAD | tar -x -C "$tmp/stage"
           HOME="$tmp/home" PYTHONPATH="$PWD/tools" python3 tools/harness/installer_cli.py \
             runtime-install --version "$version" --source "$tmp/stage" \
