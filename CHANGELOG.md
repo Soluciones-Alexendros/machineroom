@@ -21,6 +21,15 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `web-owasp` 7.1.4 -> 8.0.0 (major)
 - `web-performance` 7.1.3 -> 8.0.0 (major)
 
+## [10.0.1] - 2026-12-02
+
+### Fixed
+
+- Post-release smoke now runs `bootstrap.sh` with `grok-build`, `codex` and
+  `opencode` instead of the removed Pi/Cursor harnesses.
+- `ci-gate` allows the main-only `private-denylist` skip when CI is dispatched
+  manually during a GitHub Actions incident.
+
 ## [10.0.0] - 2026-12-02
 
 ### Changed
