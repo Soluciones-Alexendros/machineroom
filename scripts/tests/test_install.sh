@@ -13,6 +13,11 @@ HOME_DIR="$TMP/home"
 RUNTIME="$HOME_DIR/.machineroom"
 REPO="$TMP/repo"
 mkdir -p "$HOME_DIR" "$REPO"
+# Isolate from the operator shell: a leaked XDG_CONFIG_HOME points diagnose
+# at the real ~/.config/opencode instead of the disposable HOME.
+export HOME="$HOME_DIR"
+export XDG_CONFIG_HOME="$HOME_DIR/.config"
+mkdir -p "$XDG_CONFIG_HOME"
 
 # Home runtime accepts only a release-shaped tree (no .git), so stage the payload.
 RELEASE="$TMP/release"
@@ -30,7 +35,8 @@ for relative in RUNTIME_PAYLOAD_FILES:
 PY
 
 cli() {
-  PYTHONPATH="$ROOT/tools" HOME="$HOME_DIR" python3 "$ROOT/tools/harness/installer_cli.py" "$@"
+  PYTHONPATH="$ROOT/tools" HOME="$HOME_DIR" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" \
+    python3 "$ROOT/tools/harness/installer_cli.py" "$@"
 }
 
 json_assert() {

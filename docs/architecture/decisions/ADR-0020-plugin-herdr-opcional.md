@@ -37,8 +37,8 @@ estrictas sobre qué árboles son canónicos.
 1. **No adoptar Herdr ahora.** `main` no contiene `herdr/` ni el paso `[10]` de
    `run-validation.sh`.
 2. **No borrar el trabajo.** El plugin se mantiene actualizado al catálogo vivo
-   (14 skills, lectura derivada de `skill-index.json`) en la rama
-   `feat/herdr-plugin-14` y en su PR draft.
+   (lectura derivada de `skill-index.json`; al retomarlo, alinear al catálogo
+   vivo de 18 skills) en la rama `feat/herdr-plugin-14` y en su PR draft.
 3. **Documentar objetivos, potencial y costes** en este ADR y en
    `docs/herdr-plugin.md`, para que la decisión se pueda retomar con contexto y
    no se reabra desde cero.
@@ -102,8 +102,8 @@ en `tools/`, el panel no la inventa.
 
 ## Consecuencias
 
-- El repo canónico sigue con 14 skills y tres superficies de uso (Pi, Cursor y
-  CLI); Herdr no entra en el contrato.
+- El repo canónico sigue con 18 skills y las superficies de uso del harness
+  cerrado (`grok-build`, `codex`, `opencode`); Herdr no entra en el contrato.
 - El trabajo no se pierde: está actualizado y verificado en un PR draft, listo
   para mergear si se cumplen las condiciones.
 - Cualquiera que pregunte «¿y el plugin de Herdr?» tiene una respuesta escrita en
