@@ -1,0 +1,44 @@
+{
+  "skill": "project-definition-of-done",
+  "test_cases": [
+    {
+      "name": "full_repo_audit",
+      "input": "Run definition-of-done on this repository and tell me how close we are to Done",
+      "assertions": [
+        "Performs static inspection of key files (README, CI, tests, LICENSE)",
+        "Attempts relevant probe commands (test/lint/build) based on project type",
+        "Produces a criteria status table with Met/Partial/Missing",
+        "Includes prioritized next plans (P0/P1) to reach Done"
+      ]
+    },
+    {
+      "name": "dod_status_request",
+      "input": "What is the current Definition of Done status for this project?",
+      "assertions": [
+        "Loads and applies criteria from references/dod-criteria.md",
+        "Reports overall status (Ready/Near/In Progress/Early) and score",
+        "Lists concrete evidence for each assessed criterion",
+        "Outputs structured report following the template"
+      ]
+    },
+    {
+      "name": "next_steps_to_done",
+      "input": "We need to reach Done on this repo. What are the gaps and the plan?",
+      "assertions": [
+        "Identifies blocking gaps (P0)",
+        "Provides ordered, actionable next plans (immediate / short-term)",
+        "Adapts criteria to detected project type",
+        "Does not invent probe results"
+      ]
+    },
+    {
+      "name": "feature_readiness",
+      "input": "Check if the authentication feature meets Definition of Done",
+      "assertions": [
+        "Scopes inspection to relevant code and tests for the feature",
+        "Contrasts against applicable DoD criteria",
+        "Highlights missing tests, docs, or CI coverage for the feature"
+      ]
+    }
+  ]
+}

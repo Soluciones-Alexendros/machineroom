@@ -25,7 +25,7 @@ The single knowledge source is `$HOME/.machineroom`. `machineroom-install` mater
 - `scripts/install.sh --harness opencode` is the AI wrapper; `--components full` is rejected because OpenCode has no versioned hooks/rules/agents in this repository.
 - `uv run --project tools python3 tools/harness/doctor.py --harness opencode --json` verifies level A links plus `opencode-source-collision`. An explicit `skills` entry in `opencode.json` wins by precedence, so a second catalog with the same ids is a `fail`, never a silent shadow.
 - OpenCode V2 ignores frontmatter `compatibility` and `allowed-tools`; it derives skill ids from paths. `disable-model-invocation: true` behaves as `opencode/autoinvoke: false` and is kept on host-mutating skills.
-- Level B is opt-in only: `MR_OPENCODE_NATIVE_OPT_IN=1` plus a real OpenCode V2 binary. The check calls `opencode api get /api/skill` and requires all 14 catalog ids. Without the binary or opt-in it reports `not_run` (exit 3); a V1 binary is `blocked`. The CLI talks to the operator's running service, so B proves discovery in the active context, not the provenance of a specific target — source links are proven by level A. `scripts/tests/test_opencode_native.sh` covers A/B and both negative lanes.
+- Level B is opt-in only: `MR_OPENCODE_NATIVE_OPT_IN=1` plus a real OpenCode V2 binary. The check calls `opencode api get /api/skill` and requires all 18 catalog ids. Without the binary or opt-in it reports `not_run` (exit 3); a V1 binary is `blocked`. The CLI talks to the operator's running service, so B proves discovery in the active context, not the provenance of a specific target — source links are proven by level A. `scripts/tests/test_opencode_native.sh` covers A/B and both negative lanes.
 - Level C (permissions) is out of scope: loading a skill does not authorize Bash, network, secrets or paths outside the project. No permission widening is installed.
 
 ## Grok Build contract surfaces
@@ -41,7 +41,7 @@ Surfaces are scope-aware under `--user`: the catalog is `$HOME/.machineroom`, an
 
 Levels beyond A:
 
-- **B (native discovery/load):** `grok inspect` lists all 14 catalog skills. `grok_discovery_check` reports `not_run` when the binary is missing.
+- **B (native discovery/load):** `grok inspect` lists all 18 catalog skills. `grok_discovery_check` reports `not_run` when the binary is missing.
 - **C (shell gate):** host-mutating shell (e.g. `apt-get upgrade`) is `deny` or `ask` through `beforeShellExecution`; ordinary commands stay open. Human verification only → **`not_run` in CI**.
 
 ## Permissions

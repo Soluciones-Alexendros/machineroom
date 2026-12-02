@@ -160,6 +160,47 @@ intents:
       - spec
       - desglosa tareas
       - task breakdown
+  definition_of_done:
+    skills:
+      - project-definition-of-done
+    patterns:
+      - definition of done
+      - definition-of-done
+      - DoD status
+      - readiness check
+      - assess repository readiness
+      - gaps to Done
+      - how close to Done
+  agentic_loop:
+    skills:
+      - plan-agentic-loop
+    patterns:
+      - agentic loop
+      - loop autónomo
+      - loop hasta DoD
+      - industrial pipeline until DoD
+      - continuous autonomous build
+      - continuous autonomous build until DoD
+  spec_driven:
+    skills:
+      - plan-spec-driven
+    patterns:
+      - plan-spec-driven
+      - spec-driven
+      - SDD
+      - exprime esta idea
+      - especificación aprobada
+      - contraste de opciones de spec
+  design_system_audit:
+    skills:
+      - web-design-system-audit
+    patterns:
+      - design-system-audit
+      - design system audit
+      - auditoría de diseño
+      - design audit
+      - style audit
+      - auditoría de design system
   plan_de_tests:
     skills:
       - plan-testing

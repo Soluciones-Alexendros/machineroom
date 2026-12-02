@@ -62,7 +62,7 @@ python3 - "$TMP/install.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 assert data["harness"] == "opencode", data
-assert data["installed"] == 14, data
+assert data["installed"] == 18, data
 assert data["status"] == "ok", data
 print("OpenCode A install:", data["installed"], "skills")
 PY
@@ -118,7 +118,7 @@ assert not missing, missing
 # project, so paths are reported but source provenance is proven by level A.
 for skill_id in ("local-maintenance", "role-linux", "web-owasp"):
     print(f"  {skill_id} → {by_id[skill_id].get('path', '')}")
-print("OpenCode skill API lists the 14 catalog ids")
+print("OpenCode skill API lists the 18 catalog ids")
 PY
 
 # Without opt-in B is not_run (exit 3), never PASS.
