@@ -83,7 +83,7 @@ Fuera del mapa: reescritura de `tools/validate/`, skills nuevas, ampliar el regi
 2. [extensions/machineroom/](../extensions/machineroom/) sigue siendo el borde Pi sobre los JSON de política. Node no gana un segundo pipeline.
 3. `package = false` se mantiene. El arreglo de imports es un bootstrap, no un paquete instalable.
 4. [tools/harness/naming.py](../tools/harness/naming.py) es la SSOT de los dirname. [tools/state_paths.py](../tools/state_paths.py) importa desde ahí.
-5. [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) sigue existiendo: [.machineroom/SPEC.md](../.machineroom/SPEC.md) lo invoca. Deja de copiar el `importlib`.
+5. [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) sigue existiendo: [docs/archives/SPEC-taxonomia-v5.md](../docs/archives/SPEC-taxonomia-v5.md) lo invocaba. Deja de copiar el `importlib`.
 6. `migrate_state` (repo) y `migrate_legacy_runtime` (hogar, [tools/harness/runtime.py](../tools/harness/runtime.py)) siguen siendo las únicas mudanzas. Este incremento no mueve `~/.autoworkspace` del operador.
 7. Los `sys.path.insert` de `tools/**/tests/` se quedan. El bootstrap cubre solo entry points de producción.
 8. Los compare del `CHANGELOG` anteriores a 9.0.0 siguen en `Soluciones-Alexendros/autoworkspace` si GitHub redirige. Se retargetean `[Unreleased]` y las anclas 9.x.
@@ -235,7 +235,7 @@ Test surfaces: `load_catalog`, `load_index`, catálogo de 14 skills. Files: `too
 
 **T5: Shim sin segundo importlib.** Tamaño S. Rol: `role-back`.
 
-Descripción: [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) importa `build_index` y `main` desde el módulo cargado por `load.py` (o desde `generate` vía ese cargador). El fichero sigue siendo el CLI de [.machineroom/SPEC.md](../.machineroom/SPEC.md). No aparece un segundo `spec_from_file_location` hacia `generate.py`.
+Descripción: [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) importa `build_index` y `main` desde el módulo cargado por `load.py` (o desde `generate` vía ese cargador). El fichero sigue siendo el CLI referido en [docs/archives/SPEC-taxonomia-v5.md](../docs/archives/SPEC-taxonomia-v5.md). No aparece un segundo `spec_from_file_location` hacia `generate.py`.
 
 Acceptance:
 
