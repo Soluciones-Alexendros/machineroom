@@ -6,6 +6,17 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Changed
+
+- Repo version `10.0.1` → `10.0.2` (CI economy; release circuit ahead of tag).
+- CI economy: drop duplicate `quality.yml` / `validate.yml` / `version.yml`;
+  fold hygiene, G1, shellcheck, bash -n and bump checks into `ci.yml` job
+  `gates`; validate uses `--skip-pytest` (coverage stays in `pipeline-python`);
+  slim `caller-reusable-path` to one SHA probe; path-filter `diagrams`;
+  `security.yml` is schedule + mutation-pilot only.
+- `scripts/tests/test_install.sh` pins `XDG_CONFIG_HOME` so diagnose/verify
+  match the opencode user install when the parent shell already exports XDG.
+
 - `local-maintenance` 8.0.3 -> 9.0.0 (major)
 - `local-security` 7.1.5 -> 8.0.0 (major)
 - `plan-specification` 7.1.3 -> 8.0.0 (major)

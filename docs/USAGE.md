@@ -59,7 +59,7 @@ python3 tools/version/bump.py --auto --type <major|minor|patch>
 - `minor`: compatible new functionality
 - `patch`: compatible fix
 
-CI (`version.yml`) requires the bump on PRs with changed skills. To check locally:
+CI (`ci.yml` job `gates`) requires the bump on PRs with changed skills. To check locally:
 
 ```bash
 python3 tools/version/bump.py --check --auto --base origin/main

@@ -57,20 +57,17 @@ Three control-plane routers: `workspace-router` selects the phase handoff skill;
 1. **Contrato de flota** — `templates/product/AGENTS.md` §1–8; este repo declara cumplimiento en `AGENTS.md`.
 2. **ADRs** — `docs/architecture/decisions/` (ci-gate, squash auto-merge, SemVer del contrato, packaging).
 3. **Reusables** — `.github/workflows/reusable-{node,rust,python,static}.yml` llamados por SHA desde `stacks/<stack>/ci.yml`.
-4. **Caller local** — `.github/workflows/ci.yml` con job `ci-gate` (nombre exacto) que agrega pipeline + hygiene + validate (y, hasta P2, check-bump vía workflow aparte required).
+4. **Caller local** — `.github/workflows/ci.yml` con job `ci-gate` (nombre exacto) que agrega pipeline, gates, validate y el resto de puertas del repo.
 5. **Plantilla de producto** — `templates/product/` (sustituye «Use this template» de `repo-standard`).
 
 ## Continuous integration
 
-| Workflow         | Job(s)                                                                                                                              | Role                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `ci.yml`         | `pipeline-python`, `pipeline-node`, `canon`, `caller-reusable-path`, `hygiene`, `validate`, `check-bump`, `diagrams`, **`ci-gate`** | Caller local + gate agregado (`ci-gate.needs` con los ocho anteriores) |
-| `quality.yml`    | `hygiene`                                                                                                                           | Required clásico hasta P9                                              |
-| `validate.yml`   | `validate`                                                                                                                          | Required clásico hasta P9                                              |
-| `version.yml`    | `check-bump`                                                                                                                        | Skill `metadata.version` bump on PRs (hasta P2)                        |
-| `release.yml`    | `publish`, `provenance`                                                                                                             | Tag cut, GitHub Release y atestación on `main`                         |
-| `security.yml`   | `actionlint`                                                                                                                        | Workflow lint                                                          |
-| `reusable-*.yml` | `quality`, `test`, `build`, `smoke`, `e2e`, `link-check`, `security` (según stack)                                                  | Reusables llamados por SHA desde `stacks/<stack>/ci.yml`               |
+| Workflow         | Job(s)                                                                                                                           | Role                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `ci.yml`         | `pipeline-*`, `canon`, `caller-reusable-path`, `gates`, `validate`, `diagrams` (path-filtered), security scanners, **`ci-gate`** | Único workflow de PR/push; check required `ci-gate` (ADR-0013) |
+| `release.yml`    | `publish`, `provenance`                                                                                                          | Tag cut, GitHub Release y atestación on `main`                 |
+| `security.yml`   | `mutation-pilot`                                                                                                                 | Schedule + `workflow_dispatch` only                            |
+| `reusable-*.yml` | `quality`, `test`, `build`, `smoke`, `e2e`, `link-check`, `security` (según stack)                                               | Reusables llamados por SHA desde `stacks/<stack>/ci.yml`       |
 
 Local equivalents: `make validate`, `make lint`, `make test`, `make smoke`.
 

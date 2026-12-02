@@ -43,8 +43,8 @@ bash skills/<skill>/scripts/tests/smoke_sh.sh
 
 ## PRs
 
-- Describe which skill changes and why; bump `metadata.version` when instructions change (`python3 tools/version/bump.py --auto --type <major|minor|patch>`; CI enforces it in `version.yml`).
-- CI: `validate`, `hygiene`, `check-bump` (required clásicos) y `ci-gate` en `ci.yml`. All must be green.
+- Describe which skill changes and why; bump `metadata.version` when instructions change (`python3 tools/version/bump.py --auto --type <major|minor|patch>`; CI enforces it in `ci.yml` job `gates`).
+- CI: único required check `ci-gate` en `ci.yml` (jobs internos: `gates`, `validate`, pipelines, scanners). All must be green.
 - Auto-merge: `gh pr merge --auto --squash` (prohibidos `--merge`, `--rebase`, `--admin`). Flujo `plan/*` cuando aplique la norma de flota.
 - Do not commit residues (`__pycache__/`, `.pytest_cache/`, `.log`, `.tmp`): they are in `.gitignore` and CI rejects them when tracked by git.
 - PR template de producto: [`templates/product/.github/PULL_REQUEST_TEMPLATE.md`](templates/product/.github/PULL_REQUEST_TEMPLATE.md) (copiar al repo de producto).

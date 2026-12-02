@@ -1,21 +1,24 @@
 #!/bin/bash
 # Canonical validation gate — wraps tools/validate/* (no duplicated rules).
 #
-# Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index]
+# Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index] [--skip-pytest]
 #   default: full gate. --pytest-only: tests only. --smoke-only: router smoke.
 #   --check-index: compare skill-index.json without rewriting it.
+#   --skip-pytest: full gate without the pytest block (CI: coverage lives in pipeline-python).
 set -euo pipefail
 
 ONLY_PYTEST=0
 ONLY_SMOKE=0
 CHECK_INDEX=0
+SKIP_PYTEST=0
 for arg in "$@"; do
   case "$arg" in
     --pytest-only) ONLY_PYTEST=1 ;;
     --smoke-only) ONLY_SMOKE=1 ;;
     --check-index) CHECK_INDEX=1 ;;
+    --skip-pytest) SKIP_PYTEST=1 ;;
     --help|-h)
-      echo "Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index]"
+      echo "Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index] [--skip-pytest]"
       exit 0
       ;;
     *)
@@ -24,6 +27,10 @@ for arg in "$@"; do
       ;;
   esac
 done
+if [ "$ONLY_PYTEST" = 1 ] && [ "$SKIP_PYTEST" = 1 ]; then
+  echo "ERROR: --pytest-only and --skip-pytest are mutually exclusive" >&2
+  exit 2
+fi
 FULL=1
 if [ "$ONLY_PYTEST" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then FULL=0; fi
 
@@ -74,13 +81,15 @@ if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then
   python3 tools/skill-router/route.py "refactoriza este código aplicando clean code" --top 2
 fi
 
-if [ "$FULL" = 1 ] || [ "$ONLY_PYTEST" = 1 ]; then
+if { [ "$FULL" = 1 ] && [ "$SKIP_PYTEST" = 0 ]; } || [ "$ONLY_PYTEST" = 1 ]; then
   echo "[7] Pytest tools/ + skills (install + execution included)"
   uv run --project tools pytest tools/ \
     skills/local-maintenance/scripts/tests/ \
     skills/web-compliance/tests/ \
     skills/local-security/scripts/tests/ \
     -q
+elif [ "$FULL" = 1 ] && [ "$SKIP_PYTEST" = 1 ]; then
+  echo "[7] Pytest skipped (--skip-pytest; coverage owned by pipeline-python in CI)"
 fi
 
 if [ "$FULL" = 1 ]; then

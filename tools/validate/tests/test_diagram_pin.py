@@ -56,6 +56,10 @@ def test_archify_checkout_matches_catalog_sha() -> None:
 def test_diagrams_job_feeds_ci_gate() -> None:
     needs = _workflow()["jobs"]["ci-gate"]["needs"]
     assert "diagrams" in needs
+    assert "changes" in needs
+    diagrams = _workflow()["jobs"]["diagrams"]
+    assert diagrams.get("needs") == ["changes"]
+    assert "needs.changes.outputs.diagrams" in str(diagrams.get("if", ""))
 
 
 def test_every_catalog_entry_has_a_source() -> None:

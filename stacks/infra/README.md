@@ -25,7 +25,7 @@ make smoke
 ## Quality
 
 - Linters del lenguaje que use el repo (JS/TS de scripts, shellcheck, terraform fmt, …).
-- `actionlint` sobre `.github/workflows` (también en `security.yml` de la flota).
+- `actionlint` sobre `.github/workflows` (job `canon` de `ci.yml` en la flota).
 - Este canon: actionlint + `scripts/check-structure.sh`.
 
 ## Qué no va aquí
