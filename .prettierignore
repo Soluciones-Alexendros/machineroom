@@ -1,10 +1,7 @@
 # Generated artifacts — produced by tools/skill-router/build_index.py.
 skill-index.json
-# Frozen catalog bytes must match `generate.py --json` exactly.
-docs/architecture/skill-index-7.0.0.json
-docs/architecture/skill-index-8.0.0.json
-docs/architecture/skill-index-9.0.0.json
-docs/architecture/skill-index-10.0.0.json
+# generado por tools/skill-index/generate.py, validado en run-validation [5b].
+docs/architecture/skill-index-*.json
 
 # Untracked migration-pack scaffolding (source of the v3.0 migration).
 docs/NuevoPlan/

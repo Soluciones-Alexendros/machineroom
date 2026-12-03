@@ -119,7 +119,7 @@ Tocar (paridad obligatoria entre catálogo, router, registry y docs):
 - `tools/validate/skill_spec.py` — (a) validar flechas `→` en el **cuerpo** de `SKILL.md` (F4); (b) derivar el conteo «N skills» de los intro de `README.md`/`docs/TAXONOMY.md` y rechazar divergencia (hoy dicen «16» con 17 reales); (c) check de coherencia de la lista de roles en `AGENTS.md`/`README.md`/`plan-specification` contra el enum de `plan.schema.json` (F6).
 - `tools/workspace-router/project_load.py` — validar `handoffs.*` contra el catálogo con tabla de migración `plan-continue→project-status`, `plan-validators→plan-testing`, `project-libraries→role-linux`, `project-publish→project-status` (F2). `doctor.py` marca handoffs obsoletos.
 
-**Fuera de alcance (historia):** `docs/plans/*`, `tasks/*` anteriores, `.machineroom/SPEC.md` (marcada OBSOLETA), `.github/policy-exceptions.md` — se dejan como historia.
+**Fuera de alcance (historia):** `docs/plans/*`, `tasks/*` anteriores, `docs/archives/SPEC-taxonomia-v5.md` (SPEC obsoleta archivada), `.github/policy-exceptions.md` — se dejan como historia.
 
 ## Versionado (contrato de tres señales, F5)
 
