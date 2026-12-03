@@ -3,58 +3,71 @@
 Estimate a simple Technical Debt Ratio from linter issues and LOC.
 Usage: python3 scripts/estimate-tdr.py [path]
 """
+
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 
+SOURCE_SUFFIXES = {".py", ".js", ".ts", ".go", ".rs", ".java"}
+SKIP_DIR_NAMES = {"node_modules", "target", "dist", ".git"}
+
 
 def count_loc() -> int:
+    total = 0
     try:
-        r = subprocess.run(
-            "find . -type f \\( -name '*.py' -o -name '*.js' -o -name '*.ts' "
-            "-o -name '*.go' -o -name '*.rs' -o -name '*.java' \\) "
-            "-not -path '*/node_modules/*' -not -path '*/target/*' "
-            "-not -path '*/dist/*' -not -path '*/.git/*' "
-            "| xargs wc -l 2>/dev/null | tail -1",
-            shell=True,
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-        parts = r.stdout.strip().split()
-        return int(parts[0]) if parts else 0
+        for path in ROOT.rglob("*"):
+            if not path.is_file():
+                continue
+            if any(part in SKIP_DIR_NAMES for part in path.parts):
+                continue
+            if path.suffix not in SOURCE_SUFFIXES:
+                continue
+            try:
+                with path.open("r", encoding="utf-8", errors="ignore") as handle:
+                    total += sum(1 for _ in handle)
+            except OSError:
+                continue
     except Exception:
         return 0
+    return total
+
+
+def _run(argv: list[str], timeout: int = 45) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        argv,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
 
 
 def count_issues() -> int:
     issues = 0
-    for cmd in [
-        "ruff check . --statistics 2>/dev/null | awk '{s+=$1} END {print s}'",
-        "npx eslint . --format json 2>/dev/null | python3 -c "
-        "'import sys,json; d=json.load(sys.stdin); "
-        "print(sum(len(f[\"messages\"]) for f in d))' 2>/dev/null || echo 0",
-    ]:
-        try:
-            r = subprocess.run(
-                cmd,
-                shell=True,
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                timeout=45,
-                check=False,
-            )
-            if r.stdout.strip().isdigit():
-                issues += int(r.stdout.strip())
-        except Exception:
-            pass
+
+    try:
+        r = _run(["ruff", "check", ".", "--statistics"])
+        for line in r.stdout.splitlines():
+            part = line.strip().split(None, 1)
+            if part and part[0].isdigit():
+                issues += int(part[0])
+    except Exception:
+        pass
+
+    try:
+        r = _run(["npx", "eslint", ".", "--format", "json"])
+        if r.stdout.strip():
+            data = json.loads(r.stdout)
+            issues += sum(len(f.get("messages", [])) for f in data)
+    except Exception:
+        pass
+
     return issues
 
 

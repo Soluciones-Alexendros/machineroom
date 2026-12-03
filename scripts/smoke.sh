@@ -7,7 +7,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
-EXPECTED_SKILLS=14
+EXPECTED_SKILLS=18
 
 smoke_check_runtime() {
   local runtime="$1"

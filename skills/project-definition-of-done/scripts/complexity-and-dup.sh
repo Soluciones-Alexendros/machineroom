@@ -7,7 +7,7 @@ cd "$ROOT"
 echo "=== Complexity & Duplication Scan ==="
 
 # Python radon
-if command -v radon >/dev/null 2>&1 && [ -f pyproject.toml -o -f setup.py -o -f requirements.txt ]; then
+if command -v radon >/dev/null 2>&1 && { [ -f pyproject.toml ] || [ -f setup.py ] || [ -f requirements.txt ]; }; then
   echo "--- Python radon cc (average) ---"
   radon cc -a -s . || true
 fi
