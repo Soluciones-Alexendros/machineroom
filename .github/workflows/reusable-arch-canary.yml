@@ -1,0 +1,43 @@
+name: Reusable Arch canary
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run real-client smoke in Arch
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            pinned) image=archlinux@sha256:fcee73ea1b96e236248f53a213f71276cc9072d9025b58bce9915e32f19963ae ;;
+            latest) image=archlinux:latest ;;
+            *) exit 2 ;;
+          esac
+          evidence="$RUNNER_TEMP/arch-canary-$MODE"
+          mkdir -p "$evidence"
+          docker pull "$image"
+          resolved=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          docker run --rm --init \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" \
+            --mount "type=bind,source=$evidence,target=/evidence" \
+            "$resolved" bash /src/scripts/tests/test_arch_canary.sh "$MODE" "$resolved" /evidence
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: arch-canary-${{ inputs.mode }}
+          path: ${{ runner.temp }}/arch-canary-${{ inputs.mode }}
+          if-no-files-found: warn

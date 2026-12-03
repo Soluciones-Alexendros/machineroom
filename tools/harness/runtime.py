@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 from pathlib import Path
 from typing import Any
@@ -60,6 +61,21 @@ def format_failure(component: str, function: str, detail: str) -> str:
 def runtime_root(home: Path | None = None) -> Path:
     """Return the machine runtime path (``$HOME/.machineroom``)."""
     return (home or Path.home()) / RUNTIME_DIRNAME
+
+
+def runtime_current(home: Path) -> Path:
+    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+    if not data.is_absolute():
+        data = home / ".local/share"
+    return (data / naming.BRAND).resolve() / "current"
+
+
+def managed_runtime_alias(home: Path) -> bool:
+    root = runtime_root(home)
+    if not root.is_symlink():
+        return False
+    current = runtime_current(home)
+    return current.is_dir() and not current.is_symlink() and root.resolve() == current
 
 
 def legacy_runtime_root(home: Path | None = None) -> Path:
@@ -126,8 +142,9 @@ def migrate_legacy_runtime(home: Path | None = None) -> dict[str, Any]:
 
 
 def require_runtime(home: Path | None = None) -> Path:
+    home = home or Path.home()
     root = runtime_root(home)
-    if root.is_symlink():
+    if root.is_symlink() and not managed_runtime_alias(home):
         raise InstallFailure(
             "runtime",
             "require_runtime",
@@ -412,7 +429,8 @@ def write_user_hooks_config(runtime: Path) -> Path:
     for entries in rewritten.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))
-            absolute = command.startswith(("python3 /", "python3 ~/"))
+            argv = shlex.split(command)
+            absolute = len(argv) >= 2 and argv[0] == "python3" and argv[1].startswith(("/", "~/"))
             if not absolute and not command.startswith("python3 hooks/"):
                 raise InstallFailure(
                     "hooks.json",

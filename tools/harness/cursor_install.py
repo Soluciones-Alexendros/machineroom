@@ -35,6 +35,7 @@ from harness.runtime import (
     InstallFailure,
     format_failure,
     make_relative_symlink,
+    managed_runtime_alias,
     write_user_hooks_config,
 )
 
@@ -362,7 +363,7 @@ def install_full(  # noqa: C901  # user/project scope + link/verify branches
                 f"user scope target must be a .cursor directory, got: {target}",
             )
         sibling = target.parent / naming.RUNTIME_DIRNAME
-        if sibling.is_symlink() or not sibling.is_dir():
+        if not sibling.is_dir() or (sibling.is_symlink() and not managed_runtime_alias(target.parent)):
             raise InstallFailure(
                 "runtime",
                 "install_full",
@@ -451,8 +452,12 @@ def _validated_manifest(source_root: Path, target: Path) -> tuple[Path, dict[str
     if not path.is_file() or path.is_symlink():
         raise ValueError("full Cursor manifest missing or invalid")
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    expected = str(source_root.resolve())
-    if data.get("source_root") != expected:
+    recorded = data.get("source_root")
+    if (
+        not isinstance(recorded, str)
+        or not Path(recorded).is_absolute()
+        or Path(recorded).resolve() != source_root.resolve()
+    ):
         raise ValueError("manifest belongs to another source checkout")
     for relative in (entry["path"] for entry in _manifest_entries(data)):
         if Path(relative).is_absolute() or ".." in Path(relative).parts:

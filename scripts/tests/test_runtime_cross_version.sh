@@ -5,6 +5,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 VERSION=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
 TMP=$(mktemp -d /tmp/machineroom-runtime-XXXXXX)
 trap 'rm -rf "$TMP"' EXIT
+export XDG_DATA_HOME="$TMP/data"
 RELEASE="$TMP/release"
 STAGE="$TMP/stage/machineroom-${VERSION}"
 mkdir -p "$RELEASE" "$STAGE" "$TMP/bin"
@@ -54,6 +55,15 @@ cli() {
   HOME="$HOME_DIR" PYTHONPATH="$ROOT/tools" python3 "$ROOT/tools/harness/installer_cli.py" "$@"
 }
 
+cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/dry" --dry-run --json >"$TMP/dry.json"
+python3 - "$TMP/dry.json" "$VERSION" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["status"] == "simulated" and d["version"] == sys.argv[2], d
+PY
+test ! -e "$HOME_DIR/dry"
+test ! -e "$HOME_DIR/.activation-dry"
+
 cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/install.json"
 python3 - "$TMP/install.json" "$VERSION" <<'PY'
 import json, sys
@@ -63,6 +73,8 @@ print("runtime install OK:", d["version"], d["digest"][:12])
 PY
 test -f "$HOME_DIR/.machineroom/skills/project-status/SKILL.md"
 test -f "$HOME_DIR/.machineroom/tools/execution/deny_list.py"
+RUNTIME_ID=$(stat -c '%d:%i' "$HOME_DIR/.machineroom")
+cp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
 cli runtime-update --latest --runtime "$HOME_DIR/.machineroom" --json >"$TMP/update.json"
 python3 - "$TMP/update.json" "$VERSION" <<'PY'
@@ -80,21 +92,29 @@ d = json.load(open(sys.argv[1]))
 assert d["status"] == "ok", d
 print("runtime update idempotent OK")
 PY
+test "$(stat -c '%d:%i' "$HOME_DIR/.machineroom")" = "$RUNTIME_ID"
+cmp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
 # Bad checksum must fail before touching the runtime.
 BAD="$TMP/bad"
 cp -a "$RELEASE" "$BAD"
 printf 'tampered' >>"$BAD/machineroom-${VERSION}.tar.gz"
-if MR_FIXTURE_RELEASE_DIR="$BAD" cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/other" --json >/dev/null 2>&1; then
-  echo "FAIL: bad checksum accepted"; exit 1
-fi
-test ! -e "$HOME_DIR/other"
+rc=0
+MR_FIXTURE_RELEASE_DIR="$BAD" cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/bad.json" 2>"$TMP/bad.log" || rc=$?
+test "$rc" = 1
 
 # Attestation denial must fail before touching the runtime.
-if MR_FIXTURE_ATTESTATION_FAIL=1 cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/denied" --json >/dev/null 2>&1; then
-  echo "FAIL: attestation denial accepted"; exit 1
-fi
-test ! -e "$HOME_DIR/denied"
+rc=0
+MR_FIXTURE_ATTESTATION_FAIL=1 cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/denied.json" 2>"$TMP/denied.log" || rc=$?
+test "$rc" = 1
+python3 - "$TMP/bad.json" "$TMP/denied.json" <<'PY'
+import json, sys
+for path, reason in zip(sys.argv[1:], ("checksum mismatch", "gh attestation verify exited 1"), strict=True):
+    report = json.load(open(path))
+    assert report["status"] == "failed" and reason in report["detail"], report
+PY
+test "$(stat -c '%d:%i' "$HOME_DIR/.machineroom")" = "$RUNTIME_ID"
+cmp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
 # Legacy entrypoint delegates to the same Python lifecycle.
 HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" install --version "$VERSION" --json >"$TMP/rs-install.json"

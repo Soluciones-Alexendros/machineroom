@@ -1,0 +1,72 @@
+# Núcleo Rust de Machineroom para Arch Linux
+
+Base de paridad: `b97e698`, versión de árbol 10.0.2, 14 skills, 10 herramientas y 40 operaciones. La validación inicial obtuvo 685 pruebas pytest aprobadas. La versión de entrega se determina según los cambios de compatibilidad.
+
+## F0 · Instalación verificable y recuperable
+
+- [x] Fijar el corpus de CLI de `doctor` sobre fixtures independientes del host. Cubre los cuatro códigos de salida, los estados `blocked` y `not_run`, la detección de colisiones y los motivos por comprobación.
+- [x] Fijar el corpus de referencia de `validate`, `run` y los comandos de instalación. Cubrir efectos sobre disco, reintentos y rechazos sin depender de un agente o de una release remota.
+- [x] Medir el p95 local de los dos hooks instalados de Grok Build y registrar el contexto emitido por `sessionStart`.
+- [ ] Medir tokens con el loader y el modelo fijado de cada harness. Repetir el benchmark en el runner Arch antes de ratificar el umbral de promoción.
+- [x] Generar `machineroom.lock` reproducible con inventario de archivos y permisos. Incluirlo en el archivo antes del checksum, la atestación y la firma. Verificarlo durante publicación y extracción de releases. Los archivos históricos atestados pueden carecer del lock.
+- [x] Proteger la ruta de runtime existente con intercambio atómico, bloqueo común, comprobación de salud y recuperación de activación pendiente. Probar `SIGKILL` antes de activar, después de activar y después de confirmar. Verificar rollback desde la CLI con enlaces de harness ya instalados.
+- [x] Instalar en el directorio real `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con intercambio atómico y dos versiones anteriores elegibles para rollback. Importar de forma idempotente el runtime anterior y mantener `~/.machineroom` como alias de compatibilidad. Guardar el directorio migrado y las generaciones fuera de la ventana como respaldos.
+- [x] Configurar el canary Arch nocturno con clientes reales, matrices fijada y latest, y un aviso deduplicado si falla. La promoción llama al modo fijado. El workflow conserva digest, paquetes, versiones y resultados según avanza cada ejecución.
+- [ ] Confirmar la primera ejecución del contenedor Arch en GitHub Actions. El mismo probe pasó localmente en Omarchy para Grok Build 2.0.9, Codex 0.173.0 y OpenCode 2.4.4, con tres comprobaciones de nivel A en verde. El socket Docker local no permite ejecutar el contenedor.
+
+Salida: baseline registrado, canary ejecutado e instalación interrumpida recuperada a una release íntegra. Documentar la decisión en el siguiente ADR disponible.
+
+### Baseline medido
+
+Payload de `b97e698` instalado en una ruta temporal. AMD Ryzen AI 7 350, x86_64, kernel `7.3.6-11-omarchy`, Python 3.15.2. Con cinco arranques de calentamiento y 100 muestras por proceso, el p95 fue **32,561 ms** para `beforeShellExecution` y **25,967 ms** para `sessionStart`. Este último emitió **335 bytes UTF-8** en `additional_context`. La cifra de bytes se registra como referencia de tamaño.
+
+Para repetir la medición, ejecutar desde un proyecto de prueba y señalar un runtime instalado:
+
+```bash
+python3 /ruta/al/checkout/tools/harness/benchmark_hooks.py --runtime /ruta/al/runtime --samples 100
+```
+
+La medición incluye el arranque de Python y la respuesta JSON del hook. El evento de shell contiene `curl --version`; el hook únicamente evalúa esa cadena. El inventario actual configura los dos hooks para Grok Build. Para Codex y OpenCode sigue pendiente medir el contexto que carga cada cliente.
+
+### Contratos del núcleo Python
+
+| Entrada de referencia                                                   | Casos que debe reproducir el núcleo Rust                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/harness/doctor.py --json`                                        | `0` con enlaces válidos, `1` con deriva o colisión, `2` para argumentos inválidos y `3` con comprobación nativa bloqueada o sin ejecutar. Conservar los dos estados en JSON y el motivo por comprobación.                                                       |
+| `run-validation.sh`                                                     | La validación normal genera el índice ignorado. `--check-index` compara el índice existente y los marcadores de catálogo sin reescribirlos. Devuelve `1` ante deriva o ausencia del índice y `2` ante flags inválidos o incompatibles.                          |
+| `machineroom run PLAN`                                                  | Un plan revisado produce un parche y un manifiesto de integración en un flujo aislado. Un plan alterado devuelve `2` sin modificar la evidencia existente. Un adaptador de orquestación ausente devuelve `3` y permite reintentar sin crear estado.             |
+| `machineroom-install runtime-install\|runtime-update\|runtime-rollback` | La simulación omite la publicación. Repetir una instalación idéntica conserva el directorio activo y el manifiesto. Checksum o atestación rechazados devuelven `1` con detalle JSON y conservan la release activa. El rollback conserva los enlaces existentes. |
+
+## F1 · Conectividad y primer corte Rust
+
+- [ ] Probar discovery nativo de `codex`, `opencode` y `grok-build`. Conservar skills ajenas con enlaces individuales, overlays separados y detección de colisiones por ID. Verificar instalación, reinstalación y retirada.
+- [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
+- [ ] Completar la paridad de `mr doctor` y `mr validate` con el corpus Python, incluidos los diagnósticos por harness y todo el catálogo.
+- [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
+- [ ] Probar rechazo desde otro UID y añadir `run_registered` tras F2. Probar los tres clientes reales con MCP.
+
+Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. Un cliente ausente queda como `not_run` local y falla el canary.
+
+## F2 · Runner y estado
+
+- [x] Añadir `mr doctor --sandbox` para comprobar ABI de Landlock, arranque aislado de namespaces y límites efectivos en un scope de usuario.
+- [ ] Ejecutar el preflight en una VM con el kernel Arch objetivo y verificar fallo cerrado al retirar una capacidad. Vincular este resultado al runner antes de habilitar mutaciones.
+- [ ] Declarar política v2 por operación y traducir v1 con aviso y permisos mínimos. Bloquear las mutaciones de host que excedan el perfil soportado. Aplicar rutas, entorno, red, aprobación y límites desde un runner común a CLI, MCP y compatibilidad Python. Emitir petición, decisión y resultado por ejecución.
+- [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
+- [x] Usar temporal, sincronización de archivo y directorio y reemplazo atómico bajo el bloqueo existente. Probar que un fallo de reemplazo conserva el estado anterior y permite reintentar. Mantener la prueba de concurrencia de actualizaciones distinguibles.
+- [ ] Ejecutar prueba de interrupción de un escritor en un proceso separado. Registrar si una necesidad observada justifica introducir `mrd`.
+
+Salida: cero efectos observados fuera del ámbito declarado y una mutación funcional desde cada entrada. Ambas actualizaciones concurrentes sobreviven.
+
+## F3 · Sustitución del núcleo
+
+- [ ] Migrar `runtime-sync`, `install`, `rollback`, `run` y estado reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
+- [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
+- [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
+
+## F4 · Distribución Arch
+
+- [ ] Validar PKGBUILD, unidades de usuario, timer y hook de pacman. Probar actualización y desinstalación preservando datos de usuario. Medir desde instalación verificada hasta primera skill operativa con objetivo de dos minutos.
+- [ ] Mantener como entregas P1 independientes la política por identidad de harness, aprobación tras entradas no confiables, restauración btrfs y auditoría encadenada con journald. Medir detección de deriva, rollback y mutaciones fuera del ámbito durante el primer trimestre.
+
+En cada fase, ejecutar `make validate` y las pruebas específicas sobre el producto instalado. `role-linux` cubre ABI, instalación, aislamiento y paquetes. `role-back` cubre MCP, políticas, auditoría y estado. Registrar las pruebas obligatorias sin ejecutar con motivo y resultado distinto de PASS.

@@ -23,6 +23,24 @@ from status_bump import (  # noqa: E402
     retry_task,
     start_task,
 )
+from status_io import _with_status_lock, load_status  # noqa: E402
+
+
+def test_status_update_failure_keeps_previous_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _with_status_lock(tmp_path, lambda status: {**status, "state_revision": 1})
+
+    def reject_replace(*_args: object) -> None:
+        raise OSError("replacement interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("status_io.os.replace", reject_replace)
+        with pytest.raises(OSError, match="replacement interrupted"):
+            _with_status_lock(tmp_path, lambda status: {**status, "state_revision": 2})
+
+    assert load_status(tmp_path)["state_revision"] == 1
+    assert list((tmp_path / ".machineroom").glob(".status.yaml.*")) == []
+    _with_status_lock(tmp_path, lambda status: {**status, "state_revision": 2})
+    assert load_status(tmp_path)["state_revision"] == 2
 
 
 def _task(task_id: str, dependencies: list[str]) -> dict:

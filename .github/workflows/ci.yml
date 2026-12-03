@@ -443,6 +443,24 @@ jobs:
             HOME="$tmp/home" bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
           done
 
+  runtime-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check static Linux runtime
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo fmt --manifest-path runtime/Cargo.toml --check
+          cargo clippy --locked --manifest-path runtime/Cargo.toml --target "$target" --all-targets -- -D warnings
+          cargo test --locked --manifest-path runtime/Cargo.toml --target "$target"
+
   ci-gate:
     name: ci-gate
     needs:
@@ -462,6 +480,7 @@ jobs:
         codeql,
         semgrep,
         distro-smoke,
+        runtime-rust,
       ]
     if: always()
     permissions: {}

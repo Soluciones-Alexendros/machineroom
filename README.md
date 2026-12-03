@@ -42,6 +42,20 @@ Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo 
 ./machineroom-install runtime-update --latest
 ```
 
+Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
+`./machineroom-install runtime-rollback`. El runtime activo está en
+`${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. La instalación migra el runtime anterior,
+conserva su directorio como respaldo y publica `~/.machineroom` como alias para los enlaces existentes.
+El directorio activo y las dos versiones disponibles para rollback comparten sistema de archivos. Si se
+interrumpe una activación antes de confirmarse, la siguiente instalación o rollback recupera la versión anterior.
+
+Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`. El primer corte lee
+el estado desde `mr status --repo DIR`, verifica el runtime con `mr doctor --fast --runtime DIR`
+y contrasta un payload con su inventario mediante `mr validate --release DIR`. El servidor MCP
+ofrece esas operaciones de lectura. Usa `mr-mcp --repo DIR` para stdio o añade `--unix` para el
+socket local. Durante la coexistencia, `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los
+comandos Python de referencia.
+
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 
 ```bash
@@ -55,7 +69,7 @@ bash machineroom/scripts/install.sh --harness grok-build --user
 
 ## Configuración en Grok Build, Codex CLI y OpenCode CLI
 
-Los tres harnesses beben del mismo catálogo: `~/.machineroom` es la única fuente de instalación y conocimiento. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
+Los tres harnesses usan el catálogo del runtime activo, accesible también desde `~/.machineroom`. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git

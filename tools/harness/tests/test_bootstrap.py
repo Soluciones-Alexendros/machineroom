@@ -12,18 +12,39 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from harness.bootstrap import safe_extract  # noqa: E402
+from harness.bootstrap import append_release_lock, safe_extract, verify_release_lock  # noqa: E402
 
 
-def _archive(root: Path, members: list[tuple[str, bytes]]) -> Path:
-    path = root / "fixture.tar.gz"
-    with tarfile.open(path, "w:gz") as archive:
+def _archive(root: Path, members: list[tuple[str, bytes]], *, compressed: bool = True) -> Path:
+    path = root / ("fixture.tar.gz" if compressed else "fixture.tar")
+    with tarfile.open(path, "w:gz" if compressed else "w") as archive:
         for name, content in members:
             info = tarfile.TarInfo(name)
             info.size = len(content)
             info.mode = 0o600
             archive.addfile(info, io.BytesIO(content))
     return path
+
+
+def test_release_lock_is_reproducible_and_rejects_drift(tmp_path: Path) -> None:
+    version = "10.0.2"
+    prefix = f"machineroom-{version}"
+    members = [(f"{prefix}/package.json", b'{"version":"10.0.2"}'), (f"{prefix}/skills/a/SKILL.md", b"skill")]
+    locks = []
+    for index, files in enumerate((members, list(reversed(members)))):
+        work = tmp_path / str(index)
+        work.mkdir()
+        archive = _archive(work, files, compressed=False)
+        append_release_lock(archive, version)
+        extracted = work / "extracted"
+        safe_extract(archive, extracted)
+        package = extracted / prefix
+        verify_release_lock(package, required=True)
+        locks.append((package / "machineroom.lock").read_bytes())
+        (package / "skills/a/SKILL.md").write_text("changed", encoding="utf-8")
+        with pytest.raises(ValueError, match=r"machineroom\.lock does not match"):
+            verify_release_lock(package, required=True)
+    assert locks[0] == locks[1]
 
 
 def test_valid_archive_extracts_private_files(tmp_path: Path) -> None:

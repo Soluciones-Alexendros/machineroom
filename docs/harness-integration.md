@@ -1,6 +1,6 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. All sit at level A: the deterministic symlink gate. CI does not require any harness binary.
+Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks their executables and level A installation against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, the installed packages, client versions and the level A verdict. Native discovery and MCP have separate acceptance criteria.
 
 | Harness    | Level | Evidence                                                                          |
 | ---------- | ----- | --------------------------------------------------------------------------------- |
@@ -8,7 +8,7 @@ Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. All sit at 
 | Codex CLI  | A     | `bash scripts/install.sh --harness codex --target <dir>` symlinks each skill      |
 | OpenCode   | A     | `bash scripts/install.sh --harness opencode --target <dir>` symlinks each skill   |
 
-The single knowledge source is `$HOME/.machineroom`. `machineroom-install` materialises it from a verified release and links every harness to it; Pi is not supported.
+The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. `$HOME/.machineroom` remains a compatibility alias for existing harness links. `machineroom-install` materialises the runtime from a verified release.
 
 ## Level A
 

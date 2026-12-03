@@ -26,6 +26,7 @@ Usage:
   bash scripts/runtime-sync.sh install --version X.Y.Z [--dry-run] [--json]
   bash scripts/runtime-sync.sh update --latest [--dry-run] [--json]
   bash scripts/runtime-sync.sh update --version X.Y.Z [--dry-run] [--json]
+  bash scripts/runtime-sync.sh rollback [--json]
   bash scripts/runtime-sync.sh sync [--from CHECKOUT] [--dry-run] [--json]
     Refused for \$HOME/.machineroom. That directory is a verified release,
     not a copy of the development checkout.
@@ -47,12 +48,12 @@ done
 RUNTIME="${HOME_DIR}/${RUNTIME_NAME}"
 LEGACY_RUNTIME="${HOME_DIR}/${LEGACY_RUNTIME_NAME}"
 
-if [[ "$CMD" != "sync" && "$CMD" != "install" && "$CMD" != "update" ]]; then
+if [[ "$CMD" != "sync" && "$CMD" != "install" && "$CMD" != "update" && "$CMD" != "rollback" ]]; then
   usage
   exit 2
 fi
 
-if [[ -L "$RUNTIME" ]]; then
+if [[ "$CMD" == "sync" && -L "$RUNTIME" ]]; then
   echo "ERROR: runtime must be a real directory, not a symlink: $RUNTIME" >&2
   exit 1
 fi
@@ -77,6 +78,16 @@ migrate_legacy() {
 }
 
 migrate_legacy
+
+if [[ "$CMD" == "rollback" ]]; then
+  if [[ "$DRY_RUN" == true || "$LATEST" == true || -n "$VERSION" ]]; then
+    usage >&2
+    exit 2
+  fi
+  ARGS=(runtime-rollback)
+  if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
+  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+fi
 
 # install/update are implemented once in Python (tools/harness/installer_cli.py).
 # Delegate instead of keeping a second download/verify/sync path.
