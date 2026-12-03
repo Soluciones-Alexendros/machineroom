@@ -28,7 +28,6 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `scripts/tests/test_install.sh` pins `XDG_CONFIG_HOME` so diagnose/verify
   match the opencode user install when the parent shell already exports XDG.
 
-
 - `local-maintenance` 8.0.3 -> 9.0.0 (major)
 - `local-security` 7.1.5 -> 8.0.0 (major)
 - `plan-specification` 7.1.3 -> 8.0.0 (major)
