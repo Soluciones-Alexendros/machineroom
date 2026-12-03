@@ -12,7 +12,7 @@ Base de paridad: `b97e698`, versión de árbol 10.0.2, 14 skills, 10 herramienta
 - [x] Proteger la ruta de runtime existente con intercambio atómico, bloqueo común, comprobación de salud y recuperación de activación pendiente. Probar `SIGKILL` antes de activar, después de activar y después de confirmar. Verificar rollback desde la CLI con enlaces de harness ya instalados.
 - [x] Instalar en el directorio real `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con intercambio atómico y dos versiones anteriores elegibles para rollback. Importar de forma idempotente el runtime anterior y mantener `~/.machineroom` como alias de compatibilidad. Guardar el directorio migrado y las generaciones fuera de la ventana como respaldos.
 - [x] Configurar el canary Arch nocturno con clientes reales, matrices fijada y latest, y un aviso deduplicado si falla. La promoción llama al modo fijado. El workflow conserva digest, paquetes, versiones y resultados según avanza cada ejecución.
-- [ ] Confirmar la primera ejecución del contenedor Arch en GitHub Actions. El mismo probe pasó localmente en Omarchy para Grok Build 2.0.9, Codex 0.173.0 y OpenCode 2.4.4, con tres comprobaciones de nivel A en verde. El socket Docker local no permite ejecutar el contenedor.
+- [ ] Confirmar la primera ejecución del contenedor Arch en GitHub Actions. El workflow CI permite lanzar el modo fijado manualmente desde la rama del PR. El mismo probe pasó localmente en Omarchy para Grok Build 2.0.9, Codex 0.173.0 y OpenCode 2.4.4. El socket Docker local no permite ejecutar el contenedor.
 
 Salida: baseline registrado, canary ejecutado e instalación interrumpida recuperada a una release íntegra. Documentar la decisión en el siguiente ADR disponible.
 
@@ -40,10 +40,12 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 ## F1 · Conectividad y primer corte Rust
 
 - [ ] Probar discovery nativo de `codex`, `opencode` y `grok-build`. Conservar skills ajenas con enlaces individuales, overlays separados y detección de colisiones por ID. Verificar instalación, reinstalación y retirada.
+- [x] Comprobar con `skills/list` en Codex 0.173.0 que el loader descubre ambas rutas de proyecto, `.agents/skills` y `.codex/skills`. Esto permite usar la ruta canónica durante la migración sin conservar dos copias del mismo ID.
 - [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
 - [ ] Completar la paridad de `mr doctor` y `mr validate` con el corpus Python, incluidos los diagnósticos por harness y todo el catálogo.
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
-- [ ] Probar rechazo desde otro UID y añadir `run_registered` tras F2. Probar los tres clientes reales con MCP.
+- [ ] Confirmar en CI el rechazo desde otro UID. La prueba conecta como `nobody` contra el socket de un usuario distinto. El host local exige contraseña para cambiar el UID.
+- [ ] Añadir `run_registered` tras F2 y probar los tres clientes reales con MCP.
 
 Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. Un cliente ausente queda como `not_run` local y falla el canary.
 
@@ -54,7 +56,8 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 - [ ] Declarar política v2 por operación y traducir v1 con aviso y permisos mínimos. Bloquear las mutaciones de host que excedan el perfil soportado. Aplicar rutas, entorno, red, aprobación y límites desde un runner común a CLI, MCP y compatibilidad Python. Emitir petición, decisión y resultado por ejecución.
 - [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
 - [x] Usar temporal, sincronización de archivo y directorio y reemplazo atómico bajo el bloqueo existente. Probar que un fallo de reemplazo conserva el estado anterior y permite reintentar. Mantener la prueba de concurrencia de actualizaciones distinguibles.
-- [ ] Ejecutar prueba de interrupción de un escritor en un proceso separado. Registrar si una necesidad observada justifica introducir `mrd`.
+- [x] Probar `SIGKILL` en un escritor separado antes y después del reemplazo. Se conserva el estado completo correspondiente a cada punto y el siguiente escritor vuelve a adquirir el bloqueo.
+- [ ] Registrar si una necesidad observada justifica introducir `mrd`.
 
 Salida: cero efectos observados fuera del ámbito declarado y una mutación funcional desde cada entrada. Ambas actualizaciones concurrentes sobreviven.
 

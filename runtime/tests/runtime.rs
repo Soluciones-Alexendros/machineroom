@@ -204,3 +204,66 @@ fn mcp_socket_permissions_protocol_and_restart() {
         check_protocol(&stream, BufReader::new(&stream));
     }
 }
+
+#[test]
+#[ignore = "requires passwordless sudo to switch the test client to another UID"]
+fn mcp_rejects_connected_peer_with_different_uid() {
+    let temp = Scratch::new();
+    fs::set_permissions(&temp.0, fs::Permissions::from_mode(0o700)).unwrap();
+    let _server = Process(
+        Command::new(env!("CARGO_BIN_EXE_mr-mcp"))
+            .arg("--repo")
+            .arg(&temp.0)
+            .arg("--unix")
+            .env("XDG_RUNTIME_DIR", &temp.0)
+            .spawn()
+            .unwrap(),
+    );
+    let socket_dir = temp.0.join("machineroom");
+    let socket = socket_dir.join("mcp.sock");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let stream = loop {
+        if let Ok(stream) = UnixStream::connect(&socket) {
+            break stream;
+        }
+        assert!(Instant::now() < deadline, "MCP socket did not start");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    check_protocol(&stream, BufReader::new(&stream));
+    // Let the foreign process connect to this disposable socket, so SO_PEERCRED
+    // is the access check exercised by the test.
+    for path in [&temp.0, &socket_dir] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o711)).unwrap();
+    }
+    fs::set_permissions(&socket, fs::Permissions::from_mode(0o666)).unwrap();
+    let probe = r#"
+import os
+import socket
+import sys
+
+assert os.geteuid() != int(sys.argv[2])
+with socket.socket(socket.AF_UNIX) as peer:
+    peer.settimeout(4)
+    peer.connect(sys.argv[1])
+    try:
+        peer.sendall(b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
+        assert peer.recv(4096) == b''
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+"#;
+    let result = Command::new("sudo")
+        .args(["-n", "-u", "nobody", "--", "python3", "-c", probe])
+        .arg(socket)
+        // geteuid takes no arguments and returns the UID of this test.
+        .arg(unsafe { libc::geteuid() }.to_string())
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}

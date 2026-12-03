@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import signal
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -41,6 +44,39 @@ def test_status_update_failure_keeps_previous_state(tmp_path: Path, monkeypatch:
     assert list((tmp_path / ".machineroom").glob(".status.yaml.*")) == []
     _with_status_lock(tmp_path, lambda status: {**status, "state_revision": 2})
     assert load_status(tmp_path)["state_revision"] == 2
+
+
+@pytest.mark.parametrize(("checkpoint", "revision"), [("before", 1), ("after", 2)])
+def test_sigkill_during_status_replace_leaves_complete_state(tmp_path: Path, checkpoint: str, revision: int) -> None:
+    _with_status_lock(tmp_path, lambda status: {**status, "state_revision": 1})
+    script = """
+import os
+import signal
+import sys
+from pathlib import Path
+
+import status_io
+
+replace = os.replace
+def interrupt(source, destination):
+    if sys.argv[2] == "after":
+        replace(source, destination)
+    os.kill(os.getpid(), signal.SIGKILL)
+
+status_io.os.replace = interrupt
+status_io._with_status_lock(Path(sys.argv[1]), lambda state: {**state, "state_revision": 2})
+"""
+    child = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path), checkpoint],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (ROOT / "tools", ROOT / "tools/workspace-router")))},
+        check=False,
+        timeout=15,
+    )
+    assert child.returncode == -signal.SIGKILL
+    assert load_status(tmp_path)["state_revision"] == revision
+    updated = _with_status_lock(tmp_path, lambda status: {**status, "state_revision": status["state_revision"] + 1})
+    assert updated["state_revision"] == revision + 1
+    assert load_status(tmp_path) == updated
 
 
 def _task(task_id: str, dependencies: list[str]) -> dict:

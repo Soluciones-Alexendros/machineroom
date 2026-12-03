@@ -72,7 +72,7 @@ pub fn status(repo: &Path) -> Result<Value> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(default_status()),
         Err(error) => return Err(error.into()),
     };
-    let saved: Value = serde_yaml_ng::from_slice(&read_bounded(file, STATE_LIMIT)?)?;
+    let saved: Value = yaml_serde::from_slice(&read_bounded(file, STATE_LIMIT)?)?;
     if saved.is_null() {
         return Ok(default_status());
     }
