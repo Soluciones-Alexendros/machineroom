@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from execution.registry import load_tools  # noqa: E402
 
-EXPECTED_SKILLS = 14
+EXPECTED_SKILLS = 18
 EXPECTED_REGISTRY_TOOLS = 10
 EXPECTED_OPERATIONS = 40
 AUDIT_SKILLS = frozenset(
@@ -19,6 +19,8 @@ AUDIT_SKILLS = frozenset(
         "web-owasp",
         "web-performance",
         "project-architecture",
+        "project-definition-of-done",
+        "web-design-system-audit",
     }
 )
 

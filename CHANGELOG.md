@@ -6,7 +6,18 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Added
+
+- Catálogo 14 → 18 skills: `project-definition-of-done`, `plan-agentic-loop`,
+  `plan-spec-driven`, `web-design-system-audit` (ADR-0021).
+- Snapshot `docs/architecture/skill-index-10.1.0.json`.
+
 ### Changed
+
+- Product version 10.0.1 → 10.1.0.
+- Docs and harness prose updated to 18 skills; `compatibility` closed-set docs
+  aligned to `grok-build, codex, opencode`.
+- Archived obsolete `.machineroom/SPEC.md` as `docs/archives/SPEC-taxonomia-v5.md`.
 
 - Repo version `10.0.1` → `10.0.2` (CI economy; release circuit ahead of tag).
 - CI economy: drop duplicate `quality.yml` / `validate.yml` / `version.yml`;
