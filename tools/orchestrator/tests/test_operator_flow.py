@@ -9,6 +9,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def _run_cli(env: dict[str, str]) -> list[str]:
+    if rust := env.get("MR_TEST_RUST_BIN"):
+        env["MR_SOURCE"] = str(ROOT)
+        return [rust, "run"]
+    return [sys.executable, str(ROOT / "tools/operator_cli.py"), "run"]
+
+
 def _init_consumer(tmp_path: Path) -> Path:
     repo = tmp_path / "consumer"
     repo.mkdir()
@@ -37,21 +44,47 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     cli = [sys.executable, str(ROOT / "tools/operator_cli.py")]
     plan = tmp_path / "plan.json"
     subprocess.run([*cli, "plan", "prepara un cambio con pruebas", "--out", str(plan)], env=env, cwd=repo, check=True)
-    run = subprocess.run([*cli, "run", str(plan)], env=env, cwd=repo, capture_output=True, text=True, check=False)
+    run_cli = _run_cli(env)
+    run = subprocess.run([*run_cli, str(plan)], env=env, cwd=repo, capture_output=True, text=True, check=False)
     assert run.returncode == 0, (run.stdout, run.stderr)
     assert not (repo / "propuesta-de-cambio.md").exists()
     [manifest] = (repo / ".machineroom/runs").glob("*/integrated.manifest.json")
     assert json.loads(manifest.read_text())["files"] == ["propuesta-de-cambio.md"]
+    assert list((repo / ".machineroom/evidence").glob("*.json"))
+    reviewed = plan.read_bytes()
     tampered = json.loads(plan.read_text())
     tampered["tasks"]["tasks"][0]["write_scope"] = ["foreign.txt"]
     plan.write_text(json.dumps(tampered))
     before = manifest.read_bytes()
     rejected = subprocess.run(
-        [*cli, "run", str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+        [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
     )
     assert rejected.returncode == 2
     assert "el plan guardado o la revisión Git ha cambiado" in rejected.stderr
     assert list((repo / ".machineroom/runs").glob("*/integrated.manifest.json")) == [manifest]
+    assert manifest.read_bytes() == before
+    plan.write_bytes(reviewed)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@local",
+            "commit",
+            "--no-gpg-sign",
+            "-qm",
+            "changed",
+            "--allow-empty",
+        ],
+        cwd=repo,
+        check=True,
+    )
+    stale = subprocess.run(
+        [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+    )
+    assert stale.returncode == 2
+    assert "el plan guardado o la revisión Git ha cambiado" in stale.stderr
     assert manifest.read_bytes() == before
 
 
@@ -67,9 +100,11 @@ def test_run_blocks_unsupported_orchestration_without_creating_state(tmp_path: P
         timeout=15,
     )
     reviewed = plan.read_bytes()
+    env = dict(os.environ)
+    run_cli = _run_cli(env)
     for _ in range(2):
         run = subprocess.run(
-            [*cli, "run", str(plan)], cwd=repo, check=False, capture_output=True, text=True, timeout=15
+            [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
         )
         assert run.returncode == 3
         assert run.stdout == ""

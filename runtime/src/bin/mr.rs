@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, registered, release, sandbox, status,
-    validate_release,
+    Result, activation, catalog, doctor, doctor_fast, plan_run, registered, release, sandbox,
+    status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -16,7 +16,8 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
-       mr run init --repo DIR";
+       mr run init --repo DIR
+       mr run PLAN";
 
 fn python(command: &str, args: &[OsString]) -> Result<u8> {
     let source = PathBuf::from(
@@ -253,6 +254,13 @@ fn run() -> Result<u8> {
     }
     let args: Vec<_> = args.collect();
     if command == "run" {
+        if let [plan] = args.as_slice() {
+            if plan == "--help" || plan == "-h" {
+                println!("{USAGE}");
+                return Ok(0);
+            }
+            return plan_run::execute(&PathBuf::from(plan));
+        }
         let [operation, flag, repo] = args.as_slice() else {
             return Err(USAGE.into());
         };

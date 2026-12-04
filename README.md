@@ -62,6 +62,10 @@ rápido y la verificación de inventario por stdio o por socket local con `--uni
 Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
 actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
 
+Ejecuta un plan guardado con `mr run PLAN` o con `MR_CORE=rs machineroom run PLAN`.
+La entrada Rust entrega el plan al ejecutor de la misma release, que usa `uv` y Python durante la migración.
+El ejecutor comprueba el plan y la revisión Git, prepara el parche en un árbol de trabajo aislado y guarda la evidencia en `.machineroom/`.
+
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
 `mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al

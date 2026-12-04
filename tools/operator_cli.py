@@ -137,7 +137,7 @@ def main() -> int:
     subs.add_parser("run").add_argument("plan", type=Path)
     args = parser.parse_args()
     if args.command == "run":
-        saved = json.loads(args.plan.read_text())
+        saved = json.load(sys.stdin) if args.plan == Path("-") else json.loads(args.plan.read_text())
         repo = Path(saved["repo"]).resolve()
         harness, text, routine = saved["harness"], saved["intention"], saved["routine"]
         if harness not in HARNESS_BINARIES or choices(text) != [routine] or saved != plan(text, harness, routine, repo):

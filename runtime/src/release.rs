@@ -1,5 +1,7 @@
 //! Verified release acquisition and atomic runtime installation.
-use crate::{Result, activation, read_bounded, read_json, runtime_digest, validate_release};
+use crate::{
+    Result, activation, plan_run, read_bounded, read_json, runtime_digest, validate_release,
+};
 use flate2::read::GzDecoder;
 use semver::Version;
 use serde_json::{Value, json};
@@ -275,6 +277,58 @@ fn sync_tree(root: &Path) -> Result<()> {
     Ok(())
 }
 
+fn cache_operator_bundle(source: &Path, current: &Path) -> Result<Option<String>> {
+    let lock = source.join("machineroom.lock");
+    if !lock.is_file() || !plan_run::has_operator(source) {
+        return Ok(None);
+    }
+    let fingerprint = format!(
+        "{:x}",
+        Sha256::digest(read_bounded(File::open(lock)?, crate::LOCK_LIMIT)?)
+    );
+    let store = current
+        .parent()
+        .ok_or("missing runtime parent")?
+        .join(plan_run::BUNDLE_STORE);
+    match fs::symlink_metadata(&store) {
+        Ok(info) if !info.is_dir() => {
+            return Err("plan executor cache must be a real directory".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if let Err(error) = DirBuilder::new().mode(0o700).create(&store)
+                && error.kind() != io::ErrorKind::AlreadyExists
+            {
+                return Err(error.into());
+            }
+        }
+        Err(error) => return Err(error.into()),
+    }
+    activation::directory(&store)?.ok_or("missing plan executor cache")?;
+    let bundle = store.join(&fingerprint);
+    if activation::directory(&bundle)?.is_none() {
+        let stage = tempfile::tempdir_in(&store)?;
+        copy_tree(source, stage.path())?;
+        validate_release(stage.path())?;
+        if let Err(error) = fs::rename(stage.path(), &bundle)
+            && !matches!(error.raw_os_error(), Some(libc::EEXIST | libc::ENOTEMPTY))
+        {
+            return Err(error.into());
+        }
+        File::open(&store)?.sync_all()?;
+    }
+    activation::directory(&bundle)?.ok_or("missing cached plan executor")?;
+    let cached = read_bounded(
+        File::open(bundle.join("machineroom.lock"))?,
+        crate::LOCK_LIMIT,
+    )?;
+    if format!("{:x}", Sha256::digest(cached)) != fingerprint {
+        return Err("cached plan executor inventory has changed".into());
+    }
+    validate_release(&bundle)?;
+    Ok(Some(fingerprint))
+}
+
 fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -> Result<Value> {
     let binaries = payload(source)?;
     for relative in activation::PATHS {
@@ -285,10 +339,13 @@ fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -
     }
     absolute_hooks(stage, current)?;
     let origin = format!("release:{version}");
-    let manifest = json!({
+    let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
         "origin": origin, "source": origin
     });
+    if let Some(bundle) = cache_operator_bundle(source, current)? {
+        manifest["operator_bundle"] = json!(bundle);
+    }
     let mut file = File::create(stage.join(".runtime-manifest.json"))?;
     writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
     file.sync_all()?;

@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+if [[ "${MR_CORE:-}" == rs && "${1:-}" == run && "${2:-}" != - && "${2:-}" != --help && "${2:-}" != -h ]]; then
+  native=$ROOT/bin/mr
+  if [[ ! -x "$native" ]]; then
+    native=$HOME/.machineroom/bin/mr
+  fi
+  if [[ ! -x "$native" ]]; then
+    echo "not_run: install or select a release containing the Rust runtime" >&2
+    exit 3
+  fi
+  export MR_SOURCE="${MR_SOURCE:-$ROOT}"
+  exec "$native" "$@"
+fi
 # Keep the release tree immutable and reuse a version-specific operator environment.
 export PYTHONDONTWRITEBYTECODE=1
 export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/machineroom/envs/$(basename "$ROOT")"

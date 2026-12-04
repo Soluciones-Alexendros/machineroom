@@ -75,7 +75,8 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 
 - [x] Portar `mr rollback` a Rust con el diario y bloqueo de Python. Probar recuperación tras un intercambio interrumpido y rechazo de un candidato cuyo digest cambió. En un runtime XDG instalado, Rust restauró la versión anterior con `PATH` vacío y `MR_CORE=py` volvió a la versión que se acababa de sustituir. El enlace de la skill siguió resolviendo durante ambos cambios.
 - [x] Portar `mr install` y `mr runtime-sync`. Probar simulación, reintento sin intercambio, actualización, rollback y rechazo de checksum o atestación. La ruta remota autentica la descarga con `gh`; la fuente local debe tener inventario íntegro.
-- [ ] Completar la paridad de `run PLAN` y las transiciones de estado registradas reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
+- [x] Ejecutar `mr run PLAN` desde el runtime instalado con el ejecutor vinculado al inventario de la release. Verificar el parche, el manifiesto y la evidencia en un proyecto temporal con un adapter de prueba. Un plan modificado o un HEAD diferente devuelve `2` y un adapter incompatible devuelve `3`.
+- [ ] Portar a Rust el scheduler, el verificador de parches y las transiciones de estado de `run PLAN`. La entrada `mr run PLAN` usa el ejecutor existente mientras conviven ambos núcleos.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 

@@ -12,6 +12,7 @@ pub mod activation;
 pub mod catalog;
 pub mod doctor;
 pub mod mcp;
+pub mod plan_run;
 pub mod registered;
 pub mod release;
 pub mod sandbox;
