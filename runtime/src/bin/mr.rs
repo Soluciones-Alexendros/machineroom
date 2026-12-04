@@ -1,5 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, doctor_fast, registered, sandbox, status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, registered, release, sandbox, status,
+    validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -9,7 +10,11 @@ use std::process::{Command, ExitCode};
 const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
+       mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
+       mr validate [--root DIR] [--check-index] [--json]
+       mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr run init --repo DIR";
 
@@ -37,17 +42,161 @@ fn python(command: &str, args: &[OsString]) -> Result<u8> {
                 .current_dir(&source)
                 .arg(source.join("run-validation.sh"));
         }
-        "rollback" => {
+        "install" | "runtime-sync" | "rollback" => {
             process
                 .arg(source.join("tools/harness/installer_cli.py"))
-                .arg("runtime-rollback");
+                .arg(match command {
+                    "install" => "runtime-install",
+                    "runtime-sync" => "runtime-update",
+                    _ => "runtime-rollback",
+                });
         }
         _ => return Err(USAGE.into()),
     };
     Ok(process.args(args).status()?.code().unwrap_or(1) as u8)
 }
 
+fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Options> {
+    let mut args = args.into_iter();
+    let mut options = release::Options::default();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => {}
+            Some("--dry-run") => options.dry_run = true,
+            Some("--latest") if command == "runtime-sync" => options.latest = true,
+            Some("--allow-downgrade") if command == "runtime-sync" => {
+                options.allow_downgrade = true
+            }
+            Some("--version") if options.version.is_none() => {
+                options.version = Some(
+                    args.next()
+                        .and_then(|value| value.into_string().ok())
+                        .ok_or("missing version")?,
+                );
+            }
+            Some("--source") if command == "install" && options.source.is_none() => {
+                options.source = Some(PathBuf::from(args.next().ok_or("missing release source")?));
+            }
+            Some("--runtime") if options.runtime.is_none() => {
+                options.runtime = Some(PathBuf::from(
+                    args.next().ok_or("missing runtime directory")?,
+                ));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if options.latest && options.version.is_some() {
+        return Err("--version and --latest are mutually exclusive".into());
+    }
+    Ok(options)
+}
+
+fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
+    let mut options = doctor::Options::default();
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        let mut arg = || args.next().ok_or("doctor flag requires a value");
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--native") => options.native = true,
+            Some("--full") => options.full = true,
+            Some("--check-home") => options.check_home = true,
+            Some("--target") => options.target = PathBuf::from(arg()?),
+            Some("--source") => options.source = Some(PathBuf::from(arg()?)),
+            Some("--home") => options.home = Some(PathBuf::from(arg()?)),
+            Some("--expected-version") => {
+                options.expected_version =
+                    Some(arg()?.into_string().map_err(|_| "invalid version")?);
+            }
+            Some("--harness") => {
+                options.harness = arg()?.into_string().map_err(|_| "invalid harness")?;
+                if !matches!(
+                    options.harness.as_str(),
+                    "all" | "codex" | "opencode" | "grok-build"
+                ) {
+                    return Err("unsupported harness".into());
+                }
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let source = options.source.as_deref().unwrap_or(&options.target);
+    if !options.target.is_dir() || !source.is_dir() {
+        let absolute =
+            |path: &std::path::Path| path.canonicalize().or_else(|_| std::path::absolute(path));
+        eprintln!(
+            "ERROR: target/source is not a directory: {} / {}",
+            absolute(&options.target)?.display(),
+            absolute(source)?.display()
+        );
+        return Ok(2);
+    }
+    let (report, code) = doctor::report(&options)?;
+    if json_output {
+        println!("{report}");
+    } else {
+        println!(
+            "{}: {}",
+            options.harness,
+            report["outcome"].as_str().unwrap_or_default()
+        );
+        for reason in report["reasons"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            println!("{reason}");
+        }
+    }
+    Ok(code)
+}
+
+fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut root = None;
+    let mut check_index = false;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(args.next().ok_or("missing catalog root")?));
+            }
+            Some("--check-index") => check_index = true,
+            Some("--json") => json_output = true,
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.unwrap_or(std::env::current_dir()?);
+    let (result, code) = match catalog::validate(&root, check_index) {
+        Ok(report) => {
+            let code = u8::from(report["outcome"] != "pass");
+            (report, code)
+        }
+        Err(error) => (json!({"outcome": "fail", "errors": [error.to_string()]}), 1),
+    };
+    if json_output {
+        println!("{result}");
+    } else if code == 0 {
+        println!("Index OK: {} skills", result["skills"]);
+    } else {
+        for error in result["errors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            eprintln!("FAIL {error}");
+        }
+    }
+    Ok(code)
+}
+
 fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
+    if matches!(command, "install" | "runtime-sync") {
+        return Ok(release::install(&release_options(command, args)?));
+    }
     let mut args = args.into_iter();
     let mut path = None;
     let mut fast = false;
@@ -130,6 +279,12 @@ fn run() -> Result<u8> {
         Ok("py") => return python(command, &args),
         Ok("rs") | Err(std::env::VarError::NotPresent) => {}
         _ => return Err("MR_CORE must be py or rs".into()),
+    }
+    if command == "doctor" && !args.iter().any(|arg| arg == "--fast") {
+        return harness_doctor(args);
+    }
+    if command == "validate" && !args.iter().any(|arg| arg == "--release") {
+        return catalog_validate(args);
     }
     match native(command, args)? {
         Ok(result) => {

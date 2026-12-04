@@ -46,7 +46,9 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 - [x] Verificar las 18 skills instaladas en el ámbito de usuario con `grok inspect --json` en Grok Build 2.0.9. La comprobación de proyecto distingue la falta de confianza del fallo de discovery.
 - [x] Verificar con OpenCode 2.4.4 que el servidor privado registra las 18 skills del runtime instalado y que cada ruta reportada resuelve al catálogo.
 - [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
-- [ ] Completar la paridad de `mr doctor` y `mr validate` con el corpus Python, incluidos los diagnósticos por harness y todo el catálogo.
+- [x] Portar `mr doctor` con comprobaciones de enlaces, versiones, colisiones y discovery A/B. Comparar el JSON y los cuatro códigos de salida con el corpus Python usando `MR_TEST_RUST_BIN`.
+- [x] Portar el índice y la comprobación de marcadores de catálogo a `mr validate`. Comparar las 18 skills con el índice generado por Python y conservar el modo de comprobación sin escrituras.
+- [ ] Portar los demás validadores de `run-validation.sh` o integrar su ejecución explícita. El gate de desarrollo sigue siendo `make validate`.
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
 - [x] Confirmar en CI el rechazo desde otro UID. La prueba conectó como `nobody` contra el socket de un usuario distinto en la ejecución 47227218041.
 - [x] Probar una llamada MCP de Codex 0.173.0 mediante App Server. `mcpServer/tool/call` leyó `phase=VALIDATE` y `state_revision=71` de un proyecto temporal, sin iniciar un turno de modelo.
@@ -72,7 +74,8 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 ## F3 · Sustitución del núcleo
 
 - [x] Portar `mr rollback` a Rust con el diario y bloqueo de Python. Probar recuperación tras un intercambio interrumpido y rechazo de un candidato cuyo digest cambió. En un runtime XDG instalado, Rust restauró la versión anterior con `PATH` vacío y `MR_CORE=py` volvió a la versión que se acababa de sustituir. El enlace de la skill siguió resolviendo durante ambos cambios.
-- [ ] Migrar `runtime-sync`, `install`, `run` y las escrituras de estado reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
+- [x] Portar `mr install` y `mr runtime-sync`. Probar simulación, reintento sin intercambio, actualización, rollback y rechazo de checksum o atestación. La ruta remota autentica la descarga con `gh`; la fuente local debe tener inventario íntegro.
+- [ ] Completar la paridad de `run PLAN` y las transiciones de estado registradas reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 

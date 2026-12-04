@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const RETAIN: usize = 2;
-const PATHS: &[&str] = &["skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules"];
-const FILES: &[&str] = &[
+pub(crate) const PATHS: &[&str] = &["skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules"];
+pub(crate) const FILES: &[&str] = &[
     "package.json",
     ".cursor/hooks.json",
     ".cursor/rules/machineroom.mdc",
@@ -22,7 +22,7 @@ const FILES: &[&str] = &[
     "tools/structured_failure.py",
 ];
 
-fn directory(path: &Path) -> Result<Option<Metadata>> {
+pub(crate) fn directory(path: &Path) -> Result<Option<Metadata>> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => Ok(Some(metadata)),
         Ok(_) => Err(format!("expected a real runtime directory: {}", path.display()).into()),
@@ -52,7 +52,7 @@ fn destination(explicit: Option<&Path>) -> Result<PathBuf> {
     Err(format!("unmanaged runtime alias: {}", alias.display()).into())
 }
 
-fn exchange(left: &Path, right: &Path) -> Result<()> {
+pub(crate) fn exchange(left: &Path, right: &Path) -> Result<()> {
     let left = CString::new(left.as_os_str().as_bytes())?;
     let right = CString::new(right.as_os_str().as_bytes())?;
     // Both names refer to directories on the activation filesystem.
@@ -72,7 +72,7 @@ fn exchange(left: &Path, right: &Path) -> Result<()> {
     Ok(())
 }
 
-fn lock(store: &Path) -> Result<File> {
+pub(crate) fn lock(store: &Path) -> Result<File> {
     let lock = OpenOptions::new()
         .create(true)
         .write(true)
@@ -129,7 +129,7 @@ fn slot(store: &Path, value: &Value) -> Result<PathBuf> {
     Ok(store.join(name))
 }
 
-fn sync_dirs(current: &Path, store: &Path) -> Result<()> {
+pub(crate) fn sync_dirs(current: &Path, store: &Path) -> Result<()> {
     File::open(current.parent().ok_or("runtime parent is missing")?)?.sync_all()?;
     File::open(store)?.sync_all()?;
     Ok(())
@@ -163,7 +163,7 @@ fn recover(current: &Path, store: &Path, state: &Value) -> Result<()> {
     write_state(store, &json!({"retained": state["retained"]}))
 }
 
-fn verify(root: &Path) -> Result<Value> {
+pub(crate) fn verify(root: &Path) -> Result<Value> {
     for path in PATHS {
         if directory(&root.join(path))?.is_none() {
             return Err(format!("runtime payload directory is missing: {path}").into());
@@ -181,13 +181,13 @@ fn verify(root: &Path) -> Result<Value> {
     Ok(report)
 }
 
-pub fn rollback(explicit: Option<&Path>) -> Result<Value> {
-    let current = destination(explicit)?;
+pub(crate) fn store_path(current: &Path) -> Result<PathBuf> {
     let mut name = OsString::from(".activation-");
     name.push(current.file_name().ok_or("invalid runtime directory")?);
-    let store = current.with_file_name(name);
-    directory(&store)?.ok_or("no previous runtime release to restore")?;
-    let _lock = lock(&store)?;
+    Ok(current.with_file_name(name))
+}
+
+pub(crate) fn read_state(current: &Path, store: &Path) -> Result<Value> {
     let journal = store.join("state.json");
     let state = match fs::symlink_metadata(&journal) {
         Ok(_) => read_json(&journal)?,
@@ -199,42 +199,75 @@ pub fn rollback(explicit: Option<&Path>) -> Result<Value> {
         .filter(|entries| entries.len() <= RETAIN)
         .ok_or("invalid retained releases in runtime journal")?;
     for entry in retained {
-        slot(&store, entry)?;
+        slot(store, entry)?;
     }
-    recover(&current, &store, &state)?;
-    let previous_name = retained
-        .first()
-        .ok_or("no previous runtime release to restore")?;
-    let previous = slot(&store, previous_name)?;
-    let metadata = directory(&previous)?.ok_or("previous runtime directory is missing")?;
-    verify(&previous)?;
-    let had_runtime = directory(&current)?.is_some();
+    recover(current, store, &state)?;
+    Ok(json!({"retained": retained}))
+}
+
+pub(crate) fn activate(
+    current: &Path,
+    store: &Path,
+    previous: &Path,
+    state: &Value,
+) -> Result<Value> {
+    let previous_name = previous
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("invalid slot name")?;
+    let retained = state["retained"]
+        .as_array()
+        .ok_or("missing retained releases")?;
+    let metadata = directory(previous)?.ok_or("previous runtime directory is missing")?;
+    verify(previous)?;
+    let had_runtime = directory(current)?.is_some();
     let pending = json!({
         "retained": retained,
         "pending": {"slot": previous_name, "inode": metadata.ino(), "had_runtime": had_runtime}
     });
-    write_state(&store, &pending)?;
+    write_state(store, &pending)?;
     let activate = || -> Result<Value> {
         if had_runtime {
-            exchange(&previous, &current)?;
+            exchange(previous, current)?;
         } else {
-            fs::rename(&previous, &current)?;
+            fs::rename(previous, current)?;
         }
-        sync_dirs(&current, &store)?;
-        verify(&current)
+        sync_dirs(current, store)?;
+        verify(current)
     };
     let report = match activate() {
         Ok(report) => report,
         Err(error) => {
-            recover(&current, &store, &pending)?;
+            recover(current, store, &pending)?;
             return Err(error);
         }
     };
-    let slots: Vec<_> = retained
+    let mut slots: Vec<_> = retained
         .iter()
-        .filter(|name| had_runtime || *name != previous_name)
+        .filter(|name| *name != previous_name)
+        .cloned()
         .collect();
-    write_state(&store, &json!({"retained": slots}))?;
+    if had_runtime {
+        slots.insert(0, json!(previous_name));
+    }
+    slots.truncate(RETAIN);
+    write_state(store, &json!({"retained": slots}))?;
+    Ok(report)
+}
+
+pub fn rollback(explicit: Option<&Path>) -> Result<Value> {
+    let current = destination(explicit)?;
+    let store = store_path(&current)?;
+    directory(&store)?.ok_or("no previous runtime release to restore")?;
+    let _lock = lock(&store)?;
+    let state = read_state(&current, &store)?;
+    let previous = slot(
+        &store,
+        state["retained"]
+            .get(0)
+            .ok_or("no previous runtime release to restore")?,
+    )?;
+    let report = activate(&current, &store, &previous, &state)?;
     let manifest = read_json(&current.join(".runtime-manifest.json"))?;
     Ok(json!({
         "status": "ok", "path": current, "version": report["version"], "origin": manifest["origin"],

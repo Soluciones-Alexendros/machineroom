@@ -9,8 +9,11 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 pub mod activation;
+pub mod catalog;
+pub mod doctor;
 pub mod mcp;
 pub mod registered;
+pub mod release;
 pub mod sandbox;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
@@ -151,6 +154,14 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     if manifest["schema_version"].as_u64() != Some(1) {
         return Err("unsupported runtime manifest".into());
     }
+    let observed = runtime_digest(root)?;
+    if manifest["digest"].as_str() != Some(&observed) {
+        return Err("installed runtime digest mismatch".into());
+    }
+    Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
+}
+
+fn runtime_digest(root: &Path) -> Result<String> {
     let mut inventory = BTreeMap::new();
     files(root, Path::new(""), &mut inventory)?;
     inventory.remove(Path::new(".runtime-manifest.json"));
@@ -161,9 +172,5 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
         io::copy(&mut File::open(root.join(name))?, &mut digest)?;
         digest.update([0]);
     }
-    let observed = format!("{:x}", digest.finalize());
-    if manifest["digest"].as_str() != Some(&observed) {
-        return Err("installed runtime digest mismatch".into());
-    }
-    Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
+    Ok(format!("{:x}", digest.finalize()))
 }

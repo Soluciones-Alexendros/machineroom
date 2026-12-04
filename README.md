@@ -49,12 +49,18 @@ conserva su directorio como respaldo y publica `~/.machineroom` como alias para 
 El directorio activo y las dos versiones disponibles para rollback comparten sistema de archivos. Si se
 interrumpe una activación antes de confirmarse, la siguiente instalación o rollback recupera la versión anterior.
 
-Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`. El primer corte lee
-el estado desde `mr status --repo DIR`, verifica el runtime con `mr doctor --fast --runtime DIR`
-y contrasta un payload con su inventario mediante `mr validate --release DIR`. El servidor MCP
-ofrece esas operaciones de lectura. Usa `mr-mcp --repo DIR` para stdio o añade `--unix` para el
-socket local. Durante la coexistencia, `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los
-comandos Python de referencia.
+Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`.
+`mr install --version VERSION` descarga la release y verifica su checksum y atestación con `gh`.
+`mr runtime-sync --latest` actualiza la instalación y `mr rollback` restaura la versión anterior.
+Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lock`.
+
+`mr doctor --harness all --json` inspecciona los enlaces y la configuración de los clientes.
+`mr validate --check-index` comprueba el índice y los marcadores del catálogo.
+`mr validate --release DIR` verifica el inventario de un payload. MCP ofrece el estado, el diagnóstico
+rápido y la verificación de inventario por stdio o por socket local con `--unix`.
+
+Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
+actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia

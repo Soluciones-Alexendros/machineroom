@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -131,21 +132,38 @@ def test_doctor_cli_parity_corpus(
         args += ["--harness", "opencode", "--native"]
     if case == "invalid-target":
         args += ["--target", str(tmp_path / "missing")]
+    environment = {
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "PATH": str(binaries),
+        "MR_OPENCODE_NATIVE_OPT_IN": "1",
+    }
     call = subprocess.run(
         [sys.executable, str(ROOT / "tools/harness/doctor.py"), *args],
         cwd=project,
-        env={
-            "HOME": str(home),
-            "XDG_CONFIG_HOME": str(home / ".config"),
-            "PATH": str(binaries),
-            "MR_OPENCODE_NATIVE_OPT_IN": "1",
-        },
+        env=environment,
         capture_output=True,
         check=False,
         text=True,
         timeout=15,
     )
     assert call.returncode == exit_code, (call.stdout, call.stderr)
+    if rust := os.environ.get("MR_TEST_RUST_BIN"):
+        native = subprocess.run(
+            [rust, "doctor", *args],
+            cwd=project,
+            env=environment,
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        assert native.returncode == call.returncode
+        assert native.stderr == call.stderr
+        if call.stdout:
+            assert json.loads(native.stdout) == json.loads(call.stdout)
+        else:
+            assert native.stdout == ""
     if outcome is None:
         assert call.stdout == ""
         assert call.stderr == f"{detail}{tmp_path / 'missing'} / {tmp_path}\n"
