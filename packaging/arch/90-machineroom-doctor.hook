@@ -1,0 +1,18 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = python
+Target = nodejs
+Target = bubblewrap
+Target = codex
+Target = openai-codex
+Target = opencode
+Target = grok
+Target = grok-build
+Target = machineroom
+Target = machineroom-git
+
+[Action]
+Description = Scheduling Machineroom user diagnostics
+When = PostTransaction
+Exec = /usr/bin/touch /run/machineroom-pacman-updated

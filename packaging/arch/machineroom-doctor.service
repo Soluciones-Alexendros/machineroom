@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify the installed Machineroom runtime and sandbox prerequisites
+ConditionFileIsExecutable=%h/.machineroom/bin/mr
+
+[Service]
+Type=oneshot
+Environment=MR_CORE=rs
+ExecStart=%h/.machineroom/bin/mr doctor --fast --runtime %h/.machineroom --json
+ExecStart=%h/.machineroom/bin/mr doctor --sandbox --json
+TimeoutStartSec=90s

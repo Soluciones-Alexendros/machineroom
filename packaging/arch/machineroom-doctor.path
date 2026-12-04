@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Arch package updates affecting Machineroom
+
+[Path]
+PathChanged=/run/machineroom-pacman-updated
+Unit=machineroom-doctor.service
+
+[Install]
+WantedBy=default.target

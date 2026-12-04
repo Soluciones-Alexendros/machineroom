@@ -64,6 +64,7 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 - [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
 - [x] Usar temporal, sincronización de archivo y directorio y reemplazo atómico bajo el bloqueo existente. Probar que un fallo de reemplazo conserva el estado anterior y permite reintentar. Mantener la prueba de concurrencia de actualizaciones distinguibles.
 - [x] Probar `SIGKILL` en un escritor separado antes y después del reemplazo. Se conserva el estado completo correspondiente a cada punto y el siguiente escritor vuelve a adquirir el bloqueo.
+- [x] Excluir del digest de evidencia los temporales del reemplazo de estado. Así, otro harness puede calcular el digest mientras un escritor publica `status.yaml`.
 - [ ] Registrar si una necesidad observada justifica introducir `mrd`.
 
 Salida: cero efectos observados fuera del ámbito declarado y una mutación funcional desde cada entrada. Ambas actualizaciones concurrentes sobreviven.
@@ -76,6 +77,7 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 
 ## F4 · Distribución Arch
 
+- [x] Probar el hook con pacman 7.1.0 en una raíz temporal sin privilegios. Una actualización de Python creó el marcador y una instalación inicial o actualización ajena lo dejó ausente. Verificar las unidades con `systemd-analyze --user verify` y comprobar que el marcador temporal activa el diagnóstico del runtime instalado en una unidad transitoria.
 - [ ] Validar PKGBUILD, unidades de usuario, timer y hook de pacman. Probar actualización y desinstalación preservando datos de usuario. Medir desde instalación verificada hasta primera skill operativa con objetivo de dos minutos.
 - [ ] Mantener como entregas P1 independientes la política por identidad de harness, aprobación tras entradas no confiables, restauración btrfs y auditoría encadenada con journald. Medir detección de deriva, rollback y mutaciones fuera del ámbito durante el primer trimestre.
 

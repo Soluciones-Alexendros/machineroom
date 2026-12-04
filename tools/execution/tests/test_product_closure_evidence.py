@@ -21,6 +21,7 @@ from execution.evidence import (  # noqa: E402
     work_digest,
 )
 from execution.ops import OpResult  # noqa: E402
+from harness.naming import LEGACY_PROJECT_DIRNAME, PROJECT_DIRNAME  # noqa: E402
 
 DIG = "b" * 64
 
@@ -210,6 +211,16 @@ def test_v08_bytes_change_digest_touch_stable(tmp_path: Path) -> None:
     os.utime(f, None)  # touch
     d4 = work_digest(tmp_path)
     assert d3 == d4
+
+
+@pytest.mark.parametrize("state_dirname", [PROJECT_DIRNAME, LEGACY_PROJECT_DIRNAME])
+def test_status_atomic_write_temporary_is_excluded(tmp_path: Path, state_dirname: str) -> None:
+    (tmp_path / "source.txt").write_text("workspace artifact", encoding="utf-8")
+    before = content_manifest(tmp_path)
+    state = tmp_path / state_dirname
+    state.mkdir()
+    (state / ".status.yaml.aa123456").write_text("state_revision: 2\n", encoding="utf-8")
+    assert content_manifest(tmp_path) == before
 
 
 def test_v09_dir_symlink_recorded(tmp_path: Path) -> None:
