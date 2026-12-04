@@ -71,14 +71,17 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 
 ## F3 · Sustitución del núcleo
 
-- [ ] Migrar `runtime-sync`, `install`, `rollback`, `run` y estado reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
+- [x] Portar `mr rollback` a Rust con el diario y bloqueo de Python. Probar recuperación tras un intercambio interrumpido y rechazo de un candidato cuyo digest cambió. En un runtime XDG instalado, Rust restauró la versión anterior con `PATH` vacío y `MR_CORE=py` volvió a la versión que se acababa de sustituir. El enlace de la skill siguió resolviendo durante ambos cambios.
+- [ ] Migrar `runtime-sync`, `install`, `run` y las escrituras de estado reutilizando F0 y F2. Conservar la alternativa Python hasta completar una release con paridad por subcomando.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 
 ## F4 · Distribución Arch
 
 - [x] Probar el hook con pacman 7.1.0 en una raíz temporal sin privilegios. Una actualización de Python creó el marcador y una instalación inicial o actualización ajena lo dejó ausente. Verificar las unidades con `systemd-analyze --user verify` y comprobar que el marcador temporal activa el diagnóstico del runtime instalado en una unidad transitoria.
-- [ ] Validar PKGBUILD, unidades de usuario, timer y hook de pacman. Probar actualización y desinstalación preservando datos de usuario. Medir desde instalación verificada hasta primera skill operativa con objetivo de dos minutos.
+- [x] Construir con `makepkg` la receta estable desde un artefacto de prueba con inventario y la receta `machineroom-git` desde un repositorio efímero. Instalar, actualizar y retirar la receta estable en una raíz temporal de pacman, conservando el estado de usuario. Validar de nuevo el inventario instalado tras actualizar.
+- [x] Medir un segundo desde la instalación local del paquete de prueba hasta el discovery de las 18 skills en Codex 0.173.0. La descarga, la verificación de una release pública y el recorrido de instalación de un comando en Arch limpio quedan pendientes.
+- [ ] Validar las recetas con `namcap` y un chroot Arch limpio. Generar el PKGBUILD estable y la ficha AUR desde la primera release pública que contenga estos artefactos.
 - [ ] Mantener como entregas P1 independientes la política por identidad de harness, aprobación tras entradas no confiables, restauración btrfs y auditoría encadenada con journald. Medir detección de deriva, rollback y mutaciones fuera del ámbito durante el primer trimestre.
 
 En cada fase, ejecutar `make validate` y las pruebas específicas sobre el producto instalado. `role-linux` cubre ABI, instalación, aislamiento y paquetes. `role-back` cubre MCP, políticas, auditoría y estado. Registrar las pruebas obligatorias sin ejecutar con motivo y resultado distinto de PASS.

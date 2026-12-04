@@ -1,4 +1,6 @@
-use machineroom_runtime::{Result, doctor_fast, registered, sandbox, status, validate_release};
+use machineroom_runtime::{
+    Result, activation, doctor_fast, registered, sandbox, status, validate_release,
+};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -8,6 +10,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
        mr validate --release DIR [--json]
+       mr rollback [--runtime DIR] [--json]
        mr run init --repo DIR";
 
 fn python(command: &str, args: &[OsString]) -> Result<u8> {
@@ -34,6 +37,11 @@ fn python(command: &str, args: &[OsString]) -> Result<u8> {
                 .current_dir(&source)
                 .arg(source.join("run-validation.sh"));
         }
+        "rollback" => {
+            process
+                .arg(source.join("tools/harness/installer_cli.py"))
+                .arg("runtime-rollback");
+        }
         _ => return Err(USAGE.into()),
     };
     Ok(process.args(args).status()?.code().unwrap_or(1) as u8)
@@ -45,7 +53,7 @@ fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
     let mut fast = false;
     let path_flag = match command {
         "status" => "--repo",
-        "doctor" => "--runtime",
+        "doctor" | "rollback" => "--runtime",
         "validate" => "--release",
         _ => return Err(USAGE.into()),
     };
@@ -63,6 +71,7 @@ fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
         "status" => Ok(status(&path.unwrap_or(std::env::current_dir()?))),
         "doctor" if fast => Ok(doctor_fast(&path.ok_or(USAGE)?)),
         "validate" => Ok(validate_release(&path.ok_or(USAGE)?)),
+        "rollback" => Ok(activation::rollback(path.as_deref())),
         _ => Err(USAGE.into()),
     }
 }

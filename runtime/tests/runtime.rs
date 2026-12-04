@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -104,6 +104,113 @@ fn verify_detects_modified_release_and_installed_files() {
     assert_eq!(doctor_fast(&temp.0).unwrap()["outcome"], "pass");
     fs::write(skill, "changed").unwrap();
     assert!(doctor_fast(&temp.0).is_err());
+}
+
+const PREVIOUS_SLOT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+fn write_installed_runtime(root: &Path, version: &str) {
+    let files = [
+        ".cursor/hooks.json",
+        ".cursor/rules/machineroom.mdc",
+        "extensions/machineroom/deny-list.json",
+        "package.json",
+        "skills/fixture/SKILL.md",
+        "tools/execution/__init__.py",
+        "tools/execution/deny_list.py",
+        "tools/structured_failure.py",
+    ];
+    fs::create_dir_all(root.join(".cursor/agents")).unwrap();
+    fs::create_dir_all(root.join(".cursor/hooks")).unwrap();
+    let mut digest = Sha256::new();
+    for file in files {
+        let path = root.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, version).unwrap();
+        digest.update(file);
+        digest.update([0]);
+        digest.update(version);
+        digest.update([0]);
+    }
+    let manifest = json!({
+        "schema_version": 1, "version": version, "origin": format!("release:{version}"),
+        "digest": format!("{:x}", digest.finalize())
+    });
+    fs::write(root.join(".runtime-manifest.json"), manifest.to_string()).unwrap();
+}
+
+fn rollback_cli(root: &Path) -> (i32, Value) {
+    let result = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .args(["rollback", "--runtime"])
+        .arg(root)
+        .arg("--json")
+        .env_clear()
+        .output()
+        .unwrap();
+    (
+        result.status.code().unwrap(),
+        serde_json::from_slice(&result.stdout).unwrap(),
+    )
+}
+
+#[test]
+fn rollback_switches_the_active_tree_and_keeps_absolute_harness_links() {
+    let temp = Scratch::new();
+    let current = temp.0.join("current");
+    let store = temp.0.join(".activation-current");
+    let previous = store.join(PREVIOUS_SLOT);
+    write_installed_runtime(&current, "2.0.0");
+    write_installed_runtime(&previous, "1.0.0");
+    fs::write(
+        store.join("state.json"),
+        json!({"retained": [PREVIOUS_SLOT]}).to_string(),
+    )
+    .unwrap();
+    let link = temp.0.join("SKILL.md");
+    symlink(current.join("skills/fixture/SKILL.md"), &link).unwrap();
+    let (code, report) = rollback_cli(&current);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["version"], "1.0.0");
+    assert_eq!(report["digest_matches"], true);
+    assert_eq!(fs::read_to_string(&link).unwrap(), "1.0.0");
+    assert_eq!(doctor_fast(&previous).unwrap()["version"], "2.0.0");
+    assert_eq!(rollback_cli(&current).0, 0);
+    assert_eq!(fs::read_to_string(link).unwrap(), "2.0.0");
+}
+
+#[test]
+fn rollback_recovers_an_interrupted_activation_and_refuses_corrupt_candidates() {
+    let temp = Scratch::new();
+    let current = temp.0.join("current");
+    let store = temp.0.join(".activation-current");
+    let previous = store.join(PREVIOUS_SLOT);
+    let interrupted = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    write_installed_runtime(&current, "3.0.0");
+    write_installed_runtime(&store.join(interrupted), "2.0.0");
+    write_installed_runtime(&previous, "1.0.0");
+    fs::write(previous.join("skills/fixture/SKILL.md"), "changed").unwrap();
+    fs::write(
+        store.join("state.json"),
+        json!({
+            "retained": [PREVIOUS_SLOT],
+            "pending": {
+                "slot": interrupted,
+                "inode": fs::metadata(&current).unwrap().ino(),
+                "had_runtime": true
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let (code, report) = rollback_cli(&current);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(doctor_fast(&current).unwrap()["version"], "2.0.0");
+    assert_eq!(
+        doctor_fast(&store.join(interrupted)).unwrap()["version"],
+        "3.0.0"
+    );
+    let journal: Value =
+        serde_json::from_slice(&fs::read(store.join("state.json")).unwrap()).unwrap();
+    assert_eq!(journal, json!({"retained": [PREVIOUS_SLOT]}));
 }
 
 fn request(output: &mut impl Write, input: &mut impl BufRead, value: Value) -> Value {

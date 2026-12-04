@@ -1,0 +1,24 @@
+pkgbase = machineroom-git
+	pkgdesc = Machineroom runtime and skill catalog from the development branch
+	pkgver = 10.1.0.r0.g000000000
+	pkgrel = 1
+	url = https://github.com/Soluciones-Alexendros/machineroom
+	arch = x86_64
+	license = MIT
+	makedepends = git
+	makedepends = python
+	makedepends = rust
+	makedepends = rust-musl
+	depends = bash
+	depends = bubblewrap
+	depends = systemd
+	optdepends = uv: Python compatibility installer and skill scripts
+	provides = machineroom
+	conflicts = machineroom
+	options = !strip
+	options = !debug
+	options = !purge
+	source = machineroom::git+https://github.com/Soluciones-Alexendros/machineroom.git
+	sha256sums = SKIP
+
+pkgname = machineroom-git

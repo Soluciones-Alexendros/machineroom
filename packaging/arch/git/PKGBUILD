@@ -1,0 +1,61 @@
+pkgname=machineroom-git
+pkgver=10.1.0.r0.g000000000
+pkgrel=1
+pkgdesc='Machineroom runtime and skill catalog from the development branch'
+arch=('x86_64')
+url='https://github.com/Soluciones-Alexendros/machineroom'
+license=('MIT')
+depends=('bash' 'bubblewrap' 'systemd')
+makedepends=('git' 'python' 'rust' 'rust-musl')
+optdepends=('uv: Python compatibility installer and skill scripts')
+provides=('machineroom')
+conflicts=('machineroom')
+options=('!strip' '!debug' '!purge')
+source=("machineroom::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/machineroom"
+  local version
+  version=$(python -c 'import json; print(json.load(open("package.json"))["version"])')
+  printf '%s.r%s.g%s\n' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=9 HEAD)"
+}
+
+prepare() {
+  export CARGO_HOME="$srcdir/cargo"
+  cargo fetch --locked --manifest-path "$srcdir/machineroom/runtime/Cargo.toml" --target x86_64-unknown-linux-musl
+}
+
+build() {
+  export CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$srcdir=/usr/src/machineroom"
+  local checkout="$srcdir/machineroom"
+  local work
+  work=$(mktemp -d "$srcdir/payload.XXXXXXXX")
+  local version
+  version=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$checkout/package.json")
+  cargo build --frozen --release --manifest-path "$checkout/runtime/Cargo.toml" --target x86_64-unknown-linux-musl
+  local tree="machineroom-$version"
+  local archive="$work/payload.tar"
+  git -C "$checkout" archive --format=tar --prefix="$tree/" HEAD >"$archive"
+  install -Dm0755 "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/release/mr" "$work/$tree/bin/mr"
+  install -Dm0755 "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/release/mr-mcp" "$work/$tree/bin/mr-mcp"
+  tar -rf "$archive" -C "$work" "$tree/bin"
+  PYTHONPATH="$checkout/tools" PYTHONDONTWRITEBYTECODE=1 python -m harness.bootstrap "$archive" "$version" --append-lock
+  mkdir "$work/extracted"
+  tar --extract --same-permissions --no-same-owner --file "$archive" --directory "$work/extracted"
+  printf '%s\n' "$work/extracted/$tree" >"$srcdir/payload-path"
+}
+
+check() {
+  local payload
+  read -r payload <"$srcdir/payload-path"
+  "$payload/bin/mr" validate --release "$payload" --json
+}
+
+package() {
+  local payload
+  read -r payload <"$srcdir/payload-path"
+  bash "$payload/packaging/arch/stage.sh" "$payload" "$pkgdir"
+}
