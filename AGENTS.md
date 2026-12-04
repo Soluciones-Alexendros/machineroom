@@ -44,8 +44,9 @@ Grok Build (Cursor-compatible layout):
 
 Codex CLI:
 
-- `.codex/skills/<name>/SKILL.md`
-- `~/.codex/skills/<name>/SKILL.md`
+- `.agents/skills/<name>/SKILL.md`
+- `~/.agents/skills/<name>/SKILL.md`
+- Managed links in legacy `.codex/skills` migrate on reinstall. Foreign catalog collisions require operator resolution.
 
 OpenCode (V2):
 
@@ -56,7 +57,7 @@ Install (project or user scope):
 
 ```bash
 bash scripts/install.sh --harness grok-build --target .cursor/skills
-bash scripts/install.sh --harness codex --target .codex/skills
+bash scripts/install.sh --harness codex --target .agents/skills
 bash scripts/install.sh --harness opencode --target .opencode/skills
 bash scripts/install.sh --harness grok-build --user
 ```

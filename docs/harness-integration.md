@@ -18,6 +18,12 @@ The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machiner
 - `scripts/tests/test_install.sh` and `scripts/tests/test_execution_e2e.sh` cover the gate. The lifecycle is `runtime-install` → `harness-install` → `diagnose` → `repair` → `verify`.
 - `doctor.py --harness grok-build|codex|opencode` verifies level A links; `machineroom-install verify` is the post-install gate with exit 0 only on pass.
 
+## Codex contract surfaces
+
+- Project skills use `<project>/.agents/skills`. User skills use `~/.agents/skills`.
+- Reinstall moves links owned by Machineroom from the corresponding `.codex/skills`. A conflicting legacy entry without installer ownership aborts the migration.
+- Level A accepts legacy-only installations and flags catalog IDs present in both locations. `doctor.py --harness codex --native` also asks Codex App Server to list the enabled skills for the project.
+
 ## OpenCode contract surfaces
 
 - Project skills: `<project>/.opencode/skills/<name>/SKILL.md` (absolute links).
@@ -25,7 +31,7 @@ The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machiner
 - `scripts/install.sh --harness opencode` is the AI wrapper; `--components full` is rejected because OpenCode has no versioned hooks/rules/agents in this repository.
 - `uv run --project tools python3 tools/harness/doctor.py --harness opencode --json` verifies level A links plus `opencode-source-collision`. An explicit `skills` entry in `opencode.json` wins by precedence, so a second catalog with the same ids is a `fail`, never a silent shadow.
 - OpenCode V2 ignores frontmatter `compatibility` and `allowed-tools`; it derives skill ids from paths. `disable-model-invocation: true` behaves as `opencode/autoinvoke: false` and is kept on host-mutating skills.
-- Level B is opt-in only: `MR_OPENCODE_NATIVE_OPT_IN=1` plus a real OpenCode V2 binary. The check calls `opencode api get /api/skill` and requires all 18 catalog ids. Without the binary or opt-in it reports `not_run` (exit 3); a V1 binary is `blocked`. The CLI talks to the operator's running service, so B proves discovery in the active context, not the provenance of a specific target — source links are proven by level A. `scripts/tests/test_opencode_native.sh` covers A/B and both negative lanes.
+- Level B is opt-in via `MR_OPENCODE_NATIVE_OPT_IN=1` and requires an OpenCode V2 binary. The check sends `location[directory]` to `opencode api get /api/skill` and requires all 18 catalog IDs. `MR_OPENCODE_NATIVE_SERVER` optionally selects an explicit server for an isolated test. Level A verifies link provenance. A missing binary or opt-in gives `not_run` (exit 3), and a V1 binary gives `blocked`.
 - Level C (permissions) is out of scope: loading a skill does not authorize Bash, network, secrets or paths outside the project. No permission widening is installed.
 
 ## Grok Build contract surfaces

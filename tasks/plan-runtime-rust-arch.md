@@ -42,6 +42,9 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 
 - [ ] Probar discovery nativo de `codex`, `opencode` y `grok-build`. Conservar skills ajenas con enlaces individuales, overlays separados y detección de colisiones por ID. Verificar instalación, reinstalación y retirada.
 - [x] Comprobar con `skills/list` en Codex 0.173.0 que el loader descubre ambas rutas de proyecto, `.agents/skills` y `.codex/skills`. Esto permite usar la ruta canónica durante la migración sin conservar dos copias del mismo ID.
+- [x] Migrar en la reinstalación los enlaces de Codex gestionados por Machineroom a `.agents/skills`. Verificar con App Server que las 18 skills instaladas se descubren una vez y rechazar colisiones con skills ajenas.
+- [x] Verificar las 18 skills instaladas en el ámbito de usuario con `grok inspect --json` en Grok Build 2.0.9. La comprobación de proyecto distingue la falta de confianza del fallo de discovery.
+- [x] Verificar con OpenCode 2.4.4 que el servidor privado registra las 18 skills del runtime instalado y que cada ruta reportada resuelve al catálogo.
 - [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
 - [ ] Completar la paridad de `mr doctor` y `mr validate` con el corpus Python, incluidos los diagnósticos por harness y todo el catálogo.
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.

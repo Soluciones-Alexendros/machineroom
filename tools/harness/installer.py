@@ -110,8 +110,8 @@ HARNESS_SPECS: dict[Harness, HarnessSpec] = {
     ),
     Harness.CODEX: HarnessSpec(
         harness=Harness.CODEX,
-        project_root=".codex",
-        user_root=".codex",
+        project_root=".agents",
+        user_root=".agents",
         xdg_config=False,
         full_components=False,
         payload_dirs=("skills",),
@@ -639,6 +639,10 @@ class HarnessInstaller:
             result = uninstall_full(self.runtime.root, target)
             result["harness"] = self.harness.value
             return result
+        if self.harness is Harness.CODEX and not (target / INSTALL_MANIFEST).is_file():
+            target = target.with_name(".codex")
+        if self.harness is Harness.CODEX and (target.is_symlink() or self._skills_dir(target).is_symlink()):
+            raise InstallFailure("runtime", "harness_uninstall", f"symlinked Codex target: {target}")
         return self._uninstall_skills_only(target)
 
     def _skills_dir(self, target: Path) -> Path:
@@ -681,12 +685,37 @@ class HarnessInstaller:
                 continue
         return False
 
-    def _install_skills_only(self, target: Path) -> dict[str, Any]:
+    def _legacy_codex_links(self, target: Path, catalog: dict[str, Path]) -> list[Path]:
+        if self.harness is not Harness.CODEX:
+            return []
+        legacy = target.with_name(".codex")
+        previous = self._previous_manifest(legacy)
+        owned = previous.get("resources", []) if previous and previous.get("harness") == "codex" else []
+        links = []
+        for name, source in catalog.items():
+            link = legacy / "skills" / name
+            if not (link.exists() or link.is_symlink()):
+                continue
+            if not (
+                isinstance(owned, list)
+                and name in owned
+                and link.is_symlink()
+                and link.resolve() == source
+                and not legacy.is_symlink()
+                and not link.parent.is_symlink()
+            ):
+                raise InstallFailure("codex", "harness_install", f"foreign skill collision in legacy directory: {link}")
+            links.append(link)
+        return links
+
+    def _install_skills_only(self, target: Path) -> dict[str, Any]:  # noqa: C901
         skills = catalog_skills(self.runtime.root)
         if not skills:
             raise InstallFailure("runtime", "harness_install", f"empty catalog at {self.runtime.root / 'skills'}")
-        target.mkdir(parents=True, exist_ok=True)
         skills_dir = self._skills_dir(target)
+        if self.harness is Harness.CODEX and (target.is_symlink() or skills_dir.is_symlink()):
+            raise InstallFailure("runtime", "harness_install", f"symlinked harness target: {skills_dir}")
+        legacy_links = self._legacy_codex_links(target, skills)
         counts = self._planned(target)
         result: dict[str, Any] = {
             "harness": self.harness.value,
@@ -697,6 +726,7 @@ class HarnessInstaller:
             "dry_run": self.dry_run,
             "status": "ok",
             "version": self.runtime.version(),
+            "migrated": len(legacy_links),
         }
         if self.dry_run:
             return result
@@ -743,6 +773,17 @@ class HarnessInstaller:
                     os.symlink(str(source), destination)
                 entry["applied"] = True
                 _write_json(journal_path, journal)
+            for link in legacy_links:
+                # Save the old link text before removing the managed duplicate.
+                entry = {
+                    "name": link.name,
+                    "dest": str(link),
+                    "previous": {"type": "symlink", "target": os.readlink(link)},
+                    "applied": True,
+                }
+                journal["entries"].append(entry)
+                _write_json(journal_path, journal)
+                link.unlink()
             manifest = {
                 "schema_version": 2,
                 "installer": "machineroom-install",

@@ -361,3 +361,14 @@ def test_skill_links_must_resolve_to_catalog(tmp_path: Path) -> None:
     (destination / "fixture-skill").symlink_to("relative-target")
     check = skill_link_check(tmp_path, "codex")
     assert check.outcome == "fail"
+
+
+def test_codex_level_a_rejects_duplicate_catalog_id(tmp_path: Path) -> None:
+    _versioned_repo(tmp_path)
+    for relative in (".codex/skills", ".agents/skills"):
+        destination = tmp_path / relative
+        destination.mkdir(parents=True)
+        (destination / "fixture-skill").symlink_to(tmp_path / "skills" / "fixture-skill")
+    check = skill_link_check(tmp_path, "codex")
+    assert check.outcome == "fail"
+    assert check.detail == "duplicate Codex skill ids: fixture-skill"

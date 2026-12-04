@@ -56,10 +56,14 @@ def grok_discovery_check(root: Path, expected_skills: set[str]) -> Check:
         return Check("grok-build-native-discovery", "B", "not_run", f"grok inspect exited {proc.returncode}")
     try:
         data = json.loads(proc.stdout)
-        discovered = {str(item["name"]) for item in data.get("skills", []) if isinstance(item, dict) and "name" in item}
-    except (json.JSONDecodeError, TypeError, KeyError):
+        if not isinstance(data, dict) or not isinstance(data.get("skills"), list):
+            raise ValueError("invalid skill inventory")
+        discovered = {str(item["name"]) for item in data["skills"] if isinstance(item, dict) and "name" in item}
+    except (ValueError, TypeError, KeyError):
         return Check("grok-build-native-discovery", "B", "not_run", "grok inspect JSON not understood")
     missing = sorted(expected_skills - discovered)
+    if missing and data.get("projectTrusted") is False:
+        return Check("grok-build-native-discovery", "B", "blocked", "Grok Build does not trust this project")
     if missing:
         return Check("grok-build-native-discovery", "B", "fail", f"missing skills: {missing}")
     return Check("grok-build-native-discovery", "B", "pass", f"{len(expected_skills)} skills discovered")

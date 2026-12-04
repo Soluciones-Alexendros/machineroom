@@ -67,6 +67,17 @@ def test_v2_missing_id_is_failure(tmp_path: Path, monkeypatch: Any) -> None:
     assert "web-owasp" in check.detail
 
 
+def test_source_collision_detects_codex_compatibility_paths(tmp_path: Path, monkeypatch: Any) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    for location in (".opencode/skills", ".agents/skills"):
+        skill = tmp_path / location / "role-linux"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").touch()
+    check = opencode_source_collision_check(tmp_path, tmp_path, {"role-linux"})
+    assert check.outcome == "fail"
+    assert ".opencode/skills and .agents/skills: role-linux" in check.detail
+
+
 def test_source_collision_detects_duplicate_catalog(tmp_path: Path, monkeypatch: Any) -> None:
     catalog = tmp_path / "catalog" / "skills"
     skill = catalog / "role-linux"

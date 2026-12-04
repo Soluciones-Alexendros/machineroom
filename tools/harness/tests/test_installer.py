@@ -133,7 +133,7 @@ def test_runtime_rollback_cli_preserves_existing_harness_links(tmp_path: Path) -
     repo = tmp_path / "project"
     repo.mkdir()
     HarnessInstaller(runtime, Harness.CODEX, repo=repo).install()
-    skill = repo / ".codex/skills/project-status/SKILL.md"
+    skill = repo / ".agents/skills/project-status/SKILL.md"
     original = skill.read_bytes()
     release = _new_release(tmp_path, runtime)
     (release / "skills/project-status/SKILL.md").write_bytes(b"new")
@@ -183,7 +183,7 @@ def test_xdg_migration_keeps_legacy_links_and_resumes_after_interruption(
     repo.mkdir()
     HarnessInstaller(legacy, Harness.CODEX, repo=repo).install()
     HarnessInstaller(legacy, Harness.GROK_BUILD, scope=Scope.USER, home=home).install()
-    link = repo / ".codex/skills/project-status/SKILL.md"
+    link = repo / ".agents/skills/project-status/SKILL.md"
     original = link.read_bytes()
     release = _new_release(tmp_path, legacy)
     (release / "skills/project-status/SKILL.md").write_bytes(b"new")
@@ -287,7 +287,7 @@ def test_codex_project_install_links_only_skills(tmp_path: Path) -> None:
     installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
     result = installer.install()
     assert result["status"] == "ok"
-    target = repo / ".codex"
+    target = repo / ".agents"
     skills = catalog_skills(manager.root)
     assert (target / "skills").is_dir()
     for name in skills:
@@ -324,10 +324,39 @@ def test_opencode_user_install_uses_relative_links(tmp_path: Path, monkeypatch: 
     assert not link.exists()
 
 
-def test_codex_install_preserves_foreign_directory(tmp_path: Path) -> None:
+def test_codex_migrates_owned_legacy_links_and_preserves_foreign_skills(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
+    installer.install()
+    legacy = repo / ".codex"
+    (repo / ".agents").rename(legacy)
+    foreign = legacy / "skills" / "local-only"
+    foreign.mkdir()
+    assert installer.install()["migrated"] == len(catalog_skills(manager.root))
+    assert installer.install()["migrated"] == 0
+    assert list((legacy / "skills").iterdir()) == [foreign]
+    assert "project-status" in installer.uninstall()["removed"]
+    assert foreign.is_dir()
+
+
+def test_codex_migration_rejects_foreign_legacy_collision(tmp_path: Path) -> None:
     manager = _runtime(tmp_path)
     repo = tmp_path / "repo"
     foreign = repo / ".codex" / "skills" / "project-status"
+    foreign.mkdir(parents=True)
+    installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
+    with pytest.raises(ValueError, match="foreign skill collision"):
+        installer.install()
+    assert foreign.is_dir()
+    assert not (repo / ".agents").exists()
+
+
+def test_codex_install_preserves_foreign_directory(tmp_path: Path) -> None:
+    manager = _runtime(tmp_path)
+    repo = tmp_path / "repo"
+    foreign = repo / ".agents" / "skills" / "project-status"
     foreign.mkdir(parents=True)
     (foreign / "SKILL.md").write_text("---\nname: project-status\n---\n", encoding="utf-8")
     installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
@@ -342,7 +371,7 @@ def test_codex_install_refuses_foreign_symlink(tmp_path: Path) -> None:
     foreign = tmp_path / "outside" / "project-status"
     foreign.mkdir(parents=True)
     (foreign / "SKILL.md").write_text("---\nname: project-status\n---\n", encoding="utf-8")
-    link = repo / ".codex" / "skills" / "project-status"
+    link = repo / ".agents" / "skills" / "project-status"
     link.parent.mkdir(parents=True)
     link.symlink_to(foreign)
     installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
@@ -386,7 +415,7 @@ def test_diagnose_reports_healthy_install_and_deviations(tmp_path: Path, monkeyp
     assert report["status"] == "ok"
     assert report["harnesses"]["codex"]["scopes"]["project"]["status"] == "ok"
     # Break one owned link: diagnose must flag the deviation.
-    (repo / ".codex" / "skills" / "project-status").unlink()
+    (repo / ".agents" / "skills" / "project-status").unlink()
     broken = Diagnostician(
         manager,
         _fetcher(tmp_path),
@@ -404,7 +433,7 @@ def test_repair_restores_broken_links(tmp_path: Path) -> None:
     repo.mkdir()
     installer = HarnessInstaller(manager, Harness.CODEX, repo=repo, scope=Scope.PROJECT)
     installer.install()
-    (repo / ".codex" / "skills" / "project-status").unlink()
+    (repo / ".agents" / "skills" / "project-status").unlink()
     repaired = Repairer(manager, _fetcher(tmp_path), repo=repo).repair_harness(Harness.CODEX, Scope.PROJECT)
     assert repaired["scopes"]["project"]["status"] == "ok"
     verify = Verifier(manager, repo=repo, home=tmp_path / "home").verify(Harness.CODEX)
@@ -478,6 +507,6 @@ def test_harness_specs_cover_the_three_supported_harnesses() -> None:
 
 def test_user_target_honours_home_and_xdg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    assert user_target(HARNESS_SPECS[Harness.CODEX], tmp_path) == tmp_path / ".codex"
+    assert user_target(HARNESS_SPECS[Harness.CODEX], tmp_path) == tmp_path / ".agents"
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     assert user_target(HARNESS_SPECS[Harness.OPENCODE], tmp_path) == tmp_path / "cfg" / "opencode"

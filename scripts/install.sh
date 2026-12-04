@@ -76,7 +76,7 @@ else
   # Accept the flat skills directory forms used by the legacy installers.
   case "$TARGET" in
     .cursor/skills|*/.cursor/skills) TARGET="${TARGET%/.cursor/skills}"; TARGET="${TARGET:-.}" ;;
-    .codex/skills|*/.codex/skills) TARGET="${TARGET%/.codex/skills}"; TARGET="${TARGET:-.}" ;;
+    .agents/skills|*/.agents/skills|.codex/skills|*/.codex/skills) TARGET=$(dirname "$(dirname "$TARGET")") ;;
     .opencode/skills|*/.opencode/skills) TARGET="${TARGET%/.opencode/skills}"; TARGET="${TARGET:-.}" ;;
   esac
   ARGS+=(--repo "${TARGET:-$PWD}")

@@ -13,7 +13,7 @@ help:
 	@echo "  make lint      — hygiene (quality local)"
 	@echo "  make test      — pytest tools/ + skill script tests"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
-	@echo "  make validate-harnesses — Grok Build/OpenCode native A/B/C (exit 3 = blocked/not_run)"
+	@echo "  make validate-harnesses — Codex, Grok Build and OpenCode native discovery (exit 3 = blocked/not_run)"
 	@echo "  make e2e-orchestration — core + native orchestration"
 	@echo "  make readiness — validate+test+smoke+typecheck+lint+native+e2e (blocks on exit 3)"
 	@echo "  make new-product DEST=dir — copy templates/product/"
@@ -42,6 +42,7 @@ smoke:
 	fi
 
 validate-harnesses:
+	bash scripts/tests/test_codex_native.sh
 	bash scripts/tests/test_grok_native.sh
 	bash scripts/tests/test_opencode_native.sh
 
