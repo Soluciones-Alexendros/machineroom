@@ -9,6 +9,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 pub mod mcp;
+pub mod registered;
 pub mod sandbox;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;

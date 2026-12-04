@@ -165,6 +165,72 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
     assert!(child.wait().unwrap().success());
 }
 
+#[test]
+#[ignore = "requires bubblewrap, Landlock and an effective systemd user scope"]
+fn registered_init_stays_in_workspace_across_cli_and_mcp() {
+    let temp = Scratch::new();
+    let project = temp.0.join("project");
+    fs::create_dir(&project).unwrap();
+    let outside = temp.0.join("outside");
+    fs::create_dir(&outside).unwrap();
+    let state = project.join(".machineroom");
+    symlink(&outside, &state).unwrap();
+    let cli = || {
+        Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["run", "init", "--repo"])
+            .arg(&project)
+            .output()
+            .unwrap()
+    };
+    let denied = cli();
+    assert_eq!(denied.status.code(), Some(3), "{denied:?}");
+    assert!(outside.read_dir().unwrap().next().is_none());
+    fs::remove_file(&state).unwrap();
+    let allowed = cli();
+    assert!(allowed.status.success(), "{allowed:?}");
+    assert!(state.join("schemas").is_dir());
+    assert!(state.join("project.yaml").is_file());
+    fs::write(
+        state.join("status.yaml"),
+        "phase: VALIDATE\nstate_revision: 71\n",
+    )
+    .unwrap();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mr-mcp"))
+        .arg("--repo")
+        .arg(&project)
+        .arg("--allow-init")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = child.stdin.take().unwrap();
+    let mut input = BufReader::new(child.stdout.take().unwrap());
+    let _ = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0", "id":1, "method":"initialize", "params":{"protocolVersion":"2025-03-26"}}),
+    );
+    writeln!(
+        output,
+        "{}",
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+    )
+    .unwrap();
+    let result = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_registered","arguments":{"operation":"init"}}}),
+    );
+    assert_eq!(
+        result["result"]["structuredContent"]["outcome"], "succeeded",
+        "{result}"
+    );
+    assert_eq!(status(&project).unwrap()["state_revision"], 71);
+    drop(output);
+    assert!(child.wait().unwrap().success());
+}
+
 struct Process(Child);
 
 impl Drop for Process {

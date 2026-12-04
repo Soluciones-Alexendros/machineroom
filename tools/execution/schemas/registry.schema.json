@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "dialect", "tools"],
   "properties": {
-    "schema_version": { "type": "integer", "const": 1 },
+    "schema_version": { "type": "integer", "enum": [1, 2] },
     "dialect": {
       "type": "string",
       "enum": [
@@ -103,6 +103,30 @@
                 "snapshot_required": { "type": "boolean" },
                 "recovery_required": { "type": "boolean" },
                 "timeout_seconds": { "type": "integer", "minimum": 1 },
+                "sandbox": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "profile",
+                    "worktree_access",
+                    "network",
+                    "env",
+                    "tasks_max",
+                    "memory_mib",
+                    "cpu_percent",
+                    "timeout_seconds"
+                  ],
+                  "properties": {
+                    "profile": { "const": "workspace-init" },
+                    "worktree_access": { "const": "write" },
+                    "network": { "const": false },
+                    "env": { "type": "array", "maxItems": 0 },
+                    "tasks_max": { "const": 32 },
+                    "memory_mib": { "const": 64 },
+                    "cpu_percent": { "const": 10 },
+                    "timeout_seconds": { "const": 20 }
+                  }
+                },
                 "argv_template": {
                   "type": "array",
                   "items": { "type": "string" }

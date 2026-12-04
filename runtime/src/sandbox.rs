@@ -1,12 +1,71 @@
 use crate::Result;
 use serde_json::{Value, json};
 use std::fs;
+use std::io;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Component, Path};
 use std::process::Command;
 
 const LANDLOCK_CREATE_RULESET_VERSION: libc::c_uint = 1;
 const TASKS: &str = "32";
 const MEMORY: &str = "67108864";
+pub const SCOPE_LIMITS: [&str; 3] = [
+    "--property=TasksMax=32",
+    "--property=MemoryMax=64M",
+    "--property=CPUQuota=10%",
+];
+
+pub fn restrict_workspace(directory: &Path) -> Result<()> {
+    let parent = fs::File::open(directory)?;
+    let handled: u64 = (1 << 15) - 1; // Filesystem rights through TRUNCATE (Landlock ABI 3).
+    // The ABI 1-3 ruleset starts with a single u64 of handled filesystem rights.
+    let raw = unsafe {
+        libc::syscall(
+            libc::SYS_landlock_create_ruleset,
+            &handled,
+            size_of::<u64>(),
+            0u32,
+        )
+    };
+    if raw < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    // Successful landlock_create_ruleset returns an owned descriptor.
+    let ruleset = unsafe { OwnedFd::from_raw_fd(raw as i32) };
+    #[repr(C, packed)]
+    struct PathRule {
+        allowed_access: u64,
+        parent_fd: i32,
+    }
+    // WRITE_FILE, READ_FILE, READ_DIR, REMOVE_FILE, MAKE_DIR, MAKE_REG, REFER and TRUNCATE.
+    let rule = PathRule {
+        allowed_access: (1 << 1)
+            | (1 << 2)
+            | (1 << 3)
+            | (1 << 5)
+            | (1 << 7)
+            | (1 << 8)
+            | (1 << 13)
+            | (1 << 14),
+        parent_fd: parent.as_raw_fd(),
+    };
+    // Apply the path rule, set no_new_privs and restrict the current execution context.
+    unsafe {
+        if libc::syscall(
+            libc::SYS_landlock_add_rule,
+            ruleset.as_raw_fd(),
+            1u32,
+            &rule,
+            0u32,
+        ) < 0
+            || libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0
+            || libc::syscall(libc::SYS_landlock_restrict_self, ruleset.as_raw_fd(), 0u32) < 0
+        {
+            return Err(io::Error::last_os_error().into());
+        }
+    }
+    Ok(())
+}
 
 fn landlock() -> Value {
     // The version-query form takes a null attribute pointer and size zero.
@@ -74,9 +133,9 @@ pub fn preflight() -> Result<Value> {
             "--scope",
             "--quiet",
             "--expand-environment=no",
-            "--property=TasksMax=32",
-            "--property=MemoryMax=64M",
-            "--property=CPUQuota=10%",
+            SCOPE_LIMITS[0],
+            SCOPE_LIMITS[1],
+            SCOPE_LIMITS[2],
             "--",
             executable,
             "__check-sandbox-scope",

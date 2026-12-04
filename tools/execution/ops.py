@@ -267,6 +267,24 @@ def run_registered(
 
     start = time.monotonic()
     run_id = _make_run_id()
+    if os.environ.get("MR_CORE") == "rs" and spec.effect != "read":
+        if operation_id != "init" or params or handler_after is not None:
+            return _blocked(operation_id, "no native sandbox profile for this invocation", spec.effect, digest=digest)
+        binary = Path.home() / ".machineroom/bin/mr"
+        if not binary.is_file():
+            return _blocked(operation_id, "installed Rust runtime required", spec.effect, digest=digest)
+        result = _run_subprocess(
+            operation_id,
+            [str(binary), "run", "init", "--repo", str(Path(cwd or target).resolve())],
+            spec.effect,
+            timeout=30,
+            cwd=None,
+            run_id=run_id,
+            digest=digest,
+        )
+        if result.returncode == 3:
+            result.outcome = "blocked"
+        return result
     if handler_after is not None:
         return _invoke_handler(ctx, handler_after, start=start, run_id=run_id)
     return _execute_argv(ctx, argv=argv, cwd=cwd, run_id=run_id)

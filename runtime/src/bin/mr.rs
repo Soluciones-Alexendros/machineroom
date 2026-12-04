@@ -1,4 +1,4 @@
-use machineroom_runtime::{Result, doctor_fast, sandbox, status, validate_release};
+use machineroom_runtime::{Result, doctor_fast, registered, sandbox, status, validate_release};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -7,7 +7,8 @@ use std::process::{Command, ExitCode};
 const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
-       mr validate --release DIR [--json]";
+       mr validate --release DIR [--json]
+       mr run init --repo DIR";
 
 fn python(command: &str, args: &[OsString]) -> Result<u8> {
     let source = PathBuf::from(
@@ -74,6 +75,16 @@ fn run() -> Result<u8> {
         sandbox::check_effective_scope()?;
         return Ok(0);
     }
+    if command == "__registered-init-scope" {
+        let repo = PathBuf::from(args.next().ok_or("missing worktree")?);
+        let identity = args.next().ok_or("missing worktree identity")?;
+        registered::init_in_scope(&repo, identity.to_str().ok_or("invalid worktree identity")?)?;
+        return Ok(0);
+    }
+    if command == "__registered-init-guest" {
+        registered::init_in_guest()?;
+        return Ok(0);
+    }
     if matches!(command, "-h" | "--help") {
         println!("{USAGE}");
         return Ok(0);
@@ -83,6 +94,21 @@ fn run() -> Result<u8> {
         return Ok(0);
     }
     let args: Vec<_> = args.collect();
+    if command == "run" {
+        let [operation, flag, repo] = args.as_slice() else {
+            return Err(USAGE.into());
+        };
+        if operation != "init" || flag != "--repo" {
+            return Err(USAGE.into());
+        }
+        let result = registered::run_init(&PathBuf::from(repo))?;
+        println!("{result}");
+        return Ok(if result["outcome"] == "succeeded" {
+            0
+        } else {
+            3
+        });
+    }
     if command == "doctor" && args.iter().any(|arg| arg == "--sandbox") {
         if args.iter().any(|arg| arg != "--sandbox" && arg != "--json") {
             return Err(USAGE.into());

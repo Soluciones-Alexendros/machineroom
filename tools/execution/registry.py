@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -90,6 +91,8 @@ def load_tools(*, force: bool = False) -> dict[str, ToolSpec]:
     errs = _validate_schema(data)
     if errs:
         raise ValueError("; ".join(errs))
+    if data["schema_version"] == 1:
+        warnings.warn("Execution registry v1 lacks native sandbox profiles", DeprecationWarning, stacklevel=2)
     tools: dict[str, ToolSpec] = {}
     contract_ops: dict[str, dict[str, Any]] = {}
     for raw in data.get("tools") or []:
@@ -182,6 +185,7 @@ def load_execution_contract_for_skill(skill: str) -> dict[str, Any]:
     raw["schema_version"] = 1
     raw["dialect"] = "machineroom.execution"
     raw["skill"] = tool.skill
+    raw["operations"] = [{key: value for key, value in op.items() if key != "sandbox"} for op in tool.operations]
     return raw
 
 

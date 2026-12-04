@@ -134,6 +134,7 @@ fn main() -> Result<()> {
         project: std::env::current_dir()?,
         runtime: None,
         release: None,
+        allow_init: false,
     };
     let mut socket = false;
     while let Some(flag) = args.next() {
@@ -145,8 +146,14 @@ fn main() -> Result<()> {
                 socket = true;
                 continue;
             }
+            Some("--allow-init") => {
+                tools.allow_init = true;
+                continue;
+            }
             Some("--help" | "-h") => {
-                println!("Usage: mr-mcp [--repo DIR] [--runtime DIR] [--release DIR] [--unix]");
+                println!(
+                    "Usage: mr-mcp [--repo DIR] [--runtime DIR] [--release DIR] [--unix] [--allow-init]"
+                );
                 return Ok(());
             }
             _ => return Err("unrecognized mr-mcp argument; use --help".into()),

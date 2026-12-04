@@ -1,4 +1,4 @@
-use crate::{Result, doctor_fast, status, validate_release};
+use crate::{Result, doctor_fast, registered, status, validate_release};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -11,6 +11,7 @@ pub struct Tools {
     pub project: PathBuf,
     pub runtime: Option<PathBuf>,
     pub release: Option<PathBuf>,
+    pub allow_init: bool,
 }
 
 fn tool(name: &str, description: &str) -> Value {
@@ -32,6 +33,14 @@ impl Tools {
         }
         if self.release.is_some() {
             tools.push(tool("validate", "Verify a release against its inventory"));
+        }
+        if self.allow_init {
+            tools.push(json!({
+                "name": "run_registered", "description": "Initialize the configured project in the workspace sandbox",
+                "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["init"]}},
+                                "required": ["operation"], "additionalProperties": false},
+                "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true}
+            }));
         }
         json!({"tools": tools})
     }
@@ -100,19 +109,27 @@ impl Session {
                 let Some(name) = params["name"].as_str() else {
                     return Some(error(id, -32602, "Missing tool name"));
                 };
-                if params
-                    .get("arguments")
-                    .is_some_and(|args| !args.as_object().is_some_and(|o| o.is_empty()))
-                {
-                    return Some(error(id, -32602, "This tool takes no arguments"));
-                }
-                let Some(outcome) = tools.call(name) else {
-                    return Some(error(id, -32602, "Unknown tool"));
+                let arguments = params.get("arguments");
+                let outcome = if name == "run_registered" && tools.allow_init {
+                    if arguments != Some(&json!({"operation":"init"})) {
+                        return Some(error(id, -32602, "Expected the registered init operation"));
+                    }
+                    registered::run_init(&tools.project)
+                } else {
+                    if arguments.is_some_and(|args| !args.as_object().is_some_and(|o| o.is_empty()))
+                    {
+                        return Some(error(id, -32602, "This tool takes no arguments"));
+                    }
+                    let Some(outcome) = tools.call(name) else {
+                        return Some(error(id, -32602, "Unknown tool"));
+                    };
+                    outcome
                 };
                 match outcome {
                     Ok(value) => json!({
                         "content": [{"type": "text", "text": value.to_string()}],
-                        "structuredContent": value
+                        "isError": value["outcome"] == "blocked",
+                        "structuredContent": value,
                     }),
                     Err(detail) => json!({
                         "content": [{"type": "text", "text": detail.to_string()}], "isError": true

@@ -56,6 +56,11 @@ ofrece esas operaciones de lectura. Usa `mr-mcp --repo DIR` para stdio o añade 
 socket local. Durante la coexistencia, `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los
 comandos Python de referencia.
 
+El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
+límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
+`mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al
+runner nativo y bloquea las mutaciones que todavía carecen de perfil.
+
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 
 ```bash

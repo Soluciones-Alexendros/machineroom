@@ -47,7 +47,8 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
 - [x] Confirmar en CI el rechazo desde otro UID. La prueba conectó como `nobody` contra el socket de un usuario distinto en la ejecución 47227218041.
 - [x] Probar una llamada MCP de Codex 0.173.0 mediante App Server. `mcpServer/tool/call` leyó `phase=VALIDATE` y `state_revision=71` de un proyecto temporal, sin iniciar un turno de modelo.
-- [ ] Añadir `run_registered` tras F2 y verificar llamadas MCP reales con OpenCode y Grok Build.
+- [x] Exponer `run_registered` para el perfil piloto `init` por MCP con la opción explícita `--allow-init`.
+- [ ] Verificar llamadas MCP reales con OpenCode y Grok Build.
 
 Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. Un cliente ausente queda como `not_run` local y falla el canary.
 
@@ -55,7 +56,8 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 
 - [x] Añadir `mr doctor --sandbox` para comprobar ABI de Landlock, arranque aislado de namespaces y límites efectivos en un scope de usuario.
 - [ ] Ejecutar el preflight en una VM con el kernel Arch objetivo y verificar fallo cerrado al retirar una capacidad. Vincular este resultado al runner antes de habilitar mutaciones.
-- [ ] Declarar política v2 por operación y traducir v1 con aviso y permisos mínimos. Bloquear las mutaciones de host que excedan el perfil soportado. Aplicar rutas, entorno, red, aprobación y límites desde un runner común a CLI, MCP y compatibilidad Python. Emitir petición, decisión y resultado por ejecución.
+- [x] Incorporar el perfil v2 de `init` y compartirlo entre CLI, MCP y la ruta Python activada con `MR_CORE=rs`. El piloto monta el directorio por descriptor, rechaza cambios de identidad, vacía el entorno, aísla red y aplica Landlock y límites efectivos en un scope de usuario.
+- [ ] Portar los perfiles de las operaciones restantes y activar el runner como ruta predeterminada tras demostrar paridad. La compatibilidad Python heredada sigue disponible durante la transición.
 - [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
 - [x] Usar temporal, sincronización de archivo y directorio y reemplazo atómico bajo el bloqueo existente. Probar que un fallo de reemplazo conserva el estado anterior y permite reintentar. Mantener la prueba de concurrencia de actualizaciones distinguibles.
 - [x] Probar `SIGKILL` en un escritor separado antes y después del reemplazo. Se conserva el estado completo correspondiente a cada punto y el siguiente escritor vuelve a adquirir el bloqueo.
