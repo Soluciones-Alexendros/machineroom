@@ -44,7 +44,7 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 - [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
 - [ ] Completar la paridad de `mr doctor` y `mr validate` con el corpus Python, incluidos los diagnósticos por harness y todo el catálogo.
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
-- [ ] Confirmar en CI el rechazo desde otro UID. La prueba conecta como `nobody` contra el socket de un usuario distinto. El host local exige contraseña para cambiar el UID.
+- [x] Confirmar en CI el rechazo desde otro UID. La prueba conectó como `nobody` contra el socket de un usuario distinto en la ejecución 47227218041.
 - [ ] Añadir `run_registered` tras F2 y probar los tres clientes reales con MCP.
 
 Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. Un cliente ausente queda como `not_run` local y falla el canary.

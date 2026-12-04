@@ -38,7 +38,9 @@ def _probe_client(binary: str, expected: str | None, env: dict[str, str]) -> dic
         result = subprocess.run(
             [executable, "--version"], env=env, text=True, capture_output=True, check=False, timeout=30
         )
-    except (OSError, subprocess.SubprocessError) as exc:
+    except OSError as exc:
+        return {"outcome": "fail", "detail": f"{binary} --version failed (errno {exc.errno}: {exc.strerror})"}
+    except subprocess.SubprocessError as exc:
         return {"outcome": "fail", "detail": f"{binary} --version failed ({type(exc).__name__})"}
     if result.returncode:
         return {"outcome": "fail", "detail": f"{binary} --version exited {result.returncode}"}

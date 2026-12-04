@@ -38,18 +38,31 @@ if [[ "$MODE" == pinned ]]; then
   OPENCODE_VERSION=$(pin opencode)
   GROK_VERSION=$(pin grok-build)
   GROK_CHECKSUM=4a7e09e96ebdd84cb9ed132594a3f2221a3ab6c3408a9df75563cb1de1bfa993
+  OPENCODE_CHECKSUM=c70a43cb2fbbf9724aaba2c7fa47124f5af434f382083fab01508e08ed51c93c
   ARGS=(--pins "$PINS")
 else
   CODEX_VERSION=latest
-  OPENCODE_VERSION=latest
+  OPENCODE_VERSION=$(npm view @opencode/cli version)
   GROK_VERSION=$(curl -fsSL --retry 2 --max-time 30 "$GROK_FEED/latest")
   [[ "$GROK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
   GROK_CHECKSUM=$(curl -fsSL --retry 2 --max-time 30 "$GROK_FEED/agent-host-$GROK_VERSION-linux-x86_64.sha256" | cut -d ' ' -f1)
   [[ "$GROK_CHECKSUM" =~ ^[[:xdigit:]]{64}$ ]]
 fi
 
-npm install --no-audit --no-fund --prefix "$WORK/npm" \
-  "@openai/codex@$CODEX_VERSION" "@opencode/cli@$OPENCODE_VERSION"
+npm install --no-audit --no-fund --prefix "$WORK/npm" "@openai/codex@$CODEX_VERSION"
+[[ "$OPENCODE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+opencode_asset=opencode-linux-x64-baseline.tar.gz
+opencode_release="https://github.com/anomalyco/opencode/releases/download/v$OPENCODE_VERSION"
+if [[ "$MODE" == latest ]]; then
+  OPENCODE_CHECKSUM=$(curl -fsSL --retry 2 --max-time 30 "$opencode_release/SHA256SUMS" \
+    | awk -v asset="$opencode_asset" '$2 == asset || $2 == "*" asset {print $1}')
+fi
+[[ "$OPENCODE_CHECKSUM" =~ ^[[:xdigit:]]{64}$ ]]
+curl -fsSL --retry 2 --max-time 300 -o "$WORK/$opencode_asset" "$opencode_release/$opencode_asset"
+printf '%s  %s\n' "$OPENCODE_CHECKSUM" "$WORK/$opencode_asset" | sha256sum --check
+opencode_entry=$(tar -tzf "$WORK/$opencode_asset" | awk '$0=="opencode" || $0=="./opencode"')
+tar -xOzf "$WORK/$opencode_asset" -- "$opencode_entry" >"$WORK/bin/opencode"
+chmod 0755 "$WORK/bin/opencode"
 curl -fsSL --retry 2 --max-time 300 -o "$WORK/bin/grok" "$GROK_FEED/agent-host-$GROK_VERSION-linux-x86_64"
 printf '%s  %s\n' "$GROK_CHECKSUM" "$WORK/bin/grok" | sha256sum --check
 chmod 0755 "$WORK/bin/grok"
