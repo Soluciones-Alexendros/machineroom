@@ -10,6 +10,23 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+#[test]
+fn development_validation_forwards_flags_and_exit_status() {
+    let temp = Scratch::new();
+    fs::write(
+        temp.0.join("run-validation.sh"),
+        "test \"$1\" = --check-index && test \"$2\" = --skip-pytest || exit 2\nexit 1\n",
+    )
+    .unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .args(["validate", "--development", "--root"])
+        .arg(&temp.0)
+        .args(["--check-index", "--skip-pytest"])
+        .status()
+        .unwrap();
+    assert_eq!(result.code(), Some(1));
+}
+
 struct Scratch(PathBuf);
 
 impl Scratch {

@@ -15,7 +15,7 @@ Base de paridad: `b97e698`, versión de árbol 10.0.2, 14 skills, 10 herramienta
 - [x] Confirmar el modo fijado del canary en GitHub Actions. Grok Build 2.0.9, Codex 0.173.0 y OpenCode 2.4.4 pasaron el nivel A en el contenedor Arch. OpenCode usa el artefacto Linux oficial con SHA-256 fijado. [Ejecución](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47234687108/job/144710558359)
 - [ ] Confirmar la ejecución programada con ambas matrices tras incorporar el workflow a la rama predeterminada.
 
-Salida: baseline registrado, canary ejecutado e instalación interrumpida recuperada a una release íntegra. Documentar la decisión en el siguiente ADR disponible.
+Salida: baseline registrado, canary ejecutado e instalación interrumpida recuperada a una release íntegra. Decisión registrada en el [ADR-0022](../docs/architecture/decisions/ADR-0022-machineroom-runtime-rust.md).
 
 ### Baseline medido
 
@@ -48,7 +48,7 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 - [x] Compilar e instalar `mr` y `mr-mcp` estáticos para Linux x86_64 musl. Verificar fuera del checkout y con `PATH` vacío el estado, el digest del runtime y el inventario de release. Comparar un estado de esquema anterior con el núcleo Python.
 - [x] Portar `mr doctor` con comprobaciones de enlaces, versiones, colisiones y discovery A/B. Comparar el JSON y los cuatro códigos de salida con el corpus Python usando `MR_TEST_RUST_BIN`.
 - [x] Portar el índice y la comprobación de marcadores de catálogo a `mr validate`. Comparar las 18 skills con el índice generado por Python y conservar el modo de comprobación sin escrituras.
-- [ ] Portar los demás validadores de `run-validation.sh` o integrar su ejecución explícita. El gate de desarrollo sigue siendo `make validate`.
+- [x] Integrar el gate de desarrollo en `mr validate --development` mediante el mismo `run-validation.sh` que ejecuta `make validate`. Conservar sus flags y códigos de salida.
 - [x] Servir `status`, diagnóstico rápido y validación de inventario por stdio y socket Unix XDG con modo 0600 y comprobación de UID del par. Probar ambos transportes con el binario compilado. El socket es un transporte local de Machineroom.
 - [x] Confirmar en CI el rechazo desde otro UID. La prueba conectó como `nobody` contra el socket de un usuario distinto en la ejecución 47227218041.
 - [x] Probar una llamada MCP de Codex 0.173.0 mediante App Server. `mcpServer/tool/call` leyó `phase=VALIDATE` y `state_revision=71` de un proyecto temporal, sin iniciar un turno de modelo.
@@ -79,7 +79,9 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 - [x] Migrar a Rust la admisión por dependencias y capacidad, las oleadas y el veredicto final de `run PLAN`. La suite del scheduler cubre orden, dependencias fallidas, reanudación, concurrencia y cancelación.
 - [x] Migrar la verificación y aplicación de parches. Git recibe los mismos bytes verificados en la comprobación y en la aplicación. Rust valida los digests del contenido resultante sin seguir enlaces. El flujo instalado dejó parche, manifiesto y evidencia en un árbol aislado.
 - [x] Migrar la activación del plan, las transiciones de sus tareas, los recibos de cierre y la escritura durable bajo el bloqueo existente. Los lectores Python y Rust comparten el esquema. La escritura usa JSON compatible con YAML para conservar los tipos de los campos al leerlos.
-- [ ] Portar el bucle de ejecución, la captura del parche, la gestión de árboles de trabajo y la validación de evidencia que precede al cierre de tarea. Siguen en el ejecutor Python de la release.
+- [x] Portar la creación y retirada de worktrees, la captura del parche binario y la lectura confinada de artefactos de evidencia. Probar reanudación exacta a partir del recibo, rechazo de bytes modificados e inclusión del flujo en el job Rust de CI.
+- [x] Portar el bucle de admisión, espera, cancelación y parada tras fallo al scheduler Rust. El adaptador de la release ejecuta las tareas admitidas y devuelve sus resultados por un canal privado.
+- [ ] Portar la invocación del adapter, la preparación del staging acumulado y las reglas de validación de evidencia que preceden al cierre de tarea. Probar fuera del checkout con Python y uv ausentes del PATH y conservar la vía de coexistencia.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 

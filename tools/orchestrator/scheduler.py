@@ -10,8 +10,11 @@ from pathlib import Path
 from typing import Any, cast
 
 import plan_runtime
+from execution.evidence import load_evidence
+from execution.registry import get_operation
 
 from orchestrator.model import RunContext, RunSummary
+from orchestrator.native_scheduler import run as run_native
 from orchestrator.ports import AdapterResult, SubagentAdapter
 from orchestrator.runner import WorktreeAdapter
 from orchestrator.worktrees import RunWorkspace
@@ -155,21 +158,25 @@ class Scheduler:
         workspace: RunWorkspace | None = None
         if isinstance(self.adapter, WorktreeAdapter):
             workspace = RunWorkspace(self.repo, context.base_revision, context.run_id)
-            self.adapter.bind_workspace(workspace)
-            if self.resume:
-                self._rebuild_from_succeeded(workspace)
         results: list[AdapterResult] = []
         running: dict[Future[AdapterResult], dict[str, Any]] = {}
         stop_scheduling = False
         try:
+            if workspace is not None and isinstance(self.adapter, WorktreeAdapter):
+                self.adapter.bind_workspace(workspace)
+                if self.resume:
+                    self._rebuild_from_succeeded(workspace)
+            if plan_runtime.enabled():
+                return run_native(
+                    self.document.tasks,
+                    self.max_parallel,
+                    self._snapshot,
+                    lambda task: self._execute(task, context),
+                )
             with ThreadPoolExecutor(max_workers=self.max_parallel) as executor:
                 while True:
                     if not stop_scheduling and not self.cancel_event.is_set():
-                        for task in ready_tasks(
-                            self.repo,
-                            max_parallel=self.max_parallel,
-                            running=tuple(task["id"] for task in running.values()),
-                        ):
+                        for task in ready_tasks(self.repo):
                             if len(running) >= self.max_parallel:
                                 break
                             if task in running.values():
@@ -191,9 +198,7 @@ class Scheduler:
                 workspace.cleanup()
         final = load_status(self.repo)
         states = [task.get("state") for task in final["tasks"].values()]
-        if plan_runtime.enabled():
-            outcome = cast("str", plan_runtime.call("outcome", states=states, cancelled=self.cancel_event.is_set()))
-        elif any(state == "failed" for state in states):
+        if any(state == "failed" for state in states):
             outcome = "failed"
         elif self.cancel_event.is_set() or any(state == "cancelled" for state in states):
             outcome = "cancelled"
@@ -203,23 +208,58 @@ class Scheduler:
             outcome = "blocked"
         return RunSummary(outcome, tuple(results))
 
+    def _snapshot(self) -> dict[str, Any]:
+        if load_active_plan(self.repo).digest != self.document.digest:
+            raise ValueError("active plan digest changed during scheduling")
+        status = load_status(self.repo)
+        if status["plan_digest"] != self.document.digest:
+            raise ValueError("active plan digest changed during scheduling")
+        return {
+            "states": {task_id: task["state"] for task_id, task in status["tasks"].items()},
+            "cancelled": self.cancel_event.is_set(),
+        }
+
     def _rebuild_from_succeeded(self, workspace: RunWorkspace) -> None:
         status = load_status(self.repo)
         items: list[dict[str, Any]] = []
-        for task_id, task in status.get("tasks", {}).items():
-            if task.get("state") != "succeeded":
+        runs = state_file(self.repo, "runs")
+        for task in self.document.tasks:
+            task_id = str(task["id"])
+            state = status["tasks"][task_id]
+            if state.get("state") != "succeeded":
                 continue
-            run_id = str(task.get("run_id") or "")
-            if not run_id:
+            run_id = str(state.get("run_id") or "")
+            receipt = (status.get("task_receipts") or {}).get(f"{task_id}:{run_id}", {})
+            operation = get_operation(str(task["operation"]))
+            evidence = load_evidence(
+                self.repo,
+                run_id,
+                expected_phase=str(task["phase"]),
+                expected_skill=operation.skill,
+                expected_target=str(self.repo),
+                expected_operation=operation.operation_id,
+                for_complete=True,
+            )
+            if (
+                receipt.get("plan_id") != self.document.plan_id
+                or receipt.get("plan_digest") != self.document.digest
+                or receipt.get("output_digest") != evidence["output_digest"]
+                or state.get("output_digest") != evidence["output_digest"]
+                or evidence.get("plan_id") != self.document.plan_id
+                or evidence.get("task_id") != task_id
+                or evidence.get("run_id") != run_id
+            ):
+                raise ValueError(f"succeeded task {task_id} has an inconsistent receipt")
+            paths = [self.repo / artifact["path"] for artifact in evidence["artifacts"]]
+            if not task.get("write_scope"):
                 continue
-            # Prefer artifacts under the current workspace run directory naming.
-            candidates = list(state_file(self.repo, "runs").glob(f"*/{task_id}.patch"))
-            if not candidates:
-                continue
-            patch = sorted(candidates)[-1]
+            patches = [path for path in paths if path.name == f"{task_id}.patch" and path.parent.parent == runs]
+            if len(patches) != 1:
+                raise ValueError(f"succeeded task {task_id} is missing a receipt-bound patch")
+            patch = patches[0]
             manifest_path = patch.with_suffix(".manifest.json")
-            if not manifest_path.is_file():
-                raise ValueError(f"succeeded task {task_id} missing manifest for resume")
+            if manifest_path not in paths:
+                raise ValueError(f"succeeded task {task_id} is missing a receipt-bound manifest")
             items.append({"patch": patch, "manifest": manifest_path})
         if items:
             # Order by plan dependency waves so rebuild stays topological.

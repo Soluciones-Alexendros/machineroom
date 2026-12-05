@@ -61,6 +61,7 @@ class WorktreeManager:
         self.temp_root = (temp_root or Path(tempfile.mkdtemp(prefix="machineroom-orchestration-"))).resolve()
         self.temp_root.mkdir(parents=True, exist_ok=True)
         self._worktrees: set[Path] = set()
+        self._patches: set[Path] = set()
 
     def _git(self, cwd: Path, args: list[str], *, allowed_returncodes: set[int] | None = None) -> bytes:
         allowed = allowed_returncodes or {0}
@@ -83,11 +84,26 @@ class WorktreeManager:
         path = self.temp_root / name
         if path.exists():
             raise ValueError(f"worktree already exists: {path}")
-        self._git(self.repo, ["worktree", "add", "--detach", str(path), self.base_revision])
+        if plan_runtime.enabled():
+            plan_runtime.call(
+                "create_worktree",
+                repo=str(self.repo),
+                temp_root=str(self.temp_root),
+                name=name,
+                base_revision=self.base_revision,
+            )
+        else:
+            self._git(self.repo, ["worktree", "add", "--detach", str(path), self.base_revision])
         self._worktrees.add(path)
         return path
 
     def remove(self, worktree: Path) -> None:
+        if plan_runtime.enabled():
+            if worktree not in self._worktrees or worktree.parent != self.temp_root:
+                raise ValueError(f"unmanaged worktree cleanup rejected: {worktree}")
+            plan_runtime.call("remove_worktree", repo=str(self.repo), temp_root=str(self.temp_root), name=worktree.name)
+            self._worktrees.remove(worktree)
+            return
         worktree = worktree.resolve()
         worktree.relative_to(self.temp_root)
         if worktree in self._worktrees:
@@ -107,6 +123,8 @@ class WorktreeManager:
         return False
 
     def _changed_files(self, worktree: Path) -> list[str]:
+        if plan_runtime.enabled():
+            return list(plan_runtime.call("changed_files", root=str(worktree)))
         tracked = self._git(worktree, ["diff", "--name-only", "HEAD", "--", "."])
         untracked = self._git(worktree, ["ls-files", "--others", "--exclude-standard"])
         return sorted(
@@ -119,6 +137,18 @@ class WorktreeManager:
         outside = [path for path in files if not self._in_scope(path, scopes)]
         if outside:
             raise ValueError(f"changed files outside write_scope: {outside}")
+        if plan_runtime.enabled():
+            captured = plan_runtime.call(
+                "capture_patch",
+                root=str(worktree),
+                task_id=str(task["id"]),
+                files=files,
+                base_revision=self.base_revision,
+                temp_root=str(self.temp_root),
+            )
+            patch = Path(captured["path"])
+            self._patches.add(patch)
+            return patch, dict(captured["manifest"])
         patches = [self._git(worktree, ["diff", "--binary", "--full-index", "HEAD", "--", "."])]
         hashes: dict[str, str] = {}
         untracked = set(self._git(worktree, ["ls-files", "--others", "--exclude-standard"]).decode().splitlines())
@@ -181,6 +211,13 @@ class WorktreeManager:
             raise ValueError("stale manifest base_revision")
 
     def cleanup(self) -> None:
+        if plan_runtime.enabled():
+            for worktree in sorted(self._worktrees):
+                self.remove(worktree)
+            for patch in sorted(self._patches):
+                patch.unlink(missing_ok=True)
+            self.temp_root.rmdir()
+            return
         for worktree in sorted(self._worktrees):
             try:
                 worktree.resolve().relative_to(self.temp_root)

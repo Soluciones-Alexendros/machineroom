@@ -9,9 +9,11 @@ use std::io::{self, Read, Seek, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
+mod schedule;
 mod transitions;
+mod worktrees;
 
 const MAX_REQUEST: u64 = 8 * 1024 * 1024;
 
@@ -156,23 +158,10 @@ fn verify_patch_hash(request: &Value, observed: &str) -> Result<()> {
 }
 
 fn git_apply(root: &Path, snapshot: &mut File, check: bool) -> Result<()> {
-    let mut command = Command::new("/usr/bin/timeout");
-    command
-        .args(["--kill-after=2s", "120s", "git", "apply"])
-        .current_dir(root);
+    let mut command = worktrees::git(root);
+    command.arg("apply");
     if check {
         command.arg("--check");
-    }
-    for key in [
-        "GIT_INDEX_FILE",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-        "GIT_WORK_TREE",
-        "GIT_DIR",
-        "GIT_COMMON_DIR",
-        "GIT_PREFIX",
-    ] {
-        command.env_remove(key);
     }
     snapshot.rewind()?;
     let result = command
@@ -238,6 +227,31 @@ fn artifact(root: &File, relative: &str) -> Result<Option<File>> {
         }
     }
     Err(format!("invalid manifest path: {relative}").into())
+}
+
+fn artifact_records(request: &Value) -> Result<Value> {
+    let root = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(string(request, "root")?)?;
+    let items = request["artifacts"]
+        .as_array()
+        .ok_or("missing evidence artifacts")?;
+    let records = items
+        .iter()
+        .map(|item| {
+            let relative = string(item, "path")?;
+            let file = artifact(&root, relative)?
+                .ok_or_else(|| format!("evidence artifact missing: {relative}"))?;
+            let size = file.metadata()?.len();
+            let observed = hash(file)?;
+            if !item["sha256"].is_null() && item["sha256"] != "" && item["sha256"] != observed {
+                return Err(format!("artifact content mismatch: {relative}").into());
+            }
+            Ok(json!({"path": relative, "sha256": observed, "size": size, "type": "file"}))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(json!(records))
 }
 
 fn verify_staging(request: &Value) -> Result<Value> {
@@ -324,6 +338,10 @@ fn persist_status(request: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+pub fn schedule() -> Result<()> {
+    schedule::run()
+}
+
 pub fn run() -> Result<()> {
     let mut input = Vec::new();
     io::stdin()
@@ -342,6 +360,11 @@ pub fn run() -> Result<()> {
             verify_patch_hash(&request, &hash(open_patch(&request)?)?).map(|()| Value::Null)
         }
         "apply_patch" => apply_patch(&request),
+        "create_worktree" => worktrees::worktree(&request, true),
+        "remove_worktree" => worktrees::worktree(&request, false),
+        "changed_files" => worktrees::changed_files(&request),
+        "capture_patch" => worktrees::capture(&request),
+        "artifact_records" => artifact_records(&request),
         "verify_staging" => verify_staging(&request),
         "persist_status" => persist_status(&request),
         "activate" => transitions::activate(&request),

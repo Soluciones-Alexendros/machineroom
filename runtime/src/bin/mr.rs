@@ -12,6 +12,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --sandbox [--json]
        mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
+       mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
@@ -194,6 +195,40 @@ fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
     Ok(code)
 }
 
+fn development_validate(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut root = None;
+    let mut forwarded = Vec::new();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--development") => {}
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(
+                    args.next().ok_or("missing development root")?,
+                ));
+            }
+            Some("--check-index" | "--skip-pytest" | "--pytest-only" | "--smoke-only") => {
+                forwarded.push(flag);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.unwrap_or(std::env::current_dir()?).canonicalize()?;
+    let gate = root.join("run-validation.sh");
+    if !gate.is_file() {
+        return Err("development root is missing run-validation.sh".into());
+    }
+    let result = Command::new("bash")
+        .arg(gate)
+        .args(forwarded)
+        .current_dir(root)
+        .status()?;
+    Ok(result
+        .code()
+        .and_then(|code| u8::try_from(code).ok())
+        .unwrap_or(1))
+}
+
 fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
     if matches!(command, "install" | "runtime-sync") {
         return Ok(release::install(&release_options(command, args)?));
@@ -232,6 +267,10 @@ fn run() -> Result<u8> {
     let command = command.to_str().ok_or(USAGE)?;
     if command == "__plan-worker" {
         plan_worker::run()?;
+        return Ok(0);
+    }
+    if command == "__plan-scheduler" {
+        plan_worker::schedule()?;
         return Ok(0);
     }
     if command == "__check-sandbox-scope" {
@@ -286,6 +325,9 @@ fn run() -> Result<u8> {
         let report = sandbox::preflight()?;
         println!("{report}");
         return Ok(if report["outcome"] == "pass" { 0 } else { 3 });
+    }
+    if command == "validate" && args.iter().any(|arg| arg == "--development") {
+        return development_validate(args);
     }
     match std::env::var("MR_CORE").as_deref() {
         Ok("py") => return python(command, &args),

@@ -58,14 +58,16 @@ Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lo
 `mr validate --check-index` comprueba el índice y los marcadores del catálogo.
 `mr validate --release DIR` verifica el inventario de un payload. MCP ofrece el estado, el diagnóstico
 rápido y la verificación de inventario por stdio o por socket local con `--unix`.
+`mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
 
 Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
 actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
 
 Ejecuta un plan guardado con `mr run PLAN` o con `MR_CORE=rs machineroom run PLAN`.
-La entrada Rust entrega el plan al ejecutor de la misma release. Rust calcula las tareas admitidas,
-verifica y aplica los parches, y publica las transiciones de estado de forma atómica.
-El ejecutor usa `uv` y Python para invocar el adapter, gestionar los árboles aislados y comprobar la evidencia.
+La entrada Rust entrega el plan al ejecutor de la misma release. Rust dirige el bucle de planificación,
+gestiona los árboles aislados, captura y aplica los parches, comprueba los digests de los artefactos
+y publica las transiciones de estado de forma atómica. El ejecutor usa `uv` y Python para invocar
+el adapter, preparar el staging y validar el contrato de evidencia.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia

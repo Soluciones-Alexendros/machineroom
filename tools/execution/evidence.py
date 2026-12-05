@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import plan_runtime
 from contracts.result import new_run_id as _canonical_run_id
 from state_paths import excluded_prefixes, state_dir
 
@@ -200,7 +201,7 @@ def artifacts_digest(root: Path, artifacts: list[str | dict[str, Any]]) -> str:
     """Stable digest of declared artifacts only (parallel-safe across sibling writes)."""
     if not artifacts:
         raise ValueError("artifacts required for artifacts_digest")
-    records = [_artifact_record(root, art) for art in artifacts]
+    records = _artifact_records(root, artifacts)
     payload = json.dumps(records, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -337,6 +338,23 @@ def _artifact_record(repo: Path, art: str | dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _artifact_records(root: Path, artifacts: list[str | dict[str, Any]]) -> list[dict[str, Any]]:
+    if not artifacts or not plan_runtime.enabled():
+        return [_artifact_record(root, art) for art in artifacts]
+    root = root.resolve()
+    declared = []
+    for artifact in artifacts:
+        raw, expected = _artifact_spec(artifact)
+        path = Path(raw)
+        if not raw or ".." in path.parts:
+            raise ValueError(f"invalid artifact path: {raw!r}")
+        if not path.is_absolute():
+            path = root / path
+        parts = _relative_parts(root, path, raw)
+        declared.append({"path": "/".join(parts), "sha256": expected})
+    return list(plan_runtime.call("artifact_records", root=str(root), artifacts=declared))
+
+
 def _require_nonempty_str(data: dict[str, Any], key: str) -> str:
     val = data.get(key)
     if val is None or (isinstance(val, str) and not val.strip()):
@@ -434,7 +452,7 @@ def _store_payload(
         "effect": result.effect,
         "plan_digest": result.plan_digest or "",
         "detail": _redact(result.detail),
-        "artifacts": [_artifact_record(root, a) for a in (bindings.get("artifacts") or [])],
+        "artifacts": _artifact_records(root, bindings.get("artifacts") or []),
         "input_digest": in_digest,
         "output_digest": out_digest,
         "work_digest": out_digest,
@@ -548,8 +566,7 @@ def _check_artifacts(root: Path, data: dict[str, Any]) -> None:
     arts = data.get("artifacts") or []
     if not isinstance(arts, list):
         raise ValueError("evidence artifacts must be a list")
-    for art in arts:
-        _artifact_record(root, art)
+    _artifact_records(root, arts)
 
 
 def _check_output_digest(root: Path, data: dict[str, Any]) -> None:

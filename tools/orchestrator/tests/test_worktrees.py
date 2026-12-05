@@ -84,6 +84,25 @@ def test_binary_untracked_patch_preserves_bytes(tmp_path: Path) -> None:
         manager.cleanup()
 
 
+def test_tracked_patch_records_updated_and_deleted_artifacts(tmp_path: Path) -> None:
+    repo = _isolated_repo(tmp_path)
+    manager = WorktreeManager(repo, _head(repo), temp_root=tmp_path / "worktrees")
+    try:
+        writer = manager.create("writer")
+        (writer / "README.md").write_text("revised\n", encoding="utf-8")
+        (writer / "LICENSE").unlink()
+        patch, manifest = manager.capture_patch(writer, _task(["README.md", "LICENSE"]))
+        assert manifest["files"] == ["LICENSE", "README.md"]
+        assert manifest["sha256"]["LICENSE"] == "deleted"
+        staging = manager.create("staging")
+        manager.apply_patch(staging, patch, manifest=manifest)
+        assert (staging / "README.md").read_text(encoding="utf-8") == "revised\n"
+        assert not (staging / "LICENSE").exists()
+        assert (repo / "LICENSE").is_file()
+    finally:
+        manager.cleanup()
+
+
 def test_write_scope_violation_is_rejected(tmp_path: Path) -> None:
     repo = _isolated_repo(tmp_path)
     manager = WorktreeManager(repo, _head(repo), temp_root=tmp_path / "worktrees")

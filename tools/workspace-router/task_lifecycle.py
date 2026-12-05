@@ -138,20 +138,9 @@ def _set_task_state(data: dict[str, Any], task_id: str, state: str) -> tuple[dic
     return out, entry
 
 
-def ready_tasks(
-    repo: Path | str, *, max_parallel: int | None = None, running: tuple[str, ...] = ()
-) -> list[dict[str, Any]]:
+def ready_tasks(repo: Path | str) -> list[dict[str, Any]]:
     document = load_active_plan(repo)
     status = load_status(repo)
-    if max_parallel is not None and plan_runtime.enabled():
-        ids = plan_runtime.call(
-            "admit",
-            tasks=[{"id": task["id"], "depends_on": task["depends_on"]} for task in document.tasks],
-            states={task["id"]: _task_entry(status, task["id"]).get("state") for task in document.tasks},
-            running=running,
-            max_parallel=max_parallel,
-        )
-        return [_task_definition(document, task_id) for task_id in ids]
     return [
         task
         for task in document.tasks

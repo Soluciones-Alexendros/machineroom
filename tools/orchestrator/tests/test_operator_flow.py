@@ -64,6 +64,27 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     assert list((repo / ".machineroom/runs").glob("*/integrated.manifest.json")) == [manifest]
     assert manifest.read_bytes() == before
     plan.write_bytes(reviewed)
+    evidence_dir = repo / ".machineroom/evidence"
+    [receipt] = evidence_dir.glob("*.json")
+    evidence = json.loads(receipt.read_text())
+    [patch] = [repo / artifact["path"] for artifact in evidence["artifacts"] if artifact["path"].endswith(".patch")]
+    decoy = repo / ".machineroom/runs/zz-unrelated" / patch.name
+    decoy.parent.mkdir()
+    decoy.write_bytes(b"unrelated patch")
+    resumed = subprocess.run(
+        [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+    )
+    assert resumed.returncode == 0, (resumed.stdout, resumed.stderr)
+    assert list(evidence_dir.glob("*.json")) == [receipt]
+    original_patch = patch.read_bytes()
+    patch.write_bytes(b"changed after verification")
+    corrupt = subprocess.run(
+        [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+    )
+    assert corrupt.returncode == 2, (corrupt.stdout, corrupt.stderr)
+    assert "artifact content mismatch" in corrupt.stderr
+    assert list(evidence_dir.glob("*.json")) == [receipt]
+    patch.write_bytes(original_patch)
     subprocess.run(
         [
             "git",

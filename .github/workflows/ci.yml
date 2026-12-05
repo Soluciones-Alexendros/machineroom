@@ -452,6 +452,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
       - name: Check static Linux runtime
         run: |
           set -euo pipefail
@@ -462,6 +466,13 @@ jobs:
           cargo test --locked --manifest-path runtime/Cargo.toml --target "$target"
           cargo test --locked --manifest-path runtime/Cargo.toml --target "$target" \
             --test runtime mcp_rejects_connected_peer_with_different_uid -- --ignored
+          cargo build --locked --manifest-path runtime/Cargo.toml --target "$target"
+      - name: Check plan execution through the native binary
+        run: |
+          set -euo pipefail
+          export MR_TEST_RUST_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
+          uv run --frozen --project tools pytest -q \
+            tools/orchestrator/tests/test_operator_flow.py tools/harness/tests/test_doctor.py
 
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'
