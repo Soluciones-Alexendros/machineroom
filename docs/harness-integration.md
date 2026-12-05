@@ -1,6 +1,8 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed links (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope links for Grok discovery and a temporary loopback OpenCode server. MCP tool calls have separate acceptance criteria.
+Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed links (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope links for Grok discovery and a temporary loopback OpenCode server.
+
+Both matrices reuse their verified OpenCode and Grok Build executables to call the bundled `mr-mcp` tool `status` over stdio. The test drives the real clients with a scripted provider in a temporary loopback-only network namespace on the runner. The MCP artifacts record the resulting project phase and revision.
 
 | Harness    | Level | Evidence                                                                          |
 | ---------- | ----- | --------------------------------------------------------------------------------- |
@@ -9,6 +11,17 @@ Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch ca
 | OpenCode   | A     | `bash scripts/install.sh --harness opencode --target <dir>` symlinks each skill   |
 
 The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. `$HOME/.machineroom` remains a compatibility alias for existing harness links. `machineroom-install` materialises the runtime from a verified release.
+
+The pinned canary also boots the official signed Arch cloud image in QEMU to exercise the sandbox with a stock Arch kernel. It installs the static runtime in the guest, checks Landlock, namespaces and effective cgroup limits, and runs the `init` pilot through CLI and MCP as an unprivileged user. It then disables user namespaces inside the guest and checks that both entry points block without creating project state. The `arch-sandbox` artifact contains the serial log and SHA-256 digests of the image and the bubblewrap package.
+
+Run the same check locally with QEMU, OVMF, bsdtar and GnuPG installed.
+
+```bash
+target=x86_64-unknown-linux-musl
+cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target"
+bash scripts/tests/test_arch_sandbox_vm.sh \
+  "runtime/target/$target/release/mr" "runtime/target/$target/release/mr-mcp" /tmp/mr-arch-sandbox
+```
 
 ## Level A
 
@@ -83,5 +96,5 @@ Rules:
 - Grok Build reads `~/.grok/.mcp.json` and Cursor-compatible `~/.cursor/mcp.json`; Codex reads `~/.codex/mcp.json` (user) and `.codex/mcp.json` (project, trusted only); OpenCode reads its own `opencode.json` MCP block. Aligning each client is a host step: it is not part of this repository's diff.
 - Documenting a server here does not authorize it. Network access still needs
   the operator's approval through the execution layer.
-- Verify with `grok mcp list` (Grok Build), `codex mcp list` (Codex) or the
-  OpenCode client. All are `not_run` in CI: a local client is required.
+- Check operator-configured servers locally with `grok mcp list` (Grok Build),
+  `codex mcp list` (Codex) or the OpenCode client.

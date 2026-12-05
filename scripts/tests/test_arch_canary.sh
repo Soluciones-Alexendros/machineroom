@@ -6,6 +6,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MODE=${1:?expected pinned or latest}
 IMAGE=${2:?expected image digest}
 EVIDENCE=${3:?expected evidence directory}
+MCP_CLIENTS=${4:-}
 PINS="$ROOT/scripts/tests/fixtures/arch-canary-versions.json"
 GROK_FEED=https://x.ai/cli/unified
 
@@ -39,7 +40,7 @@ if [[ "$MODE" == pinned ]]; then
   GROK_VERSION=$(pin grok-build)
   GROK_CHECKSUM=4a7e09e96ebdd84cb9ed132594a3f2221a3ab6c3408a9df75563cb1de1bfa993
   OPENCODE_CHECKSUM=c70a43cb2fbbf9724aaba2c7fa47124f5af434f382083fab01508e08ed51c93c
-  ARGS=(--pins "$PINS")
+  ARGS=(--pins "$PINS" --benchmark-hooks)
 else
   CODEX_VERSION=latest
   OPENCODE_VERSION=$(npm view @opencode/cli version)
@@ -67,6 +68,9 @@ curl -fsSL --retry 2 --max-time 300 -o "$WORK/bin/grok" "$GROK_FEED/agent-host-$
 printf '%s  %s\n' "$GROK_CHECKSUM" "$WORK/bin/grok" | sha256sum --check
 chmod 0755 "$WORK/bin/grok"
 export PATH="$WORK/bin:$WORK/npm/node_modules/.bin:$PATH"
+if [[ -n "$MCP_CLIENTS" ]]; then
+  install -m 0755 "$WORK/bin/opencode" "$WORK/bin/grok" "$MCP_CLIENTS/"
+fi
 
 git -C "$ROOT" -c safe.directory="$ROOT" archive HEAD | tar -xf - -C "$WORK/source"
 PYTHONPATH="$ROOT/tools" python3 -m harness.arch_canary --source "$WORK/source" --image "$IMAGE" "${ARGS[@]}" \

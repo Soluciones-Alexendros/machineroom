@@ -1,6 +1,6 @@
 # Arch package recipes
 
-The stable recipe is generated from a verified GitHub release archive. The recipe pins that archive by SHA-256, preserves its inventory and installs it under `/usr/share/machineroom`. The two static binaries are exposed in `/usr/bin`.
+The stable recipe is generated from a verified GitHub release archive. The recipe pins that archive by SHA-256, preserves its inventory and installs it under `/usr/lib/machineroom/runtime`. The two static binaries are exposed in `/usr/bin`. The compatibility link `/usr/share/machineroom` resolves to the same payload.
 
 ```bash
 archive=machineroom-VERSION.tar.gz
@@ -13,7 +13,7 @@ makepkg
 
 Use the version of an archive that contains the Rust binaries and these packaging files. The development recipe in `git/PKGBUILD` builds from the upstream default branch with the musl target and generates a local inventory. Its output follows the development checkout.
 
-Either package provides `mr`, `mr-mcp`, and the transitional `machineroom-install` wrapper. To provision a separate rollback-capable user runtime using the packaged release as the source, run `machineroom-install runtime-install --version VERSION --source /usr/share/machineroom` with `uv` installed. The runtime installer manages user data separately from pacman.
+Either package provides `mr`, `mr-mcp`, and the transitional `machineroom-install` wrapper. Run `mr install --source /usr/share/machineroom` to provision a separate rollback-capable user runtime from the packaged release. The runtime installer manages user data separately from pacman. Python compatibility commands and skill scripts can use the optional `uv` dependency.
 
 ## Diagnostics
 

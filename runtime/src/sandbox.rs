@@ -14,6 +14,19 @@ pub const SCOPE_LIMITS: [&str; 3] = [
     "--property=MemoryMax=64M",
     "--property=CPUQuota=10%",
 ];
+pub(crate) const BWRAP_ISOLATION: [&str; 11] = [
+    "--unshare-user",
+    "--unshare-net",
+    "--unshare-pid",
+    "--unshare-ipc",
+    "--unshare-uts",
+    "--die-with-parent",
+    "--new-session",
+    "--disable-userns",
+    "--cap-drop",
+    "ALL",
+    "--clearenv",
+];
 
 pub fn restrict_workspace(directory: &Path) -> Result<()> {
     let parent = fs::File::open(directory)?;
@@ -86,7 +99,7 @@ fn landlock() -> Value {
     }
 }
 
-fn probe(command: &str, args: &[&str]) -> Value {
+fn probe<'a>(command: &str, args: impl IntoIterator<Item = &'a str>) -> Value {
     match Command::new("/usr/bin/timeout")
         .args(["--kill-after=1s", "5s", command])
         .args(args)
@@ -105,10 +118,7 @@ pub fn preflight() -> Result<Value> {
     let kernel = landlock();
     let namespaces = probe(
         "/usr/bin/bwrap",
-        &[
-            "--unshare-user",
-            "--unshare-net",
-            "--die-with-parent",
+        BWRAP_ISOLATION.into_iter().chain([
             "--ro-bind",
             "/usr",
             "/usr",
@@ -120,7 +130,7 @@ pub fn preflight() -> Result<Value> {
             "/lib64",
             "--",
             "/usr/bin/true",
-        ],
+        ]),
     );
     let executable = std::env::current_exe()?;
     let executable = executable
@@ -128,7 +138,7 @@ pub fn preflight() -> Result<Value> {
         .ok_or("executable path must use UTF-8")?;
     let scope = probe(
         "/usr/bin/systemd-run",
-        &[
+        [
             "--user",
             "--scope",
             "--quiet",

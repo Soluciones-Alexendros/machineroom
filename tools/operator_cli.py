@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-from contracts.plan import render_plan
+from contracts.plan import load_plan, parse_plan, render_plan
 from execution.ops import run_registered
 from execution.registry import get_operation, register_handler
 from operator_routines import HARNESS_BINARIES, ROUTINES, choices, words
@@ -109,14 +111,25 @@ def prepare(repo: Path, data: dict[str, Any], harness: str) -> int:
         rc = call("tools/workspace-router/run.py", "--init", "--repo", str(repo))
         if rc:
             return rc
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        with path.open("x") as stream:
-            stream.write(content)
-    except FileExistsError:
-        if path.read_text() != content:
-            raise ValueError(f"plan existente distinto: {path}") from None
-    return call("tools/orchestrator/run.py", "--repo", str(repo), "--adapter", harness, "--plan", str(path), "--json")
+    runs = state / "runs"
+    runs.mkdir(exist_ok=True)
+    if runs.is_symlink():
+        raise ValueError(f"ruta de ejecuciones enlazada: {runs}")
+    fd = os.open(runs / ".operator.lock", os.O_RDWR | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "r+") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("blocked: ya hay una ejecución del plan en este proyecto", file=sys.stderr)
+            return 3
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("x") as stream:
+                stream.write(content)
+        except FileExistsError:
+            if path.read_text() != content and load_plan(path) != parse_plan(content):
+                raise ValueError(f"plan existente distinto: {path}") from None
+        return call("tools/orchestrator/run.py", "--repo", str(repo), "--adapter", harness, "--plan", str(path), "--json")
 
 
 def main() -> int:

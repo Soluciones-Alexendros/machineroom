@@ -104,6 +104,7 @@ fn installed_run_uses_the_bound_bundle_and_rejects_modified_executor_bytes() {
             .env_clear()
             .env("HOME", home)
             .env("EXPECTED_PLAN", &plan)
+            .env("MR_CORE", "py")
             .arg("run")
             .arg(&plan)
             .output()

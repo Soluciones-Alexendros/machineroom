@@ -153,7 +153,23 @@ def _native_discovery(harness: Harness, project: Path, source: Path, env: dict[s
         return {"outcome": "fail", "detail": f"native discovery failed ({type(exc).__name__})"}
 
 
-def run_canary(source: Path, image: str, pins: dict[str, str]) -> dict[str, Any]:
+def _hook_benchmark(env: dict[str, str]) -> dict[str, Any]:
+    try:
+        runtime = str(Path(env["HOME"]) / ".machineroom")
+        result = _call("benchmark_hooks.py", "--runtime", runtime, env=env)
+        if result.returncode:
+            return {"outcome": "fail", "detail": result.stderr.strip()}
+        metrics = json.loads(result.stdout)
+        if not isinstance(metrics, dict) or not metrics:
+            raise ValueError("benchmark did not report metrics")
+        return {"outcome": "measured", "metrics": metrics}
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return {"outcome": "fail", "detail": f"hook benchmark failed ({type(exc).__name__})"}
+
+
+def run_canary(
+    source: Path, image: str, pins: dict[str, str], *, benchmark_hooks: bool = False
+) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="mr-arch-canary-") as directory:
         temp = Path(directory)
         env = {
@@ -182,6 +198,12 @@ def run_canary(source: Path, image: str, pins: dict[str, str]) -> dict[str, Any]
         }
         if installed.returncode:
             report["runtime_error"] = installed.stderr.strip()
+        if benchmark_hooks:
+            report["hook_benchmark"] = (
+                {"outcome": "not_run", "detail": "runtime installation failed"}
+                if installed.returncode
+                else _hook_benchmark(env)
+            )
         for harness, spec in HARNESS_SPECS.items():
             client = _probe_client(spec.binary, pins.get(harness.value), env)
             entry: dict[str, Any] = {
@@ -238,11 +260,12 @@ def main() -> int:
     parser.add_argument("--source", type=Path, required=True, help="Extracted checkout archive")
     parser.add_argument("--image", required=True, help="Pulled container digest or local identifier")
     parser.add_argument("--pins", type=Path, help="JSON object of fixed versions, indexed by harness ID")
+    parser.add_argument("--benchmark-hooks", action="store_true", help="Record installed hook timings without a gate")
     args = parser.parse_args()
     pins = json.loads(args.pins.read_text(encoding="utf-8")) if args.pins else {}
     if args.pins and set(pins) != {harness.value for harness in HARNESS_SPECS}:
         parser.error("--pins must name each supported harness")
-    report = run_canary(args.source.resolve(), args.image, pins)
+    report = run_canary(args.source.resolve(), args.image, pins, benchmark_hooks=args.benchmark_hooks)
     print(json.dumps(report, indent=2))
     return 0 if report["outcome"] == "pass" else 1
 

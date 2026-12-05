@@ -12,9 +12,10 @@ use std::path::{Component, Path};
 use std::process::Stdio;
 
 mod evidence;
+pub(crate) mod receipts;
 mod schedule;
-mod transitions;
-mod worktrees;
+pub(crate) mod transitions;
+pub(crate) mod worktrees;
 
 const MAX_REQUEST: u64 = 8 * 1024 * 1024;
 
@@ -306,7 +307,7 @@ fn verify_staging(request: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-fn persist_status(request: &Value) -> Result<Value> {
+pub(crate) fn persist_status(request: &Value) -> Result<Value> {
     let directory = request["directory_fd"]
         .as_u64()
         .filter(|fd| *fd >= 3)

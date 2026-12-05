@@ -131,6 +131,11 @@ fn load_plan(path: &Path) -> Result<Vec<u8>> {
 
 pub fn execute(path: &Path) -> Result<u8> {
     let plan = load_plan(path)?;
+    let document: Value = serde_json::from_slice(&plan)?;
+    let core = std::env::var("MR_CORE").ok();
+    if core.as_deref() != Some("py") && document["routine"] == "preparar" {
+        return crate::native_plan::execute(&document);
+    }
     let source = std::env::var_os("MR_SOURCE").map(PathBuf::from);
     let executable = std::env::current_exe()?;
     let operator = match operator(&executable, source.as_deref()) {
@@ -141,7 +146,7 @@ pub fn execute(path: &Path) -> Result<u8> {
         }
     };
     let mut command = Command::new(operator);
-    if std::env::var("MR_CORE").as_deref() == Ok("py") {
+    if core.as_deref() == Some("py") {
         command.env_remove("MR_PLAN_CORE");
     } else {
         // The parent stays alive until the executor exits. This pins its binary across upgrades.
@@ -163,7 +168,40 @@ pub fn execute(path: &Path) -> Result<u8> {
         .unwrap_or(1))
 }
 
+pub fn generate(args: &[OsString]) -> Result<u8> {
+    const USAGE: &str =
+        "mr plan INTENTION [--out PLAN] [--harness grok-build|codex|opencode] [--repo DIR]";
+    let mut args = args.iter();
+    let Some(intention) = args.next().and_then(|value| value.to_str()) else {
+        return Err(USAGE.into());
+    };
+    if matches!(intention, "--help" | "-h") {
+        println!("{USAGE}");
+        return Ok(0);
+    }
+    let mut repo = None;
+    let mut out = None;
+    let mut harness = None;
+    while let Some(flag) = args.next() {
+        let value = args.next().ok_or(USAGE)?;
+        match flag.to_str() {
+            Some("--repo") if repo.is_none() => repo = Some(PathBuf::from(value)),
+            Some("--out") if out.is_none() => out = Some(PathBuf::from(value)),
+            Some("--harness") if harness.is_none() => harness = Some(value.to_str().ok_or(USAGE)?),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let repo = repo.map_or_else(std::env::current_dir, Ok)?;
+    crate::native_plan::generate(intention, harness, &repo, out.as_deref())
+}
+
 pub fn exec_grok(args: &[OsString]) -> Result<u8> {
+    let mut process = grok_command(args, &std::env::current_dir()?)?;
+    // Keep the session leader's PID and streams so the supervisor can still cancel the full group.
+    Err(process.exec().into())
+}
+
+pub(crate) fn grok_command(args: &[OsString], cwd: &Path) -> Result<Command> {
     let [binary, directory, permission, prompt, model @ ..] = args else {
         return Err("invalid Grok adapter request".into());
     };
@@ -172,13 +210,14 @@ pub fn exec_grok(args: &[OsString]) -> Result<u8> {
         return Err("Grok adapter requires the resolved grok executable".into());
     }
     let directory = Path::new(directory);
-    if std::env::current_dir()? != directory.canonicalize()? {
+    if cwd.canonicalize()? != directory.canonicalize()? {
         return Err("Grok adapter working directory does not match the reviewed worktree".into());
     }
     if !matches!(permission.to_str(), Some("plan" | "acceptEdits")) || prompt.is_empty() {
         return Err("invalid Grok adapter permission or prompt".into());
     }
     let mut process = Command::new(binary);
+    process.current_dir(cwd);
     process
         .args(["-p"])
         .arg(prompt)
@@ -198,6 +237,5 @@ pub fn exec_grok(args: &[OsString]) -> Result<u8> {
         _ => return Err("invalid Grok adapter model".into()),
     }
     process.args(["--sandbox", "enabled"]);
-    // Keep the session leader's PID and streams so the supervisor can still cancel the full group.
-    Err(process.exec().into())
+    Ok(process)
 }

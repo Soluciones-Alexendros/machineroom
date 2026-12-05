@@ -481,11 +481,15 @@ jobs:
 
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pinned, latest]
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-arch-canary.yml
     with:
-      mode: pinned
+      mode: ${{ matrix.mode }}
 
   ci-gate:
     name: ci-gate

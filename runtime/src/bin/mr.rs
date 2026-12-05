@@ -17,6 +17,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
+       mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr run init --repo DIR
        mr run PLAN";
 
@@ -299,6 +300,9 @@ fn run() -> Result<u8> {
         return Ok(0);
     }
     let args: Vec<_> = args.collect();
+    if command == "plan" {
+        return plan_run::generate(&args);
+    }
     if command == "run" {
         if let [plan] = args.as_slice() {
             if plan == "--help" || plan == "-h" {

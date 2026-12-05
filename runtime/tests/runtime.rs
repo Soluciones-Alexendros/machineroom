@@ -295,7 +295,9 @@ fn registered_init_fails_closed_without_a_user_scope() {
     let bus = format!("unix:path={}/missing-bus.sock", temp.0.display());
     let mr = || {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mr"));
-        command.env("DBUS_SESSION_BUS_ADDRESS", &bus);
+        command
+            .env("XDG_RUNTIME_DIR", &temp.0)
+            .env("DBUS_SESSION_BUS_ADDRESS", &bus);
         command
     };
     let doctor = mr()

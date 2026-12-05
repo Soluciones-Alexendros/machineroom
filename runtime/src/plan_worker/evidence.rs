@@ -68,7 +68,12 @@ pub(super) fn artifact_digest(request: &Value) -> Result<Value> {
                 .ok_or("evidence record must be an object")
         })
         .collect::<std::result::Result<_, _>>()?;
-    let json = serde_json::to_string(&sorted_keys)?;
+    Ok(Value::String(canonical_digest(&serde_json::to_string(
+        &sorted_keys,
+    )?)?))
+}
+
+pub(super) fn canonical_digest(json: &str) -> Result<String> {
     // Historical receipts hash Python's compact JSON with ensure_ascii=True.
     let mut ascii = String::with_capacity(json.len());
     for ch in json.chars() {
@@ -80,5 +85,5 @@ pub(super) fn artifact_digest(request: &Value) -> Result<Value> {
             }
         }
     }
-    Ok(Value::String(format!("{:x}", Sha256::digest(ascii))))
+    Ok(format!("{:x}", Sha256::digest(ascii)))
 }

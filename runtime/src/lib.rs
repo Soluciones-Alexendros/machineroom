@@ -12,6 +12,8 @@ pub mod activation;
 pub mod catalog;
 pub mod doctor;
 pub mod mcp;
+pub(crate) mod native_adapter;
+pub(crate) mod native_plan;
 pub mod plan_run;
 pub mod plan_worker;
 pub mod registered;
@@ -74,7 +76,11 @@ pub fn status(repo: &Path) -> Result<Value> {
         }
         Err(error) => return Err(error.into()),
     };
-    let file = match open_at(&state, c"status.yaml", libc::O_NONBLOCK) {
+    status_from_directory(&state)
+}
+
+fn status_from_directory(state: &File) -> Result<Value> {
+    let file = match open_at(state, c"status.yaml", libc::O_NONBLOCK) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(default_status()),
         Err(error) => return Err(error.into()),

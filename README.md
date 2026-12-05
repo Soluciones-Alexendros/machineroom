@@ -63,11 +63,13 @@ rápido y la verificación de inventario por stdio o por socket local con `--uni
 Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
 actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
 
-Ejecuta un plan guardado con `mr run PLAN` o con `MR_CORE=rs machineroom run PLAN`.
-La entrada Rust entrega el plan al ejecutor de la misma release. Rust dirige el bucle de planificación,
-gestiona los árboles aislados, captura y aplica los parches, comprueba los digests de los artefactos
-y publica las transiciones de estado de forma atómica. El ejecutor usa `uv` y Python para invocar
-el adapter, preparar el staging y validar el contrato de evidencia.
+Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
+revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
+Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
+inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
+en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
+sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad. Las rutinas
+`diagnosticar` y `auditar` siguen disponibles en el CLI de compatibilidad.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia

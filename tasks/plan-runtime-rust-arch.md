@@ -8,6 +8,7 @@ Base de paridad: `b97e698`, versión de árbol 10.0.2, 14 skills, 10 herramienta
 - [x] Fijar el corpus de referencia de `validate`, `run` y los comandos de instalación. Cubrir efectos sobre disco, reintentos y rechazos sin depender de un agente o de una release remota.
 - [x] Medir el p95 local de los dos hooks instalados de Grok Build y registrar el contexto emitido por `sessionStart`.
 - [ ] Medir tokens con el loader y el modelo fijado de cada harness. Repetir el benchmark en el runner Arch antes de ratificar el umbral de promoción.
+- [x] Registrar en el canary fijado el p95 de los hooks del runtime instalado. El ensayo local de `fa74604` dio 26,544 ms para `beforeShellExecution`, 19,822 ms para `sessionStart` y 335 bytes UTF-8 de contexto. El benchmark del canary registra latencia y bytes.
 - [x] Generar `machineroom.lock` reproducible con inventario de archivos y permisos. Incluirlo en el archivo antes del checksum, la atestación y la firma. Verificarlo durante publicación y extracción de releases. Los archivos históricos atestados pueden carecer del lock.
 - [x] Proteger la ruta de runtime existente con intercambio atómico, bloqueo común, comprobación de salud y recuperación de activación pendiente. Probar `SIGKILL` antes de activar, después de activar y después de confirmar. Verificar rollback desde la CLI con enlaces de harness ya instalados.
 - [x] Instalar en el directorio real `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con intercambio atómico y dos versiones anteriores elegibles para rollback. Importar de forma idempotente el runtime anterior y mantener `~/.machineroom` como alias de compatibilidad. Guardar el directorio migrado y las generaciones fuera de la ventana como respaldos.
@@ -54,7 +55,7 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 - [x] Confirmar en CI el rechazo desde otro UID. La prueba conectó como `nobody` contra el socket de un usuario distinto en la ejecución 47227218041.
 - [x] Probar una llamada MCP de Codex 0.173.0 mediante App Server. `mcpServer/tool/call` leyó `phase=VALIDATE` y `state_revision=71` de un proyecto temporal, sin iniciar un turno de modelo.
 - [x] Exponer `run_registered` para el perfil piloto `init` por MCP con la opción explícita `--allow-init`.
-- [ ] Verificar llamadas MCP reales con OpenCode y Grok Build.
+- [x] Verificar llamadas MCP reales a `status` con OpenCode y Grok Build. El canary usa los clientes fijados y un proveedor sintético en loopback. Valida que el cliente recibe la fase y revisión del proyecto.
 
 Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. Un cliente ausente queda como `not_run` local y falla el canary.
 
@@ -62,7 +63,7 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 
 - [x] Añadir `mr doctor --sandbox` para comprobar ABI de Landlock, arranque aislado de namespaces y límites efectivos en un scope de usuario.
 - [x] Verificar en Omarchy `7.3.6-11-omarchy` Landlock ABI 11, namespaces y cgroups. La prueba de pérdida del bus de usuario exige código `3` en el diagnóstico y en `run init`, y comprueba que el proyecto sigue sin estado.
-- [ ] Ejecutar el preflight en una VM con el kernel Arch objetivo y verificar fallo cerrado al retirar una capacidad. Vincular este resultado al runner antes de habilitar mutaciones.
+- [x] Ejecutar el preflight y el piloto `init` por CLI y MCP en una VM sin red con la imagen oficial de Arch y el kernel `7.3.6-arch1-2`. Landlock ABI 11, namespaces y cgroups pasaron. Con `user.max_user_namespaces=0`, ambos accesos bloquearon sin crear estado. El canary fijado ejecuta la misma prueba y conserva el log serie.
 - [x] Incorporar el perfil v2 de `init` y compartirlo entre CLI, MCP y la ruta Python activada con `MR_CORE=rs`. El piloto monta el directorio por descriptor, rechaza cambios de identidad, vacía el entorno, aísla red y aplica Landlock y límites efectivos en un scope de usuario.
 - [ ] Portar los perfiles de las operaciones restantes y activar el runner como ruta predeterminada tras demostrar paridad. La compatibilidad Python heredada sigue disponible durante la transición.
 - [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
@@ -87,7 +88,9 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 - [x] Validar en Rust la fase, la skill y las verificaciones requeridas por el registry para cerrar una tarea. Comprobar el digest histórico de artefactos, incluidos nombres Unicode, y rechazar enlaces simbólicos en archivos y directorios intermedios.
 - [x] Automatizar en CI la instalación local y el recorrido de `mr run PLAN` fuera del checkout. Verificar el recibo, la reanudación sin volver a ejecutar el adaptador y el rechazo de evidencia modificada.
 - [x] Construir y ejecutar en Rust la invocación del adaptador Grok con el sandbox de Grok habilitado. El supervisor Python conserva el PID, la captura y la cancelación del grupo.
-- [ ] Completar el supervisor del adaptador, el digest acumulado y la publicación del manifiesto de staging en Rust. Ejecutar el flujo completo fuera del checkout con Python y uv ausentes del PATH y conservar la vía de coexistencia.
+- [x] Generar, ejecutar y reanudar en Rust planes guardados de la rutina `preparar`. El binario instalado verifica la propuesta en un worktree, calcula el digest y publica el manifiesto con evidencia enlazada al recibo.
+- [x] Ejecutar ese flujo en CI con un `PATH` que contiene Git y un Grok de prueba y carece de Python y uv. Comprobar paridad del plan generado, rechazo de parches y manifiestos alterados y reanudación con el núcleo Python.
+- [x] Comprobar en Omarchy el mismo flujo con un binario musl de release, un proyecto sin estado y un adaptador de prueba. `run` inicializó el proyecto con el perfil Linux y la segunda ejecución reutilizó el recibo.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 
@@ -97,6 +100,7 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 - [x] Construir con `makepkg` la receta estable desde un artefacto de prueba con inventario y la receta `machineroom-git` desde un repositorio efímero. Instalar, actualizar y retirar la receta estable en una raíz temporal de pacman, conservando el estado de usuario. Validar de nuevo el inventario instalado tras actualizar.
 - [x] Medir un segundo desde la instalación local del paquete de prueba hasta el discovery de las 18 skills en Codex 0.173.0. La descarga, la verificación de una release pública y el recorrido de instalación de un comando en Arch limpio quedan pendientes.
 - [ ] Validar las recetas con `namcap` y un chroot Arch limpio. Generar el PKGBUILD estable y la ficha AUR desde la primera release pública que contenga estos artefactos.
+- [x] Corregir la ubicación de los ELF y la licencia de la receta `-git` según `namcap`. `makepkg` construyó ambas variantes y una actualización en una raíz temporal de pacman conservó el inventario a través del enlace de compatibilidad. Quedan los hallazgos de `namcap` sobre las dependencias Python del ejecutor opcional y la prueba en chroot.
 - [ ] Mantener como entregas P1 independientes la política por identidad de harness, aprobación tras entradas no confiables, restauración btrfs y auditoría encadenada con journald. Medir detección de deriva, rollback y mutaciones fuera del ámbito durante el primer trimestre.
 
 En cada fase, ejecutar `make validate` y las pruebas específicas sobre el producto instalado. `role-linux` cubre ABI, instalación, aislamiento y paquetes. `role-back` cubre MCP, políticas, auditoría y estado. Registrar las pruebas obligatorias sin ejecutar con motivo y resultado distinto de PASS.

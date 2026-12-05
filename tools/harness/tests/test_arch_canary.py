@@ -68,6 +68,25 @@ def test_native_doctor_pass_requires_a_level_b_check() -> None:
     assert arch_canary._doctor_result(doctor, "B")["outcome"] == "fail"
 
 
+def test_optional_benchmark_does_not_change_client_promotion_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "package.json").write_text('{"version":"9.1.0"}', encoding="utf-8")
+    monkeypatch.setattr(arch_canary, "_probe_client", lambda *_: {"outcome": "pass"})
+    monkeypatch.setattr(arch_canary, "_native_discovery", lambda *_: {"outcome": "pass"})
+
+    def call(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        if script == "benchmark_hooks.py":
+            assert args == ("--runtime", str(Path(env["HOME"]) / ".machineroom"))
+            return subprocess.CompletedProcess(args, 1, "", "sessionStart: command does not point to the installed hook")
+        return subprocess.CompletedProcess(args, 0, '{"capabilities":{"A":"pass"}}', "")
+
+    monkeypatch.setattr(arch_canary, "_call", call)
+    report = arch_canary.run_canary(tmp_path, "local-test", {}, benchmark_hooks=True)
+    assert report["hook_benchmark"]["outcome"] == "fail"
+    assert report["outcome"] == "pass"
+
+
 def test_grok_user_discovery_uses_its_level_b_result() -> None:
     discovery = {"level": "B", "outcome": "pass", "id": "grok-build-native-discovery"}
     report = {

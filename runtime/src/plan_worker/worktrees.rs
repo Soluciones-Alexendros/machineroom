@@ -8,10 +8,16 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
-pub(super) fn git(root: &Path) -> Command {
+pub(crate) fn git(root: &Path) -> Command {
     let mut command = Command::new("/usr/bin/timeout");
     command
-        .args(["--kill-after=2s", "120s", "git"])
+        .args([
+            "--kill-after=2s",
+            "120s",
+            "git",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
         .current_dir(root);
     for key in [
         "GIT_INDEX_FILE",
@@ -61,7 +67,7 @@ fn owned_path(request: &Value, key: &str) -> Result<PathBuf> {
     Ok(directory.join(name))
 }
 
-pub(super) fn worktree(request: &Value, create: bool) -> Result<Value> {
+pub(crate) fn worktree(request: &Value, create: bool) -> Result<Value> {
     let repo = Path::new(string(request, "repo")?);
     let path = owned_path(request, "name")?;
     let target = path.to_str().ok_or("worktree path must be UTF-8")?;
@@ -94,6 +100,8 @@ fn changes(root: &Path) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
         root,
         &[
             "diff",
+            "--no-ext-diff",
+            "--no-textconv",
             "--no-renames",
             "--name-only",
             "-z",
@@ -152,8 +160,6 @@ pub(super) fn replay_accepted(request: &Value) -> Result<Value> {
                 &root,
                 &[
                     "-c",
-                    "core.hooksPath=/dev/null",
-                    "-c",
                     "user.email=machineroom@local",
                     "-c",
                     "user.name=machineroom",
@@ -206,6 +212,8 @@ pub(super) fn capture(request: &Value) -> Result<Value> {
         let mut args = vec![
             "--literal-pathspecs",
             "diff",
+            "--no-ext-diff",
+            "--no-textconv",
             "--no-renames",
             "--binary",
             "--full-index",
@@ -220,6 +228,8 @@ pub(super) fn capture(request: &Value) -> Result<Value> {
             root,
             &[
                 "diff",
+                "--no-ext-diff",
+                "--no-textconv",
                 "--binary",
                 "--no-index",
                 "--",

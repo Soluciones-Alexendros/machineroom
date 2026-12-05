@@ -5,8 +5,8 @@ pkgdesc='Machineroom runtime and skill catalog from the development branch'
 arch=('x86_64')
 url='https://github.com/Soluciones-Alexendros/machineroom'
 license=('MIT')
-depends=('bash' 'bubblewrap' 'systemd')
-makedepends=('git' 'python' 'rust' 'rust-musl')
+depends=('bash' 'bubblewrap' 'git' 'systemd')
+makedepends=('python' 'rust' 'rust-musl')
 optdepends=('uv: Python compatibility installer and skill scripts')
 provides=('machineroom')
 conflicts=('machineroom')
@@ -57,5 +57,5 @@ check() {
 package() {
   local payload
   read -r payload <"$srcdir/payload-path"
-  bash "$payload/packaging/arch/stage.sh" "$payload" "$pkgdir"
+  bash "$payload/packaging/arch/stage.sh" "$payload" "$pkgdir" "$pkgname"
 }

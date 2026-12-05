@@ -106,21 +106,7 @@ pub fn init_in_scope(repo: &Path, identity: &str) -> Result<()> {
     let worktree_fd = inheritable(&worktree)?.to_string();
     let executable_fd = inheritable(&executable)?.to_string();
     let status = Command::new("/usr/bin/bwrap")
-        .args([
-            "--unshare-user",
-            "--unshare-net",
-            "--unshare-pid",
-            "--unshare-ipc",
-            "--unshare-uts",
-        ])
-        .args([
-            "--die-with-parent",
-            "--new-session",
-            "--disable-userns",
-            "--cap-drop",
-            "ALL",
-            "--clearenv",
-        ])
+        .args(sandbox::BWRAP_ISOLATION)
         .args([
             "--bind-fd",
             &worktree_fd,

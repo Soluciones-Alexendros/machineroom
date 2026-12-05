@@ -28,16 +28,66 @@ jobs:
             *) exit 2 ;;
           esac
           evidence="$RUNNER_TEMP/arch-canary-$MODE"
-          mkdir -p "$evidence"
+          clients="$RUNNER_TEMP/arch-mcp-clients-$MODE"
+          mkdir -p "$evidence" "$clients"
           docker pull "$image"
           resolved=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
           docker run --rm --init \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" \
             --mount "type=bind,source=$evidence,target=/evidence" \
-            "$resolved" bash /src/scripts/tests/test_arch_canary.sh "$MODE" "$resolved" /evidence
+            --mount "type=bind,source=$clients,target=/mcp-clients" \
+            "$resolved" bash /src/scripts/tests/test_arch_canary.sh "$MODE" "$resolved" /evidence /mcp-clients
+      - name: Verify native MCP status end to end with OpenCode and Grok Build
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target" --bin mr-mcp
+          binary="$GITHUB_WORKSPACE/runtime/target/$target/release/mr-mcp"
+          clients="$RUNNER_TEMP/arch-mcp-clients-$MODE"
+          status=0
+          for client in opencode grok-build; do
+            if ! sudo unshare --net bash -ceu '
+              ip link set lo up
+              exec setpriv --reuid "$1" --regid "$2" --clear-groups \
+                env -i "PATH=$3:/usr/bin:/bin" python3 "$4" --mr-mcp "$5" --client "$6"
+            ' bash "$(id -u)" "$(id -g)" "$clients" "$GITHUB_WORKSPACE/scripts/tests/test_client_mcp.py" "$binary" "$client" \
+              | tee "$RUNNER_TEMP/arch-canary-$MODE/$client-mcp-status.json"; then
+              status=1
+            fi
+          done
+          exit "$status"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
           name: arch-canary-${{ inputs.mode }}
           path: ${{ runner.temp }}/arch-canary-${{ inputs.mode }}
+          if-no-files-found: warn
+
+  sandbox:
+    if: inputs.mode == 'pinned'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the static runtime and launch an official Arch kernel
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools ovmf qemu-system-x86
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target"
+          bash scripts/tests/test_arch_sandbox_vm.sh \
+            "runtime/target/$target/release/mr" "runtime/target/$target/release/mr-mcp" \
+            "$RUNNER_TEMP/arch-sandbox"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: arch-sandbox
+          path: ${{ runner.temp }}/arch-sandbox
           if-no-files-found: warn

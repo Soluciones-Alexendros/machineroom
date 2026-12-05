@@ -38,20 +38,22 @@ def _installed_run_cli(tmp_path: Path, repo: Path, env: dict[str, str]) -> list[
     shutil.copy2(binary.with_name("mr-mcp"), source / "bin/mr-mcp")
     (source / LOCK_NAME).write_bytes(_lock_bytes(source))
 
-    uv_cache = subprocess.check_output(["uv", "cache", "dir"], env=env, text=True, timeout=15).strip()
-    python = env.get("UV_PYTHON") or str(Path(sys.executable).resolve())
     home = tmp_path / "home"
     home.mkdir()
+    executables = tmp_path / "path"
+    executables.mkdir()
+    git = shutil.which("git", path=env["PATH"])
+    assert git is not None
+    (executables / "git").symlink_to(git)
+    (executables / "grok").symlink_to(tmp_path / "grok")
     env.clear()
     env.update(
-        PATH=f"{tmp_path}:{os.environ['PATH']}",
+        PATH=str(executables),
         HOME=str(home),
         XDG_DATA_HOME=str(tmp_path / "data"),
         XDG_CACHE_HOME=str(tmp_path / "cache"),
-        UV_CACHE_DIR=uv_cache,
-        UV_OFFLINE="1",
-        UV_PYTHON=python,
     )
+    assert all(shutil.which(executable, path=env["PATH"]) is None for executable in ("python", "python3", "uv"))
     install = subprocess.run(
         [binary, "install", "--source", source],
         env=env,
@@ -66,6 +68,11 @@ def _installed_run_cli(tmp_path: Path, repo: Path, env: dict[str, str]) -> list[
     source.rename(tmp_path / "verified-source")
     installed = home / ".machineroom/bin/mr"
     assert installed.resolve(strict=True).is_relative_to(tmp_path / "data")
+    # The kernel canary separately exercises sandboxed init on a fresh project.
+    state = repo / ".machineroom"
+    state.mkdir()
+    for template in ("project.yaml", "status.yaml"):
+        shutil.copy2(ROOT / "templates" / "harness" / template, state)
     return [str(installed), "run"]
 
 
@@ -87,17 +94,36 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     repo = _init_consumer(tmp_path)
     fixture = tmp_path / "grok"
     fixture.write_text(
-        "#!/usr/bin/env python3\n"
-        "from pathlib import Path\n"
-        "Path('propuesta-de-cambio.md').write_text('# Inicio de sesión\\n## Alcance\\nValidar el formulario.\\n## Casos de prueba\\nRechazar una clave vacía.\\n')\n"
-        """print('{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"ok"}],"stopReason":"stop"}}')\n"""
+        "#!/bin/sh\n"
+        "printf '%s\\n' '# Inicio de sesión' '## Alcance' 'Validar el formulario.' "
+        "'## Casos de prueba' 'Rechazar una clave vacía.' > propuesta-de-cambio.md\n"
+        "printf '%s\\n' '{\"type\":\"end\",\"stopReason\":\"end_turn\"}'\n"
     )
     fixture.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     cli = [sys.executable, str(ROOT / "tools/operator_cli.py")]
     plan = tmp_path / "plan.json"
-    subprocess.run([*cli, "plan", "prepara un cambio con pruebas", "--out", str(plan)], env=env, cwd=repo, check=True)
+    intention = "prepara un cambio con pruebas"
+    expected = subprocess.run(
+        [*cli, "plan", intention], env=env, cwd=repo, check=True, capture_output=True, text=True, timeout=15
+    )
     run_cli = _installed_run_cli(tmp_path, repo, env)
+    subprocess.run(
+        [*run_cli[:-1], "plan", intention, "--out", str(plan)], env=env, cwd=repo, check=True, timeout=15
+    )
+    assert json.loads(plan.read_text()) == json.loads(expected.stdout)
+    if "MR_TEST_RUST_BIN" in os.environ:
+        original_plan = plan.read_bytes()
+        duplicate = subprocess.run(
+            [*run_cli[:-1], "plan", intention, "--out", str(plan)],
+            env=env,
+            cwd=repo,
+            check=False,
+            capture_output=True,
+            timeout=15,
+        )
+        assert duplicate.returncode == 2
+        assert plan.read_bytes() == original_plan
     run = subprocess.run(
         [*run_cli, str(plan)], env=env, cwd=repo, capture_output=True, text=True, timeout=90, check=False
     )
@@ -132,6 +158,14 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     )
     assert resumed.returncode == 0, (resumed.stdout, resumed.stderr)
     assert list(evidence_dir.glob("*.json")) == [receipt]
+    if "MR_TEST_RUST_BIN" in os.environ:
+        manifest.write_bytes(b"changed after integration")
+        corrupt_manifest = subprocess.run(
+            [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+        )
+        assert corrupt_manifest.returncode == 2, (corrupt_manifest.stdout, corrupt_manifest.stderr)
+        assert "artifact content mismatch" in corrupt_manifest.stderr
+        manifest.write_bytes(before)
     original_patch = patch.read_bytes()
     patch.write_bytes(b"changed after verification")
     corrupt = subprocess.run(
@@ -141,6 +175,12 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     assert "artifact content mismatch" in corrupt.stderr
     assert list(evidence_dir.glob("*.json")) == [receipt]
     patch.write_bytes(original_patch)
+    if os.environ.get("MR_TEST_RUST_BIN"):
+        overlap = subprocess.run(
+            [*cli, "run", str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
+        )
+        assert overlap.returncode == 0, (overlap.stdout, overlap.stderr)
+        assert list(evidence_dir.glob("*.json")) == [receipt]
     subprocess.run(
         [
             "git",

@@ -2,7 +2,7 @@ use super::string;
 use crate::Result;
 use serde_json::{Value, json};
 
-pub(super) fn activate(request: &Value) -> Result<Value> {
+pub(crate) fn activate(request: &Value) -> Result<Value> {
     let mut status = request["status"].clone();
     if status["schema_version"] != 2 || !status["tasks"].is_object() {
         return Err("invalid task status".into());
@@ -71,7 +71,7 @@ fn checked_state(request: &Value) -> Result<Value> {
     Ok(value)
 }
 
-pub(super) fn transition(request: &Value) -> Result<Value> {
+pub(crate) fn transition(request: &Value) -> Result<Value> {
     let mut status = checked_state(request)?;
     let task = &request["task"];
     let id = string(task, "id")?;
@@ -129,7 +129,7 @@ pub(super) fn transition(request: &Value) -> Result<Value> {
     Ok(status)
 }
 
-pub(super) fn complete(request: &Value) -> Result<Value> {
+pub(crate) fn complete(request: &Value) -> Result<Value> {
     let mut status = checked_state(request)?;
     let id = string(request, "task_id")?;
     let now = string(request, "updated_at")?;
