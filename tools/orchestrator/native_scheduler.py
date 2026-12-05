@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any
+
+import plan_runtime
 
 from orchestrator.model import RunSummary
 from orchestrator.ports import AdapterResult
@@ -23,7 +24,7 @@ def run(
     active: dict[Future[AdapterResult], str] = {}
     results: list[AdapterResult] = []
     process = subprocess.Popen(
-        [os.environ["MR_PLAN_CORE"], "__plan-scheduler"],
+        plan_runtime.command("__plan-scheduler"),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
