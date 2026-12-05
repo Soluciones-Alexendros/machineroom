@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import plan_runtime
 from state_paths import state_file as _state_file
 
 try:
@@ -95,10 +96,23 @@ def _with_status_lock(root: Path, fn: Callable[[dict[str, Any]], dict[str, Any] 
             new_data = fn(data)
             if new_data is None:
                 return data
-            _persist_status(path, new_data)
+            _persist_under_lock(path, new_data, lockf.fileno())
             return new_data
         finally:
             fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
+
+
+def _persist_under_lock(path: Path, data: dict[str, Any], lock_fd: int) -> None:
+    if not plan_runtime.enabled():
+        _persist_status(path, data)
+        return
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        plan_runtime.call(
+            "persist_status", status=data, directory_fd=directory, lock_fd=lock_fd, pass_fds=(directory, lock_fd)
+        )
+    finally:
+        os.close(directory)
 
 
 def _persist_status(path: Path, data: dict[str, Any]) -> None:
@@ -131,7 +145,7 @@ def _atomic_write_yaml(path: Path, data: dict[str, Any]) -> None:
     with open(lock_path, "a+", encoding="utf-8") as lockf:
         fcntl.flock(lockf.fileno(), fcntl.LOCK_EX)
         try:
-            _persist_status(path, data)
+            _persist_under_lock(path, data, lockf.fileno())
         finally:
             fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
 

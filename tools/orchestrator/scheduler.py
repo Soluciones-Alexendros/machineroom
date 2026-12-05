@@ -7,7 +7,9 @@ import threading
 import uuid
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+
+import plan_runtime
 
 from orchestrator.model import RunContext, RunSummary
 from orchestrator.ports import AdapterResult, SubagentAdapter
@@ -41,6 +43,13 @@ from status_bump import (  # noqa: E402
 
 def plan_schedule(document: Any) -> list[list[str]]:
     """Return deterministic topological waves without persistent writes."""
+    if plan_runtime.enabled():
+        return cast(
+            "list[list[str]]",
+            plan_runtime.call(
+                "waves", tasks=[{"id": task["id"], "depends_on": task["depends_on"]} for task in document.tasks]
+            ),
+        )
     pending = {str(task["id"]): set(task["depends_on"]) for task in document.tasks}
     completed: set[str] = set()
     waves: list[list[str]] = []
@@ -156,7 +165,11 @@ class Scheduler:
             with ThreadPoolExecutor(max_workers=self.max_parallel) as executor:
                 while True:
                     if not stop_scheduling and not self.cancel_event.is_set():
-                        for task in ready_tasks(self.repo):
+                        for task in ready_tasks(
+                            self.repo,
+                            max_parallel=self.max_parallel,
+                            running=tuple(task["id"] for task in running.values()),
+                        ):
                             if len(running) >= self.max_parallel:
                                 break
                             if task in running.values():
@@ -178,7 +191,9 @@ class Scheduler:
                 workspace.cleanup()
         final = load_status(self.repo)
         states = [task.get("state") for task in final["tasks"].values()]
-        if any(state == "failed" for state in states):
+        if plan_runtime.enabled():
+            outcome = cast("str", plan_runtime.call("outcome", states=states, cancelled=self.cancel_event.is_set()))
+        elif any(state == "failed" for state in states):
             outcome = "failed"
         elif self.cancel_event.is_set() or any(state == "cancelled" for state in states):
             outcome = "cancelled"

@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, plan_run, registered, release, sandbox,
-    status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, registered, release,
+    sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -230,6 +230,10 @@ fn run() -> Result<u8> {
     let mut args = std::env::args_os().skip(1);
     let command = args.next().ok_or(USAGE)?;
     let command = command.to_str().ok_or(USAGE)?;
+    if command == "__plan-worker" {
+        plan_worker::run()?;
+        return Ok(0);
+    }
     if command == "__check-sandbox-scope" {
         sandbox::check_effective_scope()?;
         return Ok(0);

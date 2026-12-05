@@ -13,6 +13,7 @@ pub mod catalog;
 pub mod doctor;
 pub mod mcp;
 pub mod plan_run;
+pub mod plan_worker;
 pub mod registered;
 pub mod release;
 pub mod sandbox;
@@ -23,7 +24,7 @@ const LOCK_LIMIT: u64 = 8 * 1024 * 1024;
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn open_at(parent: &File, name: &CStr, flags: i32) -> io::Result<File> {
-    // Both names are fixed single components. The directory fd pins the parent during lookup.
+    // Names are single components. The directory fd pins the parent during lookup.
     let fd = unsafe {
         libc::openat(
             parent.as_raw_fd(),

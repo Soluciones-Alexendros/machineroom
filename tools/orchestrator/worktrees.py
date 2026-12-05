@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import plan_runtime
 from state_paths import state_file
 
 # lint-staged / husky may leave these set; they break nested worktree operations.
@@ -153,13 +154,21 @@ class WorktreeManager:
         }
         return patch, manifest
 
-    def apply_patch(self, staging: Path, patch: Path) -> None:
+    def apply_patch(self, staging: Path, patch: Path, *, manifest: dict[str, Any] | None = None) -> None:
+        if plan_runtime.enabled():
+            plan_runtime.call(
+                "apply_patch", root=str(staging), patch=str(patch), manifest=manifest, base_revision=self.base_revision
+            )
+            return
         if not patch.is_file() or patch.stat().st_size == 0:
             raise ValueError(f"patch missing or empty: {patch}")
         self._git(staging, ["apply", "--check", str(patch)])
         self._git(staging, ["apply", str(patch)])
 
     def validate_patch_manifest(self, patch: Path, manifest: dict[str, Any]) -> None:
+        if plan_runtime.enabled():
+            plan_runtime.call("verify_patch", patch=str(patch), manifest=manifest, base_revision=self.base_revision)
+            return
         if not patch.is_file() or patch.stat().st_size == 0:
             raise ValueError(f"stale or missing patch: {patch}")
         expected = str(manifest.get("patch_sha256") or "")
@@ -209,7 +218,7 @@ class RunWorkspace:
         with self.lock:
             writer = self.manager.create(f"{task_id}-writer")
             for item in self.accepted:
-                self.manager.apply_patch(writer, Path(item["patch"]))
+                self.manager.apply_patch(writer, Path(item["patch"]), manifest=item["manifest"])
             if self.accepted:
                 # Commit integrated priors so capture_patch only diffs this task's writes.
                 self.manager._git(writer, ["add", "-A"])
@@ -241,6 +250,9 @@ class RunWorkspace:
             self.manager.remove(writer)
 
     def _verify_manifest_on_staging(self, manifest: dict[str, Any]) -> None:
+        if plan_runtime.enabled():
+            plan_runtime.call("verify_staging", root=str(self.staging), manifest=manifest)
+            return
         for relative, expected in (manifest.get("sha256") or {}).items():
             path = self.staging / relative
             if expected == "deleted":
@@ -258,7 +270,7 @@ class RunWorkspace:
         self.manager.remove(self.staging)
         self.staging = self.manager.create("staging")
         for item in self.accepted:
-            self.manager.apply_patch(self.staging, Path(item["patch"]))
+            self.manager.apply_patch(self.staging, Path(item["patch"]), manifest=item["manifest"])
         restored = tree_digest(self.staging)
         if restored != expected_digest:
             raise ValueError(f"staging rollback digest mismatch: expected={expected_digest} actual={restored}")
@@ -269,7 +281,7 @@ class RunWorkspace:
             before = self._digest
             try:
                 self.manager.validate_patch_manifest(patch, manifest)
-                self.manager.apply_patch(self.staging, patch)
+                self.manager.apply_patch(self.staging, patch, manifest=manifest)
                 self._verify_manifest_on_staging(manifest)
                 record = {
                     "task_id": task_id,
@@ -324,7 +336,7 @@ class RunWorkspace:
                     if isinstance(manifest, Path):
                         manifest = json.loads(manifest.read_text(encoding="utf-8"))
                     self.manager.validate_patch_manifest(patch, manifest)
-                    self.manager.apply_patch(self.staging, patch)
+                    self.manager.apply_patch(self.staging, patch, manifest=manifest)
                     self._verify_manifest_on_staging(manifest)
                     self.accepted.append(
                         {

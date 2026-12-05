@@ -138,10 +138,14 @@ pub fn execute(path: &Path) -> Result<u8> {
             return Ok(3);
         }
     };
-    let mut child = Command::new(operator)
-        .args(["run", "-"])
-        .stdin(Stdio::piped())
-        .spawn()?;
+    let mut command = Command::new(operator);
+    if std::env::var("MR_CORE").as_deref() == Ok("py") {
+        command.env_remove("MR_PLAN_CORE");
+    } else {
+        // The parent stays alive until the executor exits. This pins its binary across upgrades.
+        command.env("MR_PLAN_CORE", format!("/proc/{}/exe", std::process::id()));
+    }
+    let mut child = command.args(["run", "-"]).stdin(Stdio::piped()).spawn()?;
     let written = child
         .stdin
         .take()
