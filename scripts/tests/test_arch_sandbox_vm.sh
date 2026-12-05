@@ -6,6 +6,12 @@ if [[ $# != 3 ]]; then
     printf 'Usage: %s MR MR_MCP EVIDENCE_DIR\n' "$0" >&2
     exit 2
 fi
+for tool in bsdtar gpg gpgv qemu-img qemu-system-x86_64; do
+    command -v "$tool" >/dev/null || {
+        printf 'Missing Arch VM prerequisite: %s\n' "$tool" >&2
+        exit 3
+    }
+done
 
 mr=$(realpath -e -- "$1")
 mcp=$(realpath -e -- "$2")

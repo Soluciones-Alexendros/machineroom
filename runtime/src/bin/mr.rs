@@ -18,7 +18,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
-       mr run init --repo DIR
+       mr run OPERATION --repo DIR [--params -]
        mr run PLAN";
 
 fn python(command: &str, args: &[OsString]) -> Result<u8> {
@@ -281,14 +281,20 @@ fn run() -> Result<u8> {
         sandbox::check_effective_scope()?;
         return Ok(0);
     }
-    if command == "__registered-init-scope" {
+    if command == "__registered-scope" {
         let repo = PathBuf::from(args.next().ok_or("missing worktree")?);
         let identity = args.next().ok_or("missing worktree identity")?;
-        registered::init_in_scope(&repo, identity.to_str().ok_or("invalid worktree identity")?)?;
+        let operation = args.next().ok_or("missing operation")?;
+        registered::run_in_scope(
+            &repo,
+            identity.to_str().ok_or("invalid worktree identity")?,
+            operation.to_str().ok_or("invalid operation")?,
+        )?;
         return Ok(0);
     }
-    if command == "__registered-init-guest" {
-        registered::init_in_guest()?;
+    if command == "__registered-guest" {
+        let operation = args.next().ok_or("missing operation")?;
+        registered::run_in_guest(operation.to_str().ok_or("invalid operation")?)?;
         return Ok(0);
     }
     if matches!(command, "-h" | "--help") {
@@ -311,13 +317,24 @@ fn run() -> Result<u8> {
             }
             return plan_run::execute(&PathBuf::from(plan));
         }
-        let [operation, flag, repo] = args.as_slice() else {
-            return Err(USAGE.into());
+        let (operation, repo, params) = match args.as_slice() {
+            [operation, flag, repo] if flag == "--repo" => (operation, repo, serde_json::json!({})),
+            [operation, flag, repo, input, stdin]
+                if flag == "--repo" && input == "--params" && stdin == "-" =>
+            {
+                (
+                    operation,
+                    repo,
+                    registered::read_request(std::io::stdin().lock())?,
+                )
+            }
+            _ => return Err(USAGE.into()),
         };
-        if operation != "init" || flag != "--repo" {
-            return Err(USAGE.into());
-        }
-        let result = registered::run_init(&PathBuf::from(repo))?;
+        let result = registered::run(
+            operation.to_str().ok_or("invalid operation")?,
+            &PathBuf::from(repo),
+            &params,
+        )?;
         println!("{result}");
         return Ok(if result["outcome"] == "succeeded" {
             0

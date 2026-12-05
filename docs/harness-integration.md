@@ -73,6 +73,25 @@ Loading a skill does not authorize Bash, network, secrets, or paths outside the 
 - Evidence uses content digests (SHA-256 of bytes), UUID `run_id`, and phase/skill/target binding before `--complete`.
 - Status advances under a full read→validate→write lock with idempotent replay of the same `run_id`.
 
+The `workspace-artifact` profile accepts a single filename and UTF-8 content up to 64 KiB.
+It publishes a new file without replacing an existing entry. Artifact publication leaves the
+independent phase-completion checks in place. The registry declares the operations available to
+the native runner. `mr-mcp --allow-workspace` enables artifact publication for the configured
+project. `--allow-init` continues to enable initialization separately.
+
+| Operation                  | Destination under `.machineroom/` |
+| -------------------------- | --------------------------------- |
+| `schema_write`             | `schemas/NAME.json`               |
+| `status_board`             | `status-boards/NAME.md`           |
+| `specify`                  | `specifications/NAME.md`          |
+| `plan`, `plan_self_change` | `plans/NAME.md`                   |
+| `tasks`                    | `tasks/NAME.md`                   |
+
+```bash
+printf '%s\n' '{"name":"example.json","content":"{\"type\":\"object\"}"}' \
+  | mr run schema_write --repo "$PWD" --params -
+```
+
 ## MCP servers (canonical list)
 
 Secrets never live in this repository. Every entry that needs a token, header or

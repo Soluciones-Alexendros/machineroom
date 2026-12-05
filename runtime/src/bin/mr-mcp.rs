@@ -135,6 +135,7 @@ fn main() -> Result<()> {
         runtime: None,
         release: None,
         allow_init: false,
+        allow_workspace: false,
     };
     let mut socket = false;
     while let Some(flag) = args.next() {
@@ -150,9 +151,13 @@ fn main() -> Result<()> {
                 tools.allow_init = true;
                 continue;
             }
+            Some("--allow-workspace") => {
+                tools.allow_workspace = true;
+                continue;
+            }
             Some("--help" | "-h") => {
                 println!(
-                    "Usage: mr-mcp [--repo DIR] [--runtime DIR] [--release DIR] [--unix] [--allow-init]"
+                    "Usage: mr-mcp [--repo DIR] [--runtime DIR] [--release DIR] [--unix] [--allow-init] [--allow-workspace]"
                 );
                 return Ok(());
             }

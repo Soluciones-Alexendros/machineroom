@@ -104,28 +104,93 @@
                 "recovery_required": { "type": "boolean" },
                 "timeout_seconds": { "type": "integer", "minimum": 1 },
                 "sandbox": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "profile",
-                    "worktree_access",
-                    "network",
-                    "env",
-                    "tasks_max",
-                    "memory_mib",
-                    "cpu_percent",
-                    "timeout_seconds"
-                  ],
-                  "properties": {
-                    "profile": { "const": "workspace-init" },
-                    "worktree_access": { "const": "write" },
-                    "network": { "const": false },
-                    "env": { "type": "array", "maxItems": 0 },
-                    "tasks_max": { "const": 32 },
-                    "memory_mib": { "const": 64 },
-                    "cpu_percent": { "const": 10 },
-                    "timeout_seconds": { "const": 20 }
-                  }
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "profile",
+                        "worktree_access",
+                        "network",
+                        "env",
+                        "tasks_max",
+                        "memory_mib",
+                        "cpu_percent",
+                        "timeout_seconds"
+                      ],
+                      "properties": {
+                        "profile": {
+                          "enum": ["workspace-init", "workspace-artifact"]
+                        },
+                        "worktree_access": {
+                          "const": "write"
+                        },
+                        "network": {
+                          "const": false
+                        },
+                        "env": {
+                          "type": "array",
+                          "maxItems": 0
+                        },
+                        "tasks_max": {
+                          "const": 32
+                        },
+                        "memory_mib": {
+                          "const": 64
+                        },
+                        "cpu_percent": {
+                          "const": 10
+                        },
+                        "timeout_seconds": {
+                          "const": 20
+                        },
+                        "output": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["directory", "extension"],
+                          "properties": {
+                            "directory": {
+                              "type": "string",
+                              "pattern": "^\\.machineroom/[a-z][a-z-]+$"
+                            },
+                            "extension": {
+                              "enum": [".json", ".md"]
+                            }
+                          }
+                        }
+                      },
+                      "if": {
+                        "properties": {
+                          "profile": {
+                            "const": "workspace-artifact"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": ["output"]
+                      },
+                      "else": {
+                        "not": {
+                          "required": ["output"]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["profile"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "profile": {
+                          "enum": [
+                            "workspace-toolchain",
+                            "workspace-review",
+                            "operator-host",
+                            "operator-external"
+                          ]
+                        }
+                      }
+                    }
+                  ]
                 },
                 "argv_template": {
                   "type": "array",

@@ -74,7 +74,11 @@ sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad.
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
 `mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al
-runner nativo y bloquea las mutaciones que todavía carecen de perfil.
+runner nativo. El mismo sandbox publica archivos nuevos para `schema_write`,
+`status_board`, `specify`, `plan`, `tasks` y `plan_self_change`. El comando acepta un
+objeto JSON con `name` y `content` por stdin con `--params -`. MCP habilita esos seis
+perfiles con `--allow-workspace`. El registry bloquea los perfiles de host, publicación
+externa, ejecución de herramientas y promoción de cambios que carecen de ejecutor nativo.
 
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 

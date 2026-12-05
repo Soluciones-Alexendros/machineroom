@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -268,19 +269,21 @@ def run_registered(
     start = time.monotonic()
     run_id = _make_run_id()
     if os.environ.get("MR_CORE") == "rs" and spec.effect != "read":
-        if operation_id != "init" or params or handler_after is not None:
+        profiles = {"workspace-init", "workspace-artifact"}
+        if spec.sandbox_profile not in profiles or handler_after is not None:
             return _blocked(operation_id, "no native sandbox profile for this invocation", spec.effect, digest=digest)
         binary = Path.home() / ".machineroom/bin/mr"
         if not binary.is_file():
             return _blocked(operation_id, "installed Rust runtime required", spec.effect, digest=digest)
         result = _run_subprocess(
             operation_id,
-            [str(binary), "run", "init", "--repo", str(Path(cwd or target).resolve())],
+            [str(binary), "run", operation_id, "--repo", str(Path(cwd or target).resolve()), "--params", "-"],
             spec.effect,
             timeout=30,
             cwd=None,
             run_id=run_id,
             digest=digest,
+            input_data=json.dumps(params),
         )
         if result.returncode == 3:
             result.outcome = "blocked"
@@ -299,6 +302,7 @@ def _run_subprocess(  # noqa: PLR0913  # ejecutor: keyword-only, espejo de la op
     cwd: str | None,
     run_id: str,
     digest: str,
+    input_data: str | None = None,
 ) -> OpResult:
     start = time.monotonic()
     try:
@@ -306,13 +310,14 @@ def _run_subprocess(  # noqa: PLR0913  # ejecutor: keyword-only, espejo de la op
             argv,
             shell=False,
             cwd=cwd,
+            stdin=subprocess.PIPE if input_data is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
         )
         try:
-            stdout, stderr = proc.communicate(timeout=timeout)
+            stdout, stderr = proc.communicate(input=input_data, timeout=timeout)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             proc.wait(timeout=5)

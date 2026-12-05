@@ -12,6 +12,7 @@ pub struct Tools {
     pub runtime: Option<PathBuf>,
     pub release: Option<PathBuf>,
     pub allow_init: bool,
+    pub allow_workspace: bool,
 }
 
 fn tool(name: &str, description: &str) -> Value {
@@ -23,6 +24,17 @@ fn tool(name: &str, description: &str) -> Value {
 }
 
 impl Tools {
+    fn registered_operations(&self) -> Result<Vec<&'static str>> {
+        let mut operations = Vec::new();
+        if self.allow_init {
+            operations.push("init");
+        }
+        if self.allow_workspace {
+            operations.extend(registered::artifact_operations()?);
+        }
+        Ok(operations)
+    }
+
     fn list(&self) -> Value {
         let mut tools = vec![tool(
             "status",
@@ -34,12 +46,17 @@ impl Tools {
         if self.release.is_some() {
             tools.push(tool("validate", "Verify a release against its inventory"));
         }
-        if self.allow_init {
+        if let Ok(operations) = self.registered_operations()
+            && !operations.is_empty()
+        {
             tools.push(json!({
-                "name": "run_registered", "description": "Initialize the configured project in the workspace sandbox",
-                "inputSchema": {"type": "object", "properties": {"operation": {"type": "string", "enum": ["init"]}},
-                                "required": ["operation"], "additionalProperties": false},
-                "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true}
+                "name": "run_registered", "description": "Run an enabled operation in the project sandbox",
+                "inputSchema": {"type": "object", "properties": {
+                    "operation": {"type": "string", "enum": operations},
+                    "params": {"type": "object", "properties": {"name": {"type":"string"}, "content": {"type":"string"}},
+                               "required": ["name", "content"], "additionalProperties": false}
+                }, "required": ["operation"], "additionalProperties": false},
+                "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": !self.allow_workspace}
             }));
         }
         json!({"tools": tools})
@@ -110,11 +127,32 @@ impl Session {
                     return Some(error(id, -32602, "Missing tool name"));
                 };
                 let arguments = params.get("arguments");
-                let outcome = if name == "run_registered" && tools.allow_init {
-                    if arguments != Some(&json!({"operation":"init"})) {
-                        return Some(error(id, -32602, "Expected the registered init operation"));
+                let outcome = if name == "run_registered"
+                    && (tools.allow_init || tools.allow_workspace)
+                {
+                    let Some(args) = arguments.and_then(Value::as_object) else {
+                        return Some(error(id, -32602, "Expected registered operation arguments"));
+                    };
+                    let Some(operation) = args.get("operation").and_then(Value::as_str) else {
+                        return Some(error(id, -32602, "Missing registered operation"));
+                    };
+                    if args.keys().any(|key| key != "operation" && key != "params")
+                        || !tools
+                            .registered_operations()
+                            .is_ok_and(|operations| operations.contains(&operation))
+                        || (operation != "init" && !args.contains_key("params"))
+                    {
+                        return Some(error(
+                            id,
+                            -32602,
+                            "Registered operation is disabled or arguments are invalid",
+                        ));
                     }
-                    registered::run_init(&tools.project)
+                    registered::run(
+                        operation,
+                        &tools.project,
+                        args.get("params").unwrap_or(&json!({})),
+                    )
                 } else {
                     if arguments.is_some_and(|args| !args.as_object().is_some_and(|o| o.is_empty()))
                     {

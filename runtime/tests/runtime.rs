@@ -290,6 +290,27 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
 }
 
 #[test]
+fn host_and_external_profiles_do_not_create_project_state() {
+    let temp = Scratch::new();
+    for (operation, expected) in [
+        ("install", "host-side executor"),
+        ("publish", "external publisher"),
+        ("package", "toolchain executor"),
+        ("integrate", "reviewed change executor"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["run", operation, "--repo"])
+            .arg(&temp.0)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(report["detail"].as_str().unwrap().contains(expected));
+        assert!(!temp.0.join(".machineroom").exists());
+    }
+}
+
+#[test]
 fn registered_init_fails_closed_without_a_user_scope() {
     let temp = Scratch::new();
     let bus = format!("unix:path={}/missing-bus.sock", temp.0.display());
