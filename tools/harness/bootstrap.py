@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import errno
 import hashlib
+import io
 import json
 import shutil
 import sys
@@ -14,6 +15,7 @@ from pathlib import Path, PurePosixPath
 
 MAX_FILES = 10_000
 MAX_TOTAL_BYTES = 100 * 1024 * 1024
+LOCK_NAME = "machineroom.lock"
 
 
 def _member_path(name: str) -> PurePosixPath:
@@ -41,7 +43,7 @@ def safe_extract(  # noqa: C901, PLR0912  # zip slip + size gates need explicit 
         raise ValueError(f"extraction parent missing: {destination.parent}")
     created = False
     try:
-        with tarfile.open(archive_path, "r:gz") as archive:
+        with tarfile.open(archive_path, "r:*") as archive:
             members = archive.getmembers()
             if len(members) > max_files:
                 raise ValueError("archive file quota exceeded")
@@ -90,6 +92,7 @@ def persist_release(archive: Path, store: Path, version: str) -> Path:
         source = extracted / f"machineroom-{version}"
         if json.loads((source / "package.json").read_text())["version"] != version:
             raise ValueError("archive version differs from requested release")
+        verify_release_lock(source)
         try:
             source.rename(package)
         except OSError as exc:
@@ -101,18 +104,50 @@ def persist_release(archive: Path, store: Path, version: str) -> Path:
     return package.resolve()
 
 
-def _inventory(root: Path) -> dict[Path, tuple[int, str]]:
+def _inventory(root: Path) -> dict[str, tuple[int, str]]:
     inventory = {}
     for path in root.rglob("*"):
         if path.is_symlink():
             raise ValueError(f"unexpected release symlink: {path}")
         if path.is_file():
             with path.open("rb") as stream:
-                inventory[path.relative_to(root)] = (
+                inventory[path.relative_to(root).as_posix()] = (
                     path.stat().st_mode,
                     hashlib.file_digest(stream, "sha256").hexdigest(),
                 )
     return inventory
+
+
+def _lock_bytes(root: Path) -> bytes:
+    files = _inventory(root)
+    files.pop(LOCK_NAME, None)
+    return (json.dumps({"schema_version": 1, "files": files}, sort_keys=True, indent=2) + "\n").encode()
+
+
+def verify_release_lock(root: Path, *, required: bool = False) -> None:
+    lock = root / LOCK_NAME
+    if not required and not lock.exists() and not lock.is_symlink():
+        return  # Historical, attested releases predate the lock.
+    if lock.is_symlink() or not lock.is_file() or lock.read_bytes() != _lock_bytes(root):
+        raise ValueError(f"{LOCK_NAME} does not match release payload: {root}")
+
+
+def append_release_lock(archive: Path, version: str) -> None:
+    """Include a deterministic inventory in the tar before checksumming and signing."""
+    with tempfile.TemporaryDirectory() as work:
+        extracted = Path(work) / "extracted"
+        safe_extract(archive, extracted)
+        package = extracted / f"machineroom-{version}"
+        if json.loads((package / "package.json").read_text())["version"] != version:
+            raise ValueError("archive version differs from requested release")
+        if (package / LOCK_NAME).exists():
+            raise ValueError(f"archive already includes {LOCK_NAME}")
+        payload = _lock_bytes(package)
+    member = tarfile.TarInfo(f"machineroom-{version}/{LOCK_NAME}")
+    member.size = len(payload)
+    member.mode = 0o644
+    with tarfile.open(archive, "a") as tar:
+        tar.addfile(member, io.BytesIO(payload))
 
 
 def main() -> int:
@@ -120,8 +155,12 @@ def main() -> int:
     parser.add_argument("archive", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--persist-version")
+    parser.add_argument("--append-lock", action="store_true")
     args = parser.parse_args()
     try:
+        if args.append_lock:
+            append_release_lock(args.archive, str(args.destination))
+            return 0
         if args.persist_version:
             print(persist_release(args.archive, args.destination, args.persist_version))
             return 0

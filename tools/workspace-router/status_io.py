@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import fcntl
 import os
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import plan_runtime
 from state_paths import state_file as _state_file
 
 try:
@@ -94,30 +96,56 @@ def _with_status_lock(root: Path, fn: Callable[[dict[str, Any]], dict[str, Any] 
             new_data = fn(data)
             if new_data is None:
                 return data
-            tmp = path.with_suffix(path.suffix + ".tmp")
-            tmp.write_text(
-                yaml.safe_dump(new_data, sort_keys=False, allow_unicode=True),
-                encoding="utf-8",
-            )
-            os.replace(tmp, path)
+            _persist_under_lock(path, new_data, lockf.fileno())
             return new_data
         finally:
             fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
+
+
+def _persist_under_lock(path: Path, data: dict[str, Any], lock_fd: int) -> None:
+    if not plan_runtime.enabled():
+        _persist_status(path, data)
+        return
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        plan_runtime.call(
+            "persist_status", status=data, directory_fd=directory, lock_fd=lock_fd, pass_fds=(directory, lock_fd)
+        )
+    finally:
+        os.close(directory)
+
+
+def _persist_status(path: Path, data: dict[str, Any]) -> None:
+    """Write and synchronize a complete new status while the caller owns the lock."""
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+        ) as stream:
+            tmp = Path(stream.name)
+            yaml.safe_dump(data, stream, sort_keys=False, allow_unicode=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+        tmp = None
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def _atomic_write_yaml(path: Path, data: dict[str, Any]) -> None:
     """Legacy helper — prefer _with_status_lock for transactional updates."""
     path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = path.with_suffix(path.suffix + ".lock")
-    tmp = path.with_suffix(path.suffix + ".tmp")
     with open(lock_path, "a+", encoding="utf-8") as lockf:
         fcntl.flock(lockf.fileno(), fcntl.LOCK_EX)
         try:
-            tmp.write_text(
-                yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-                encoding="utf-8",
-            )
-            os.replace(tmp, path)
+            _persist_under_lock(path, data, lockf.fileno())
         finally:
             fcntl.flock(lockf.fileno(), fcntl.LOCK_UN)
 

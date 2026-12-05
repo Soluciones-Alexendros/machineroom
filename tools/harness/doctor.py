@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only installation and capability diagnostics for Pi and Cursor."""
+"""Read-only installation and capability diagnostics for harnesses."""
 
 from __future__ import annotations
 
@@ -287,13 +287,26 @@ def handoff_check(root: Path) -> Check:
 def skill_link_check(root: Path, harness: str, *, source_root: Path | None = None) -> Check:
     root = root.resolve()
     source = (source_root or root).resolve() / "skills"
-    skills_dir = {"codex": ".codex/skills", "opencode": ".opencode/skills"}.get(harness, ".cursor/skills")
+    skills_dir = {"codex": ".agents/skills", "opencode": ".opencode/skills"}.get(harness, ".cursor/skills")
     destination = root / skills_dir
     expected = (
         sorted(path for path in source.iterdir() if path.is_dir() and (path / "SKILL.md").is_file())
         if source.is_dir()
         else []
     )
+    if harness == "codex":
+        legacy = root / ".codex/skills"
+
+        def present(path: Path) -> bool:
+            return path.exists() or path.is_symlink()
+
+        duplicates = [
+            skill.name for skill in expected if present(destination / skill.name) and present(legacy / skill.name)
+        ]
+        if duplicates:
+            return Check("codex-skill-links", "A", "fail", f"duplicate Codex skill ids: {', '.join(duplicates)}")
+        if legacy.is_dir() and not any(present(destination / skill.name) for skill in expected):
+            destination = legacy
     if not expected or not destination.is_dir():
         return Check(f"{harness}-skill-links", "A", "fail", "catalog or destination missing")
     from harness import naming  # noqa: PLC0415
@@ -473,6 +486,10 @@ def collect_checks(  # noqa: PLR0913  # doctor entry: keyword-only harness/nativ
             checks.append(opencode_discovery_check(root, expected_skills))
     if harness in {"codex", "all"}:
         checks.append(skill_link_check(root, "codex", source_root=source))
+        if native:
+            from harness.codex import codex_discovery_check  # noqa: PLC0415
+
+            checks.append(codex_discovery_check(root, expected_skills))
     return checks
 
 

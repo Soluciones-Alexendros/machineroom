@@ -80,7 +80,7 @@ def test_excluded_prefixes_cover_both_names() -> None:
     prefixes = excluded_prefixes()
     assert ".machineroom/evidence/" in prefixes
     assert ".autoworkspace/evidence/" in prefixes
-    assert len(prefixes) == 7 * 2
+    assert len(prefixes) == 8 * 2
 
 
 def test_router_reads_current_state(tmp_path: Path) -> None:

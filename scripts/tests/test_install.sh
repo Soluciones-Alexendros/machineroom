@@ -64,8 +64,8 @@ test ! -e "$DRY_RUNTIME"
 # --- codex: project scope, absolute links, idempotence ---
 cli harness-install --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/codex.json"
 json_assert "$TMP/codex.json" "d['status']=='ok' and d['installed']==$SKILL_COUNT"
-test "$(find "$REPO/.codex/skills" -maxdepth 1 -type l | wc -l | tr -d ' ')" = "$SKILL_COUNT"
-for link in "$REPO/.codex/skills"/*; do
+test "$(find "$REPO/.agents/skills" -maxdepth 1 -type l | wc -l | tr -d ' ')" = "$SKILL_COUNT"
+for link in "$REPO/.agents/skills"/*; do
   case "$(readlink -- "$link")" in /*) ;; *) echo "FAIL codex link not absolute: $link"; exit 1 ;; esac
 done
 cli harness-install --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/codex2.json"
@@ -111,26 +111,26 @@ json_assert "$TMP/diag.json" "d['status']=='ok'"
 cli verify --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/verify.json"
 json_assert "$TMP/verify.json" "d['outcome']=='pass'"
 
-rm -f "$REPO/.codex/skills/project-status"
+rm -f "$REPO/.agents/skills/project-status"
 cli diagnose --repo "$REPO" --runtime "$RUNTIME" --offline --json >"$TMP/diag-broken.json" || true
 json_assert "$TMP/diag-broken.json" "'codex:project' in d['deviations']"
 cli repair --harness codex --repo "$REPO" --runtime "$RUNTIME" --source "$RELEASE" --json >"$TMP/repair.json"
-test -L "$REPO/.codex/skills/project-status"
+test -L "$REPO/.agents/skills/project-status"
 cli verify --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/verify2.json"
 json_assert "$TMP/verify2.json" "d['outcome']=='pass'"
 
 # --- uninstalls remove only owned resources ---
 cli harness-uninstall --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/un-codex.json"
 json_assert "$TMP/un-codex.json" "d['status']=='ok' and 'project-status' in d['removed']"
-test ! -e "$REPO/.codex/skills/project-status"
+test ! -e "$REPO/.agents/skills/project-status"
 
 # foreign skill is retained by codex uninstall
-mkdir -p "$REPO/.codex/skills/foreign"
-echo keep >"$REPO/.codex/skills/foreign/x"
+mkdir -p "$REPO/.agents/skills/foreign"
+echo keep >"$REPO/.agents/skills/foreign/x"
 cli harness-install --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >/dev/null
 cli harness-uninstall --harness codex --repo "$REPO" --runtime "$RUNTIME" --json >"$TMP/un-codex2.json"
-test "$(cat "$REPO/.codex/skills/foreign/x")" = "keep"
-rm -rf "$REPO/.codex/skills/foreign"
+test "$(cat "$REPO/.agents/skills/foreign/x")" = "keep"
+rm -rf "$REPO/.agents/skills/foreign"
 
 # --- legacy flat installers still work for their harnesses ---
 FLAT="$TMP/flat-cursor"
@@ -145,7 +145,7 @@ json_assert "$TMP/flat-opencode.json" "d['installed']==$SKILL_COUNT"
 # --- wrapper maps flat skills targets to the harness project root ---
 WRAP_DRY=$(HOME="$HOME_DIR" bash "$ROOT/scripts/install.sh" --harness codex --target "$REPO/.codex/skills" --dry-run --json)
 printf '%s' "$WRAP_DRY" >"$TMP/wrap-dry.json"
-json_assert "$TMP/wrap-dry.json" "d['dry_run'] is True and d['target']=='$REPO/.codex'"
+json_assert "$TMP/wrap-dry.json" "d['dry_run'] is True and d['target']=='$REPO/.agents'"
 
 # --- Pi is rejected by the unified installer ---
 if bash "$ROOT/scripts/install.sh" --harness pi --target "$TMP/pi" --yes --json >/dev/null 2>&1; then

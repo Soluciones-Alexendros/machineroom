@@ -18,6 +18,7 @@ from typing import Any
 from harness.base import Check
 
 NATIVE_OPT_IN = "MR_OPENCODE_NATIVE_OPT_IN"
+NATIVE_SERVER = "MR_OPENCODE_NATIVE_SERVER"
 SKILL_API = "/api/skill"
 _VERSION_RE = re.compile(r"\bv?(\d+)\.\d+")
 _TIMEOUT_SECONDS = 60
@@ -121,9 +122,19 @@ def _catalog_names(directory: Path) -> set[str]:
 
 
 def opencode_source_collision_check(root: Path, source_root: Path, expected_skills: set[str]) -> Check:
-    """An explicit config source wins by precedence; duplicates must be reported, not hidden."""
+    """Report catalog IDs declared by more than one project source."""
     catalog = expected_skills or _catalog_names((source_root or root).resolve() / "skills")
     collisions: list[str] = []
+    conventional = _catalog_names(root / ".opencode" / "skills")
+    compatibility = _catalog_names(root / ".agents" / "skills")
+    overlap = sorted(catalog & conventional & compatibility)
+    if overlap:
+        return Check(
+            "opencode-source-collision",
+            "contract",
+            "fail",
+            f"duplicate skill ids in .opencode/skills and .agents/skills: {', '.join(overlap)}",
+        )
     for config in _config_sources(root):
         try:
             entries = _registered_skills(config)
@@ -178,9 +189,13 @@ def opencode_discovery_check(root: Path, expected_skills: set[str]) -> Check:
             "blocked",
             f"OpenCode V2 required (V1 config differs); version={version_text!r}",
         )
+    argv = [binary]
+    if server := os.environ.get(NATIVE_SERVER):
+        argv.extend(("--server", server))
+    argv.extend(("api", "get", SKILL_API, "--param", f"location[directory]={root.resolve()}"))
     try:
         proc = subprocess.run(
-            [binary, "api", "get", SKILL_API],
+            argv,
             cwd=root,
             capture_output=True,
             text=True,
@@ -193,8 +208,10 @@ def opencode_discovery_check(root: Path, expected_skills: set[str]) -> Check:
         return Check("opencode-native-discovery", "B", "fail", f"skill API failed: {(proc.stderr or '').strip()}")
     try:
         payload: dict[str, Any] = json.loads(proc.stdout)
-        discovered = {str(item["id"]) for item in payload.get("data", []) if isinstance(item, dict) and "id" in item}
-    except (json.JSONDecodeError, TypeError, KeyError) as exc:
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise ValueError("invalid skill inventory")
+        discovered = {str(item["id"]) for item in payload["data"] if isinstance(item, dict) and "id" in item}
+    except (ValueError, TypeError, KeyError) as exc:
         return Check("opencode-native-discovery", "B", "fail", f"invalid skill API response: {exc}")
     missing = sorted(expected_skills - discovered)
     if missing:

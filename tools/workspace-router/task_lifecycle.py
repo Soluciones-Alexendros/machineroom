@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
+import plan_runtime
 from status_io import (  # noqa: E402
     _ensure_tools_on_path,
     _utc_stamp,
@@ -39,6 +40,22 @@ def activate_plan(repo: Path | str, plan_path: Path | str) -> dict[str, Any]:
     document = load_plan(resolved)
 
     def activate(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return cast(
+                "dict[str, Any]",
+                plan_runtime.call(
+                    "activate",
+                    status=data,
+                    plan={
+                        "plan_id": document.plan_id,
+                        "path": relative,
+                        "base_revision": document.base_revision,
+                        "digest": document.digest,
+                    },
+                    tasks=[{key: task[key] for key in ("id", "phase", "depends_on")} for task in document.tasks],
+                    updated_at=_utc_stamp(),
+                ),
+            )
         current = data.get("active_plan")
         if current:
             if current.get("path") == relative and current.get("digest") == document.digest:
@@ -132,12 +149,31 @@ def ready_tasks(repo: Path | str) -> list[dict[str, Any]]:
     ]
 
 
+def _native_transition(
+    data: dict[str, Any], document: PlanDocument, task: dict[str, Any], state: str, *, detail: str = ""
+) -> dict[str, Any]:
+    return cast(
+        "dict[str, Any]",
+        plan_runtime.call(
+            "transition",
+            status=data,
+            plan_digest=document.digest,
+            task={key: task[key] for key in ("id", "phase", "depends_on")},
+            state=state,
+            updated_at=_utc_stamp(),
+            detail=detail,
+        ),
+    )
+
+
 def start_task(repo: Path | str, task_id: str) -> dict[str, Any]:
     root = Path(repo).resolve()
     document = load_active_plan(root)
     task = _task_definition(document, task_id)
 
     def start(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return _native_transition(data, document, task, "running")
         entry = _task_entry(data, task_id)
         if not _dependencies_complete(data, task):
             raise ValueError(f"task dependencies not succeeded: {task_id}")
@@ -159,9 +195,11 @@ def await_task(repo: Path | str, task_id: str, *, state: str = "awaiting_agent")
         raise ValueError(f"invalid awaiting state: {state}")
     root = Path(repo).resolve()
     document = load_active_plan(root)
-    _task_definition(document, task_id)
+    task = _task_definition(document, task_id)
 
     def await_state(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return _native_transition(data, document, task, state)
         if _task_entry(data, task_id).get("state") != "running":
             raise ValueError(f"task {task_id} must be running before {state}")
         out, _entry = _set_task_state(data, task_id, state)
@@ -205,6 +243,22 @@ def _apply_task_completion(  # noqa: PLR0913  # locked completion context
     if receipt_key in receipts:
         replay["idempotent"] = True
         return data
+    if plan_runtime.enabled():
+        return cast(
+            "dict[str, Any]",
+            plan_runtime.call(
+                "complete",
+                status=data,
+                plan_id=current_document.plan_id,
+                plan_digest=current_document.digest,
+                task_id=task_id,
+                tasks=[{"id": task["id"], "phase": task["phase"]} for task in current_document.tasks],
+                skill=skill,
+                run_id=run_id,
+                output_digest=evidence["output_digest"],
+                updated_at=_utc_stamp(),
+            ),
+        )
     entry = _task_entry(data, task_id)
     if entry.get("state") != "running":
         raise ValueError(f"task {task_id} cannot complete from {entry.get('state')}")
@@ -284,9 +338,11 @@ def complete_task(
 def fail_task(repo: Path | str, task_id: str, *, detail: str) -> dict[str, Any]:
     root = Path(repo).resolve()
     document = load_active_plan(root)
-    _task_definition(document, task_id)
+    task = _task_definition(document, task_id)
 
     def fail(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return _native_transition(data, document, task, "failed", detail=detail)
         state = _task_entry(data, task_id).get("state")
         if state not in {"running", "awaiting_agent", "awaiting_approval"}:
             raise ValueError(f"task {task_id} cannot fail from {state}")
@@ -302,9 +358,11 @@ def fail_task(repo: Path | str, task_id: str, *, detail: str) -> dict[str, Any]:
 def _interrupt_task(repo: Path | str, task_id: str, *, state: str, detail: str) -> dict[str, Any]:
     root = Path(repo).resolve()
     document = load_active_plan(root)
-    _task_definition(document, task_id)
+    task = _task_definition(document, task_id)
 
     def interrupt(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return _native_transition(data, document, task, state, detail=detail)
         current = _task_entry(data, task_id).get("state")
         if current not in {"running", "awaiting_agent", "awaiting_approval"}:
             raise ValueError(f"task {task_id} cannot transition to {state} from {current}")
@@ -328,9 +386,11 @@ def cancel_task(repo: Path | str, task_id: str, *, detail: str) -> dict[str, Any
 def retry_task(repo: Path | str, task_id: str) -> dict[str, Any]:
     root = Path(repo).resolve()
     document = load_active_plan(root)
-    _task_definition(document, task_id)
+    task = _task_definition(document, task_id)
 
     def retry(data: dict[str, Any]) -> dict[str, Any]:
+        if plan_runtime.enabled():
+            return _native_transition(data, document, task, "ready")
         state = _task_entry(data, task_id).get("state")
         if state not in {"failed", "blocked", "cancelled"}:
             raise ValueError(f"task {task_id} cannot retry from {state}")

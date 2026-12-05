@@ -69,7 +69,8 @@ result=json.load(open(sys.argv[1]))
 assert result["status"]=="installed" and result["doctor"]=="pass", result
 print("bootstrap Codex + verify: PASS")
 PY
-  test -L "$TMP/project-codex/.codex/skills/project-status"
+  test -L "$TMP/project-codex/.agents/skills/project-status" \
+    || test -L "$TMP/project-codex/.codex/skills/project-status"
 fi
 
 HOME="$TMP/home-grok" bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness cursor \

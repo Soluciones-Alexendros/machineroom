@@ -93,6 +93,14 @@ def cmd_runtime_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_runtime_rollback(args: argparse.Namespace) -> int:
+    result = _runtime(args).rollback()
+    _emit(result, as_json=args.json)
+    if not args.json:
+        print(f"runtime: restauró v{result['version']} en {result['path']}")
+    return 0
+
+
 def cmd_harness_install(args: argparse.Namespace) -> int:
     installer = HarnessInstaller(
         runtime=_runtime(args),
@@ -220,6 +228,11 @@ def build_parser() -> argparse.ArgumentParser:
     update.add_argument("--dry-run", action="store_true")
     update.add_argument("--json", action="store_true")
     update.set_defaults(func=cmd_runtime_update)
+
+    rollback = sub.add_parser("runtime-rollback", help="Restaurar la versión anterior del runtime")
+    rollback.add_argument("--runtime", type=Path)
+    rollback.add_argument("--json", action="store_true")
+    rollback.set_defaults(func=cmd_runtime_rollback)
 
     harness_install = sub.add_parser("harness-install", help="Instalar un harness desde el runtime")
     harness_install.add_argument("--harness", choices=HARNESS_CHOICES, required=True)

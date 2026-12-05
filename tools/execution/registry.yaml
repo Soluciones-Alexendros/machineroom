@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 2
 dialect: machineroom.execution.registry
 tools:
   - tool_id: local-maintenance
@@ -22,6 +22,7 @@ tools:
         description: local-maintenance:health_check
       - id: clean_routine
         effect: mutate-host
+        sandbox: &operator-host { profile: operator-host }
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -30,6 +31,7 @@ tools:
         description: local-maintenance:clean_routine
       - id: create_snapshot
         effect: write-workspace
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -45,6 +47,7 @@ tools:
         description: local-maintenance:validate_snapshot
       - id: clean_package_cache
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -54,6 +57,7 @@ tools:
         description: local-maintenance:clean_package_cache
       - id: clean_journal
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -63,6 +67,7 @@ tools:
         description: local-maintenance:clean_journal
       - id: clean_orphans
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -72,6 +77,7 @@ tools:
         description: local-maintenance:clean_orphans
       - id: clean_temp
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -81,6 +87,7 @@ tools:
         description: local-maintenance:clean_temp
       - id: clean_needrestart
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -90,6 +97,7 @@ tools:
         description: local-maintenance:clean_needrestart
       - id: update_firmware
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -99,6 +107,7 @@ tools:
         description: local-maintenance:update_firmware
       - id: clean_userspace_caches
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -108,6 +117,7 @@ tools:
         description: local-maintenance:clean_userspace_caches
       - id: restore_snapshot
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -145,6 +155,7 @@ tools:
         description: local-security:harden_plan
       - id: apply_hardening
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -179,9 +190,30 @@ tools:
         idempotency: "no"
         approval_required: false
         recovery_required: false
+        sandbox:
+          profile: workspace-init
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
         description: project-status:init
       - id: schema_write
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/schemas
+            extension: .json
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -193,6 +225,7 @@ tools:
         description: project-status:schema_write
       - id: integrate
         effect: write-workspace
+        sandbox: &workspace-review { profile: workspace-review }
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -215,6 +248,18 @@ tools:
         description: project-status:status
       - id: status_board
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/status-boards
+            extension: .md
         dry_run: "no"
         idempotency: "no"
         approval_required: false
@@ -229,6 +274,7 @@ tools:
         description: project-status:repo_scan
       - id: hygiene
         effect: write-workspace
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -236,6 +282,16 @@ tools:
         description: project-status:hygiene (branch deletion and uncommitted work integration)
       - id: local_gates
         effect: write-workspace
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [validate]
         dry_run: "yes"
         idempotency: "yes"
         approval_required: false
@@ -248,6 +304,7 @@ tools:
         description: project-status:local_gates (may write via gate-husky.sh)
       - id: publish
         effect: communicate-external
+        sandbox: &operator-external { profile: operator-external }
         dry_run: "no"
         idempotency: "no"
         approval_required: true
@@ -269,6 +326,18 @@ tools:
     operations:
       - id: specify
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/specifications
+            extension: .md
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -280,6 +349,18 @@ tools:
         description: plan-specification:specify
       - id: plan
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/plans
+            extension: .md
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -287,6 +368,18 @@ tools:
         description: plan-specification:plan
       - id: tasks
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/tasks
+            extension: .md
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -315,6 +408,16 @@ tools:
         description: plan-testing:discover_stack
       - id: red_green
         effect: write-workspace
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [test-red, test-green]
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -348,6 +451,17 @@ tools:
         description: role-linux:sca_scan
       - id: sbom_generate
         effect: write-workspace
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [sbom]
+          output: dist/sbom.cdx.json
         dry_run: "no"
         idempotency: "no"
         approval_required: false
@@ -362,6 +476,17 @@ tools:
         description: role-linux:compat_check
       - id: package
         effect: write-workspace
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [package]
+          output: dist/package.tar.gz
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -370,6 +495,7 @@ tools:
         description: role-linux:package (deb/rpm/PKGBUILD build in a staging root)
       - id: install
         effect: mutate-host
+        sandbox: *operator-host
         dry_run: "yes"
         idempotency: "no"
         approval_required: true
@@ -402,6 +528,18 @@ tools:
         description: project-machineroom:self_audit
       - id: plan_self_change
         effect: write-workspace
+        sandbox:
+          profile: workspace-artifact
+          worktree_access: write
+          network: false
+          env: []
+          tasks_max: 32
+          memory_mib: 64
+          cpu_percent: 10
+          timeout_seconds: 20
+          output:
+            directory: .machineroom/plans
+            extension: .md
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -425,6 +563,7 @@ tools:
     operations:
       - id: implement_api
         effect: write-workspace
+        sandbox: *workspace-review
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -450,6 +589,7 @@ tools:
     operations:
       - id: refactor
         effect: write-workspace
+        sandbox: *workspace-review
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -475,6 +615,7 @@ tools:
     operations:
       - id: implement_ui
         effect: write-workspace
+        sandbox: *workspace-review
         dry_run: "yes"
         idempotency: "no"
         approval_required: false

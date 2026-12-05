@@ -39,6 +39,9 @@ cd "$ROOT"
 
 echo "=== Machineroom validation (canonical) ==="
 
+INDEX_MODE=--check
+if [ "$CHECK_INDEX" = 1 ]; then INDEX_MODE=--check-existing; fi
+
 if [ "$FULL" = 1 ]; then
   echo "[1] skill_spec.py (catalog + frontmatter + domain)"
   uv run --project tools python3 tools/validate/skill_spec.py --root "$ROOT"
@@ -64,14 +67,14 @@ if [ "$FULL" = 1 ]; then
   uv run --project tools python3 tools/contracts/validate_contracts.py --root "$ROOT"
 
   echo "[5] skill-index.json generate + marker check"
-  uv run --project tools python3 tools/skill-index/generate.py --check --root "$ROOT"
+  uv run --project tools python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
 
   echo "[5b] frozen catalog snapshot"
   uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
 fi
 
 if [ "$CHECK_INDEX" = 1 ] && [ "$FULL" = 0 ]; then
-  python3 tools/skill-index/generate.py --check --root "$ROOT"
+  python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
 fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then

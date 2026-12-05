@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -80,6 +82,104 @@ def _versioned_repo(root: Path, version: str = "1.2.3") -> None:
     (root / "package.json").write_text(json.dumps({"version": version}))
     (root / "scripts" / "lib").mkdir(parents=True)
     (root / "scripts" / "lib" / "link-skills.sh").write_text(f'VERSION="{version}"\n')
+
+
+@pytest.mark.parametrize(
+    ("case", "expected", "check_id", "detail"),
+    [
+        ("all", (0, "pass"), "grok-build-skill-links", "1 links resolve to catalog"),
+        ("missing-link", (1, "fail"), "codex-skill-links", "not a symlink: {root}/project/.codex/skills/fixture-skill"),
+        (
+            "duplicate",
+            (1, "fail"),
+            "opencode-source-collision",
+            "duplicate skill ids from config sources: ../skills: fixture-skill",
+        ),
+        ("absent", (3, "not_run"), "opencode-native-discovery", "opencode binary not on PATH"),
+        (
+            "unsupported",
+            (3, "blocked"),
+            "opencode-native-discovery",
+            "OpenCode V2 required (V1 config differs); version='1.2.3'",
+        ),
+        ("invalid-target", (2, None), None, "ERROR: target/source is not a directory: "),
+    ],
+)
+def test_doctor_cli_parity_corpus(
+    tmp_path: Path, case: str, expected: tuple[int, str | None], check_id: str | None, detail: str
+) -> None:
+    exit_code, outcome = expected
+    _versioned_repo(tmp_path)
+    project = tmp_path / "project"
+    home = tmp_path / "home"
+    binaries = tmp_path / "bin"
+    home.mkdir()
+    binaries.mkdir()
+    for root in (".codex", ".cursor", ".opencode"):
+        skills = project / root / "skills"
+        skills.mkdir(parents=True)
+        if case != "missing-link" or root != ".codex":
+            (skills / "fixture-skill").symlink_to(tmp_path / "skills/fixture-skill")
+    if case == "duplicate":
+        (project / "opencode.json").write_text('{"skills":["../skills"]}', encoding="utf-8")
+    if case == "unsupported":
+        stub = binaries / "opencode"
+        stub.write_text("#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '1.2.3\\n'\n", encoding="utf-8")
+        stub.chmod(0o700)
+
+    args = ["--source", str(tmp_path), "--target", str(project), "--json"]
+    if case in {"absent", "unsupported"}:
+        args += ["--harness", "opencode", "--native"]
+    if case == "invalid-target":
+        args += ["--target", str(tmp_path / "missing")]
+    environment = {
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "PATH": str(binaries),
+        "MR_OPENCODE_NATIVE_OPT_IN": "1",
+    }
+    call = subprocess.run(
+        [sys.executable, str(ROOT / "tools/harness/doctor.py"), *args],
+        cwd=project,
+        env=environment,
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=15,
+    )
+    assert call.returncode == exit_code, (call.stdout, call.stderr)
+    if rust := os.environ.get("MR_TEST_RUST_BIN"):
+        native = subprocess.run(
+            [rust, "doctor", *args],
+            cwd=project,
+            env=environment,
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=15,
+        )
+        assert native.returncode == call.returncode
+        assert native.stderr == call.stderr
+        if call.stdout:
+            assert json.loads(native.stdout) == json.loads(call.stdout)
+        else:
+            assert native.stdout == ""
+    if outcome is None:
+        assert call.stdout == ""
+        assert call.stderr == f"{detail}{tmp_path / 'missing'} / {tmp_path}\n"
+        return
+    assert call.stderr == ""
+    report = json.loads(call.stdout)
+    jsonschema.validate(report, _schema())
+    assert report["outcome"] == outcome
+    checks = {check["id"]: check for check in report["checks"]}
+    assert checks[check_id]["outcome"] == outcome
+    assert checks[check_id]["detail"] == detail.format(root=tmp_path)
+    if outcome != "pass":
+        assert f"{check_id}: {checks[check_id]['detail']}" in report["reasons"]
+    else:
+        for harness in ("grok-build", "opencode", "codex"):
+            assert checks[f"{harness}-skill-links"]["outcome"] == "pass"
 
 
 def test_version_drift_is_detected(tmp_path: Path) -> None:
@@ -279,3 +379,14 @@ def test_skill_links_must_resolve_to_catalog(tmp_path: Path) -> None:
     (destination / "fixture-skill").symlink_to("relative-target")
     check = skill_link_check(tmp_path, "codex")
     assert check.outcome == "fail"
+
+
+def test_codex_level_a_rejects_duplicate_catalog_id(tmp_path: Path) -> None:
+    _versioned_repo(tmp_path)
+    for relative in (".codex/skills", ".agents/skills"):
+        destination = tmp_path / relative
+        destination.mkdir(parents=True)
+        (destination / "fixture-skill").symlink_to(tmp_path / "skills" / "fixture-skill")
+    check = skill_link_check(tmp_path, "codex")
+    assert check.outcome == "fail"
+    assert check.detail == "duplicate Codex skill ids: fixture-skill"

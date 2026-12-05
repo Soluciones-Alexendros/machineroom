@@ -1,0 +1,7 @@
+[Unit]
+Description=Verify the installed Machineroom runtime and sandbox prerequisites
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/machineroom/doctor
+TimeoutStartSec=90s

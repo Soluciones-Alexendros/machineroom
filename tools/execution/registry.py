@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,6 +39,8 @@ class OpSpec:
     description: str = ""
     completion_phases: tuple[str, ...] = ()
     required_verifications: tuple[str, ...] = ()
+    sandbox_profile: str | None = None
+    sandbox_timeout: int | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,8 @@ def load_tools(*, force: bool = False) -> dict[str, ToolSpec]:
     errs = _validate_schema(data)
     if errs:
         raise ValueError("; ".join(errs))
+    if data["schema_version"] == 1:
+        warnings.warn("Execution registry v1 lacks native sandbox profiles", DeprecationWarning, stacklevel=2)
     tools: dict[str, ToolSpec] = {}
     contract_ops: dict[str, dict[str, Any]] = {}
     for raw in data.get("tools") or []:
@@ -114,6 +119,8 @@ def load_tools(*, force: bool = False) -> dict[str, ToolSpec]:
             oid = str(op["id"])
             if oid in contract_ops:
                 raise ValueError(f"duplicate operation id across registry: {oid}")
+            if data["schema_version"] == 2 and op["effect"] != "read" and "sandbox" not in op:
+                raise ValueError(f"missing sandbox profile for operation: {oid}")
             contract_ops[oid] = {**op, "tool_id": tool_id, "skill": spec.skill}
     _CACHE["tools"] = tools
     _CACHE["contract_ops"] = contract_ops
@@ -141,6 +148,8 @@ def _operation_specs() -> dict[str, OpSpec]:
             description=str(raw.get("description", "")),
             completion_phases=tuple(raw.get("completion_phases", [])),
             required_verifications=tuple(raw.get("required_verifications", [])),
+            sandbox_profile=raw.get("sandbox", {}).get("profile"),
+            sandbox_timeout=raw.get("sandbox", {}).get("timeout_seconds"),
         )
         for operation_id, raw in contracts.items()
     }
@@ -182,6 +191,7 @@ def load_execution_contract_for_skill(skill: str) -> dict[str, Any]:
     raw["schema_version"] = 1
     raw["dialect"] = "machineroom.execution"
     raw["skill"] = tool.skill
+    raw["operations"] = [{key: value for key, value in op.items() if key != "sandbox"} for op in tool.operations]
     return raw
 
 

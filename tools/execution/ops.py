@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -227,6 +228,8 @@ def run_registered(
         return _blocked_early(operation_id, "unknown operation")
 
     argv = resolve_argv(spec, params)
+    use_native = os.environ.get("MR_CORE") == "rs" and spec.effect != "read"
+    timeout = spec.sandbox_timeout if use_native and spec.sandbox_timeout is not None else spec.timeout
     handler_id = _handler_identity(get_handler(operation_id))
     digest = plan_digest(
         operation_id,
@@ -239,7 +242,7 @@ def run_registered(
         effect=spec.effect,
         handler_id=handler_id,
         skill=spec.skill,
-        timeout=spec.timeout,
+        timeout=timeout,
     )
 
     ctx = _ExecContext(
@@ -250,6 +253,15 @@ def run_registered(
         digest=digest,
         handler_id=handler_id,
     )
+
+    if use_native and spec.sandbox_profile in {"operator-host", "operator-external"}:
+        return _blocked(
+            operation_id,
+            f"native operator executor unavailable; inspect requirements with mr plan-operation {operation_id}",
+            spec.effect,
+            digest=digest,
+            code=3,
+        )
 
     gated = _gate_checks(ctx, argv)
     if gated is not None:
@@ -267,6 +279,26 @@ def run_registered(
 
     start = time.monotonic()
     run_id = _make_run_id()
+    if use_native:
+        profiles = {"workspace-init", "workspace-artifact", "workspace-toolchain"}
+        if spec.sandbox_profile not in profiles or handler_after is not None:
+            return _blocked(operation_id, "no native sandbox profile for this invocation", spec.effect, digest=digest)
+        binary = Path.home() / ".machineroom/bin/mr"
+        if not binary.is_file():
+            return _blocked(operation_id, "installed Rust runtime required", spec.effect, digest=digest)
+        result = _run_subprocess(
+            operation_id,
+            [str(binary), "run", operation_id, "--repo", str(Path(cwd or target).resolve()), "--params", "-"],
+            spec.effect,
+            timeout=timeout + 10,
+            cwd=None,
+            run_id=run_id,
+            digest=digest,
+            input_data=json.dumps(params),
+        )
+        if result.returncode == 3:
+            result.outcome = "blocked"
+        return result
     if handler_after is not None:
         return _invoke_handler(ctx, handler_after, start=start, run_id=run_id)
     return _execute_argv(ctx, argv=argv, cwd=cwd, run_id=run_id)
@@ -281,6 +313,7 @@ def _run_subprocess(  # noqa: PLR0913  # ejecutor: keyword-only, espejo de la op
     cwd: str | None,
     run_id: str,
     digest: str,
+    input_data: str | None = None,
 ) -> OpResult:
     start = time.monotonic()
     try:
@@ -288,13 +321,14 @@ def _run_subprocess(  # noqa: PLR0913  # ejecutor: keyword-only, espejo de la op
             argv,
             shell=False,
             cwd=cwd,
+            stdin=subprocess.PIPE if input_data is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
         )
         try:
-            stdout, stderr = proc.communicate(timeout=timeout)
+            stdout, stderr = proc.communicate(input=input_data, timeout=timeout)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             proc.wait(timeout=5)
