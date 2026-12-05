@@ -11,6 +11,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path};
 use std::process::Stdio;
 
+mod evidence;
 mod schedule;
 mod transitions;
 mod worktrees;
@@ -218,9 +219,21 @@ fn artifact(root: &File, relative: &str) -> Result<Option<File>> {
             libc::O_DIRECTORY
         };
         match open_at(&directory, &name, flags) {
-            Ok(file) if final_part => return Ok(Some(file)),
+            Ok(file) if final_part && file.metadata()?.is_file() => return Ok(Some(file)),
+            Ok(_) if final_part => {
+                return Err(format!("artifact is not a regular file: {relative}").into());
+            }
             Ok(file) => directory = file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
+                return Err(format!("artifact symlink rejected: {relative}").into());
+            }
+            Err(error) if !final_part && error.raw_os_error() == Some(libc::ENOTDIR) => {
+                return Err(format!(
+                    "artifact ancestor is a symlink or is not a directory: {relative}"
+                )
+                .into());
+            }
             Err(error) => {
                 return Err(format!("cannot verify manifest path {relative}: {error}").into());
             }
@@ -363,8 +376,11 @@ pub fn run() -> Result<()> {
         "create_worktree" => worktrees::worktree(&request, true),
         "remove_worktree" => worktrees::worktree(&request, false),
         "changed_files" => worktrees::changed_files(&request),
+        "replay_accepted" => worktrees::replay_accepted(&request),
         "capture_patch" => worktrees::capture(&request),
         "artifact_records" => artifact_records(&request),
+        "validate_completion_evidence" => evidence::validate_completion(&request),
+        "artifact_digest" => evidence::artifact_digest(&request),
         "verify_staging" => verify_staging(&request),
         "persist_status" => persist_status(&request),
         "activate" => transitions::activate(&request),
@@ -430,7 +446,7 @@ mod tests {
             verify_staging(&request)
                 .unwrap_err()
                 .to_string()
-                .contains("cannot verify manifest path")
+                .contains("artifact symlink rejected")
         );
     }
 

@@ -1,5 +1,7 @@
 """Version probe contracts for actual or missing harness executables."""
 
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -7,7 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from harness.arch_canary import _probe_client  # noqa: E402
+from harness import arch_canary  # noqa: E402
+from harness.installer import Harness  # noqa: E402
 
 
 @pytest.mark.parametrize(
@@ -28,4 +31,48 @@ def test_client_probe(tmp_path: Path, program: str | None, pin: str | None, expe
         binary = tmp_path / "opencode"
         binary.write_text(f"#!/bin/sh\n{program}\n", encoding="utf-8")
         binary.chmod(0o700)
-    assert _probe_client("opencode", pin, {"PATH": str(tmp_path)}) == expected
+    assert arch_canary._probe_client("opencode", pin, {"PATH": str(tmp_path)}) == expected
+
+
+@pytest.mark.parametrize("native_outcome", ["pass", "fail", "not_run", "blocked"])
+def test_canary_requires_native_discovery_from_each_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, native_outcome: str
+) -> None:
+    (tmp_path / "package.json").write_text('{"version":"9.1.0"}', encoding="utf-8")
+    monkeypatch.setattr(arch_canary, "_probe_client", lambda *_: {"outcome": "pass"})
+    monkeypatch.setattr(
+        arch_canary,
+        "_call",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, json.dumps({"capabilities": {"A": "pass"}}), ""),
+    )
+    targets = {}
+
+    def native(harness: Harness, project: Path, source: Path, env: dict[str, str]) -> dict[str, str]:
+        assert source == tmp_path
+        assert Path(env["HOME"]).is_dir()
+        targets[harness] = project
+        return {"outcome": native_outcome if harness == Harness.OPENCODE else "pass"}
+
+    monkeypatch.setattr(arch_canary, "_native_discovery", native)
+    report = arch_canary.run_canary(tmp_path, "local-test", {})
+
+    assert set(targets) == set(Harness)
+    assert targets[Harness.GROK_BUILD].name != Harness.GROK_BUILD
+    assert report["harnesses"]["opencode"]["level_a"]["outcome"] == "pass"
+    assert report["harnesses"]["opencode"]["level_b"]["outcome"] == native_outcome
+    assert report["outcome"] == ("pass" if native_outcome == "pass" else "fail")
+
+
+def test_native_doctor_pass_requires_a_level_b_check() -> None:
+    doctor = subprocess.CompletedProcess(["doctor"], 0, json.dumps({"capabilities": {"B": "pass"}, "checks": []}), "")
+    assert arch_canary._doctor_result(doctor, "B")["outcome"] == "fail"
+
+
+def test_grok_user_discovery_uses_its_level_b_result() -> None:
+    discovery = {"level": "B", "outcome": "pass", "id": "grok-build-native-discovery"}
+    report = {
+        "capabilities": {"A": "fail", "B": "pass"},
+        "checks": [{"level": "A", "outcome": "fail"}, discovery],
+    }
+    doctor = subprocess.CompletedProcess(["doctor"], 1, json.dumps(report), "")
+    assert arch_canary._doctor_result(doctor, "B") == {"outcome": "pass", "checks": [discovery]}

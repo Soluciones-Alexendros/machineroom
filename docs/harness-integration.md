@@ -1,6 +1,6 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks their executables and level A installation against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, the installed packages, client versions and the level A verdict. Native discovery and MCP have separate acceptance criteria.
+Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed links (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope links for Grok discovery and a temporary loopback OpenCode server. MCP tool calls have separate acceptance criteria.
 
 | Harness    | Level | Evidence                                                                          |
 | ---------- | ----- | --------------------------------------------------------------------------------- |

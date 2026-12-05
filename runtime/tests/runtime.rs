@@ -290,6 +290,39 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
 }
 
 #[test]
+fn registered_init_fails_closed_without_a_user_scope() {
+    let temp = Scratch::new();
+    let bus = format!("unix:path={}/missing-bus.sock", temp.0.display());
+    let mr = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mr"));
+        command.env("DBUS_SESSION_BUS_ADDRESS", &bus);
+        command
+    };
+    let doctor = mr()
+        .args(["doctor", "--sandbox", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(doctor.status.code(), Some(3), "{doctor:?}");
+    let report: Value = serde_json::from_slice(&doctor.stdout).unwrap();
+    assert_eq!(report["checks"]["cgroup"]["outcome"], "blocked");
+
+    let run = mr()
+        .args(["run", "init", "--repo"])
+        .arg(&temp.0)
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(3), "{run:?}");
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["outcome"], "blocked");
+    assert!(
+        report["detail"]
+            .as_str()
+            .is_some_and(|detail| !detail.is_empty())
+    );
+    assert!(!temp.0.join(".machineroom").exists());
+}
+
+#[test]
 #[ignore = "requires bubblewrap, Landlock and an effective systemd user scope"]
 fn registered_init_stays_in_workspace_across_cli_and_mcp() {
     let temp = Scratch::new();

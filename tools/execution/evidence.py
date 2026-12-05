@@ -201,6 +201,9 @@ def artifacts_digest(root: Path, artifacts: list[str | dict[str, Any]]) -> str:
     """Stable digest of declared artifacts only (parallel-safe across sibling writes)."""
     if not artifacts:
         raise ValueError("artifacts required for artifacts_digest")
+    if plan_runtime.enabled():
+        root = root.resolve()
+        return str(plan_runtime.call("artifact_digest", root=str(root), artifacts=_declared_artifacts(root, artifacts)))
     records = _artifact_records(root, artifacts)
     payload = json.dumps(records, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -277,10 +280,7 @@ def _reject_leaf_symlink(p: Path, path_s: str) -> None:
 
 
 def _relative_parts(root: Path, p: Path, path_s: str) -> list[str]:
-    try:
-        return list(p.resolve().relative_to(root).parts)
-    except (ValueError, OSError):
-        pass
+    # Keep symlink components intact so the file lookup can reject them.
     try:
         return list(p.relative_to(root).parts)
     except ValueError as exc:
@@ -338,10 +338,7 @@ def _artifact_record(repo: Path, art: str | dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _artifact_records(root: Path, artifacts: list[str | dict[str, Any]]) -> list[dict[str, Any]]:
-    if not artifacts or not plan_runtime.enabled():
-        return [_artifact_record(root, art) for art in artifacts]
-    root = root.resolve()
+def _declared_artifacts(root: Path, artifacts: list[str | dict[str, Any]]) -> list[dict[str, Any]]:
     declared = []
     for artifact in artifacts:
         raw, expected = _artifact_spec(artifact)
@@ -352,7 +349,14 @@ def _artifact_records(root: Path, artifacts: list[str | dict[str, Any]]) -> list
             path = root / path
         parts = _relative_parts(root, path, raw)
         declared.append({"path": "/".join(parts), "sha256": expected})
-    return list(plan_runtime.call("artifact_records", root=str(root), artifacts=declared))
+    return declared
+
+
+def _artifact_records(root: Path, artifacts: list[str | dict[str, Any]]) -> list[dict[str, Any]]:
+    if not artifacts or not plan_runtime.enabled():
+        return [_artifact_record(root, art) for art in artifacts]
+    root = root.resolve()
+    return list(plan_runtime.call("artifact_records", root=str(root), artifacts=_declared_artifacts(root, artifacts)))
 
 
 def _require_nonempty_str(data: dict[str, Any], key: str) -> str:
@@ -374,6 +378,15 @@ def _validate_digests(data: dict[str, Any]) -> None:
 def _validate_completion_requirements(data: dict[str, Any]) -> None:
     phase = str(data["phase"])
     op = str(data["operation_id"])
+    if plan_runtime.enabled():
+        plan_runtime.call(
+            "validate_completion_evidence",
+            phase=phase,
+            operation_id=op,
+            skill=data.get("skill"),
+            verifications=data.get("verifications"),
+        )
+        return
     spec = _completion_spec(op, phase)
     if data.get("skill") != spec.skill:
         raise ValueError(f"evidence skill {data.get('skill')!r} does not match operation skill {spec.skill!r}")
@@ -574,7 +587,11 @@ def _check_output_digest(root: Path, data: dict[str, Any]) -> None:
     if not stored:
         raise ValueError("evidence missing output_digest")
     arts = data.get("artifacts") or []
-    if isinstance(arts, list) and arts:
+    if plan_runtime.enabled() and isinstance(arts, list) and arts:
+        # Verify the recorded hashes and compute the digest from the same reads.
+        current = artifacts_digest(root, arts)
+        label = "artifact content digest"
+    elif isinstance(arts, list) and arts:
         # Task-scoped evidence: only declared artifact paths participate so
         # concurrent sibling writers cannot falsely invalidate an unrelated task.
         # Use paths only here; _check_artifacts already enforces stored sha256.
@@ -641,7 +658,8 @@ def load_evidence(  # noqa: PLR0913  # API pública de evidencia: keyword-only, 
     _validate_succeeded_payload(data, for_complete=complete)
 
     root = Path(repo).resolve()
-    _check_artifacts(root, data)
+    if not (revalidate_content and plan_runtime.enabled() and isinstance(data.get("artifacts"), list)):
+        _check_artifacts(root, data)
 
     if revalidate_content:
         _check_output_digest(root, data)

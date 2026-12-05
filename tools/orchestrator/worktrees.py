@@ -254,14 +254,37 @@ class RunWorkspace:
     def create_writer(self, task_id: str) -> Path:
         with self.lock:
             writer = self.manager.create(f"{task_id}-writer")
-            for item in self.accepted:
-                self.manager.apply_patch(writer, Path(item["patch"]), manifest=item["manifest"])
-            if self.accepted:
-                # Commit integrated priors so capture_patch only diffs this task's writes.
-                self.manager._git(writer, ["add", "-A"])
+            try:
+                self._replay_accepted(writer, seal_task=task_id)
+            except Exception:
+                self.manager.remove(writer)
+                raise
+            return writer
+
+    def _replay_accepted(self, worktree: Path, *, seal_task: str | None = None) -> None:
+        if not self.accepted:
+            return
+        if plan_runtime.enabled():
+            plan_runtime.call(
+                "replay_accepted",
+                temp_root=str(self.manager.temp_root),
+                name=worktree.name,
+                base_revision=self.base_revision,
+                accepted=[{"patch": item["patch"], "manifest": item["manifest"]} for item in self.accepted],
+                seal_task=seal_task,
+            )
+            return
+        for item in self.accepted:
+            self.manager.apply_patch(worktree, Path(item["patch"]), manifest=item["manifest"])
+        if seal_task is not None:
+            # Commit integrated priors so capture_patch only diffs this task's writes.
+            self.manager._git(worktree, ["add", "-A"])
+            if self.manager._git(worktree, ["diff", "--cached", "--name-only", "-z"]):
                 self.manager._git(
-                    writer,
+                    worktree,
                     [
+                        "-c",
+                        "core.hooksPath=/dev/null",
                         "-c",
                         "user.email=machineroom@local",
                         "-c",
@@ -269,10 +292,9 @@ class RunWorkspace:
                         "commit",
                         "--no-gpg-sign",
                         "-m",
-                        f"integrated-base-for-{task_id}",
+                        f"integrated-base-for-{seal_task}",
                     ],
                 )
-            return writer
 
     @contextmanager
     def candidate(self, task_id: str) -> Iterator[Path]:
@@ -306,8 +328,7 @@ class RunWorkspace:
         # Recreate staging from base + accepted patches only.
         self.manager.remove(self.staging)
         self.staging = self.manager.create("staging")
-        for item in self.accepted:
-            self.manager.apply_patch(self.staging, Path(item["patch"]), manifest=item["manifest"])
+        self._replay_accepted(self.staging)
         restored = tree_digest(self.staging)
         if restored != expected_digest:
             raise ValueError(f"staging rollback digest mismatch: expected={expected_digest} actual={restored}")

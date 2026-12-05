@@ -16,7 +16,7 @@ esac
 
 mkdir -p "$EVIDENCE"
 printf '%s\n' "$IMAGE" >"$EVIDENCE/image.txt"
-pacman -Syu --noconfirm --needed curl git nodejs npm python python-yaml
+pacman -Syu --noconfirm --needed curl git nodejs npm python python-jsonschema python-yaml
 pacman -Q >"$EVIDENCE/packages.txt"
 
 WORK=$(mktemp -d)

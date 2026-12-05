@@ -473,6 +473,11 @@ jobs:
           export MR_TEST_RUST_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
           uv run --frozen --project tools pytest -q \
             tools/orchestrator/tests/test_operator_flow.py tools/harness/tests/test_doctor.py
+          MR_PLAN_CORE="$MR_TEST_RUST_BIN" uv run --frozen --project tools pytest -q \
+            tools/execution/tests/test_product_closure_evidence.py \
+            tools/execution/tests/test_run_verified.py \
+            tools/execution/tests/test_verifiable_closure.py \
+            tools/orchestrator/tests/test_worktrees.py
 
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'

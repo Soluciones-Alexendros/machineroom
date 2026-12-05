@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from execution.evidence import (  # noqa: E402
+    artifacts_digest,
     content_manifest,
     load_evidence,
     store_result,
@@ -43,6 +45,17 @@ def _write_art(tmp: Path, name: str = "artifact.txt", body: str = "ok") -> Path:
     p = tmp / name
     p.write_text(body)
     return p
+
+
+def test_artifact_digest_preserves_python_json_escaping_and_artifact_order(tmp_path: Path) -> None:
+    names = ["á-😀-\x7f.txt", 'plain-"\\.txt']
+    content = b"fixture"
+    sha256 = hashlib.sha256(content).hexdigest()
+    for name in names:
+        (tmp_path / name).write_bytes(content)
+    expected = [{"path": name, "sha256": sha256, "size": len(content), "type": "file"} for name in names]
+    canonical = json.dumps(expected, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    assert artifacts_digest(tmp_path, [*names]) == hashlib.sha256(canonical.encode("ascii")).hexdigest()
 
 
 # --- V01-V04 ---
@@ -250,6 +263,15 @@ def test_v10_artifact_symlink_rejected(tmp_path: Path) -> None:
             target="/t",
             verifications=[{"kind": "gate_result", "ok": True}],
         )
+
+
+def test_artifact_digest_rejects_an_ancestor_symlink(tmp_path: Path) -> None:
+    directory = tmp_path / "nested"
+    directory.mkdir()
+    (directory / "receipt").write_text("ok")
+    (tmp_path / "alias").symlink_to(directory, target_is_directory=True)
+    with pytest.raises(ValueError, match="symlink"):
+        artifacts_digest(tmp_path, ["alias/receipt"])
 
 
 def test_v11_unreadable_file_errors(tmp_path: Path) -> None:

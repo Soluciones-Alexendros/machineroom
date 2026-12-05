@@ -8,8 +8,14 @@ import subprocess
 from typing import Any
 
 
+def worker() -> str | None:
+    if os.environ.get("MR_CORE") == "py":
+        return None
+    return os.environ.get("MR_PLAN_CORE") or None
+
+
 def enabled() -> bool:
-    return bool(os.environ.get("MR_PLAN_CORE")) and os.environ.get("MR_CORE") != "py"
+    return worker() is not None
 
 
 def call(operation: str, *, pass_fds: tuple[int, ...] = (), **fields: Any) -> Any:

@@ -273,6 +273,9 @@ fn run() -> Result<u8> {
         plan_worker::schedule()?;
         return Ok(0);
     }
+    if command == "__grok-adapter" {
+        return plan_run::exec_grok(&args.collect::<Vec<_>>());
+    }
     if command == "__check-sandbox-scope" {
         sandbox::check_effective_scope()?;
         return Ok(0);

@@ -2,9 +2,11 @@
 use crate::{Result, read_bounded, read_json, validate_release};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -159,4 +161,43 @@ pub fn execute(path: &Path) -> Result<u8> {
         .code()
         .and_then(|code| u8::try_from(code).ok())
         .unwrap_or(1))
+}
+
+pub fn exec_grok(args: &[OsString]) -> Result<u8> {
+    let [binary, directory, permission, prompt, model @ ..] = args else {
+        return Err("invalid Grok adapter request".into());
+    };
+    let binary = Path::new(binary);
+    if !binary.is_absolute() || binary.file_name().and_then(|name| name.to_str()) != Some("grok") {
+        return Err("Grok adapter requires the resolved grok executable".into());
+    }
+    let directory = Path::new(directory);
+    if std::env::current_dir()? != directory.canonicalize()? {
+        return Err("Grok adapter working directory does not match the reviewed worktree".into());
+    }
+    if !matches!(permission.to_str(), Some("plan" | "acceptEdits")) || prompt.is_empty() {
+        return Err("invalid Grok adapter permission or prompt".into());
+    }
+    let mut process = Command::new(binary);
+    process
+        .args(["-p"])
+        .arg(prompt)
+        .args(["--cwd"])
+        .arg(directory)
+        .args(["--permission-mode"])
+        .arg(permission);
+    match model {
+        [] => {}
+        [model]
+            if model
+                .to_str()
+                .is_some_and(|value| !value.is_empty() && !value.starts_with('-')) =>
+        {
+            process.arg("-m").arg(model);
+        }
+        _ => return Err("invalid Grok adapter model".into()),
+    }
+    process.args(["--sandbox", "enabled"]);
+    // Keep the session leader's PID and streams so the supervisor can still cancel the full group.
+    Err(process.exec().into())
 }

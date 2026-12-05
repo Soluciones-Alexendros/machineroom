@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const REGISTRY: &str = include_str!("../../tools/execution/registry.yaml");
+pub(crate) const REGISTRY: &str = include_str!("../../tools/execution/registry.yaml");
 const PROJECT: &str = include_str!("../../templates/harness/project.yaml");
 const STATUS: &str = include_str!("../../templates/harness/status.yaml");
 const GUEST: &str = "/work";

@@ -2,11 +2,15 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from harness.bootstrap import LOCK_NAME, _lock_bytes  # noqa: E402
 
 
 def _run_cli(env: dict[str, str]) -> list[str]:
@@ -14,6 +18,55 @@ def _run_cli(env: dict[str, str]) -> list[str]:
         env["MR_SOURCE"] = str(ROOT)
         return [rust, "run"]
     return [sys.executable, str(ROOT / "tools/operator_cli.py"), "run"]
+
+
+def _installed_run_cli(tmp_path: Path, repo: Path, env: dict[str, str]) -> list[str]:
+    if not (rust := env.get("MR_TEST_RUST_BIN")):
+        return _run_cli(env)
+
+    binary = Path(rust).resolve(strict=True)
+    source = tmp_path / "release"
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT, timeout=15)
+    # Copy the tracked working files so the test also verifies local source changes.
+    for raw_path in tracked.split(b"\0")[:-1]:
+        relative = Path(os.fsdecode(raw_path))
+        destination = source / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, destination, follow_symlinks=False)
+    (source / "bin").mkdir(exist_ok=True)
+    shutil.copy2(binary, source / "bin/mr")
+    shutil.copy2(binary.with_name("mr-mcp"), source / "bin/mr-mcp")
+    (source / LOCK_NAME).write_bytes(_lock_bytes(source))
+
+    uv_cache = subprocess.check_output(["uv", "cache", "dir"], env=env, text=True, timeout=15).strip()
+    python = env.get("UV_PYTHON") or str(Path(sys.executable).resolve())
+    home = tmp_path / "home"
+    home.mkdir()
+    env.clear()
+    env.update(
+        PATH=f"{tmp_path}:{os.environ['PATH']}",
+        HOME=str(home),
+        XDG_DATA_HOME=str(tmp_path / "data"),
+        XDG_CACHE_HOME=str(tmp_path / "cache"),
+        UV_CACHE_DIR=uv_cache,
+        UV_OFFLINE="1",
+        UV_PYTHON=python,
+    )
+    install = subprocess.run(
+        [binary, "install", "--source", source],
+        env=env,
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert install.returncode == 0, (install.stdout, install.stderr)
+    assert json.loads(install.stdout)["operator_bundle"]
+    source.rename(tmp_path / "verified-source")
+    installed = home / ".machineroom/bin/mr"
+    assert installed.resolve(strict=True).is_relative_to(tmp_path / "data")
+    return [str(installed), "run"]
 
 
 def _init_consumer(tmp_path: Path) -> Path:
@@ -44,8 +97,10 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     cli = [sys.executable, str(ROOT / "tools/operator_cli.py")]
     plan = tmp_path / "plan.json"
     subprocess.run([*cli, "plan", "prepara un cambio con pruebas", "--out", str(plan)], env=env, cwd=repo, check=True)
-    run_cli = _run_cli(env)
-    run = subprocess.run([*run_cli, str(plan)], env=env, cwd=repo, capture_output=True, text=True, check=False)
+    run_cli = _installed_run_cli(tmp_path, repo, env)
+    run = subprocess.run(
+        [*run_cli, str(plan)], env=env, cwd=repo, capture_output=True, text=True, timeout=90, check=False
+    )
     assert run.returncode == 0, (run.stdout, run.stderr)
     assert not (repo / "propuesta-de-cambio.md").exists()
     [manifest] = (repo / ".machineroom/runs").glob("*/integrated.manifest.json")
@@ -71,6 +126,7 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
     decoy = repo / ".machineroom/runs/zz-unrelated" / patch.name
     decoy.parent.mkdir()
     decoy.write_bytes(b"unrelated patch")
+    fixture.write_text("#!/bin/sh\nexit 42\n")
     resumed = subprocess.run(
         [*run_cli, str(plan)], env=env, cwd=repo, check=False, capture_output=True, text=True, timeout=15
     )
@@ -121,7 +177,7 @@ def test_run_blocks_unsupported_orchestration_without_creating_state(tmp_path: P
         timeout=15,
     )
     reviewed = plan.read_bytes()
-    env = dict(os.environ)
+    env = {**os.environ, "XDG_CACHE_HOME": str(tmp_path / "cache")}
     run_cli = _run_cli(env)
     for _ in range(2):
         run = subprocess.run(

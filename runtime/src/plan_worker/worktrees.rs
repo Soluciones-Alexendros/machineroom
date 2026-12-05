@@ -1,4 +1,4 @@
-use super::{artifact, hash, string};
+use super::{apply_patch, artifact, hash, string};
 use crate::Result;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -116,6 +116,57 @@ fn changes(root: &Path) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
 pub(super) fn changed_files(request: &Value) -> Result<Value> {
     let root = Path::new(string(request, "root")?);
     Ok(json!(changes(root)?.0))
+}
+
+pub(super) fn replay_accepted(request: &Value) -> Result<Value> {
+    let root = owned_path(request, "name")?;
+    let revision = string(request, "base_revision")?;
+    if !root.symlink_metadata()?.is_dir() || !root.join(".git").symlink_metadata()?.is_file() {
+        return Err("accepted patches require a temporary linked worktree".into());
+    }
+    let head = run_git(&root, &["rev-parse", "--verify", "HEAD"], 0)?;
+    if std::str::from_utf8(&head)?.trim_end() != revision {
+        return Err("temporary worktree HEAD differs from the reviewed base revision".into());
+    }
+    run_git(&root, &["symbolic-ref", "--quiet", "HEAD"], 1)?;
+
+    let accepted = request["accepted"]
+        .as_array()
+        .ok_or("missing accepted patches")?;
+    for item in accepted {
+        let manifest = item["manifest"]
+            .as_object()
+            .ok_or("missing accepted patch manifest")?;
+        apply_patch(&json!({
+            "root": root,
+            "patch": string(item, "patch")?,
+            "manifest": manifest,
+            "base_revision": revision,
+        }))?;
+    }
+    if let Some(task) = request["seal_task"].as_str() {
+        run_git(&root, &["add", "-A"], 0)?;
+        let staged = run_git(&root, &["diff", "--cached", "--name-only", "-z"], 0)?;
+        if !staged.is_empty() {
+            run_git(
+                &root,
+                &[
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                    "-c",
+                    "user.email=machineroom@local",
+                    "-c",
+                    "user.name=machineroom",
+                    "commit",
+                    "--no-gpg-sign",
+                    "-m",
+                    &format!("integrated-base-for-{task}"),
+                ],
+                0,
+            )?;
+        }
+    }
+    Ok(Value::Null)
 }
 
 pub(super) fn capture(request: &Value) -> Result<Value> {

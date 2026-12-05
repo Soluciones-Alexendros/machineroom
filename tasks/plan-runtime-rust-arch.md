@@ -40,7 +40,8 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 
 ## F1 · Conectividad y primer corte Rust
 
-- [ ] Probar discovery nativo de `codex`, `opencode` y `grok-build`. Conservar skills ajenas con enlaces individuales, overlays separados y detección de colisiones por ID. Verificar instalación, reinstalación y retirada.
+- [x] Ejecutar discovery nativo obligatorio de `codex`, `opencode` y `grok-build` en el canary. El ensayo local sobre un payload fuera del checkout detectó las 18 skills con Codex 0.174.0, OpenCode 2.4.4 y Grok Build 2.0.9.
+- [ ] Confirmar discovery en ambas matrices del canary Arch. Completar la cobertura de instalación, reinstalación, retirada, overlays separados y colisiones por ID de los tres clientes.
 - [x] Comprobar con `skills/list` en Codex 0.173.0 que el loader descubre ambas rutas de proyecto, `.agents/skills` y `.codex/skills`. Esto permite usar la ruta canónica durante la migración sin conservar dos copias del mismo ID.
 - [x] Migrar en la reinstalación los enlaces de Codex gestionados por Machineroom a `.agents/skills`. Verificar con App Server que las 18 skills instaladas se descubren una vez y rechazar colisiones con skills ajenas.
 - [x] Verificar las 18 skills instaladas en el ámbito de usuario con `grok inspect --json` en Grok Build 2.0.9. La comprobación de proyecto distingue la falta de confianza del fallo de discovery.
@@ -60,6 +61,7 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 ## F2 · Runner y estado
 
 - [x] Añadir `mr doctor --sandbox` para comprobar ABI de Landlock, arranque aislado de namespaces y límites efectivos en un scope de usuario.
+- [x] Verificar en Omarchy `7.3.6-11-omarchy` Landlock ABI 11, namespaces y cgroups. La prueba de pérdida del bus de usuario exige código `3` en el diagnóstico y en `run init`, y comprueba que el proyecto sigue sin estado.
 - [ ] Ejecutar el preflight en una VM con el kernel Arch objetivo y verificar fallo cerrado al retirar una capacidad. Vincular este resultado al runner antes de habilitar mutaciones.
 - [x] Incorporar el perfil v2 de `init` y compartirlo entre CLI, MCP y la ruta Python activada con `MR_CORE=rs`. El piloto monta el directorio por descriptor, rechaza cambios de identidad, vacía el entorno, aísla red y aplica Landlock y límites efectivos en un scope de usuario.
 - [ ] Portar los perfiles de las operaciones restantes y activar el runner como ruta predeterminada tras demostrar paridad. La compatibilidad Python heredada sigue disponible durante la transición.
@@ -81,7 +83,11 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 - [x] Migrar la activación del plan, las transiciones de sus tareas, los recibos de cierre y la escritura durable bajo el bloqueo existente. Los lectores Python y Rust comparten el esquema. La escritura usa JSON compatible con YAML para conservar los tipos de los campos al leerlos.
 - [x] Portar la creación y retirada de worktrees, la captura del parche binario y la lectura confinada de artefactos de evidencia. Probar reanudación exacta a partir del recibo, rechazo de bytes modificados e inclusión del flujo en el job Rust de CI.
 - [x] Portar el bucle de admisión, espera, cancelación y parada tras fallo al scheduler Rust. El adaptador de la release ejecuta las tareas admitidas y devuelve sus resultados por un canal privado.
-- [ ] Portar la invocación del adapter, la preparación del staging acumulado y las reglas de validación de evidencia que preceden al cierre de tarea. Probar fuera del checkout con Python y uv ausentes del PATH y conservar la vía de coexistencia.
+- [x] Reproducir los parches aceptados y sellar en Rust la base de cada worktree escritor. Verificar en ambos núcleos la restauración y el caso de parches que se anulan entre sí.
+- [x] Validar en Rust la fase, la skill y las verificaciones requeridas por el registry para cerrar una tarea. Comprobar el digest histórico de artefactos, incluidos nombres Unicode, y rechazar enlaces simbólicos en archivos y directorios intermedios.
+- [x] Automatizar en CI la instalación local y el recorrido de `mr run PLAN` fuera del checkout. Verificar el recibo, la reanudación sin volver a ejecutar el adaptador y el rechazo de evidencia modificada.
+- [x] Construir y ejecutar en Rust la invocación del adaptador Grok con el sandbox de Grok habilitado. El supervisor Python conserva el PID, la captura y la cancelación del grupo.
+- [ ] Completar el supervisor del adaptador, el digest acumulado y la publicación del manifiesto de staging en Rust. Ejecutar el flujo completo fuera del checkout con Python y uv ausentes del PATH y conservar la vía de coexistencia.
 - [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
 - [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
 
