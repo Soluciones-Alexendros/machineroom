@@ -228,6 +228,8 @@ def run_registered(
         return _blocked_early(operation_id, "unknown operation")
 
     argv = resolve_argv(spec, params)
+    use_native = os.environ.get("MR_CORE") == "rs" and spec.effect != "read"
+    timeout = spec.sandbox_timeout if use_native and spec.sandbox_timeout is not None else spec.timeout
     handler_id = _handler_identity(get_handler(operation_id))
     digest = plan_digest(
         operation_id,
@@ -240,7 +242,7 @@ def run_registered(
         effect=spec.effect,
         handler_id=handler_id,
         skill=spec.skill,
-        timeout=spec.timeout,
+        timeout=timeout,
     )
 
     ctx = _ExecContext(
@@ -251,6 +253,15 @@ def run_registered(
         digest=digest,
         handler_id=handler_id,
     )
+
+    if use_native and spec.sandbox_profile in {"operator-host", "operator-external"}:
+        return _blocked(
+            operation_id,
+            f"native operator executor unavailable; inspect requirements with mr plan-operation {operation_id}",
+            spec.effect,
+            digest=digest,
+            code=3,
+        )
 
     gated = _gate_checks(ctx, argv)
     if gated is not None:
@@ -268,8 +279,8 @@ def run_registered(
 
     start = time.monotonic()
     run_id = _make_run_id()
-    if os.environ.get("MR_CORE") == "rs" and spec.effect != "read":
-        profiles = {"workspace-init", "workspace-artifact"}
+    if use_native:
+        profiles = {"workspace-init", "workspace-artifact", "workspace-toolchain"}
         if spec.sandbox_profile not in profiles or handler_after is not None:
             return _blocked(operation_id, "no native sandbox profile for this invocation", spec.effect, digest=digest)
         binary = Path.home() / ".machineroom/bin/mr"
@@ -279,7 +290,7 @@ def run_registered(
             operation_id,
             [str(binary), "run", operation_id, "--repo", str(Path(cwd or target).resolve()), "--params", "-"],
             spec.effect,
-            timeout=30,
+            timeout=timeout + 10,
             cwd=None,
             run_id=run_id,
             digest=digest,

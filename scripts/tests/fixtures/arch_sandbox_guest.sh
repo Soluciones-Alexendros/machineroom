@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Executed only in the Arch VM after cloud-init mounts the seed volume.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "MACHINEROOM_ARCH_SANDBOX_FAIL line=%s exit=%s\n" "$LINENO" "$?" >&2' ERR
 
 seed=/run/mr-test-seed
 pacman-key --init

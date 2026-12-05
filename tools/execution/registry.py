@@ -40,6 +40,7 @@ class OpSpec:
     completion_phases: tuple[str, ...] = ()
     required_verifications: tuple[str, ...] = ()
     sandbox_profile: str | None = None
+    sandbox_timeout: int | None = None
 
 
 @dataclass(frozen=True)
@@ -148,6 +149,7 @@ def _operation_specs() -> dict[str, OpSpec]:
             completion_phases=tuple(raw.get("completion_phases", [])),
             required_verifications=tuple(raw.get("required_verifications", [])),
             sandbox_profile=raw.get("sandbox", {}).get("profile"),
+            sandbox_timeout=raw.get("sandbox", {}).get("timeout_seconds"),
         )
         for operation_id, raw in contracts.items()
     }

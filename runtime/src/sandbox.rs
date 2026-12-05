@@ -7,13 +7,30 @@ use std::path::{Component, Path};
 use std::process::Command;
 
 const LANDLOCK_CREATE_RULESET_VERSION: libc::c_uint = 1;
-const TASKS: &str = "32";
-const MEMORY: &str = "67108864";
-pub const SCOPE_LIMITS: [&str; 3] = [
-    "--property=TasksMax=32",
-    "--property=MemoryMax=64M",
-    "--property=CPUQuota=10%",
-];
+#[derive(Clone, Copy)]
+pub(crate) struct Limits {
+    pub(crate) tasks: u64,
+    pub(crate) memory_mib: u64,
+    pub(crate) cpu_percent: u64,
+    pub(crate) timeout_seconds: u64,
+}
+
+pub(crate) const WORKSPACE_LIMITS: Limits = Limits {
+    tasks: 32,
+    memory_mib: 64,
+    cpu_percent: 10,
+    timeout_seconds: 20,
+};
+
+impl Limits {
+    pub(crate) fn properties(self) -> [String; 3] {
+        [
+            format!("--property=TasksMax={}", self.tasks),
+            format!("--property=MemoryMax={}M", self.memory_mib),
+            format!("--property=CPUQuota={}%", self.cpu_percent),
+        ]
+    }
+}
 pub(crate) const BWRAP_ISOLATION: [&str; 11] = [
     "--unshare-user",
     "--unshare-net",
@@ -136,20 +153,13 @@ pub fn preflight() -> Result<Value> {
     let executable = executable
         .to_str()
         .ok_or("executable path must use UTF-8")?;
+    let properties = WORKSPACE_LIMITS.properties();
     let scope = probe(
         "/usr/bin/systemd-run",
-        [
-            "--user",
-            "--scope",
-            "--quiet",
-            "--expand-environment=no",
-            SCOPE_LIMITS[0],
-            SCOPE_LIMITS[1],
-            SCOPE_LIMITS[2],
-            "--",
-            executable,
-            "__check-sandbox-scope",
-        ],
+        ["--user", "--scope", "--quiet", "--expand-environment=no"]
+            .into_iter()
+            .chain(properties.iter().map(String::as_str))
+            .chain(["--", executable, "__check-sandbox-scope"]),
     );
     let checks = [
         ("landlock", kernel),
@@ -164,11 +174,15 @@ pub fn preflight() -> Result<Value> {
     }))
 }
 
-fn quota_matches(text: &str) -> bool {
+fn quota_matches(text: &str, percent: u64) -> bool {
     let parts: Vec<_> = text.split_whitespace().collect();
     match parts.as_slice() {
         [quota, period] => match (quota.parse::<u64>(), period.parse::<u64>()) {
-            (Ok(quota), Ok(period)) => quota > 0 && quota.checked_mul(10) == Some(period),
+            (Ok(quota), Ok(period)) => {
+                quota > 0
+                    && period > 0
+                    && u128::from(quota) * 100 == u128::from(period) * u128::from(percent)
+            }
             _ => false,
         },
         _ => false,
@@ -176,6 +190,10 @@ fn quota_matches(text: &str) -> bool {
 }
 
 pub fn check_effective_scope() -> Result<()> {
+    check_scope(WORKSPACE_LIMITS)
+}
+
+pub(crate) fn check_scope(limits: Limits) -> Result<()> {
     let entries = fs::read_to_string("/proc/self/cgroup")?;
     let group = entries
         .lines()
@@ -189,9 +207,18 @@ pub fn check_effective_scope() -> Result<()> {
         return Err("invalid current cgroup path".into());
     }
     let root = Path::new("/sys/fs/cgroup").join(path);
-    if fs::read_to_string(root.join("pids.max"))?.trim() != TASKS
-        || fs::read_to_string(root.join("memory.max"))?.trim() != MEMORY
-        || !quota_matches(&fs::read_to_string(root.join("cpu.max"))?)
+    if fs::read_to_string(root.join("pids.max"))?
+        .trim()
+        .parse::<u64>()?
+        != limits.tasks
+        || fs::read_to_string(root.join("memory.max"))?
+            .trim()
+            .parse::<u64>()?
+            != limits.memory_mib * 1024 * 1024
+        || !quota_matches(
+            &fs::read_to_string(root.join("cpu.max"))?,
+            limits.cpu_percent,
+        )
     {
         return Err("the scope did not apply the requested task, memory and CPU limits".into());
     }
@@ -204,8 +231,10 @@ mod tests {
 
     #[test]
     fn requires_a_finite_matching_cpu_quota() {
-        assert!(quota_matches("10000 100000\n"));
-        assert!(!quota_matches("max 100000"));
-        assert!(!quota_matches("50000 100000"));
+        assert!(quota_matches("10000 100000\n", 10));
+        assert!(quota_matches("100000 100000\n", 100));
+        assert!(!quota_matches("max 100000", 100));
+        assert!(!quota_matches("50000 100000", 10));
+        assert!(!quota_matches("0 0", 10));
     }
 }

@@ -77,8 +77,11 @@ límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el op
 runner nativo. El mismo sandbox publica archivos nuevos para `schema_write`,
 `status_board`, `specify`, `plan`, `tasks` y `plan_self_change`. El comando acepta un
 objeto JSON con `name` y `content` por stdin con `--params -`. MCP habilita esos seis
-perfiles con `--allow-workspace`. El registry bloquea los perfiles de host, publicación
-externa, ejecución de herramientas y promoción de cambios que carecen de ejecutor nativo.
+perfiles con `--allow-workspace`. `mr run local_gates|red_green|sbom_generate|package`
+ejecuta recetas fijas de Make en una copia de archivos versionados, con red desactivada.
+`mr review` verifica la evidencia de cambios preparados. `mr plan-operation` describe los
+requisitos de las operaciones de host y publicación externa. La promoción de cambios y las
+operaciones de host y publicación siguen bloqueadas en el núcleo nativo.
 
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 

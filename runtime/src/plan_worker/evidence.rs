@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-pub(super) fn validate_completion(request: &Value) -> Result<Value> {
+pub(crate) fn validate_completion(request: &Value) -> Result<Value> {
     let phase = string(request, "phase")?;
     let operation = string(request, "operation_id")?;
     let registry: Value = yaml_serde::from_str(REGISTRY)?;
@@ -56,6 +56,10 @@ pub(super) fn validate_completion(request: &Value) -> Result<Value> {
 
 pub(super) fn artifact_digest(request: &Value) -> Result<Value> {
     let records = artifact_records(request)?;
+    Ok(Value::String(artifact_records_digest(&records)?))
+}
+
+pub(crate) fn artifact_records_digest(records: &Value) -> Result<String> {
     let items = records
         .as_array()
         .ok_or("evidence records must be a list")?;
@@ -68,9 +72,7 @@ pub(super) fn artifact_digest(request: &Value) -> Result<Value> {
                 .ok_or("evidence record must be an object")
         })
         .collect::<std::result::Result<_, _>>()?;
-    Ok(Value::String(canonical_digest(&serde_json::to_string(
-        &sorted_keys,
-    )?)?))
+    canonical_digest(&serde_json::to_string(&sorted_keys)?)
 }
 
 pub(super) fn canonical_digest(json: &str) -> Result<String> {

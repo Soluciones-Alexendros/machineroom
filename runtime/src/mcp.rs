@@ -13,6 +13,7 @@ pub struct Tools {
     pub release: Option<PathBuf>,
     pub allow_init: bool,
     pub allow_workspace: bool,
+    pub allow_toolchain: bool,
 }
 
 fn tool(name: &str, description: &str) -> Value {
@@ -31,6 +32,9 @@ impl Tools {
         }
         if self.allow_workspace {
             operations.extend(registered::artifact_operations()?);
+        }
+        if self.allow_toolchain {
+            operations.extend(registered::toolchain_operations()?);
         }
         Ok(operations)
     }
@@ -56,7 +60,8 @@ impl Tools {
                     "params": {"type": "object", "properties": {"name": {"type":"string"}, "content": {"type":"string"}},
                                "required": ["name", "content"], "additionalProperties": false}
                 }, "required": ["operation"], "additionalProperties": false},
-                "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": !self.allow_workspace}
+                "annotations": {"readOnlyHint": false, "destructiveHint": false,
+                                "idempotentHint": !self.allow_workspace && !self.allow_toolchain}
             }));
         }
         json!({"tools": tools})
@@ -128,7 +133,7 @@ impl Session {
                 };
                 let arguments = params.get("arguments");
                 let outcome = if name == "run_registered"
-                    && (tools.allow_init || tools.allow_workspace)
+                    && (tools.allow_init || tools.allow_workspace || tools.allow_toolchain)
                 {
                     let Some(args) = arguments.and_then(Value::as_object) else {
                         return Some(error(id, -32602, "Expected registered operation arguments"));
@@ -140,7 +145,11 @@ impl Session {
                         || !tools
                             .registered_operations()
                             .is_ok_and(|operations| operations.contains(&operation))
-                        || (operation != "init" && !args.contains_key("params"))
+                        || (!args.contains_key("params")
+                            && matches!(
+                                registered::profile(operation),
+                                Ok(Some(registered::Profile::Artifact))
+                            ))
                     {
                         return Some(error(
                             id,

@@ -282,7 +282,16 @@ tools:
         description: project-status:hygiene (branch deletion and uncommitted work integration)
       - id: local_gates
         effect: write-workspace
-        sandbox: &workspace-toolchain { profile: workspace-toolchain }
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [validate]
         dry_run: "yes"
         idempotency: "yes"
         approval_required: false
@@ -399,7 +408,16 @@ tools:
         description: plan-testing:discover_stack
       - id: red_green
         effect: write-workspace
-        sandbox: *workspace-toolchain
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [test-red, test-green]
         dry_run: "yes"
         idempotency: "no"
         approval_required: false
@@ -433,7 +451,17 @@ tools:
         description: role-linux:sca_scan
       - id: sbom_generate
         effect: write-workspace
-        sandbox: *workspace-toolchain
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [sbom]
+          output: dist/sbom.cdx.json
         dry_run: "no"
         idempotency: "no"
         approval_required: false
@@ -448,7 +476,17 @@ tools:
         description: role-linux:compat_check
       - id: package
         effect: write-workspace
-        sandbox: *workspace-toolchain
+        sandbox:
+          profile: workspace-toolchain
+          worktree_access: snapshot
+          network: false
+          env: []
+          tasks_max: 64
+          memory_mib: 512
+          cpu_percent: 100
+          timeout_seconds: 120
+          recipe: [package]
+          output: dist/package.tar.gz
         dry_run: "yes"
         idempotency: "no"
         approval_required: false

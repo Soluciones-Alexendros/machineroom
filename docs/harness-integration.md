@@ -92,6 +92,32 @@ printf '%s\n' '{"name":"example.json","content":"{\"type\":\"object\"}"}' \
   | mr run schema_write --repo "$PWD" --params -
 ```
 
+The `workspace-toolchain` profile runs fixed Make targets on a disposable snapshot of
+tracked regular files. It excludes Git metadata, runtime state and recognized credential
+files. The build receives a private home and temp directory, a read-only system toolchain,
+no inherited environment and no network sockets. The limits are 64 tasks, 512 MiB, 100%
+of one CPU and 120 seconds. Use a project with an offline toolchain and the matching target.
+These operations are available on the CLI, through the Rust bridge in Python, and on
+MCP when the operator starts `mr-mcp --allow-toolchain` for the configured project.
+
+| Operation       | Targets                            | Result                                                                                                                                                                                                           |
+| --------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `local_gates`   | `make validate`                    | A successful process result                                                                                                                                                                                      |
+| `red_green`     | `make test-red`, `make test-green` | Fresh `dist/test-red.json` and `dist/test-green.json` reports with `cases`, `failures` and `errors`; both must report cases, the red report must show test failures and the green report must show zero failures |
+| `sbom_generate` | `make sbom`                        | A validated CycloneDX JSON document from `dist/sbom.cdx.json`                                                                                                                                                    |
+| `package`       | `make package`                     | A validated archive of regular files from `dist/package.tar.gz`                                                                                                                                                  |
+
+A separate sandbox publishes each successful SBOM or package by SHA-256 under
+`.machineroom/build/OPERATION/`. The build itself sees only the disposable snapshot.
+To exercise the four recipes and MCP on a host with a working sandbox, run
+`bash scripts/tests/test_toolchain_scope.sh /path/to/bin/mr` with `mr-mcp` next to `mr`.
+
+`mr review OPERATION --repo DIR --params -` accepts a JSON request with `task_id` and
+`run_id`. It verifies the active plan, Git base, completion receipt and confined patch
+bytes and reports `authorized: false`. Use `mr plan-operation OPERATION` to inspect host
+or publication requirements without accessing project files or requesting credentials.
+It returns exit code 3 while no native executor can enforce the reported policy.
+
 ## MCP servers (canonical list)
 
 Secrets never live in this repository. Every entry that needs a token, header or

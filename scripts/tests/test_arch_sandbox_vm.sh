@@ -27,7 +27,7 @@ else
     downloads=$scratch
     archive=https://fastly.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudimg.qcow2
     curl_options=(--fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2)
-    curl "${curl_options[@]}" --max-time 240 "$archive" -o "$downloads/arch.qcow2"
+    curl "${curl_options[@]}" --retry-max-time 480 --max-time 480 "$archive" -o "$downloads/arch.qcow2"
     curl "${curl_options[@]}" --max-time 60 "$archive.sig" -o "$downloads/arch.qcow2.sig"
     package=$(curl "${curl_options[@]}" --max-time 60 --write-out '%{url_effective}' \
         https://archlinux.org/packages/extra/x86_64/bubblewrap/download/ -o "$downloads/bubblewrap.pkg.tar.zst")
@@ -49,6 +49,7 @@ printf 'instance-id: machineroom-arch-sandbox\nlocal-hostname: mr-arch-sandbox\n
 printf 'version: 2\nethernets: {}\n' > "$seed/network-config"
 cat > "$seed/user-data" <<'EOF'
 #cloud-config
+ssh_genkeytypes: []
 bootcmd:
   - |
     set -eu
@@ -77,9 +78,11 @@ if [[ -r /dev/kvm && -w /dev/kvm ]]; then
     accel=kvm
 fi
 
-timeout --kill-after=5s 300s qemu-system-x86_64 \
+timeout --kill-after=5s 420s qemu-system-x86_64 \
     -machine "q35,accel=$accel" -m 2048 -smp 2 \
     -display none -serial stdio -monitor none -nic none -no-reboot \
+    -object rng-random,id=mr-rng,filename=/dev/urandom \
+    -device virtio-rng-pci,rng=mr-rng \
     -drive "if=pflash,unit=0,format=raw,readonly=on,file=$firmware" \
     -drive "if=pflash,unit=1,format=raw,file=$scratch/ovmf-vars.fd" \
     -drive "if=virtio,format=qcow2,file=$scratch/guest.qcow2" \

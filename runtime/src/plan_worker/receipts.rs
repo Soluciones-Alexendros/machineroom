@@ -64,7 +64,7 @@ fn write_json(parent: &File, name: &str, value: &Value) -> Result<()> {
     )
 }
 
-fn uuid(value: &str) -> bool {
+pub(crate) fn uuid(value: &str) -> bool {
     value.len() == 36
         && value.bytes().enumerate().all(|(index, ch)| {
             if matches!(index, 8 | 13 | 18 | 23) {

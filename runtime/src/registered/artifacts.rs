@@ -81,7 +81,7 @@ impl<'a> Request<'a> {
     }
 }
 
-fn directory(parent: &File, name: &CStr) -> Result<File> {
+pub(super) fn directory(parent: &File, name: &CStr) -> Result<File> {
     if unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), 0o700) } < 0 {
         let error = io::Error::last_os_error();
         if error.kind() != io::ErrorKind::AlreadyExists {
@@ -108,7 +108,7 @@ fn directory(parent: &File, name: &CStr) -> Result<File> {
     Ok(unsafe { File::from_raw_fd(descriptor as i32) })
 }
 
-fn write_new(parent: &File, name: &CStr, content: &[u8]) -> Result<()> {
+pub(super) fn write_new(parent: &File, name: &CStr, content: &[u8]) -> Result<()> {
     let mut random = [0u8; 16];
     let count = unsafe { libc::getrandom(random.as_mut_ptr().cast(), random.len(), 0) };
     if count != random.len() as isize {

@@ -189,6 +189,112 @@
                           ]
                         }
                       }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "profile",
+                        "worktree_access",
+                        "network",
+                        "env",
+                        "tasks_max",
+                        "memory_mib",
+                        "cpu_percent",
+                        "timeout_seconds",
+                        "recipe"
+                      ],
+                      "properties": {
+                        "profile": {
+                          "const": "workspace-toolchain"
+                        },
+                        "worktree_access": {
+                          "const": "snapshot"
+                        },
+                        "network": {
+                          "const": false
+                        },
+                        "env": {
+                          "type": "array",
+                          "maxItems": 0
+                        },
+                        "tasks_max": {
+                          "const": 64
+                        },
+                        "memory_mib": {
+                          "const": 512
+                        },
+                        "cpu_percent": {
+                          "const": 100
+                        },
+                        "timeout_seconds": {
+                          "const": 120
+                        },
+                        "recipe": {
+                          "enum": [
+                            ["validate"],
+                            ["test-red", "test-green"],
+                            ["sbom"],
+                            ["package"]
+                          ]
+                        },
+                        "output": {
+                          "enum": ["dist/sbom.cdx.json", "dist/package.tar.gz"]
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "recipe": {
+                                "const": ["sbom"]
+                              }
+                            }
+                          },
+                          "then": {
+                            "required": ["output"],
+                            "properties": {
+                              "output": {
+                                "const": "dist/sbom.cdx.json"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "if": {
+                            "properties": {
+                              "recipe": {
+                                "const": ["package"]
+                              }
+                            }
+                          },
+                          "then": {
+                            "required": ["output"],
+                            "properties": {
+                              "output": {
+                                "const": "dist/package.tar.gz"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "if": {
+                            "properties": {
+                              "recipe": {
+                                "enum": [
+                                  ["validate"],
+                                  ["test-red", "test-green"]
+                                ]
+                              }
+                            }
+                          },
+                          "then": {
+                            "not": {
+                              "required": ["output"]
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 },

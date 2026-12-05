@@ -295,7 +295,6 @@ fn host_and_external_profiles_do_not_create_project_state() {
     for (operation, expected) in [
         ("install", "host-side executor"),
         ("publish", "external publisher"),
-        ("package", "toolchain executor"),
         ("integrate", "reviewed change executor"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_mr"))

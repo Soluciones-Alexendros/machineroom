@@ -14,10 +14,21 @@ const STATUS: &str = include_str!("../../templates/harness/status.yaml");
 const GUEST: &str = "/work";
 
 mod artifacts;
+mod operator;
+mod review;
+mod toolchain;
+
+const TOOLCHAIN_LIMITS: sandbox::Limits = sandbox::Limits {
+    tasks: 64,
+    memory_mib: 512,
+    cpu_percent: 100,
+    timeout_seconds: 120,
+};
 
 pub enum Profile {
     Init,
     Artifact,
+    Toolchain,
     Blocked(&'static str),
 }
 
@@ -28,19 +39,39 @@ fn expected_profile(name: &str) -> Value {
     })
 }
 
-pub fn profile(operation: &str) -> Result<Option<Profile>> {
+fn specification(operation: &str) -> Result<Option<Value>> {
     let registry: Value = yaml_serde::from_str(REGISTRY)?;
     if registry["schema_version"] != 2 {
         return Err("native execution requires registry v2".into());
     }
-    let spec = registry["tools"]
+    Ok(registry["tools"]
         .as_array()
         .ok_or("invalid execution registry")?
         .iter()
         .filter_map(|tool| tool["operations"].as_array())
         .flatten()
-        .find(|entry| entry["id"] == operation);
-    let Some(spec) = spec else {
+        .find(|entry| entry["id"] == operation)
+        .cloned())
+}
+
+pub fn operator_preflight(operation: &str) -> Result<Value> {
+    let spec = specification(operation)?.ok_or("unknown registered operation")?;
+    let profile = spec["sandbox"]["profile"]
+        .as_str()
+        .ok_or("operation has no operator profile")?;
+    operator::preflight(operation, profile, &spec)
+}
+
+pub fn verify_review(operation: &str, repo: &Path, params: &Value) -> Result<Value> {
+    let spec = specification(operation)?.ok_or("unknown registered operation")?;
+    if spec["sandbox"]["profile"] != "workspace-review" {
+        return Err("operation does not use a workspace review profile".into());
+    }
+    review::verify(operation, repo, params)
+}
+
+pub fn profile(operation: &str) -> Result<Option<Profile>> {
+    let Some(spec) = specification(operation)? else {
         return Ok(None);
     };
     let sandbox = &spec["sandbox"];
@@ -52,13 +83,18 @@ pub fn profile(operation: &str) -> Result<Option<Profile>> {
             "directory": format!(".machineroom/{directory}"), "extension": extension
         });
     }
-    let executable = spec["effect"] == "write-workspace"
+    let workspace_permitted = spec["effect"] == "write-workspace"
         && spec["approval_required"] == false
-        && spec["snapshot_required"] != true
-        && *sandbox == expected;
+        && spec["snapshot_required"] != true;
+    let executable = workspace_permitted && *sandbox == expected;
     Ok(Some(match profile {
         "workspace-init" if executable && operation == "init" => Profile::Init,
         "workspace-artifact" if executable && destination.is_some() => Profile::Artifact,
+        "workspace-toolchain"
+            if workspace_permitted && toolchain::policy(operation).as_ref() == Some(sandbox) =>
+        {
+            Profile::Toolchain
+        }
         "operator-host" => Profile::Blocked("operation requires an approved host-side executor"),
         "operator-external" => {
             Profile::Blocked("operation requires an approved external publisher")
@@ -77,6 +113,17 @@ pub fn artifact_operations() -> Result<Vec<&'static str>> {
         .map(|&(operation, _, _)| match profile(operation)? {
             Some(Profile::Artifact) => Ok(operation),
             _ => Err(format!("invalid registry profile for {operation}").into()),
+        })
+        .collect()
+}
+
+pub fn toolchain_operations() -> Result<Vec<&'static str>> {
+    ["local_gates", "red_green", "sbom_generate", "package"]
+        .into_iter()
+        .filter_map(|operation| match profile(operation) {
+            Ok(Some(Profile::Toolchain)) => Some(Ok(operation)),
+            Ok(_) => None,
+            Err(error) => Some(Err(error)),
         })
         .collect()
 }
@@ -113,9 +160,19 @@ pub fn run(operation: &str, repo: &Path, params: &Value) -> Result<Value> {
 }
 
 fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -> Result<Value> {
+    let limits = match profile {
+        Profile::Toolchain => TOOLCHAIN_LIMITS,
+        _ => sandbox::WORKSPACE_LIMITS,
+    };
     let output_path = match profile {
-        Profile::Init if params.as_object().is_some_and(|args| args.is_empty()) => None,
-        Profile::Init => return Err("init takes no parameters".into()),
+        Profile::Init | Profile::Toolchain
+            if params.as_object().is_some_and(|args| args.is_empty()) =>
+        {
+            None
+        }
+        Profile::Init | Profile::Toolchain => {
+            return Err("this operation takes no parameters".into());
+        }
         Profile::Artifact => Some(artifacts::Request::validate(operation, params)?.relative_path()),
         Profile::Blocked(detail) => return Err(detail.into()),
     };
@@ -128,25 +185,33 @@ fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -
     let info = repo.metadata()?;
     let identity = format!("{}:{}", info.dev(), info.ino());
     let mr = std::env::current_exe()?.with_file_name("mr");
+    let is_toolchain = matches!(profile, Profile::Toolchain);
+    let payload = serde_json::to_vec(params)?;
     let mut child = Command::new("/usr/bin/timeout")
-        .args(["--kill-after=1s", "20s", "/usr/bin/systemd-run"])
+        .arg("--kill-after=1s")
+        .arg(format!("{}s", limits.timeout_seconds))
+        .arg("/usr/bin/systemd-run")
         .args(["--user", "--scope", "--quiet", "--expand-environment=no"])
-        .args(sandbox::SCOPE_LIMITS)
+        .args(limits.properties())
         .arg("--")
         .arg(&mr)
         .arg("__registered-scope")
         .arg(&repo)
         .arg(identity)
         .arg(operation)
-        .stdin(Stdio::piped())
+        .stdin(if is_toolchain {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
     let written = child
         .stdin
         .take()
-        .ok_or("missing sandbox stdin")?
-        .write_all(&serde_json::to_vec(params)?);
+        .map(|mut input| input.write_all(&payload))
+        .transpose();
     let output = child.wait_with_output()?;
     if !output.status.success() {
         return Ok(json!({
@@ -159,6 +224,15 @@ fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -
     let mut result = json!({"outcome": "succeeded", "operation_id": operation, "repo": repo});
     if let Some(path) = output_path {
         result["artifact"] = json!(path);
+    }
+    if is_toolchain && matches!(operation, "sbom_generate" | "package") {
+        let export: Value = serde_json::from_slice(&output.stdout)?;
+        for field in ["artifact", "sha256", "bytes"] {
+            result[field] = export
+                .get(field)
+                .ok_or("missing toolchain export field")?
+                .clone();
+        }
     }
     Ok(result)
 }
@@ -173,7 +247,13 @@ fn inheritable(file: &File) -> io::Result<i32> {
 }
 
 pub fn run_in_scope(repo: &Path, identity: &str, operation: &str) -> Result<()> {
-    sandbox::check_effective_scope()?;
+    let registered = profile(operation)?;
+    let limits = match registered {
+        Some(Profile::Init | Profile::Artifact) => sandbox::WORKSPACE_LIMITS,
+        Some(Profile::Toolchain) => TOOLCHAIN_LIMITS,
+        _ => return Err("operation has no executable workspace profile".into()),
+    };
+    sandbox::check_scope(limits)?;
     let worktree = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
@@ -181,6 +261,9 @@ pub fn run_in_scope(repo: &Path, identity: &str, operation: &str) -> Result<()> 
     let info = worktree.metadata()?;
     if identity != format!("{}:{}", info.dev(), info.ino()) {
         return Err("project directory changed before entering the sandbox".into());
+    }
+    if matches!(registered, Some(Profile::Toolchain)) {
+        return toolchain::run_in_scope(&worktree, repo, operation);
     }
     let executable = File::open("/proc/self/exe")?;
     let worktree_fd = inheritable(&worktree)?.to_string();
@@ -258,6 +341,9 @@ pub fn run_in_guest(operation: &str) -> Result<()> {
         return Err("isolated execution requires /work as its working directory".into());
     }
     let profile = profile(operation)?;
+    if matches!(profile, Some(Profile::Toolchain)) {
+        return toolchain::run_in_guest(operation);
+    }
     let params = read_request(io::stdin().lock())?;
     sandbox::restrict_workspace(Path::new(GUEST))?;
     match profile {
@@ -265,6 +351,13 @@ pub fn run_in_guest(operation: &str) -> Result<()> {
         Some(Profile::Artifact) => artifacts::Request::validate(operation, &params)?.publish(),
         _ => Err("operation or parameters are not supported in the workspace sandbox".into()),
     }
+}
+
+pub fn publish_toolchain_artifact(operation: &str) -> Result<()> {
+    if !matches!(profile(operation)?, Some(Profile::Toolchain)) {
+        return Err("operation has no executable toolchain profile".into());
+    }
+    toolchain::publish_in_guest(operation)
 }
 
 fn init() -> Result<()> {

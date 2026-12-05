@@ -11,7 +11,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path};
 use std::process::Stdio;
 
-mod evidence;
+pub(crate) mod evidence;
 pub(crate) mod receipts;
 mod schedule;
 pub(crate) mod transitions;

@@ -18,6 +18,8 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
+       mr plan-operation OPERATION
+       mr review OPERATION --repo DIR --params -
        mr run OPERATION --repo DIR [--params -]
        mr run PLAN";
 
@@ -297,6 +299,11 @@ fn run() -> Result<u8> {
         registered::run_in_guest(operation.to_str().ok_or("invalid operation")?)?;
         return Ok(0);
     }
+    if command == "__registered-toolchain-publish" {
+        let operation = args.next().ok_or("missing operation")?;
+        registered::publish_toolchain_artifact(operation.to_str().ok_or("invalid operation")?)?;
+        return Ok(0);
+    }
     if matches!(command, "-h" | "--help") {
         println!("{USAGE}");
         return Ok(0);
@@ -306,8 +313,32 @@ fn run() -> Result<u8> {
         return Ok(0);
     }
     let args: Vec<_> = args.collect();
+    if command == "review" {
+        let [operation, repo_flag, repo, params_flag, stdin] = args.as_slice() else {
+            return Err(USAGE.into());
+        };
+        if repo_flag != "--repo" || params_flag != "--params" || stdin != "-" {
+            return Err(USAGE.into());
+        }
+        let params = registered::read_request(std::io::stdin().lock())?;
+        let result = registered::verify_review(
+            operation.to_str().ok_or("invalid operation")?,
+            &PathBuf::from(repo),
+            &params,
+        )?;
+        println!("{result}");
+        return Ok(0);
+    }
     if command == "plan" {
         return plan_run::generate(&args);
+    }
+    if command == "plan-operation" {
+        let [operation] = args.as_slice() else {
+            return Err(USAGE.into());
+        };
+        let operation = operation.to_str().ok_or("invalid operation")?;
+        println!("{}", registered::operator_preflight(operation)?);
+        return Ok(3);
     }
     if command == "run" {
         if let [plan] = args.as_slice() {
