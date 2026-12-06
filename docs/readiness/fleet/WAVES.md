@@ -7,7 +7,7 @@ Informative classification only. No destructive `repo-standard` migration in thi
 | Pilots                 | machineroom, ilutex, afiladocs                                                            | Full offline pilots under `docs/readiness/pilots/` |
 | Integrations (local)   | loghub, protonsuite-tools, zedazo, omnigramatekh, clienteafirma-alexendros, repo-standard | Offline audit packs here                           |
 | Web (evidence request) | atlaps, frontvalencia, graficasnasve, vapelog                                             | No local checkout                                  |
-| Workflow               | reusable-readiness.yml                                                                    | Present (F5.1 informational; outside ci-gate)      |
+| Workflow               | reusable-readiness.yml                                                                    | Present (#116 F5.1); **required in machineroom** via job `readiness` in `ci.yml` and `ci-gate` inputs (#118 F6.1; `fail-on-blocking: false` until debt burn-down) |
 
 ## F5.2–F5.4 status
 
