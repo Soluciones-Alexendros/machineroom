@@ -28,4 +28,6 @@
 
 ## Update path
 
-Store durable exceptions in the product's readiness docs or fleet pack; keep the engine catalogs free of silent suppressions.
+1. Add a row in the product pilot (`docs/readiness/pilots/<product>/exceptions.md`) using the template above.
+2. Mirror the criterion in [`docs/readiness/exceptions.yaml`](../exceptions.yaml) (`N/A` + `na_rule` + `na_justification` + `expires`).
+3. Keep the engine catalogs free of silent suppressions — the evaluator loads `exceptions.yaml` at audit time; expired rows reopen as findings.
