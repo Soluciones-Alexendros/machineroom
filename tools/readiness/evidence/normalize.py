@@ -53,7 +53,7 @@ def fingerprint(*parts: str) -> str:
 
 def load_junit(path: Path) -> dict[str, Any]:
     try:
-        root = parse(path)
+        root = parse(path).getroot()
     except ParseError as exc:
         raise EvidenceError(f"invalid junit xml: {exc}") from exc
     suites = root.findall(".//testsuite") or ([root] if root.tag == "testsuite" else [])
