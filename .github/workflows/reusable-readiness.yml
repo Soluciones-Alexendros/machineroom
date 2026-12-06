@@ -1,0 +1,106 @@
+name: Reusable Readiness (informational)
+
+on:
+  workflow_call:
+    inputs:
+      repo-path:
+        description: "Path under the checkout to audit (relative)."
+        type: string
+        required: false
+        default: "."
+      offline:
+        description: "Require --offline audit (F2 contract)."
+        type: boolean
+        required: false
+        default: true
+      continue-on-error:
+        description: "Informational mode: never fail the caller workflow."
+        type: boolean
+        required: false
+        default: true
+      python-version:
+        type: string
+        required: false
+        default: "3.12"
+      uv-project:
+        type: string
+        required: false
+        default: "tools"
+      artifact-name:
+        type: string
+        required: false
+        default: "readiness-out"
+
+permissions: {}
+
+jobs:
+  audit:
+    name: readiness-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: ${{ inputs.continue-on-error }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Sync tools project
+        env:
+          UV_PROJECT: ${{ inputs.uv-project }}
+        run: uv sync --frozen --project "$UV_PROJECT"
+
+      - name: Offline audit + readiness (informational)
+        id: audit
+        env:
+          REPO_PATH: ${{ inputs.repo-path }}
+          OFFLINE: ${{ inputs.offline }}
+          UV_PROJECT: ${{ inputs.uv-project }}
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/readiness-out"
+          mkdir -p "$out"
+          repo="$(pwd)/${REPO_PATH}"
+          repo="$(cd "$repo" && pwd)"
+          commit="${GITHUB_SHA}"
+          if [ "$OFFLINE" != "true" ]; then
+            echo "::warning::F2 contract expects offline=true; forcing --offline"
+          fi
+          set +e
+          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.cli audit \
+            --repo "$repo" --offline --out "$out" --commit "$commit"
+          audit_rc=$?
+          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.cli readiness \
+            --repo "$repo" --evidence "$out" --json --commit "$commit" \
+            >"$out/readiness.eval.json" 2>"$out/readiness.eval.stderr"
+          ready_rc=$?
+          set -e
+          echo "audit_rc=${audit_rc}" >> "$GITHUB_OUTPUT"
+          echo "ready_rc=${ready_rc}" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$out/readiness.json" ]; then
+            echo "::warning::readiness.json missing under ${out} (artifact fallback)"
+          fi
+          # Informational: always exit 0 from this step when continue-on-error is handled at job level.
+          # Surface non-zero codes as notices, never fail the step hard here when continue-on-error=true.
+          if [ "$audit_rc" -ne 0 ] || [ "$ready_rc" -ne 0 ]; then
+            echo "::warning::readiness audit/readiness exited audit=${audit_rc} readiness=${ready_rc} (informational)"
+          fi
+          echo "out=${out}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload readiness artifacts
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ runner.temp }}/readiness-out/
+          if-no-files-found: warn
+          retention-days: 14
