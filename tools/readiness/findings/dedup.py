@@ -1,6 +1,6 @@
 """Deduplicate readiness findings and reuse normalize fingerprints.
 
-Dedup key (spec §4): criterion_id + normalized location + cause signature
+Dedup key (spec section 4): criterion_id + normalized location + cause signature
 (+ optional vulnerability aliases on input). Distinct CVE/alias sets never
 merge by package/location alone. All source evidence_ids are preserved.
 Outputs are schema-valid findings (no extra properties).
