@@ -8,6 +8,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Added
 
+- Readiness F1: `config/readiness` + `tools/readiness` (catálogo YAML, evaluator, evidencia, referencia generada) y ADR-0023 Proposed.
+- Baseline F0 del Product Readiness Engine bajo `docs/readiness/` (inventario, mapa de canon, borradores, herramientas, H04).
 - Runtime Linux en Rust con instalación XDG atómica y rollback, MCP local y ejecución de propuestas guardadas sin Python ni uv.
 - Perfiles de sandbox para inicialización, publicación de artefactos y cuatro recetas de herramientas. `mr review` verifica evidencias y `mr plan-operation` describe los requisitos de operaciones privilegiadas.
 - Canary Arch con el kernel stock en QEMU y comprobaciones de descubrimiento y MCP para Codex, OpenCode y Grok Build.
@@ -17,6 +19,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Changed
 
+- `ci_gate.evaluate` exige `REQUIRED_JOBS` no vacío (fail-closed; H04). Callers en `.github/workflows/ci.yml` y `stacks/*/ci.yml` actualizados.
 - Product version 10.0.1 → 10.1.0.
 - Docs and harness prose updated to 18 skills; `compatibility` closed-set docs
   aligned to `grok-build, codex, opencode`.

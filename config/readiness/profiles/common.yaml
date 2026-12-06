@@ -1,0 +1,6 @@
+schema_version: 1
+id: common
+criterion_ids:
+  - REPO-STRUCT-001
+  - CI-GATE-001
+  - SEC-PRACTICE-001

@@ -1,0 +1,5 @@
+schema_version: 1
+id: java
+criterion_ids:
+  - TEST-UNIT-001
+  - TEST-COV-001

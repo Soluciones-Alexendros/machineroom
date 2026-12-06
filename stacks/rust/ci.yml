@@ -47,10 +47,24 @@ jobs:
           if ! command -v jq >/dev/null 2>&1; then
             sudo apt-get update -qq && sudo apt-get install -y -qq jq
           fi
-          echo "$NEEDS_JSON" | jq -e --argjson skips "$(printf '%s\n' "${ALLOWED_SKIPS}" | jq -R 'split(" ") | map(select(length>0))')" '
-            to_entries
-            | map(select(.value.result != "success" and ((.key as $k | $skips | index($k)) | not)))
-            | if length == 0 then true else
-                error("ci-gate: jobs no success: " + (map(.key + "=" + .value.result) | join(", ")))
+          echo "$NEEDS_JSON" | jq -e --argjson skips "$(printf '%s\n' "${ALLOWED_SKIPS}" | jq -R 'split(" ") | map(select(length>0))')" --argjson required '["pipeline"]' '
+            . as $needs
+            | if ($needs | type) != "object" or ($needs | length) == 0 then
+                error("ci-gate: NEEDS_JSON vacío o inválido")
+              elif ($required | length) == 0 then
+                error("ci-gate: REQUIRED_JOBS vacío")
+              else
+                ($required
+                 | map(
+                     . as $n
+                     | if ($needs | has($n) | not) then "\($n)=absent"
+                       elif $needs[$n].result == "success" then empty
+                       elif ($needs[$n].result == "skipped") and (($skips | index($n)) != null) then empty
+                       else "\($n)=\($needs[$n].result // "missing")"
+                       end
+                   )) as $bad
+                | if ($bad | length) == 0 then true
+                  else error("ci-gate: jobs no success: " + ($bad | join(", ")))
+                  end
               end
           ' >/dev/null
