@@ -36,6 +36,7 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0020](./ADR-0020-plugin-herdr-opcional.md)                | Plugin de Herdr como superficie opcional        | Proposed                       | P1        |
 | [ADR-0021](./ADR-0021-catalogo-v10.1-18-skills.md)             | Catálogo v10.1: expansión aditiva a 18 skills   | Accepted                       | P0        |
 | [ADR-0022](./ADR-0022-machineroom-runtime-rust.md)             | Núcleo Rust para Machineroom en Linux           | Accepted                       | P0        |
+| [ADR-0023](./ADR-0023-readiness-contracts-pr-release.md)       | Readiness contracts layout + PR/release         | Proposed                       | P0        |
 
 ## Cómo añadir una
 

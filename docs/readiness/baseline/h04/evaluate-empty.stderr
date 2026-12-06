@@ -1,0 +1,7 @@
+Using CPython 3.12.15
+Creating virtual environment at: tools/.venv
+Downloading mypy (14.8MiB)
+Downloading ast-serialize (1.3MiB)
+ Downloaded ast-serialize
+ Downloaded mypy
+Installed 21 packages in 107ms

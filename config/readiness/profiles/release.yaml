@@ -1,0 +1,5 @@
+schema_version: 1
+id: release
+criterion_ids:
+  - CI-GATE-001
+  - SEC-PRACTICE-001

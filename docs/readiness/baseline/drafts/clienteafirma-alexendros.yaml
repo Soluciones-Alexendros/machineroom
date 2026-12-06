@@ -1,0 +1,62 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840284+00:00"
+source:
+  inventory_commit_sha: 93aa30a5c695ab26216a129bfccfd62f37256350
+  inventory_tree_sha: 4606662afed44bd61372f476fc95fd336fd2f929
+  default_branch: master
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: clienteafirma-alexendros
+  type: crypto-client
+  full_name: Soluciones-Alexendros/clienteafirma-alexendros
+readiness:
+  profile: P1
+  criticality: critical
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - java
+  - criptografía
+validation_profiles:
+  - common
+  - java
+  - release
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/accessibility.yml
+  - .github/workflows/build-baseline.yml
+  - .github/workflows/build-fork-bc.yml
+  - .github/workflows/ci.yml
+  - .github/workflows/codeql-semgrep.yml
+  - .github/workflows/dss-image.yml
+  - .github/workflows/interop.yml
+  - .github/workflows/release.yml
+  - .github/workflows/scorecard.yml
+  - .github/workflows/security.yml
+  - .github/workflows/workflow-lint.yml
+observed_manifest_markers:
+  - package.json
+  - pom.xml
+  - package-lock.json
+  - Makefile
+  - Dockerfile
+  - docker-compose.yml
+evidence_notes:
+  - pom.xml / Maven; human crypto review required
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

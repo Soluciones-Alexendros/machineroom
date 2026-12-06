@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://machineroom.local/schemas/readiness/criteria.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evaluators", "criteria"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "evaluators": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/criterion" }
+    }
+  },
+  "$defs": {
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "domain",
+        "applies_to",
+        "required_for",
+        "weight",
+        "blocking",
+        "evidence_types",
+        "evaluator",
+        "freshness_hours",
+        "references"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z]+-[A-Z]+-[0-9]{3}$"
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "domain": { "type": "string", "minLength": 1 },
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "required_for": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["P0", "P1", "P2"] },
+          "uniqueItems": true
+        },
+        "weight": { "type": "number", "exclusiveMinimum": 0 },
+        "blocking": { "type": "boolean" },
+        "evidence_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "evaluator": { "type": "string", "minLength": 1 },
+        "freshness_hours": { "type": ["integer", "null"], "minimum": 1 },
+        "references": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

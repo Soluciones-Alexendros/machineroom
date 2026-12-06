@@ -1,0 +1,4 @@
+schema_version: 1
+id: skills
+criterion_ids:
+  - SKILL-FORMAT-001

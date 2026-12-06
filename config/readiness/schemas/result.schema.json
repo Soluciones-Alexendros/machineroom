@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://machineroom.local/schemas/readiness/result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "repository",
+    "commit_sha",
+    "policy_digest",
+    "criterion_id",
+    "status",
+    "tool",
+    "observed_at",
+    "artifact_digest",
+    "evidence",
+    "reason"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "repository": { "type": "string", "minLength": 1 },
+    "commit_sha": { "type": "string", "minLength": 7 },
+    "policy_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "criterion_id": { "type": "string", "minLength": 1 },
+    "status": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "UNKNOWN", "ERROR", "N/A"]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] }
+      }
+    },
+    "observed_at": { "type": ["string", "null"] },
+    "artifact_digest": { "type": ["string", "null"] },
+    "evidence": { "type": "array" },
+    "reason": { "type": "string" }
+  }
+}

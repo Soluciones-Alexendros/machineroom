@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://machineroom.local/schemas/readiness/finding.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "finding_id",
+    "criterion_id",
+    "severity",
+    "status",
+    "kind",
+    "fingerprint",
+    "evidence_ids",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "finding_id": { "type": "string", "minLength": 1 },
+    "criterion_id": { "type": "string", "minLength": 1 },
+    "severity": {
+      "type": "string",
+      "enum": ["R0", "R1", "R2", "R3"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "UNKNOWN", "ERROR", "N/A"]
+    },
+    "kind": { "type": "string", "enum": ["demonstrated", "hypothesis"] },
+    "fingerprint": { "type": "string", "minLength": 8 },
+    "evidence_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "summary": { "type": "string", "minLength": 1 },
+    "location": { "type": ["string", "null"] },
+    "tool": { "type": ["string", "null"] },
+    "proposal": { "type": ["string", "null"] },
+    "acceptance_test": { "type": ["string", "null"] }
+  }
+}

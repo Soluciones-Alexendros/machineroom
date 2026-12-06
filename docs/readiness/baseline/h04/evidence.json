@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-06T00:48:55.117774+00:00",
+  "commit_sha": "4b817bfc0c2f9f37ab2004558a56dd56a23f8e47",
+  "file": "tools/validate/ci_gate.py",
+  "file_sha256": "f25ca511caba6b5858e1f4114030367a37e8d033441a93b9e8c67d965da043b7",
+  "evaluate_empty": {
+    "call": "evaluate({}, set(), False)",
+    "returncode": 0,
+    "message": "ci-gate: OK",
+    "empty_dict_passes": true,
+    "file": "tools/validate/ci_gate.py",
+    "file_sha256": "f25ca511caba6b5858e1f4114030367a37e8d033441a93b9e8c67d965da043b7"
+  },
+  "main_empty_exit": 0,
+  "main_empty_stdout": "ci-gate: OK",
+  "existing_test_ci_gate": "8 passed (no empty-dict case)",
+  "fix_applied": false,
+  "deferred_to": "F1.1"
+}

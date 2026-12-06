@@ -1,0 +1,87 @@
+schema_version: 1
+evaluators:
+  - structure_present
+  - all_required_test_suites_pass
+  - coverage_meets_minimum
+  - ci_gate_fail_closed
+  - security_practices_present
+  - all_declared_targets_pass
+  - skill_frontmatter_valid
+criteria:
+  - id: REPO-STRUCT-001
+    title: Product structure checks pass
+    domain: completeness
+    applies_to: [common]
+    required_for: [P0, P1, P2]
+    weight: 2
+    blocking: true
+    evidence_types: [structure-check]
+    evaluator: structure_present
+    freshness_hours: null
+    references: [CANON-STRUCT]
+  - id: CI-GATE-001
+    title: ci-gate fail-closed with explicit required jobs
+    domain: delivery
+    applies_to: [common]
+    required_for: [P0, P1, P2]
+    weight: 5
+    blocking: true
+    evidence_types: [ci-gate-result]
+    evaluator: ci_gate_fail_closed
+    freshness_hours: null
+    references: [ADR-0013]
+  - id: TEST-UNIT-001
+    title: Unit test suites pass
+    domain: testing
+    applies_to: [rust, node, python, java]
+    required_for: [P1, P2]
+    weight: 3
+    blocking: true
+    evidence_types: [test-result]
+    evaluator: all_required_test_suites_pass
+    freshness_hours: null
+    references: [CANON-TEST]
+  - id: TEST-COV-001
+    title: Coverage meets agreed thresholds
+    domain: testing
+    applies_to: [rust, node, python, java]
+    required_for: [P1, P2]
+    weight: 2
+    blocking: false
+    evidence_types: [coverage-report]
+    evaluator: coverage_meets_minimum
+    freshness_hours: null
+    references: [ADR-0007]
+  - id: SEC-PRACTICE-001
+    title: Security scanning practices present
+    domain: security
+    applies_to: [common]
+    required_for: [P1, P2]
+    weight: 3
+    blocking: true
+    evidence_types: [sast-result, secret-scan]
+    evaluator: security_practices_present
+    freshness_hours: 168
+    references: [SEC-OSPS, SEC-SCORE]
+  - id: DIST-ARCH-001
+    title: Declared Arch package installs cleanly
+    domain: distribution
+    applies_to: [linux-arch]
+    required_for: [P1, P2]
+    weight: 5
+    blocking: true
+    evidence_types: [installation-test]
+    evaluator: all_declared_targets_pass
+    freshness_hours: null
+    references: [ARCH-CHROOT]
+  - id: SKILL-FORMAT-001
+    title: Skill frontmatter and links validate
+    domain: skills
+    applies_to: [skills]
+    required_for: [P1, P2]
+    weight: 3
+    blocking: true
+    evidence_types: [skill-validate]
+    evaluator: skill_frontmatter_valid
+    freshness_hours: null
+    references: [SKILL-SPEC]

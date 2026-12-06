@@ -1,0 +1,8 @@
+{
+  "call": "evaluate({}, set(), False)",
+  "returncode": 0,
+  "message": "ci-gate: OK",
+  "empty_dict_passes": true,
+  "file": "tools/validate/ci_gate.py",
+  "file_sha256": "f25ca511caba6b5858e1f4114030367a37e8d033441a93b9e8c67d965da043b7"
+}
