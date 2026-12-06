@@ -2,19 +2,63 @@
 
 Base de paridad: `b97e698`, versión de árbol 10.0.2, 14 skills, 10 herramientas y 40 operaciones. La validación inicial obtuvo 685 pruebas pytest aprobadas. La versión de entrega se determina según los cambios de compatibilidad.
 
+## Estado tras la integración · 6 dic 2026
+
+El núcleo Rust, la instalación XDG con rollback y el flujo instalado de `mr run PLAN` sin Python ni uv quedaron integrados. CI en `main` pasó. La ejecución manual del canary confirmó discovery y MCP en ambas matrices. [PR #102](https://github.com/Soluciones-Alexendros/machineroom/pull/102) · [CI de main](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47585889611) · [Canary manual](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47585502539)
+
+### Tanda F2.1 / F4.1 · 6 dic 2026
+
+**F4.1 cerrado.** `CHANGELOG.md` tiene `## [10.1.0] - 2026-12-06` con el cuerpo que estaba en `Unreleased`.
+
+```bash
+uv run --project tools python3 tools/version/cut_tag.py --check-readiness
+# READINESS: ok package=10.1.0 notes_bytes=2096 latest_tag=10.0.1
+# exit 0
+```
+
+**F2.1: causa aislada y corrección local; pendiente de GitHub Actions.** El job [sandbox](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47585889803/job/145880681192) apagó la VM sin `MACHINEROOM_ARCH_SANDBOX_PASS` ni `FAIL`. Tras mover el ensayo a `runcmd`, la reproducción local se quedó en `systemd-time-wait-sync` (VM sin red) y el timeout mató QEMU con el disco de resultados vacío. La corrección enmascara en `bootcmd` `systemd-time-wait-sync`, `systemd-networkd-wait-online` y `serial-getty@ttyS0`, ejecuta el fixture en primer plano desde `runcmd`, escribe diagnóstico en un volumen ext4 (`debugfs` en el anfitrión) y falla con código 1 si falta el marcador PASS (sigue bloqueando `publish`).
+
+```bash
+bash -n scripts/tests/test_arch_sandbox_vm.sh
+bash -n scripts/tests/fixtures/arch_sandbox_guest.sh
+# exit 0
+
+MR_ARCH_VM_CACHE=/tmp/mr-arch-rng-cache.9BAKWn \
+  bash scripts/tests/test_arch_sandbox_vm.sh \
+  runtime/target/x86_64-unknown-linux-musl/release/mr \
+  runtime/target/x86_64-unknown-linux-musl/release/mr-mcp \
+  /tmp/mr-arch-sandbox-f21
+# exit 0 · Guest kernel: 7.3.6-arch1-2 · MACHINEROOM_ARCH_SANDBOX_PASS
+# evidencia: guest-serial.log, last-step=pass, steps.log, diagnosis.txt, results.img
+
+make validate
+# 735 passed · All checks passed · exit 0
+```
+
+F2.1 permanece abierto hasta que la matriz fijada en GitHub Actions emita el mismo marcador. Sin push ni release en esta tanda.
+
+El registry tiene 29 operaciones mutadoras. Hay 11 con ejecutor Rust, 4 con verificación de evidencia para promoción y 14 con planificación de host o publicación. Las 18 últimas permanecen bloqueadas en la ruta nativa hasta disponer de sus contratos de ejecución.
+
+### Orden de cierre
+
+1. Confirmar el sandbox en GitHub Actions (**F2.1**). **F4.1** ya tiene notas. Ambos bloqueaban el artefacto público verificable (**F4.2**); queda F2.1 remoto.
+2. Ejecutar en paralelo la cobertura de adapters (**F1.1**), el baseline de tokens (**F0.1**) y la validación del paquete en chroot (**F4.3**). Confirmar el cron (**F0.2**) cuando haya una ejecución programada en la rama predeterminada.
+3. Completar la suite del runner (**F2.2**). Incorporar los perfiles de promoción y de operaciones con alcance externo por separado (**F2.3**, **F2.4**). Decidir sobre `mrd` con los resultados de estado y concurrencia (**F2.5**).
+4. Cerrar el presupuesto y la latencia (**F3.1**) tras medir el baseline. Verificar el paquete público y la instalación de un comando (**F4.4**) tras obtener el artefacto de release y aprobar la construcción limpia.
+
 ## F0 · Instalación verificable y recuperable
 
 - [x] Fijar el corpus de CLI de `doctor` sobre fixtures independientes del host. Cubre los cuatro códigos de salida, los estados `blocked` y `not_run`, la detección de colisiones y los motivos por comprobación.
 - [x] Fijar el corpus de referencia de `validate`, `run` y los comandos de instalación. Cubrir efectos sobre disco, reintentos y rechazos sin depender de un agente o de una release remota.
 - [x] Medir el p95 local de los dos hooks instalados de Grok Build y registrar el contexto emitido por `sessionStart`.
-- [ ] Medir tokens con el loader y el modelo fijado de cada harness. Repetir el benchmark en el runner Arch antes de ratificar el umbral de promoción.
+- [ ] **F0.1 · Baseline reproducible de contexto (M, role-linux y role-back).** Medir en Arch los tokens que cargan Codex, OpenCode y Grok Build, con corpus, versiones de clientes, modelo y tokenizer fijados por harness. Guardar comandos, entradas y mediciones por cliente. Publicar también el benchmark de latencia sobre el producto instalado para poder comparar F3.1.
 - [x] Registrar en el canary fijado el p95 de los hooks del runtime instalado. El ensayo local de `fa74604` dio 26,544 ms para `beforeShellExecution`, 19,822 ms para `sessionStart` y 335 bytes UTF-8 de contexto. El benchmark del canary registra latencia y bytes.
 - [x] Generar `machineroom.lock` reproducible con inventario de archivos y permisos. Incluirlo en el archivo antes del checksum, la atestación y la firma. Verificarlo durante publicación y extracción de releases. Los archivos históricos atestados pueden carecer del lock.
 - [x] Proteger la ruta de runtime existente con intercambio atómico, bloqueo común, comprobación de salud y recuperación de activación pendiente. Probar `SIGKILL` antes de activar, después de activar y después de confirmar. Verificar rollback desde la CLI con enlaces de harness ya instalados.
 - [x] Instalar en el directorio real `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con intercambio atómico y dos versiones anteriores elegibles para rollback. Importar de forma idempotente el runtime anterior y mantener `~/.machineroom` como alias de compatibilidad. Guardar el directorio migrado y las generaciones fuera de la ventana como respaldos.
 - [x] Configurar el canary Arch nocturno con clientes reales, matrices fijada y latest, y un aviso deduplicado si falla. La promoción llama al modo fijado. El workflow conserva digest, paquetes, versiones y resultados según avanza cada ejecución.
 - [x] Confirmar el modo fijado del canary en GitHub Actions. Grok Build 2.0.9, Codex 0.173.0 y OpenCode 2.4.4 pasaron el nivel A en el contenedor Arch. OpenCode usa el artefacto Linux oficial con SHA-256 fijado. [Ejecución](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47234687108/job/144710558359)
-- [ ] Confirmar la ejecución programada con ambas matrices tras incorporar el workflow a la rama predeterminada.
+- [ ] **F0.2 · Primera ejecución nocturna (S, role-back).** Registrar una ejecución disparada por `schedule` en la rama predeterminada, con resultados archivados para pinned y latest y cero `not_run` en los clientes obligatorios. Comprobar el aviso deduplicado si falla. La consulta del 6 de diciembre aún no devuelve ejecuciones programadas para la revisión integrada.
 
 Salida: baseline registrado, canary ejecutado e instalación interrumpida recuperada a una release íntegra. Decisión registrada en el [ADR-0022](../docs/architecture/decisions/ADR-0022-machineroom-runtime-rust.md).
 
@@ -42,7 +86,8 @@ La medición incluye el arranque de Python y la respuesta JSON del hook. El even
 ## F1 · Conectividad y primer corte Rust
 
 - [x] Ejecutar discovery nativo obligatorio de `codex`, `opencode` y `grok-build` en el canary. El ensayo local sobre un payload fuera del checkout detectó las 18 skills con Codex 0.174.0, OpenCode 2.4.4 y Grok Build 2.0.9.
-- [ ] Confirmar discovery en ambas matrices del canary Arch. Completar la cobertura de instalación, reinstalación, retirada, overlays separados y colisiones por ID de los tres clientes.
+- [x] Confirmar discovery y `status` por MCP en ambas matrices del canary Arch manual. El job de clientes de release también pasó en la matriz fijada. [Canary manual](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47585502539) · [Clientes de release](https://github.com/Soluciones-Alexendros/machineroom/actions/runs/47585889803/job/145880681417)
+- [ ] **F1.1 · Ciclo de vida y colisiones de adapters (M, role-linux y role-back).** Para cada cliente real, probar instalar, repetir instalación y retirar en un entorno temporal con el runtime instalado. Comprobar un único origen resoluble por ID, rechazo de duplicados ajenos, conservación de entradas ajenas al retirar y overlay de host separado del cuerpo de la skill. Incorporar el recorrido al canary.
 - [x] Comprobar con `skills/list` en Codex 0.173.0 que el loader descubre ambas rutas de proyecto, `.agents/skills` y `.codex/skills`. Esto permite usar la ruta canónica durante la migración sin conservar dos copias del mismo ID.
 - [x] Migrar en la reinstalación los enlaces de Codex gestionados por Machineroom a `.agents/skills`. Verificar con App Server que las 18 skills instaladas se descubren una vez y rechazar colisiones con skills ajenas.
 - [x] Verificar las 18 skills instaladas en el ámbito de usuario con `grok inspect --json` en Grok Build 2.0.9. La comprobación de proyecto distingue la falta de confianza del fallo de discovery.
@@ -64,18 +109,19 @@ Salida: los tres clientes completan `status` por MCP en la matriz obligatoria. U
 - [x] Añadir `mr doctor --sandbox` para comprobar ABI de Landlock, arranque aislado de namespaces y límites efectivos en un scope de usuario.
 - [x] Verificar en Omarchy `7.3.6-11-omarchy` Landlock ABI 11, namespaces y cgroups. La prueba de pérdida del bus de usuario exige código `3` en el diagnóstico y en `run init`, y comprueba que el proyecto sigue sin estado.
 - [x] Ejecutar el preflight y el piloto `init` por CLI y MCP en una VM sin red con la imagen oficial de Arch y el kernel `7.3.6-arch1-2`. Landlock ABI 11, namespaces y cgroups pasaron. Con `user.max_user_namespaces=0`, ambos accesos bloquearon sin crear estado. El canary fijado ejecuta la misma prueba y conserva el log serie.
+- [ ] **F2.1 · Resultado verificable de la VM Arch en CI (M, role-linux).** Causa local: sin NTP la VM esperaba `systemd-time-wait-sync` y `runcmd` no arrancaba; el anfitrión mataba QEMU sin marcador. Corregido el user-data (máscaras offline + `runcmd`), el fixture (pasos a kmsg, GPG sin `--quiet`, disco de diagnóstico) y el anfitrión (extrae `diagnosis.txt` / `fail.log` / `last-step` y sale 1 sin PASS). PASS local con kernel `7.3.6-arch1-2`. Pendiente: confirmar `MACHINEROOM_ARCH_SANDBOX_PASS` en GitHub Actions; el fallo del invitado sigue bloqueando publicación.
 - [x] Incorporar el perfil v2 de `init` y compartirlo entre CLI, MCP y la ruta Python activada con `MR_CORE=rs`. El piloto monta el directorio por descriptor, rechaza cambios de identidad, vacía el entorno, aísla red y aplica Landlock y límites efectivos en un scope de usuario.
 - [x] Declarar perfiles para las operaciones mutadoras del registry v2. Habilitar `schema_write`, `status_board`, `specify`, `plan`, `tasks` y `plan_self_change` como publicaciones de un archivo nuevo bajo `.machineroom`, con ruta y extensión declaradas y sin reemplazo. Compartir la ejecución aislada entre CLI, MCP opt-in y el puente Python con `MR_CORE=rs`.
 - [x] Ejecutar `local_gates`, `red_green`, `sbom_generate` y `package` en Rust con recetas fijas de Make en una copia de archivos versionados. En Omarchy, el sandbox rechazó sockets, omitió estado y credenciales de prueba del original y exportó artefactos validados por digest desde un segundo sandbox.
 - [x] Verificar con `mr review` el plan activo, la revisión Git, el recibo y los bytes de un parche para `integrate`, `implement_api`, `implement_ui` y `refactor`. La respuesta conserva `authorized: false`.
-- [ ] Implementar una aprobación confiable y un ejecutor de promoción para los cambios revisados. El núcleo nativo bloquea la promoción mientras falta ese contrato.
+- [ ] **F2.3 · Promoción de cambios revisados (role-back y role-linux).** Definir el contrato de autorización durable y después añadir una entrega por perfil: `integrate`, `implement_api`, `implement_ui` y `refactor`. Vincular la aprobación al proyecto, la operación, la revisión y el digest del parche. Verificar una promoción aprobada, el rechazo de evidencia alterada o caducada y el reintento sin duplicar efectos. Mantener el bloqueo nativo de cada perfil hasta demostrar estos casos y su aislamiento en F2.2.
 - [x] Exponer con `mr plan-operation` los requisitos de destino, aprobación, snapshot y recuperación para operaciones de host y publicación. El puente nativo devuelve bloqueo antes de solicitar aprobación.
-- [ ] Registrar ejecutores aprobados de host y publicación externa con ámbitos separados del worktree. Mantener la compatibilidad Python durante la transición.
-- [ ] Probar operaciones permitidas y denegadas, incluyendo límites de archivos, secretos, conexiones, procesos y tiempo. Ejecutar el modo de observación en ensayos controlados. La garantía comprende las operaciones iniciadas por Machineroom.
+- [ ] **F2.4 · Ejecución de host y publicación (role-linux y role-back).** Usar el inventario de `mr plan-operation` para entregar ejecutores por operación. Cada perfil requiere un destino explícito, aprobación propia, precondiciones y recuperación verificable. Probar en destinos desechables los casos de éxito, rechazo fuera del alcance y fallo parcial. Mantener la compatibilidad Python y el bloqueo nativo de los perfiles pendientes.
+- [ ] **F2.2 · Suite de aislamiento y auditoría (M, role-linux y role-back).** Verificar en Arch, con archivos y servicios desechables, las reglas declaradas de lectura y escritura, la protección de secretos, la red, los límites de procesos y el timeout. Cubrir las entradas CLI, MCP y puente Python, la falta de capacidades de kernel y el evento de auditoría por ejecución. Ensayar el modo de observación en entorno controlado y exigir cero efectos fuera del ámbito antes de promover cada perfil. La garantía comprende las operaciones iniciadas por Machineroom.
 - [x] Usar temporal, sincronización de archivo y directorio y reemplazo atómico bajo el bloqueo existente. Probar que un fallo de reemplazo conserva el estado anterior y permite reintentar. Mantener la prueba de concurrencia de actualizaciones distinguibles.
 - [x] Probar `SIGKILL` en un escritor separado antes y después del reemplazo. Se conserva el estado completo correspondiente a cada punto y el siguiente escritor vuelve a adquirir el bloqueo.
 - [x] Excluir del digest de evidencia los temporales del reemplazo de estado. Así, otro harness puede calcular el digest mientras un escritor publica `status.yaml`.
-- [ ] Registrar si una necesidad observada justifica introducir `mrd`.
+- [ ] **F2.5 · Decisión sobre `mrd` (S, role-back).** Tras F2.2, registrar si las pruebas de concurrencia, recuperación y auditoría revelan una necesidad que el bloqueo por proyecto y la escritura atómica no cubren. Si se acredita, documentar el requisito y activar F3.2.
 
 Salida: cero efectos observados fuera del ámbito declarado y una mutación funcional desde cada entrada. Ambas actualizaciones concurrentes sobreviven.
 
@@ -96,15 +142,19 @@ Salida: cero efectos observados fuera del ámbito declarado y una mutación func
 - [x] Generar, ejecutar y reanudar en Rust planes guardados de la rutina `preparar`. El binario instalado verifica la propuesta en un worktree, calcula el digest y publica el manifiesto con evidencia enlazada al recibo.
 - [x] Ejecutar ese flujo en CI con un `PATH` que contiene Git y un Grok de prueba y carece de Python y uv. Comprobar paridad del plan generado, rechazo de parches y manifiestos alterados y reanudación con el núcleo Python.
 - [x] Comprobar en Omarchy el mismo flujo con un binario musl de release, un proyecto sin estado y un adaptador de prueba. `run` inicializó el proyecto con el perfil Linux y la segunda ejecución reutilizó el recibo.
-- [ ] Medir el hook instalado y el contexto con `mr skills compile --budget`. Aplicar al corpus los objetivos ratificados en F0, inicialmente p95 de 20 ms y reducción de contexto de al menos 30 %.
-- [ ] Incorporar `mrd`, SQLite WAL y proyección recuperable de `status.yaml` si la revisión de F2 acredita su necesidad. Verificar reinicio, reconstrucción y uso autónomo de la CLI.
+- [ ] **F3.1 · Rendimiento y presupuesto de contexto (role-linux y role-back).** Tras F0.1, medir los hooks instalados en el mismo runner y reducir el p95 de `beforeShellExecution` de la referencia local de 26,544 ms al objetivo propuesto de ≤20 ms. Implementar `mr skills compile --budget` y el gate de CI como tarea separada. El gate debe rechazar un exceso de presupuesto y comparar por harness contra el corpus fijado, con una reducción propuesta de al menos 30 % en tokens.
+- [ ] **F3.2 · Daemon opcional (role-back y role-linux, condicionado a F2.5).** Si la decisión lo justifica, incorporar `mrd` con activación por socket y SQLite WAL. Verificar que el reinicio permite reconstruir `status.yaml` a partir de eventos y que la CLI sigue operativa sin daemon.
+- [ ] **F3.3 · Retirada gradual del núcleo Python (role-linux y role-back).** Registrar por subcomando una release completa con paridad estable de resultados, códigos de salida y efectos sobre el estado antes de retirar su fallback `MR_CORE=py`. Mantener los scripts Python de dominio y las rutas de compatibilidad que sigan pendientes de paridad.
 
 ## F4 · Distribución Arch
 
 - [x] Probar el hook con pacman 7.1.0 en una raíz temporal sin privilegios. Una actualización de Python creó el marcador y una instalación inicial o actualización ajena lo dejó ausente. Verificar las unidades con `systemd-analyze --user verify` y comprobar que el marcador temporal activa el diagnóstico del runtime instalado en una unidad transitoria.
 - [x] Construir con `makepkg` la receta estable desde un artefacto de prueba con inventario y la receta `machineroom-git` desde un repositorio efímero. Instalar, actualizar y retirar la receta estable en una raíz temporal de pacman, conservando el estado de usuario. Validar de nuevo el inventario instalado tras actualizar.
 - [x] Medir un segundo desde la instalación local del paquete de prueba hasta el discovery de las 18 skills en Codex 0.173.0. La descarga, la verificación de una release pública y el recorrido de instalación de un comando en Arch limpio quedan pendientes.
-- [ ] Validar las recetas con `namcap` y un chroot Arch limpio. Generar el PKGBUILD estable y la ficha AUR desde la primera release pública que contenga estos artefactos.
+- [x] **F4.1 · Notas de 10.1.0 (S).** Sección `## [10.1.0] - 2026-12-06` en `CHANGELOG.md`. `cut_tag.py --check-readiness` → `READINESS: ok package=10.1.0 notes_bytes=2096`.
+- [ ] **F4.2 · Artefacto público verificable (M, role-linux).** Tras F2.1 y F4.1, confirmar que el workflow publica el tag y la release, construye los binarios estáticos y que el smoke público valida el checksum, la atestación y `machineroom.lock` con el artefacto descargado.
+- [ ] **F4.3 · Construcción limpia de paquetes (M, role-linux).** Construir ambas recetas en un chroot Arch limpio. Resolver o justificar los hallazgos de `namcap` sobre Python y PyYAML del ejecutor opcional. Probar instalación, actualización y retirada con el estado de usuario intacto.
+- [ ] **F4.4 · AUR e instalación en un comando (M, role-linux).** Tras F4.2 y F4.3, preparar el PKGBUILD estable y la ficha AUR con el artefacto público. Medir en Arch limpio desde el comando de instalación verificada hasta el discovery de la primera skill. El objetivo P0 es ≤2 min.
 - [x] Corregir la ubicación de los ELF y la licencia de la receta `-git` según `namcap`. `makepkg` construyó ambas variantes y una actualización en una raíz temporal de pacman conservó el inventario a través del enlace de compatibilidad. Quedan los hallazgos de `namcap` sobre las dependencias Python del ejecutor opcional y la prueba en chroot.
 - [ ] Mantener como entregas P1 independientes la política por identidad de harness, aprobación tras entradas no confiables, restauración btrfs y auditoría encadenada con journald. Medir detección de deriva, rollback y mutaciones fuera del ámbito durante el primer trimestre.
 

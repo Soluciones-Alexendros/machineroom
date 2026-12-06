@@ -12,6 +12,10 @@ for tool in bsdtar gpg gpgv qemu-img qemu-system-x86_64; do
         exit 3
     }
 done
+if ! command -v debugfs >/dev/null; then
+    printf 'Missing Arch VM prerequisite: debugfs (e2fsprogs)\n' >&2
+    exit 3
+fi
 
 mr=$(realpath -e -- "$1")
 mcp=$(realpath -e -- "$2")
@@ -47,23 +51,61 @@ install -m 644 -- "$fixtures/arch_sandbox_guest.sh" "$seed/check.sh"
 install -m 644 -- "$downloads"/bubblewrap.pkg.tar.zst{,.sig} "$seed"
 printf 'instance-id: machineroom-arch-sandbox\nlocal-hostname: mr-arch-sandbox\n' > "$seed/meta-data"
 printf 'version: 2\nethernets: {}\n' > "$seed/network-config"
+# Valid cloud-config for cloud-init 26.x: no empty ssh_genkeytypes.
+# Mount the seed early, mask the serial getty that would race ttyS0, then run
+# the guest fixture in the foreground from runcmd so cloud-init waits for it.
+# A writable ext4 results disk carries diagnosis back to the host.
 cat > "$seed/user-data" <<'EOF'
 #cloud-config
-ssh_genkeytypes: []
 bootcmd:
   - |
     set -eu
+    # Offline VM: do not wait for NTP or a carrier. cloud-final/runcmd otherwise
+    # never starts and the host timeout kills QEMU with an empty results disk.
+    systemctl mask --runtime systemd-time-wait-sync.service
+    systemctl mask --runtime systemd-networkd-wait-online.service
+    systemctl mask --runtime serial-getty@ttyS0.service
+    systemctl stop systemd-time-wait-sync.service systemd-networkd-wait-online.service \
+      serial-getty@ttyS0.service 2>/dev/null || true
     mkdir -p /run/mr-test-seed
     mount -o ro -L cidata /run/mr-test-seed
-    useradd --create-home --shell /usr/bin/nologin mr-check
-    systemd-run --no-block --unit=mr-arch-sandbox /bin/bash -c '
-      exec > /dev/ttyS0 2>&1
-      trap "systemctl --no-block poweroff" EXIT
-      bash /run/mr-test-seed/check.sh
-    '
+    if ! id -u mr-check >/dev/null 2>&1; then
+      useradd --create-home --shell /usr/bin/nologin mr-check
+    fi
+runcmd:
+  - |
+    set -eu
+    exec >/dev/ttyS0 2>&1
+    results=/run/mr-results
+    results_dev=/dev/disk/by-id/virtio-mr-results
+    mkdir -p "$results"
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      [[ -e $results_dev ]] && break
+      sleep 0.5
+    done
+    mkfs.ext4 -F -q -L mr-results "$results_dev"
+    mount "$results_dev" "$results"
+    export MR_ARCH_SANDBOX_RESULTS=$results
+    status=0
+    bash /run/mr-test-seed/check.sh || status=$?
+    {
+      printf 'host_wrapper_status=%s\n' "$status"
+      printf 'cloud_init_schema:\n'
+      grep -E 'schema|failed schema|Invalid cloud-config' /var/log/cloud-init.log 2>/dev/null || true
+      printf '\njournal_cloud_init:\n'
+      journalctl --no-pager -u cloud-init-local.service -u cloud-init-main.service \
+        -u cloud-init-network.service -u cloud-config.service -u cloud-final.service -n 200 2>/dev/null || true
+    } >>"$results/diagnosis.txt"
+    sync
+    umount "$results" || true
+    systemctl --no-block poweroff
+    exit "$status"
 EOF
 bsdtar --format iso9660 --options iso9660:volume-id=cidata -cf "$scratch/seed.iso" -C "$seed" .
 qemu-img create -q -f qcow2 -F qcow2 -b "$downloads/arch.qcow2" "$scratch/guest.qcow2"
+
+# Empty raw volume; the guest formats it as ext4 and writes diagnosis files.
+truncate -s 32M "$scratch/results.img"
 
 if [[ -f /usr/share/OVMF/OVMF_CODE_4M.fd ]]; then
     firmware=/usr/share/OVMF/OVMF_CODE_4M.fd
@@ -78,6 +120,7 @@ if [[ -r /dev/kvm && -w /dev/kvm ]]; then
     accel=kvm
 fi
 
+set +e
 timeout --kill-after=5s 420s qemu-system-x86_64 \
     -machine "q35,accel=$accel" -m 2048 -smp 2 \
     -display none -serial stdio -monitor none -nic none -no-reboot \
@@ -87,6 +130,51 @@ timeout --kill-after=5s 420s qemu-system-x86_64 \
     -drive "if=pflash,unit=1,format=raw,file=$scratch/ovmf-vars.fd" \
     -drive "if=virtio,format=qcow2,file=$scratch/guest.qcow2" \
     -drive "if=virtio,format=raw,readonly=on,file=$scratch/seed.iso" \
+    -drive "if=none,id=mr-results,format=raw,file=$scratch/results.img,cache=writeback" \
+    -device virtio-blk-pci,drive=mr-results,serial=mr-results \
     </dev/null 2>&1 | tee "$evidence/guest-serial.log"
+qemu_status=${PIPESTATUS[0]}
+set -e
 
-tr -d '\r' < "$evidence/guest-serial.log" | grep -Fx 'MACHINEROOM_ARCH_SANDBOX_PASS'
+# Harvest diagnosis from the ext4 results volume without root.
+cp -- "$scratch/results.img" "$evidence/results.img"
+mkdir -p -- "$scratch/extracted"
+extract_one() {
+    local name=$1
+    local tmp=$scratch/extracted/$name
+    rm -f -- "$tmp"
+    if debugfs -R "stat /$name" "$scratch/results.img" >/dev/null 2>&1; then
+        debugfs -R "dump -p /$name $tmp" "$scratch/results.img" >/dev/null 2>&1 || true
+        if [[ -f $tmp ]]; then
+            cp -- "$tmp" "$evidence/$name"
+        fi
+    fi
+}
+for name in last-step steps.log fail.log diagnosis.txt; do
+    extract_one "$name"
+done
+
+if [[ -f $evidence/diagnosis.txt ]]; then
+    printf 'Guest diagnosis:\n' >&2
+    cat "$evidence/diagnosis.txt" >&2
+elif [[ -f $evidence/fail.log ]]; then
+    printf 'Guest fail marker:\n' >&2
+    cat "$evidence/fail.log" >&2
+elif [[ -f $evidence/last-step ]]; then
+    printf 'Guest stopped after step: %s\n' "$(cat "$evidence/last-step")" >&2
+else
+    printf 'Guest left no diagnosis on the results volume.\n' >&2
+fi
+
+if tr -d '\r' < "$evidence/guest-serial.log" | grep -Fxq 'MACHINEROOM_ARCH_SANDBOX_PASS'; then
+    exit 0
+fi
+
+printf 'MACHINEROOM_ARCH_SANDBOX_PASS missing; qemu_exit=%s\n' "$qemu_status" >&2
+if [[ -f $evidence/fail.log ]]; then
+    cat "$evidence/fail.log" >&2
+fi
+if [[ -f $evidence/last-step ]]; then
+    printf 'last-step=%s\n' "$(cat "$evidence/last-step")" >&2
+fi
+exit 1

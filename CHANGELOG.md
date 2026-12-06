@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.0] - 2026-12-06
+
 ### Added
 
 - Runtime Linux en Rust con instalación XDG atómica y rollback, MCP local y ejecución de propuestas guardadas sin Python ni uv.
