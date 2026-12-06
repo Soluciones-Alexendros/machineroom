@@ -1,0 +1,169 @@
+{
+  "adapters": [
+    {
+      "activated": true,
+      "adapter_id": "structure",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "REPO-STRUCT-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "junit",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "TEST-UNIT-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "sarif",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "SEC-PRACTICE-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "cyclonedx",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": true,
+      "adapter_id": "skills",
+      "artifact_paths": [
+        "skills/local-maintenance/SKILL.md",
+        "skills/local-security/SKILL.md",
+        "skills/plan-agentic-loop/SKILL.md",
+        "skills/plan-spec-driven/SKILL.md",
+        "skills/plan-specification/SKILL.md",
+        "skills/plan-testing/SKILL.md",
+        "skills/project-architecture/SKILL.md",
+        "skills/project-definition-of-done/SKILL.md",
+        "skills/project-machineroom/SKILL.md",
+        "skills/project-status/SKILL.md",
+        "skills/role-back/SKILL.md",
+        "skills/role-clean-code/SKILL.md",
+        "skills/role-front/SKILL.md",
+        "skills/role-linux/SKILL.md",
+        "skills/web-compliance/SKILL.md",
+        "skills/web-design-system-audit/SKILL.md",
+        "skills/web-owasp/SKILL.md",
+        "skills/web-performance/SKILL.md"
+      ],
+      "artifact_present": true,
+      "criterion_id": "SKILL-FORMAT-001"
+    },
+    {
+      "activated": false,
+      "adapter_id": "scorecard",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "trivy",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "osv",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "nextest",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "playwright",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "maven",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "mcp",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "linkml",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "linux-arch",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "debian",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    }
+  ],
+  "monorepo_markers": {
+    "cargo_workspace": false,
+    "has_astro": false,
+    "has_legado_structure_script": true,
+    "has_linkml": false,
+    "has_pkgbuild": true,
+    "has_pom": false,
+    "has_pyproject": false,
+    "has_skills": true,
+    "multiple_package_json": false,
+    "package_json_count": 1,
+    "pnpm_workspace": false
+  },
+  "note": "validation_profiles_draft is inference only; maintainer review required",
+  "root": "<checkout>",
+  "scan_summary": {
+    "ci_detectado": [
+      ".github/workflows"
+    ],
+    "error": null,
+    "ficheros_estandar": {
+      "changelog": true,
+      "code_of_conduct": true,
+      "contributing": true,
+      "gitignore": true,
+      "licencia": true,
+      "readme": true,
+      "security_policy": true
+    },
+    "lenguaje_principal": "Markdown",
+    "total_ficheros": 844
+  },
+  "schema_version": 1,
+  "status": "draft_inference",
+  "validation_profiles_draft": [
+    "common",
+    "node",
+    "skills",
+    "linux-arch",
+    "release"
+  ]
+}

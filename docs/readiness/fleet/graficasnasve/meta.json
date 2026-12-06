@@ -1,0 +1,20 @@
+{
+  "classification": "evidence_requested",
+  "draft_yaml": "docs/readiness/baseline/drafts/graficasnasve.yaml",
+  "draft_yaml_sha256": "34a18a3064ae1562e8dfa0a4fa0fe02bad4feebab105632aabfdfd9ed202cab8",
+  "evidence_mode": "missing_checkout",
+  "evidence_request": [
+    "Clone or provide a local checkout for offline audit",
+    "Or attach redacted inventory.json / evidence.json / readiness.json",
+    "Confirm draft validation profiles with maintainer"
+  ],
+  "generated_at": "2026-12-06T20:23:44Z",
+  "inventory_commit_sha_from_draft": "8ddf84315d6d1ae3009a4331308e5741c51e8736",
+  "inventory_tree_sha_from_draft": "9af13a9cb575c4832f59a27483c5717a7d2c7ed9",
+  "product": "graficasnasve",
+  "schema_version": 1,
+  "track": "F5-fleet-classify",
+  "verdict": "not_run",
+  "verdict_reason": "No local checkout; offline audit not executed. Never PASS by absence.",
+  "wave": "F5.2-web"
+}

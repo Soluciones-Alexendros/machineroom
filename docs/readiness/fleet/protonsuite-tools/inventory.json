@@ -1,0 +1,148 @@
+{
+  "adapters": [
+    {
+      "activated": true,
+      "adapter_id": "structure",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "REPO-STRUCT-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "junit",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "TEST-UNIT-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "sarif",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "SEC-PRACTICE-001"
+    },
+    {
+      "activated": true,
+      "adapter_id": "cyclonedx",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": true,
+      "adapter_id": "skills",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": "SKILL-FORMAT-001"
+    },
+    {
+      "activated": false,
+      "adapter_id": "scorecard",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "trivy",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "osv",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "nextest",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "playwright",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "maven",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "mcp",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "linkml",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "linux-arch",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    },
+    {
+      "activated": false,
+      "adapter_id": "debian",
+      "artifact_paths": [],
+      "artifact_present": false,
+      "criterion_id": null
+    }
+  ],
+  "monorepo_markers": {
+    "cargo_workspace": false,
+    "has_astro": false,
+    "has_legado_structure_script": false,
+    "has_linkml": false,
+    "has_pkgbuild": false,
+    "has_pom": false,
+    "has_pyproject": false,
+    "has_skills": false,
+    "multiple_package_json": true,
+    "package_json_count": 2,
+    "pnpm_workspace": true
+  },
+  "note": "validation_profiles_draft is inference only; maintainer review required",
+  "root": "<checkout>",
+  "scan_summary": {
+    "ci_detectado": [
+      ".github/workflows"
+    ],
+    "error": null,
+    "ficheros_estandar": {
+      "changelog": true,
+      "code_of_conduct": true,
+      "contributing": true,
+      "gitignore": true,
+      "licencia": true,
+      "readme": true,
+      "security_policy": true
+    },
+    "lenguaje_principal": "TypeScript",
+    "total_ficheros": 379
+  },
+  "schema_version": 1,
+  "status": "draft_inference",
+  "validation_profiles_draft": [
+    "common",
+    "node",
+    "web"
+  ]
+}
