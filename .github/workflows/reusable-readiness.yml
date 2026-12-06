@@ -55,7 +55,9 @@ jobs:
           python-version: ${{ inputs.python-version }}
 
       - name: Sync tools project
-        run: uv sync --frozen --project "${{ inputs.uv-project }}"
+        env:
+          UV_PROJECT: ${{ inputs.uv-project }}
+        run: uv sync --frozen --project "$UV_PROJECT"
 
       - name: Offline audit + readiness (informational)
         id: audit
