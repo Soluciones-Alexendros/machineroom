@@ -1,7 +1,7 @@
 # Contraste F3.1 — readiness vs `run-validation.sh`
 
-**Audited SHA:** `852d3a372c47f3343f4c29c19de59be693f0beee`  
-**Validation:** `bash run-validation.sh --skip-pytest` → exit 0 (pytest covered separately: 817 passed → `reports/junit.xml` staging).  
+**Audited SHA:** `852d3a372c47f3343f4c29c19de59be693f0beee`
+**Validation:** `bash run-validation.sh --skip-pytest` → exit 0 (pytest covered separately: 817 passed → `reports/junit.xml` staging).
 **Readiness:** `PYTHONPATH=tools python -m readiness.cli audit|readiness --offline` → valid=true; blocking_failures=3 (all UNKNOWN, not FAIL).
 
 Classification legend: `aligned` | `pending_adapter` | `false_positive` | `false_negative` | `not_applicable`.
