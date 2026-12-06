@@ -10,28 +10,28 @@ Produce one cross-pilot synthesis from the three offline packs already on `main`
 
 ## Tasks
 
-| ID    | Work                                      | Done when                                                                 |
-| ----- | ----------------------------------------- | ------------------------------------------------------------------------- |
+| ID    | Work                                         | Done when                                                                                          |
+| ----- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | F3.4a | Cross-table Machineroom / Ilutex / Afiladocs | [`docs/readiness/pilots/SYNTHESIS.md`](../docs/readiness/pilots/SYNTHESIS.md) with classifications |
-| F3.4b | Mandatory criteria disposition            | Every scored criterion PASS or pending explicit; FP/FN section            |
-| F3.4c | Roadmap hygiene                           | Tick F3.1–F3.3 (and F3.4) in `04-roadmap.md` when evidence is merged      |
+| F3.4b | Mandatory criteria disposition               | Every scored criterion PASS or pending explicit; FP/FN section                                     |
+| F3.4c | Roadmap hygiene                              | Tick F3.1–F3.3 (and F3.4) in `04-roadmap.md` when evidence is merged                               |
 
 ## Snapshot (from pilots on main)
 
-| Pilot | Audited SHA | Scores R/E/D | Blocking (UNKNOWN) | Decided PASS |
-| ----- | ----------- | ------------ | ------------------ | ------------ |
-| Machineroom | `852d3a3…` | 34.78 / 34.78 / 23.0 | 3 | structure, junit, skills |
-| Ilutex | `59b3d375…` | 10.0 / 10.0 / 20.0 | 4 | structure |
-| Afiladocs | `20d35eaf…` | 13.33 / 13.33 / 15.0 | 3 | structure |
+| Pilot       | Audited SHA | Scores R/E/D         | Blocking (UNKNOWN) | Decided PASS             |
+| ----------- | ----------- | -------------------- | ------------------ | ------------------------ |
+| Machineroom | `852d3a3…`  | 34.78 / 34.78 / 23.0 | 3                  | structure, junit, skills |
+| Ilutex      | `59b3d375…` | 10.0 / 10.0 / 20.0   | 4                  | structure                |
+| Afiladocs   | `20d35eaf…` | 13.33 / 13.33 / 15.0 | 3                  | structure                |
 
 ## Out of this PR
 
-| ID     | Work                                              | Status          |
-| ------ | ------------------------------------------------- | --------------- |
-| F3.2+  | QEMU / chroot / nextest / linux-arch activation   | pending_adapter |
-| F3.3+  | Vitest→JUnit / Playwright adapter / RLS criteria  | pending_adapter |
-| F4+    | Findings DAG consumers, `roadmap` CLI dry-run     | separate tracks |
-| F5/F6  | Reusable workflow, release gate, human GO         | deferred        |
+| ID    | Work                                             | Status          |
+| ----- | ------------------------------------------------ | --------------- |
+| F3.2+ | QEMU / chroot / nextest / linux-arch activation  | pending_adapter |
+| F3.3+ | Vitest→JUnit / Playwright adapter / RLS criteria | pending_adapter |
+| F4+   | Findings DAG consumers, `roadmap` CLI dry-run    | separate tracks |
+| F5/F6 | Reusable workflow, release gate, human GO        | deferred        |
 
 ## Non-goals
 
