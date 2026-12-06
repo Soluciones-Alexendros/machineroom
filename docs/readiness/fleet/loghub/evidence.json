@@ -6,9 +6,7 @@
       "artifact_present": true,
       "criterion_id": "REPO-STRUCT-001",
       "evidence": {
-        "ci_detectado": [
-          ".github/workflows"
-        ],
+        "ci_detectado": [".github/workflows"],
         "ficheros_estandar": {
           "changelog": true,
           "code_of_conduct": false,

@@ -141,9 +141,7 @@
   "note": "validation_profiles_draft is inference only; maintainer review required",
   "root": "<checkout>",
   "scan_summary": {
-    "ci_detectado": [
-      ".github/workflows"
-    ],
+    "ci_detectado": [".github/workflows"],
     "error": null,
     "ficheros_estandar": {
       "changelog": true,
