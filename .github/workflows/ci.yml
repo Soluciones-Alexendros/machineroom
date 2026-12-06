@@ -501,7 +501,7 @@ jobs:
       mode: ${{ matrix.mode }}
 
   # F6.1: required when path filter matches; hard-fail on auditor crash / missing
-  # evidence; blocking findings remain registered debt (fail-on-blocking=false).
+  # evidence or blocking findings (fail-on-blocking=true; Wave C GO 2026-12-06).
   readiness:
     needs: [changes]
     if: needs.changes.outputs.readiness == 'true'
@@ -512,7 +512,7 @@ jobs:
       repo-path: "."
       offline: true
       continue-on-error: false
-      fail-on-blocking: false
+      fail-on-blocking: true
       uv-project: tools
       artifact-name: readiness-out
 
