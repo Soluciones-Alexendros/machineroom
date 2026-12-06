@@ -1,0 +1,14 @@
+{
+  "artifacts": {
+    "cyclonedx": "absent (syft not installed locally)",
+    "junit": "absent (cargo test has no junit emitter without nextest; nextest not installed)",
+    "sarif": "absent (semgrep not installed locally)"
+  },
+  "audited_commit_sha": "59b3d375785267479a696d6cd4ee1c2f301649cf",
+  "ilutex_remote": "Soluciones-Alexendros/ilutex",
+  "maturity": "P1",
+  "pilot": "F3.2",
+  "product": "ilutex",
+  "make_validate": "make validate → exit 0 (lint + test + smoke + check-version + check-installed)",
+  "schema_version": 1
+}
