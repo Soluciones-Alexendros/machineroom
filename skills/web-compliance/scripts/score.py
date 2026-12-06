@@ -28,6 +28,7 @@ import json
 import logging
 import os
 import sys
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger("auditoria360.score")
@@ -35,6 +36,17 @@ logger = logging.getLogger("auditoria360.score")
 RESULTADOS_VALIDOS = {"PASS", "FAIL", "WARN", "NA", "PENDING"}
 ADVERSOS = frozenset({"FAIL", "WARN"})
 # WARN cuenta como incumplimiento parcial a efectos de dictamen
+
+
+@dataclass(frozen=True)
+class _DictamenCtx:
+    hallazgos: list[dict[str, Any]]
+    por_pilar: dict[str, Any]
+    reg_by_id: dict[str, Any]
+    mapa: dict[str, Any]
+    pct_global: int | None
+    cobertura_pct: int | None
+    reglas: dict[str, Any]
 
 
 def _load_json(path: str) -> Any:
@@ -95,57 +107,48 @@ def _pesos_pilar(registry: dict[str, Any], thresholds: dict[str, Any]) -> dict[s
     return out
 
 
-def _dictamen_positivo(
-    *,
-    hallazgos: list[dict[str, Any]],
-    por_pilar: dict[str, Any],
-    reg_by_id: dict[str, Any],
-    mapa: dict[str, Any],
-    pct_global: int | None,
-    cobertura_pct: int | None,
-    reglas: dict[str, Any],
-) -> tuple[bool, str]:
+def _dictamen_positivo(ctx: _DictamenCtx) -> tuple[bool, str]:
     """Evalúa condiciones de POSITIVO; devuelve (ok, motivo_si_falla)."""
-    if hallazgos:
-        ids = ", ".join(h["id"] for h in hallazgos[:8])
-        extra = f" (+{len(hallazgos) - 8})" if len(hallazgos) > 8 else ""
-        return False, f"{len(hallazgos)} FAIL/WARN activo(s): {ids}{extra}"
+    if ctx.hallazgos:
+        ids = ", ".join(h["id"] for h in ctx.hallazgos[:8])
+        extra = f" (+{len(ctx.hallazgos) - 8})" if len(ctx.hallazgos) > 8 else ""
+        return False, f"{len(ctx.hallazgos)} FAIL/WARN activo(s): {ids}{extra}"
 
-    obligatorios: list[str] = list(reglas.get("pilares_obligatorios", ["ACC", "TEC", "LEG"]))
-    min_pilar: dict[str, int] = dict(reglas.get("min_pct_pilar", {}))
-    faltan_datos = [pid for pid in obligatorios if por_pilar.get(pid, {}).get("pct") is None]
+    obligatorios: list[str] = list(ctx.reglas.get("pilares_obligatorios", ["ACC", "TEC", "LEG"]))
+    min_pilar: dict[str, int] = dict(ctx.reglas.get("min_pct_pilar", {}))
+    faltan_datos = [pid for pid in obligatorios if ctx.por_pilar.get(pid, {}).get("pct") is None]
     if faltan_datos:
         return False, f"pilares obligatorios sin datos: {', '.join(faltan_datos)}"
 
-    incumple = [pid for pid in obligatorios if por_pilar[pid]["pct"] < min_pilar.get(pid, 0)]
+    incumple = [pid for pid in obligatorios if ctx.por_pilar[pid]["pct"] < min_pilar.get(pid, 0)]
     if incumple:
-        detalle = ", ".join(f"{pid}={por_pilar[pid]['pct']}%" for pid in incumple)
+        detalle = ", ".join(f"{pid}={ctx.por_pilar[pid]['pct']}%" for pid in incumple)
         return False, f"pilares obligatorios bajo umbral: {detalle}"
 
     # Críticos pendientes en pilares obligatorios o en pilares ya abiertos (con datos).
     scope = set(obligatorios)
-    for pid, pinfo in por_pilar.items():
+    for pid, pinfo in ctx.por_pilar.items():
         if pinfo.get("pct") is not None:
             scope.add(pid)
     crit_pending = [
         cid
-        for cid, c in reg_by_id.items()
+        for cid, c in ctx.reg_by_id.items()
         if c.get("severidad") == "Crítico"
         and c["pilar"] in scope
-        and mapa.get(cid, {"resultado": "PENDING"})["resultado"] == "PENDING"
+        and ctx.mapa.get(cid, {"resultado": "PENDING"})["resultado"] == "PENDING"
     ]
     if crit_pending:
         return False, f"controles críticos PENDING: {', '.join(crit_pending)}"
 
     # Cobertura completa del encargo: críticos del alcance ya comprobados arriba.
     # Umbral opcional sobre cobertura_pct del catálogo aplicable (N/A excluido).
-    min_cob = reglas.get("min_cobertura_pct")
-    if min_cob is not None and (cobertura_pct is None or cobertura_pct < int(min_cob)):
-        return False, f"cobertura {cobertura_pct}% bajo mínimo {min_cob}%"
+    min_cob = ctx.reglas.get("min_cobertura_pct")
+    if min_cob is not None and (ctx.cobertura_pct is None or ctx.cobertura_pct < int(min_cob)):
+        return False, f"cobertura {ctx.cobertura_pct}% bajo mínimo {min_cob}%"
 
-    min_global = reglas.get("min_pct_global", 85)
-    if pct_global is None or pct_global < min_global:
-        return False, f"cumplimiento global {pct_global}% bajo umbral {min_global}%"
+    min_global = ctx.reglas.get("min_pct_global", 85)
+    if ctx.pct_global is None or ctx.pct_global < min_global:
+        return False, f"cumplimiento global {ctx.pct_global}% bajo umbral {min_global}%"
 
     return True, ""
 
@@ -239,13 +242,15 @@ def score(resultados: list[dict[str, Any]], config_dir: str | None = None) -> di
     else:
         mapa_full = {cid: mapa.get(cid, {"resultado": "PENDING"}) for cid in reg_by_id}
         ok_pos, motivo_pos = _dictamen_positivo(
-            hallazgos=hallazgos,
-            por_pilar=por_pilar,
-            reg_by_id=reg_by_id,
-            mapa=mapa_full,
-            pct_global=pct_global,
-            cobertura_pct=cobertura_pct,
-            reglas=reglas,
+            _DictamenCtx(
+                hallazgos=hallazgos,
+                por_pilar=por_pilar,
+                reg_by_id=reg_by_id,
+                mapa=mapa_full,
+                pct_global=pct_global,
+                cobertura_pct=cobertura_pct,
+                reglas=reglas,
+            )
         )
         if ok_pos:
             dictamen = "POSITIVO"
