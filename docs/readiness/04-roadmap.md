@@ -65,7 +65,7 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 
 ## F6 — Gates y operación (depende de F5)
 
-- [x] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada. ([`ADR-F6.1-required-gate.md`](ADR-F6.1-required-gate.md); `fail-on-blocking=false` hasta burn-down)
+- [x] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada. ([`ADR-F6.1-required-gate.md`](ADR-F6.1-required-gate.md); `fail-on-blocking=true` tras burn-down Wave B + GO Wave C)
 - [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release --dry-run`; instalación real / firma mutante diferida)
 - [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (runbook + cron borrador **desactivado**)
 - [x] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas. (`docs/readiness/runbooks/`)
