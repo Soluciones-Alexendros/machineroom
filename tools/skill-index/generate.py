@@ -23,6 +23,48 @@ INDEX_VERSION = "9.0.0"
 DOC_PATHS = ("README.md", "docs/TAXONOMY.md")
 
 
+def normalize_keywords(value: object) -> list[str]:
+    """Transitional reader: YAML lists (authorship) or historic comma-separated text."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        out: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                text = item.strip()
+            elif item is None:
+                continue
+            else:
+                text = str(item).strip()
+            if text:
+                out.append(text)
+        return out
+    if isinstance(value, str):
+        return [part.strip() for part in value.split(",") if part.strip()]
+    return [part.strip() for part in str(value).split(",") if part.strip()]
+
+
+def project_keywords_portable(keywords: list[str]) -> str:
+    """Agent Skills–compatible projection: metadata values as a single string."""
+    return ", ".join(keywords)
+
+
+def project_allowed_tools_portable(raw: object) -> str:
+    """Project allowed-tools as a space-delimited informational string."""
+    if raw is None:
+        return ""
+    if isinstance(raw, list):
+        parts = [str(x).strip() for x in raw if str(x).strip()]
+        return " ".join(parts)
+    text = str(raw).replace(",", " ")
+    return " ".join(part for part in text.split() if part)
+
+
+def discovery_vocab_from_triggers(triggers: list[str]) -> list[str]:
+    """ES/EN discovery vocabulary projected from intent-map patterns (router SSOT)."""
+    return sorted({t.strip() for t in triggers if isinstance(t, str) and t.strip()})
+
+
 def build_index(root: pathlib.Path | None = None) -> dict:
     root = root or pathlib.Path(".")
     skills_root = root / "skills"
@@ -50,9 +92,8 @@ def build_index(root: pathlib.Path | None = None) -> dict:
             if not isinstance(meta, dict):
                 meta = {}
             name = fm.get("name", md.parent.name)
-            keywords = meta.get("keywords", "")
-            if not isinstance(keywords, str):
-                keywords = str(keywords)
+            keywords = normalize_keywords(meta.get("keywords"))
+            triggers = sorted(set(triggers_by_skill.get(name, [])))
             skills.append(
                 {
                     "name": name,
@@ -60,10 +101,19 @@ def build_index(root: pathlib.Path | None = None) -> dict:
                     "domain": meta.get("domain", ""),
                     "type": meta.get("type", "atomic"),
                     "language": meta.get("language", "en"),
-                    "keywords": [k.strip() for k in keywords.split(",") if k.strip()],
-                    "triggers": sorted(set(triggers_by_skill.get(name, []))),
+                    "keywords": keywords,
+                    "triggers": triggers,
                     "entry": f"skills/{md.parent.name}/SKILL.md",
                     "compatibility": fm.get("compatibility", "cursor, pi"),
+                    # Portable projection for strict Agent Skills readers.
+                    # Authorship stays as YAML lists in SKILL.md (machineroom extension).
+                    "metadata_portable": {
+                        "keywords": project_keywords_portable(keywords),
+                        "allowed-tools": project_allowed_tools_portable(
+                            fm.get("allowed-tools", fm.get("allowed_tools"))
+                        ),
+                        "discovery_vocab": discovery_vocab_from_triggers(triggers),
+                    },
                 }
             )
     return {"version": INDEX_VERSION, "skills": skills}

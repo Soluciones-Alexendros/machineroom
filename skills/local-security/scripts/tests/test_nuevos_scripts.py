@@ -189,7 +189,7 @@ def test_vulns_has_network_false() -> None:
 def test_vulns_check_apt_skip() -> None:
     with patch("vulns_check.which", return_value=None):
         result = vulns_check.check_apt()
-        assert result["status"] == "skip"
+        assert result["status"] == "not_installed"
         assert result["reason"] == "apt no disponible"
 
 
@@ -207,13 +207,13 @@ def test_vulns_check_apt_ok() -> None:
 def test_vulns_check_snap_skip() -> None:
     with patch("vulns_check.which", return_value=None):
         result = vulns_check.check_snap()
-        assert result["status"] == "skip"
+        assert result["status"] == "not_installed"
 
 
 def test_vulns_check_snap_ok() -> None:
     with (
         patch("vulns_check.which", return_value="/usr/bin/snap"),
-        patch("vulns_check.run_cmd", return_value=(0, "pkg1\npkg2\n")),
+        patch("vulns_check.run_cmd", return_value=(0, "Name Version\npkg1 1\n")),
     ):
         result = vulns_check.check_snap()
         assert result["status"] == "ok"
@@ -223,7 +223,7 @@ def test_vulns_check_snap_ok() -> None:
 def test_vulns_check_flatpak_skip() -> None:
     with patch("vulns_check.which", return_value=None):
         result = vulns_check.check_flatpak()
-        assert result["status"] == "skip"
+        assert result["status"] == "not_installed"
 
 
 def test_vulns_check_flatpak_ok() -> None:

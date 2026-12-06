@@ -9,25 +9,29 @@ use std::path::Path;
 const START: &str = "<!-- SKILL-INDEX:START -->";
 const END: &str = "<!-- SKILL-INDEX:END -->";
 
-fn python_string(value: &Value) -> String {
+fn normalize_keywords(value: Option<&Value>) -> Vec<String> {
     match value {
-        Value::String(value) => value.clone(),
-        Value::Array(values) => {
-            let items = values
-                .iter()
-                .map(|value| match value.as_str() {
-                    Some(text) if text.contains('\'') && !text.contains('"') => {
-                        format!("\"{text}\"")
-                    }
-                    Some(text) => format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'")),
-                    None => python_string(value),
-                })
-                .collect::<Vec<_>>();
-            format!("[{}]", items.join(", "))
-        }
-        Value::Null => "None".into(),
-        Value::Bool(value) => if *value { "True" } else { "False" }.into(),
-        value => value.to_string(),
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        Some(Value::String(text)) => text
+            .split(',')
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        Some(other) => other
+            .to_string()
+            .split(',')
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect(),
     }
 }
 
@@ -83,15 +87,32 @@ fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -
     }
     let metadata = &data["metadata"];
     let empty = BTreeSet::new();
-    let keywords = metadata
-        .get("keywords")
-        .map(python_string)
+    let keywords = normalize_keywords(metadata.get("keywords"));
+    let trigger_set = triggers.get(id).unwrap_or(&empty);
+    let discovery_vocab: Vec<String> = trigger_set.iter().cloned().collect();
+    let allowed_tools = data
+        .get("allowed-tools")
+        .or_else(|| data.get("allowed_tools"))
+        .and_then(|value| match value {
+            Value::String(text) => Some(
+                text.split(|c: char| c == ',' || c.is_whitespace())
+                    .map(str::trim)
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+            Value::Array(items) => Some(
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::trim)
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+            _ => None,
+        })
         .unwrap_or_default();
-    let keywords: Vec<_> = keywords
-        .split(',')
-        .map(str::trim)
-        .filter(|word| !word.is_empty())
-        .collect();
     let description: String = data["description"]
         .as_str()
         .unwrap_or_default()
@@ -103,8 +124,13 @@ fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -
         "domain": metadata.get("domain").unwrap_or(&json!("")),
         "type": metadata.get("type").unwrap_or(&json!("atomic")),
         "language": metadata.get("language").unwrap_or(&json!("en")),
-        "keywords": keywords, "triggers": triggers.get(id).unwrap_or(&empty),
-        "entry": path, "compatibility": data.get("compatibility").unwrap_or(&json!("cursor, pi"))
+        "keywords": keywords, "triggers": trigger_set,
+        "entry": path, "compatibility": data.get("compatibility").unwrap_or(&json!("cursor, pi")),
+        "metadata_portable": {
+            "keywords": keywords.join(", "),
+            "allowed-tools": allowed_tools,
+            "discovery_vocab": discovery_vocab,
+        }
     }))
 }
 
@@ -203,4 +229,65 @@ pub fn validate(root: &Path, existing_only: bool) -> Result<Value> {
         "skills": generated["skills"].as_array().map_or(0, Vec::len),
         "errors": errors
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{index, normalize_keywords};
+    use serde_json::{Value, json};
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn normalize_keywords_keeps_yaml_list_items() {
+        let value = json!(["local-maintenance", "local", "health"]);
+        assert_eq!(
+            normalize_keywords(Some(&value)),
+            vec![
+                "local-maintenance".to_owned(),
+                "local".to_owned(),
+                "health".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn normalize_keywords_accepts_historic_comma_string() {
+        let value = Value::String("alpha, beta, gamma".into());
+        assert_eq!(
+            normalize_keywords(Some(&value)),
+            vec!["alpha".to_owned(), "beta".to_owned(), "gamma".to_owned()]
+        );
+    }
+
+    #[test]
+    fn catalog_keywords_match_shared_fixture() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fixture_path = root.join("tools/skill-index/fixtures/expected_keywords.json");
+        let fixture: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(&fs::read_to_string(fixture_path).unwrap()).unwrap();
+        let generated = index(&root).unwrap();
+        let skills = generated["skills"].as_array().unwrap();
+        assert_eq!(skills.len(), fixture.len());
+        for skill in skills {
+            let name = skill["name"].as_str().unwrap();
+            let keywords: Vec<String> = skill["keywords"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect();
+            assert_eq!(
+                &keywords,
+                fixture.get(name).unwrap(),
+                "keywords drifted for {name}"
+            );
+            assert!(
+                keywords.iter().all(|word| !word.contains('[') && !word.contains('\'')),
+                "mangled keyword in {name}: {keywords:?}"
+            );
+        }
+    }
 }

@@ -8,13 +8,13 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['local-maintenance'",
-        "'local'",
-        "'maintenance'",
-        "'linux'",
-        "'health'",
-        "'cleanup'",
-        "'optimization']"
+        "local-maintenance",
+        "local",
+        "maintenance",
+        "linux",
+        "health",
+        "cleanup",
+        "optimization"
       ],
       "triggers": [
         "audit-full",
@@ -45,13 +45,13 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['local-security'",
-        "'local'",
-        "'security'",
-        "'hardening'",
-        "'apparmor'",
-        "'forensics'",
-        "'cve']"
+        "local-security",
+        "local",
+        "security",
+        "hardening",
+        "apparmor",
+        "forensics",
+        "cve"
       ],
       "triggers": [
         "apparmor",
@@ -71,20 +71,24 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['plan-agentic-loop'",
-        "'plan'",
-        "'autonomous'",
-        "'react-loop'",
-        "'dod'",
-        "'industrial-pipeline']"
+        "plan-agentic-loop",
+        "plan",
+        "autonomous",
+        "react-loop",
+        "dod",
+        "industrial-pipeline"
       ],
       "triggers": [
         "agentic loop",
         "continuous autonomous build",
         "continuous autonomous build until DoD",
+        "genera automáticamente las especificaciones y el roadmap",
+        "hasta que pase la definition of done",
         "industrial pipeline until DoD",
+        "iterando hasta",
         "loop autónomo",
-        "loop hasta DoD"
+        "loop hasta DoD",
+        "sigue iterando"
       ],
       "entry": "skills/plan-agentic-loop/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
@@ -96,20 +100,22 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['plan-spec-driven'",
-        "'plan'",
-        "'sdd'",
-        "'specification'",
-        "'options'",
-        "'approval']"
+        "plan-spec-driven",
+        "plan",
+        "sdd",
+        "specification",
+        "options",
+        "approval"
       ],
       "triggers": [
         "SDD",
         "contraste de opciones de spec",
         "especificación aprobada",
         "exprime esta idea",
+        "haz una spec",
         "plan-spec-driven",
-        "spec-driven"
+        "spec-driven",
+        "una spec para esta idea"
       ],
       "entry": "skills/plan-spec-driven/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
@@ -121,12 +127,12 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['plan-specification'",
-        "'plan'",
-        "'spec'",
-        "'tasks'",
-        "'acceptance-criteria'",
-        "'capability-map']"
+        "plan-specification",
+        "plan",
+        "spec",
+        "tasks",
+        "acceptance-criteria",
+        "capability-map"
       ],
       "triggers": [
         "desglosa tareas",
@@ -144,13 +150,13 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['plan-testing'",
-        "'plan'",
-        "'test-plan'",
-        "'integration-tests'",
-        "'coverage'",
-        "'red-green'",
-        "'quality-gates']"
+        "plan-testing",
+        "plan",
+        "test-plan",
+        "integration-tests",
+        "coverage",
+        "red-green",
+        "quality-gates"
       ],
       "triggers": [
         "cobertura de tests",
@@ -174,12 +180,12 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['project-architecture'",
-        "'project'",
-        "'architecture'",
-        "'dependency-mapping'",
-        "'drift'",
-        "'metrics']"
+        "project-architecture",
+        "project",
+        "architecture",
+        "dependency-mapping",
+        "drift",
+        "metrics"
       ],
       "triggers": [
         "C4",
@@ -198,12 +204,12 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['project-definition-of-done'",
-        "'project'",
-        "'dod'",
-        "'readiness'",
-        "'quality-gates'",
-        "'tech-debt']"
+        "project-definition-of-done",
+        "project",
+        "dod",
+        "readiness",
+        "quality-gates",
+        "tech-debt"
       ],
       "triggers": [
         "DoD status",
@@ -224,23 +230,28 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['project-machineroom'",
-        "'project'",
-        "'self-audit'",
-        "'canon'",
-        "'harness'",
-        "'control-plane'",
-        "'doctor']"
+        "project-machineroom",
+        "project",
+        "self-audit",
+        "canon",
+        "harness",
+        "control-plane",
+        "doctor"
       ],
       "triggers": [
         "audita machineroom",
         "autoauditoría machineroom",
+        "catalogo de skills",
+        "catálogo de skills",
         "deriva de harnesses",
         "doctor nativo",
         "harness A/B/C",
         "mejora del propio sistema",
         "project-machineroom",
-        "self-audit machineroom"
+        "revisa las skills",
+        "self-audit machineroom",
+        "skills de este repositorio",
+        "skills de machineroom"
       ],
       "entry": "skills/project-machineroom/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
@@ -252,12 +263,12 @@
       "type": "orchestrator",
       "language": "en",
       "keywords": [
-        "['project-status'",
-        "'project'",
-        "'status-board'",
-        "'hygiene'",
-        "'release'",
-        "'branch-cleanup']"
+        "project-status",
+        "project",
+        "status-board",
+        "hygiene",
+        "release",
+        "branch-cleanup"
       ],
       "triggers": [
         "C4",
@@ -286,13 +297,16 @@
         "por donde empiezo",
         "pre-commit",
         "prepara release",
+        "project status board",
         "publica version",
         "qué hago con este repo",
         "ramas fusionadas",
         "repo standard",
         "repo starting",
         "revisa la arquitectura",
-        "semver"
+        "semver",
+        "status board",
+        "what should I do with this repo"
       ],
       "entry": "skills/project-status/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
@@ -304,13 +318,13 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['role-back'",
-        "'role'",
-        "'backend'",
-        "'api'",
-        "'persistence'",
-        "'jobs'",
-        "'patterns']"
+        "role-back",
+        "role",
+        "backend",
+        "api",
+        "persistence",
+        "jobs",
+        "patterns"
       ],
       "triggers": [
         "backend",
@@ -339,13 +353,13 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['role-clean-code'",
-        "'role'",
-        "'clean-code'",
-        "'refactor'",
-        "'naming'",
-        "'smells'",
-        "'protocols']"
+        "role-clean-code",
+        "role",
+        "clean-code",
+        "refactor",
+        "naming",
+        "smells",
+        "protocols"
       ],
       "triggers": [
         "clean code",
@@ -370,13 +384,13 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['role-front'",
-        "'role'",
-        "'frontend'",
-        "'state'",
-        "'routing'",
-        "'forms'",
-        "'contracts']"
+        "role-front",
+        "role",
+        "frontend",
+        "state",
+        "routing",
+        "forms",
+        "contracts"
       ],
       "triggers": [
         "componente",
@@ -400,20 +414,22 @@
       "type": "atomic",
       "language": "en",
       "keywords": [
-        "['role-linux'",
-        "'role'",
-        "'packaging'",
-        "'debian'",
-        "'arch'",
-        "'dependencies'",
-        "'compatibility']"
+        "role-linux",
+        "role",
+        "packaging",
+        "debian",
+        "arch",
+        "dependencies",
+        "compatibility"
       ],
       "triggers": [
         "aur",
         "compatibilidad",
         "cve",
+        "debian package",
         "dependencias",
         "despliegue",
+        "empaqueta la app",
         "empaquetado",
         "instalación",
         "paquete deb",
@@ -432,13 +448,13 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['web-compliance'",
-        "'web'",
-        "'compliance'",
-        "'wcag'",
-        "'gdpr'",
-        "'seo'",
-        "'remediation']"
+        "web-compliance",
+        "web",
+        "compliance",
+        "wcag",
+        "gdpr",
+        "seo",
+        "remediation"
       ],
       "triggers": [
         "accesibilidad",
@@ -457,12 +473,12 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['web-design-system-audit'",
-        "'web'",
-        "'design-system'",
-        "'tokens'",
-        "'components'",
-        "'style-audit']"
+        "web-design-system-audit",
+        "web",
+        "design-system",
+        "tokens",
+        "components",
+        "style-audit"
       ],
       "triggers": [
         "auditoría de design system",
@@ -482,13 +498,13 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['web-owasp'",
-        "'web'",
-        "'owasp'",
-        "'injection'",
-        "'xss'",
-        "'authz'",
-        "'crypto']"
+        "web-owasp",
+        "web",
+        "owasp",
+        "injection",
+        "xss",
+        "authz",
+        "crypto"
       ],
       "triggers": [
         "inyección",
@@ -507,13 +523,13 @@
       "type": "audit",
       "language": "en",
       "keywords": [
-        "['web-performance'",
-        "'web'",
-        "'performance'",
-        "'cwv'",
-        "'lighthouse'",
-        "'caching'",
-        "'rendering']"
+        "web-performance",
+        "web",
+        "performance",
+        "cwv",
+        "lighthouse",
+        "caching",
+        "rendering"
       ],
       "triggers": [
         "core web vitals",

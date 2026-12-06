@@ -1,0 +1,157 @@
+{
+  "local-maintenance": [
+    "local-maintenance",
+    "local",
+    "maintenance",
+    "linux",
+    "health",
+    "cleanup",
+    "optimization"
+  ],
+  "local-security": [
+    "local-security",
+    "local",
+    "security",
+    "hardening",
+    "apparmor",
+    "forensics",
+    "cve"
+  ],
+  "plan-agentic-loop": [
+    "plan-agentic-loop",
+    "plan",
+    "autonomous",
+    "react-loop",
+    "dod",
+    "industrial-pipeline"
+  ],
+  "plan-spec-driven": [
+    "plan-spec-driven",
+    "plan",
+    "sdd",
+    "specification",
+    "options",
+    "approval"
+  ],
+  "plan-specification": [
+    "plan-specification",
+    "plan",
+    "spec",
+    "tasks",
+    "acceptance-criteria",
+    "capability-map"
+  ],
+  "plan-testing": [
+    "plan-testing",
+    "plan",
+    "test-plan",
+    "integration-tests",
+    "coverage",
+    "red-green",
+    "quality-gates"
+  ],
+  "project-architecture": [
+    "project-architecture",
+    "project",
+    "architecture",
+    "dependency-mapping",
+    "drift",
+    "metrics"
+  ],
+  "project-definition-of-done": [
+    "project-definition-of-done",
+    "project",
+    "dod",
+    "readiness",
+    "quality-gates",
+    "tech-debt"
+  ],
+  "project-machineroom": [
+    "project-machineroom",
+    "project",
+    "self-audit",
+    "canon",
+    "harness",
+    "control-plane",
+    "doctor"
+  ],
+  "project-status": [
+    "project-status",
+    "project",
+    "status-board",
+    "hygiene",
+    "release",
+    "branch-cleanup"
+  ],
+  "role-back": [
+    "role-back",
+    "role",
+    "backend",
+    "api",
+    "persistence",
+    "jobs",
+    "patterns"
+  ],
+  "role-clean-code": [
+    "role-clean-code",
+    "role",
+    "clean-code",
+    "refactor",
+    "naming",
+    "smells",
+    "protocols"
+  ],
+  "role-front": [
+    "role-front",
+    "role",
+    "frontend",
+    "state",
+    "routing",
+    "forms",
+    "contracts"
+  ],
+  "role-linux": [
+    "role-linux",
+    "role",
+    "packaging",
+    "debian",
+    "arch",
+    "dependencies",
+    "compatibility"
+  ],
+  "web-compliance": [
+    "web-compliance",
+    "web",
+    "compliance",
+    "wcag",
+    "gdpr",
+    "seo",
+    "remediation"
+  ],
+  "web-design-system-audit": [
+    "web-design-system-audit",
+    "web",
+    "design-system",
+    "tokens",
+    "components",
+    "style-audit"
+  ],
+  "web-owasp": [
+    "web-owasp",
+    "web",
+    "owasp",
+    "injection",
+    "xss",
+    "authz",
+    "crypto"
+  ],
+  "web-performance": [
+    "web-performance",
+    "web",
+    "performance",
+    "cwv",
+    "lighthouse",
+    "caching",
+    "rendering"
+  ]
+}

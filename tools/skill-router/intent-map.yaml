@@ -48,6 +48,9 @@ intents:
       - limpia ramas
       - ramas fusionadas
       - cambios sin commitear
+      - status board
+      - project status board
+      - what should I do with this repo
   release:
     skills:
       - project-status
@@ -181,6 +184,10 @@ intents:
       - industrial pipeline until DoD
       - continuous autonomous build
       - continuous autonomous build until DoD
+      - sigue iterando
+      - iterando hasta
+      - hasta que pase la definition of done
+      - genera automáticamente las especificaciones y el roadmap
   spec_driven:
     skills:
       - plan-spec-driven
@@ -191,6 +198,8 @@ intents:
       - exprime esta idea
       - especificación aprobada
       - contraste de opciones de spec
+      - haz una spec
+      - una spec para esta idea
   design_system_audit:
     skills:
       - web-design-system-audit
@@ -231,6 +240,8 @@ intents:
       - compatibilidad
       - despliegue
       - instalación
+      - empaqueta la app
+      - debian package
   machineroom_self:
     skills:
       - project-machineroom
@@ -243,6 +254,11 @@ intents:
       - project-machineroom
       - harness A/B/C
       - doctor nativo
+      - revisa las skills
+      - skills de machineroom
+      - skills de este repositorio
+      - catálogo de skills
+      - catalogo de skills
   repo_starting:
     skills:
       - project-status

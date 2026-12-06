@@ -2,10 +2,14 @@
 """
 Deterministic router for Soluciones-Alexendros/machineroom — Cursor and Pi
 No LLM, vendor-neutral, pure Python TF + trigger boost.
+
+Precedence: explicit invocation → specialized intent → generic operator routine.
 Usage:
   python tools/skill-router/route.py "audita y publica este repo" --top 3
   python tools/skill-router/route.py --interactive
 """
+
+from __future__ import annotations
 
 import argparse
 import importlib.util
@@ -31,6 +35,50 @@ _boot.ensure_tools_on_path()
 from operator_routines import ROUTINES, choices  # noqa: E402
 from skill_index_load import load_skill_index  # noqa: E402
 
+_STOPWORDS = frozenset(
+    {
+        "de",
+        "del",
+        "el",
+        "la",
+        "las",
+        "los",
+        "en",
+        "con",
+        "un",
+        "una",
+        "y",
+        "que",
+        "qué",
+        "a",
+        "mi",
+        "este",
+        "esta",
+        "the",
+        "for",
+        "of",
+        "to",
+        "and",
+    }
+)
+_INFORMATIVE = re.compile(
+    r"(?ix)^(?:"
+    r"qu[eé]\s+es\b|"
+    r"what\s+is\b|"
+    r"explain\s+what\b|"
+    r"explica\s+(?:qu[eé]\s+es\b|qu[eé]\b)|"
+    r"how\s+does\b|"
+    r"c[oó]mo\s+funciona\b"
+    r")"
+)
+_OPERATIONAL = re.compile(
+    r"(?ix)\b(?:"
+    r"status|estado|check|audita|auditar|run|assess|ejecuta|implementa|"
+    r"haz|pon|prepara|revisa|revisar|define|configura|empaqueta"
+    r")\b"
+)
+_EXPLICIT = re.compile(r"^/([a-z0-9-]+)(?:\s|$)")
+
 
 def load_index():
     return load_skill_index(ROOT)
@@ -40,76 +88,136 @@ def tokenize(s: str):
     return re.findall(r"[a-z0-9áéíóúñ]+", s.lower())
 
 
+def strip_exclusion_clauses(description: str) -> str:
+    """Drop 'Not for …' / '(→ skill)' phrases so exclusions do not score."""
+    text = re.split(r"(?i)\bnot for\b", description, maxsplit=1)[0]
+    return re.sub(r"\(→\s*[^)]+\)", " ", text)
+
+
+def scoring_document(skill: dict) -> str:
+    return " ".join(
+        [
+            skill.get("name", ""),
+            strip_exclusion_clauses(str(skill.get("description", ""))),
+            " ".join(skill.get("keywords", [])),
+            " ".join(skill.get("triggers", [])),
+        ]
+    )
+
+
 def tfidf_score(query_tokens, doc_tokens, query_counter):
     doc_counter = Counter(doc_tokens)
     score = 0.0
     for t, qf in query_counter.items():
         if t in doc_counter:
             tf = doc_counter[t]
-            # simple TF-IDF without IDF corpus (corpus small)
             score += tf * (1.0 + math.log(1.0 + qf)) * 1.5
-    # length normalization
     if doc_tokens:
         score = score / (math.sqrt(len(doc_tokens)) + 1)
     return score
 
 
+def match_explicit(prompt: str, names: set[str]) -> str | None:
+    text = prompt.strip()
+    slash = _EXPLICIT.match(text)
+    if slash and slash.group(1) in names:
+        return slash.group(1)
+    if text in names:
+        return text
+    first = text.split(None, 1)[0] if text else ""
+    if first in names:
+        return first
+    return None
+
+
+def is_informative_question(prompt: str) -> bool:
+    text = prompt.strip()
+    if not text or _OPERATIONAL.search(text):
+        return False
+    return bool(_INFORMATIVE.search(text))
+
+
+def query_tokens(prompt: str) -> list[str]:
+    return [word for word in tokenize(prompt) if word and word not in _STOPWORDS]
+
+
+def _trigger_boost(prompt_lower: str, triggers: list[str]) -> float:
+    """Longer phrase matches outrank short shared tokens (empaqueta vs paquete deb)."""
+    score = 0.0
+    for trig in triggers:
+        low = trig.lower()
+        if low and low in prompt_lower:
+            score += 5.0 + 0.05 * len(low)
+    return score
+
+
+def specialized_hits(prompt: str, skills: list[dict]) -> list[tuple[float, dict]]:
+    """Trigger / keyword hits only — specialized intent before generic routines."""
+    pl = prompt.lower()
+    qtok = set(query_tokens(prompt))
+    ranked: list[tuple[float, dict]] = []
+    for skill in skills:
+        score = _trigger_boost(pl, skill.get("triggers", []))
+        for kw in skill.get("keywords", []):
+            low = kw.lower()
+            if low in qtok or (" " in low and low in pl):
+                score += 2.0
+        if score > 0:
+            ranked.append((score, skill))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
+def lexical_rank(prompt: str, skills: list[dict]) -> list[tuple[float, dict]]:
+    qtok = query_tokens(prompt)
+    qcounter = Counter(qtok)
+    pl = prompt.lower()
+    ranked: list[tuple[float, dict]] = []
+    for skill in skills:
+        dtok = tokenize(scoring_document(skill))
+        score = tfidf_score(qtok, dtok, qcounter)
+        score += _trigger_boost(pl, skill.get("triggers", []))
+        for kw in skill.get("keywords", []):
+            low = kw.lower()
+            if low in qtok or (" " in low and low in pl):
+                score += 2.0
+        if score > 0:
+            ranked.append((score, skill))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
 def route(prompt: str, top: int = 3):
     data = load_index()
-    routines = choices(prompt)
-    if routines:
-        names = [ROUTINES[routine][1] for routine in routines]
-        return [(1.0, skill) for name in names for skill in data["skills"] if skill["name"] == name][:top]
-    qtok = [
-        word
-        for word in tokenize(prompt)
-        if word
-        not in {
-            "de",
-            "del",
-            "el",
-            "la",
-            "las",
-            "los",
-            "en",
-            "con",
-            "un",
-            "una",
-            "y",
-            "que",
-            "qué",
-            "a",
-            "mi",
-        }
-    ]
-    qcounter = Counter(qtok)
-    ranked = []
-    for sk in data.get("skills", []):
-        text = " ".join(
-            [
-                sk.get("name", ""),
-                sk.get("description", ""),
-                " ".join(sk.get("keywords", [])),
-                " ".join(sk.get("triggers", [])),
-            ]
-        )
-        dtok = tokenize(text)
-        score = tfidf_score(qtok, dtok, qcounter)
-        # exact trigger boost — critical for Spanish
-        pl = prompt.lower()
-        for trig in sk.get("triggers", []):
-            if trig.lower() in pl:
-                score += 5.0
-        for kw in sk.get("keywords", []):
-            if kw.lower() in qtok or (" " in kw and kw.lower() in pl):
-                score += 2.0
-        ranked.append((score, sk))
-    ranked.sort(key=lambda x: x[0], reverse=True)
-    # Lexical score is not calibrated confidence. Abstain when all scores are zero.
-    ranked = [(s, sk) for s, sk in ranked if s > 0]
-    if not ranked:
+    skills = data.get("skills", [])
+    by_name = {skill["name"]: skill for skill in skills}
+    names = set(by_name)
+
+    explicit = match_explicit(prompt, names)
+    if explicit is not None:
+        return [(1.0, by_name[explicit])][:top]
+
+    if is_informative_question(prompt):
         return []
-    return ranked[:top]
+
+    specialized = specialized_hits(prompt, skills)
+    routine_names = [ROUTINES[name][1] for name in choices(prompt)]
+
+    ordered: list[tuple[float, dict]] = []
+    seen: set[str] = set()
+    for score, skill in specialized:
+        if skill["name"] not in seen:
+            ordered.append((score, skill))
+            seen.add(skill["name"])
+    for name in routine_names:
+        if name not in seen and name in by_name:
+            ordered.append((1.0, by_name[name]))
+            seen.add(name)
+
+    if ordered:
+        return ordered[:top]
+
+    return lexical_rank(prompt, skills)[:top]
 
 
 def _run_interactive(top: int) -> None:
