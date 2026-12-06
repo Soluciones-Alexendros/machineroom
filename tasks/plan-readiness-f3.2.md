@@ -10,11 +10,11 @@ Ship one real Ilutex offline pilot report: `audit` / `readiness` against the loc
 
 ## Tasks
 
-| ID    | Work                                      | Done when                                                                |
-| ----- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| F3.2a | Offline audit/readiness on Ilutex tree    | Redacted `inventory.json` / `evidence.json` / `readiness.json` in pilots |
-| F3.2b | Contrast vs `make validate`               | `contrast.md` with classification per gap                                |
-| F3.2c | Pilot README + plan                       | SHA, scores, UNKNOWN inactive adapters documented                        |
+| ID    | Work                                   | Done when                                                                |
+| ----- | -------------------------------------- | ------------------------------------------------------------------------ |
+| F3.2a | Offline audit/readiness on Ilutex tree | Redacted `inventory.json` / `evidence.json` / `readiness.json` in pilots |
+| F3.2b | Contrast vs `make validate`            | `contrast.md` with classification per gap                                |
+| F3.2c | Pilot README + plan                    | SHA, scores, UNKNOWN inactive adapters documented                        |
 
 ## Out of this PR
 
