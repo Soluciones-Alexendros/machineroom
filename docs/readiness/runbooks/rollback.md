@@ -6,9 +6,9 @@ Revert readiness integration without destroying historical evidence packs under 
 
 ## Workflow caller
 
-1. Remove or `if: false` the `readiness-informational` job in `.github/workflows/ci.yml`.
-2. Or pin caller to a prior commit SHA that predates the reusable workflow.
-3. Confirm `REQUIRED_JOBS` in `ci-gate` never listed readiness (F5.1 contract).
+1. Remove `readiness` from `ci-gate` `needs` and `REQUIRED_JOBS` first (F6.1 rollback).
+2. Optionally set caller `if: false` or restore `continue-on-error: true`.
+3. Or pin caller to a prior commit SHA that predates the required flip.
 
 ## Release gate dry-run
 

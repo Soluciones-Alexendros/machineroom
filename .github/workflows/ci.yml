@@ -500,8 +500,9 @@ jobs:
     with:
       mode: ${{ matrix.mode }}
 
-  # Informational only — intentionally outside ci-gate needs / REQUIRED_JOBS (F5.1).
-  readiness-informational:
+  # F6.1: required when path filter matches; hard-fail on auditor crash / missing
+  # evidence; blocking findings remain registered debt (fail-on-blocking=false).
+  readiness:
     needs: [changes]
     if: needs.changes.outputs.readiness == 'true'
     permissions:
@@ -510,7 +511,8 @@ jobs:
     with:
       repo-path: "."
       offline: true
-      continue-on-error: true
+      continue-on-error: false
+      fail-on-blocking: false
       uv-project: tools
       artifact-name: readiness-out
 
@@ -528,6 +530,7 @@ jobs:
         validate,
         changes,
         diagrams,
+        readiness,
         secret-scan,
         license-gate,
         codeql,
@@ -548,10 +551,10 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           REQUIRED_JOBS: >-
             pipeline-python pipeline-node canon caller-reusable-path gates zizmor
-            private-denylist validate changes diagrams secret-scan license-gate
-            codeql semgrep distro-smoke runtime-rust
-          # PR: private-denylist skipped by contract; diagrams may skip by path filter.
+            private-denylist validate changes diagrams readiness secret-scan
+            license-gate codeql semgrep distro-smoke runtime-rust
+          # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
-          ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}
+          ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams readiness' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}
           HOLD: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'hold') }}
         run: python3 tools/validate/ci_gate.py
