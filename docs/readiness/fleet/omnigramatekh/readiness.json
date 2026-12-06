@@ -49,5 +49,10 @@
     "R": 13.333333333333334
   },
   "valid": true,
-  "validation_profiles_draft": ["common", "python", "node", "release"]
+  "validation_profiles_draft": [
+    "common",
+    "python",
+    "node",
+    "release"
+  ]
 }

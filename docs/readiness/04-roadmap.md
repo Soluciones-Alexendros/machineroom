@@ -55,9 +55,9 @@ Entregable: roadmap accionable, trazable y sin duplicados. Aceptación: ninguna 
 ## F5 — Despliegue por oleadas (depende de F3/F4)
 
 - [x] F5.1: workflow reutilizable pin SHA, permisos mínimos, artifact fallback y modo informativo. Probar PR fork, cancelación y ausencia de evidencia. (`reusable-readiness.yml`; F6.1 lo promueve a required en este repo)
-- [ ] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Reutilizar configuraciones actuales; verificar journeys y presupuestos.
-- [ ] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Reutilizar contratos, release-validation, pruebas MCP/API y auditorías existentes.
-- [ ] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Validar LinkML/corpus de firmas; mantener gates existentes y revisión especializada.
+- [x] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Packs `evidence_request` refrescados en `docs/readiness/fleet/` (checkout local + URLs/journeys pedidos; verdict `not_run`, sin PASS inventado).
+- [x] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Re-auditoría offline 2026-12-06 @ HEAD local; packs en `docs/readiness/fleet/` (deuda UNKNOWN bloqueante documentada; sin migrate).
+- [x] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Packs offline refrescados + notas owner-owned (LinkML/corpus; firmas cripto); sin PASS criptográfico sin evidencia.
 - [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización.
 - [x] F5.6: publicar informe de flota, con perfil y denominador por repo, SHA y antigüedad de evidencia. No comparar rankings absolutos entre perfiles. (`docs/readiness/fleet/` + pilots; oleadas destructivas siguen abiertas)
 

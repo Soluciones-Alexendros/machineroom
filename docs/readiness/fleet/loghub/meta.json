@@ -6,7 +6,7 @@
   "draft_yaml": "docs/readiness/baseline/drafts/loghub.yaml",
   "draft_yaml_sha256": "035c6557813b6e6d4d93cb9590ab9c181d92ad5e35712a604d43e02f1b00aef7",
   "evidence_mode": "offline_audit",
-  "generated_at": "2026-12-06T20:23:32Z",
+  "generated_at": "2026-12-06T22:42:46Z",
   "maturity": "P1",
   "pending": 4,
   "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
@@ -17,6 +17,6 @@
     "E": 13.333333333333334,
     "R": 13.333333333333334
   },
-  "track": "F5-fleet-classify",
+  "track": "F5-fleet-waves",
   "wave": "F5.3-integrations"
 }

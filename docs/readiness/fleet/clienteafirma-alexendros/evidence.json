@@ -6,7 +6,9 @@
       "artifact_present": true,
       "criterion_id": "REPO-STRUCT-001",
       "evidence": {
-        "ci_detectado": [".github/workflows"],
+        "ci_detectado": [
+          ".github/workflows"
+        ],
         "ficheros_estandar": {
           "changelog": true,
           "code_of_conduct": false,
@@ -164,7 +166,7 @@
     }
   ],
   "commit_sha": "c588f356e32205eeea0256458730a5b7aa24acf0",
-  "observed_at": "2026-12-06T20:23:25.823357+00:00",
+  "observed_at": "2026-12-06T22:42:24.306497+00:00",
   "root": "<checkout>",
   "schema_version": 1
 }
