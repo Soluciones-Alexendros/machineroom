@@ -1,0 +1,65 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.839803+00:00"
+source:
+  inventory_commit_sha: 134155edf851cca83f5d2aa7ce4d099e907ea27c
+  inventory_tree_sha: 8fcc63c85fc919d3c60ad9e79d56ffd2932ed7b5
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: protonsuite-tools
+  type: agent-tooling
+  full_name: Soluciones-Alexendros/protonsuite-tools
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - node
+  - MCP
+  - containers
+validation_profiles:
+  - common
+  - node
+  - MCP
+  - shell
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/codeql.yml
+  - .github/workflows/coverage-badge.yml
+  - .github/workflows/integration.yml
+  - .github/workflows/labeler.yml
+  - .github/workflows/pr-title.yml
+  - .github/workflows/quality.yml
+  - .github/workflows/release-preview.yml
+  - .github/workflows/release.yml
+  - .github/workflows/scorecard.yml
+  - .github/workflows/security.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - pnpm-lock.yaml
+  - Makefile
+  - Dockerfile
+  - docker-compose.yml
+  - server.json
+evidence_notes:
+  - Dockerfiles/server.json markers in zip; confirm in later phase
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

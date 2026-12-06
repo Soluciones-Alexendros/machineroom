@@ -1,0 +1,846 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-06T00:46:55.799227+00:00",
+  "source": "gh api repos/... read-only",
+  "organization": "Soluciones-Alexendros",
+  "note": "tree_sha is git tree object, not commit. workflow_count = files directly under .github/workflows/. Does not imply enabled or green.",
+  "repos": [
+    {
+      "repo": "afiladocs",
+      "full_name": "Soluciones-Alexendros/afiladocs",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Servicio digital de trámites legales para particulares en Valencia: documentos rellenables con validación y revisión profesional, bajo estándares de protección de datos.",
+      "commit_sha": "20d35eafe9ef003f84aa5f4094f2734b273823ed",
+      "tree_sha": "1de69fba336e2d2b30af761e5806fc1763e2c9f9",
+      "commit_date": "2026-12-01T22:10:59Z",
+      "commit_subject": "fix(deps): next 16.4.6, node 24 y topes de audit (#80)",
+      "tree_truncated": false,
+      "tree_entries": 467,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/post-merge.yml"
+      ],
+      "workflow_count": 2,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        },
+        {
+          "marker": "PRODUCCION-P0.md",
+          "paths": [
+            "PRODUCCION-P0.md"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "protonsuite-tools",
+      "full_name": "Soluciones-Alexendros/protonsuite-tools",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Agente de software para la Suite Proton: organiza el correo, audita las contraseñas y sincroniza archivos y agenda desde tu propio equipo, sin enviar tus datos a servidores externos.",
+      "commit_sha": "134155edf851cca83f5d2aa7ce4d099e907ea27c",
+      "tree_sha": "8fcc63c85fc919d3c60ad9e79d56ffd2932ed7b5",
+      "commit_date": "2026-12-03T08:29:36Z",
+      "commit_subject": "fix(deps): mitiga alertas Dependabot de nodemailer, glob y minimatch (#143)",
+      "tree_truncated": false,
+      "tree_entries": 389,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/coverage-badge.yml",
+        ".github/workflows/integration.yml",
+        ".github/workflows/labeler.yml",
+        ".github/workflows/pr-title.yml",
+        ".github/workflows/quality.yml",
+        ".github/workflows/release-preview.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/scorecard.yml",
+        ".github/workflows/security.yml"
+      ],
+      "workflow_count": 11,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "apps/web/package.json",
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        },
+        {
+          "marker": "Dockerfile",
+          "paths": [
+            "Dockerfile"
+          ]
+        },
+        {
+          "marker": "docker-compose.yml",
+          "paths": [
+            "docker-compose.yml"
+          ]
+        },
+        {
+          "marker": "server.json",
+          "paths": [
+            "server.json"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "atlaps",
+      "full_name": "Soluciones-Alexendros/atlaps",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Sistema de diseño y aplicación domótica multi-protocolo (KNX, Matter, Zigbee, Z-Wave) para el control inteligente del hogar y la industria, con estándares de accesibilidad.",
+      "commit_sha": "684d80b3c0325ba52ac8418fc961c99c6d3197f3",
+      "tree_sha": "57fd8678e55a37a8c9c571ba9b35ee2e8b98ffe6",
+      "commit_date": "2026-12-01T21:31:44Z",
+      "commit_subject": "fix(deps): next 16.4.6 y node 24 (#76)",
+      "tree_truncated": false,
+      "tree_entries": 306,
+      "workflow_files": [
+        ".github/workflows/ci.yml"
+      ],
+      "workflow_count": 1,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "apps/web/package.json",
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "graficasnasve",
+      "full_name": "Soluciones-Alexendros/graficasnasve",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Tienda en línea de una imprenta familiar de Valencia con catálogo de productos, presupuestos de reprografía y atención al cliente, bajo buenas prácticas de comercio digital.",
+      "commit_sha": "8ddf84315d6d1ae3009a4331308e5741c51e8736",
+      "tree_sha": "9af13a9cb575c4832f59a27483c5717a7d2c7ed9",
+      "commit_date": "2026-12-02T20:40:33Z",
+      "commit_subject": "fix(deps): forzar cross-spawn 7.1.0 (Dependabot #139) (#36)",
+      "tree_truncated": false,
+      "tree_entries": 225,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml"
+      ],
+      "workflow_count": 2,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "docs/scripts/package.json",
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        },
+        {
+          "marker": "CHECKLIST-PROD.md",
+          "paths": [
+            "CHECKLIST-PROD.md"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "zedazo",
+      "full_name": "Soluciones-Alexendros/zedazo",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Criba, normaliza, clasifica y deduplica contactos VCF (CLI + GUI/API self-hosted). Local en loopback; remoto con HTTPS y token (ADR-0016).",
+      "commit_sha": "5518094ad7f6e174aeef081950fda7124cc1fb78",
+      "tree_sha": "fc6cd1a80176fd04c397b9d7bc98f9e0850421ad",
+      "commit_date": "2026-11-30T12:44:55Z",
+      "commit_subject": "chore: fix baseline vulnerabilities (RUSTSEC-2026-0592, cookie fork RNG) (#138)",
+      "tree_truncated": false,
+      "tree_entries": 477,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/publish-crates.yml",
+        ".github/workflows/publish-legacy.yml",
+        ".github/workflows/publish.yml",
+        ".github/workflows/release-please.yml",
+        ".github/workflows/release-validation.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/reusable-security.yml",
+        ".github/workflows/sbom-crates.yml",
+        ".github/workflows/scorecard.yml",
+        ".github/workflows/security.yml"
+      ],
+      "workflow_count": 12,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "apps/web/package.json",
+            "scripts/desktop/e2e/package.json"
+          ]
+        },
+        {
+          "marker": "Cargo.toml",
+          "paths": [
+            "Cargo.toml",
+            "apps/desktop/Cargo.toml",
+            "crates/zedazo-api/Cargo.toml",
+            "crates/zedazo-carddav/Cargo.toml",
+            "crates/zedazo-cli/Cargo.toml",
+            "crates/zedazo-core/Cargo.toml"
+          ]
+        },
+        {
+          "marker": "Cargo.lock",
+          "paths": [
+            "Cargo.lock"
+          ]
+        },
+        {
+          "marker": "package-lock.json",
+          "paths": [
+            "scripts/desktop/e2e/package-lock.json"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "apps/web/pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        },
+        {
+          "marker": "docker-compose.yml",
+          "paths": [
+            "deploy/docker-compose.yml"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "frontvalencia",
+      "full_name": "Soluciones-Alexendros/frontvalencia",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "FRONT Valencia — Restaurante y Terraza en La Marina. Open-source website built with Astro, React, TypeScript, Payload CMS, and Tailwind CSS. SSG, SEO, i18n ES/EN, accessibility WCAG AA.",
+      "commit_sha": "0b27f0bd8f505df6d2af49ccea6d2ca4d7283999",
+      "tree_sha": "c0fe9ff4e4d88b69e8498e30aec17c0ee0f4a355",
+      "commit_date": "2026-12-03T08:06:27Z",
+      "commit_subject": "fix(deps): endurecer overrides de Dependabot (cross-spawn, esbuild, minimatch, ws) (#38)",
+      "tree_truncated": false,
+      "tree_entries": 267,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/lighthouse.yml",
+        ".github/workflows/release.yml"
+      ],
+      "workflow_count": 3,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "apps/cms/package.json",
+            "apps/web/package.json",
+            "package.json",
+            "packages/quality/package.json",
+            "packages/types/package.json",
+            "tools/package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Dockerfile",
+          "paths": [
+            "apps/cms/Dockerfile"
+          ]
+        },
+        {
+          "marker": "docker-compose.yml",
+          "paths": [
+            "docker-compose.yml"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "ilutex",
+      "full_name": "Soluciones-Alexendros/ilutex",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Keyboard Backlight Controls — control RGB del teclado AERO X16 vía HID LampArray",
+      "commit_sha": "d444d080eadea8e59348f44a98ec751929dd7daa",
+      "tree_sha": "a1c11d6262453f964b1b4f53c7b38e725980b028",
+      "commit_date": "2026-12-01T21:26:16Z",
+      "commit_subject": "fix(core): candado writer.lock con directorio 0750 (#82)",
+      "tree_truncated": false,
+      "tree_entries": 248,
+      "workflow_files": [
+        ".github/workflows/benchmark.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/npm.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/scorecard.yml",
+        ".github/workflows/version.yml"
+      ],
+      "workflow_count": 7,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "apps/desktop/package.json",
+            "npm/package.json",
+            "npm/platforms/linux-arm64/package.json",
+            "npm/platforms/linux-x64/package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "apps/desktop/pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "Cargo.toml",
+          "paths": [
+            "Cargo.toml",
+            "apps/desktop/src-tauri/Cargo.toml",
+            "crates/ilutex-cli/Cargo.toml",
+            "crates/ilutex-core/Cargo.toml",
+            "crates/ilutex-tray/Cargo.toml"
+          ]
+        },
+        {
+          "marker": "PKGBUILD",
+          "paths": [
+            "packaging/aur/PKGBUILD",
+            "packaging/omarchy-pkgs/ilutex/PKGBUILD"
+          ]
+        },
+        {
+          "marker": "Cargo.lock",
+          "paths": [
+            "Cargo.lock"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "apps/desktop/pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "clienteafirma-alexendros",
+      "full_name": "Soluciones-Alexendros/clienteafirma-alexendros",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "master",
+      "private": false,
+      "archived": false,
+      "description": "Fork comunitario de Autofirma (Cliente@firma, base 1.9.1 del CTT) modernizado a grado gubernamental: builds reproducibles, releases firmadas con GPG, CI con seguridad OWASP/ASVS y paquetes DEB/AppImage. No sustituye al cliente oficial del Estado.",
+      "commit_sha": "93aa30a5c695ab26216a129bfccfd62f37256350",
+      "tree_sha": "4606662afed44bd61372f476fc95fd336fd2f929",
+      "commit_date": "2026-12-03T17:44:39Z",
+      "commit_subject": "docs: corregir numeración de alertas Dependabot (#23–#26) (#197)",
+      "tree_truncated": false,
+      "tree_entries": 5329,
+      "workflow_files": [
+        ".github/workflows/accessibility.yml",
+        ".github/workflows/build-baseline.yml",
+        ".github/workflows/build-fork-bc.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-semgrep.yml",
+        ".github/workflows/dss-image.yml",
+        ".github/workflows/interop.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/scorecard.yml",
+        ".github/workflows/security.yml",
+        ".github/workflows/workflow-lint.yml"
+      ],
+      "workflow_count": 11,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pom.xml",
+          "paths": [
+            "afirma-core-keystores/pom.xml",
+            "afirma-core-massive/pom.xml",
+            "afirma-core-prefs/pom.xml",
+            "afirma-core/pom.xml",
+            "afirma-crypto-batch-client/pom.xml",
+            "afirma-crypto-cades-multi/pom.xml",
+            "afirma-crypto-cades/pom.xml",
+            "afirma-crypto-cadestri-client/pom.xml",
+            "afirma-crypto-cipher/pom.xml",
+            "afirma-crypto-cipher2/pom.xml",
+            "afirma-crypto-cms-enveloper/pom.xml",
+            "afirma-crypto-cms/pom.xml"
+          ]
+        },
+        {
+          "marker": "package-lock.json",
+          "paths": [
+            "package-lock.json"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        },
+        {
+          "marker": "Dockerfile",
+          "paths": [
+            "tests/interop-dss/Dockerfile"
+          ]
+        },
+        {
+          "marker": "docker-compose.yml",
+          "paths": [
+            "packaging/triphase-compose/docker-compose.yml"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "repo-standard",
+      "full_name": "Soluciones-Alexendros/repo-standard",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": true,
+      "archived": false,
+      "description": "Canon de plataforma: plantilla P0/P1 para homogeneizar la flota (docs, CI quality→test→smoke, Renovate, protección main).",
+      "commit_sha": "d50fe8c76ca3570d4c36818ddea280ef90f2e8e1",
+      "tree_sha": "396fb9ef0852d94c6ec935faa33d57261640c922",
+      "commit_date": "2026-11-14T00:37:25Z",
+      "commit_subject": "chore: ignorar estado local de hooks de Cursor (#9)",
+      "tree_truncated": false,
+      "tree_entries": 80,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/reusable-node.yml",
+        ".github/workflows/reusable-python.yml",
+        ".github/workflows/reusable-rust.yml",
+        ".github/workflows/reusable-static.yml",
+        ".github/workflows/security.yml"
+      ],
+      "workflow_count": 6,
+      "manifests": [
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "machineroom",
+      "full_name": "Soluciones-Alexendros/machineroom",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Pipeline agéntico de Soluciones-Alexendros y host público del canon de flota: especificación, esquemas, código, validación, integración y status.",
+      "commit_sha": "4b817bfc0c2f9f37ab2004558a56dd56a23f8e47",
+      "tree_sha": "be0644484d333aae08f207b3892a357e18a5e58f",
+      "commit_date": "2026-12-06T00:05:33Z",
+      "commit_subject": "feat(runtime): instalación atómica, canary Arch y primer núcleo MCP (#102)",
+      "tree_truncated": false,
+      "tree_entries": 795,
+      "workflow_files": [
+        ".github/workflows/arch-canary.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/reusable-arch-canary.yml",
+        ".github/workflows/reusable-node.yml",
+        ".github/workflows/reusable-python.yml",
+        ".github/workflows/reusable-rust.yml",
+        ".github/workflows/reusable-static.yml",
+        ".github/workflows/security.yml"
+      ],
+      "workflow_count": 9,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "package.json"
+          ]
+        },
+        {
+          "marker": "Cargo.toml",
+          "paths": [
+            "runtime/Cargo.toml"
+          ]
+        },
+        {
+          "marker": "pyproject.toml",
+          "paths": [
+            "tools/pyproject.toml"
+          ]
+        },
+        {
+          "marker": "PKGBUILD",
+          "paths": [
+            "packaging/arch/git/PKGBUILD"
+          ]
+        },
+        {
+          "marker": "uv.lock",
+          "paths": [
+            "tools/uv.lock"
+          ]
+        },
+        {
+          "marker": "Cargo.lock",
+          "paths": [
+            "runtime/Cargo.lock"
+          ]
+        },
+        {
+          "marker": "package-lock.json",
+          "paths": [
+            "package-lock.json"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile",
+            "templates/product/Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "vapelog",
+      "full_name": "Soluciones-Alexendros/vapelog",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": "Catálogo técnico de dispositivos, resistencias y líquidos de vapeo (UE). Fichas con fuente, cruce y calculadoras.",
+      "commit_sha": "065bd313c6f379e9ef25f82142015f21b7dbdaed",
+      "tree_sha": "69e46c48174acea0022568c8d29bfdfeab98f1ea",
+      "commit_date": "2026-12-03T18:08:05Z",
+      "commit_subject": "chore(release): v0.15.2 (#57)",
+      "tree_truncated": false,
+      "tree_entries": 1000,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/security.yml"
+      ],
+      "workflow_count": 2,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pnpm-workspace.yaml",
+          "paths": [
+            "pnpm-workspace.yaml"
+          ]
+        },
+        {
+          "marker": "pnpm-lock.yaml",
+          "paths": [
+            "pnpm-lock.yaml"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "loghub",
+      "full_name": "Soluciones-Alexendros/loghub",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": true,
+      "archived": false,
+      "description": null,
+      "commit_sha": "6ed6b30f788fc719cde27930521184f3d2812f55",
+      "tree_sha": "0881a4cc83ca4376ef83e6cb83707332abdf34e0",
+      "commit_date": "2026-12-03T08:08:43Z",
+      "commit_subject": "chore(ci): escanea secretos con gitleaks 8.30.1 (#18)",
+      "tree_truncated": false,
+      "tree_entries": 185,
+      "workflow_files": [
+        ".github/workflows/audit.yml",
+        ".github/workflows/ci.yml"
+      ],
+      "workflow_count": 2,
+      "manifests": [
+        {
+          "marker": "Cargo.toml",
+          "paths": [
+            "Cargo.toml",
+            "crates/loghub-api/Cargo.toml",
+            "crates/loghub-cli/Cargo.toml",
+            "crates/loghub-core/Cargo.toml",
+            "crates/loghub-mcp/Cargo.toml",
+            "crates/loghub-tui/Cargo.toml"
+          ]
+        },
+        {
+          "marker": "Cargo.lock",
+          "paths": [
+            "Cargo.lock"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "omnigramatekh",
+      "full_name": "Soluciones-Alexendros/omnigramatekh",
+      "status": "ok",
+      "unknowns": [
+        "settings_not_fetched",
+        "workflow_enabled_status_unknown",
+        "latest_run_status_not_fetched"
+      ],
+      "default_branch": "main",
+      "private": false,
+      "archived": false,
+      "description": null,
+      "commit_sha": "682ae350def5c60381e98385e0d743890d41df02",
+      "tree_sha": "ba3b66a8b3c736e9b326ea1a35b98a0f64dfb109",
+      "commit_date": "2026-11-19T12:44:52Z",
+      "commit_subject": "docs(tasks): cerrar registro de la auditoria con el resultado verificado (#12)",
+      "tree_truncated": false,
+      "tree_entries": 162,
+      "workflow_files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/scorecard.yml"
+      ],
+      "workflow_count": 2,
+      "manifests": [
+        {
+          "marker": "package.json",
+          "paths": [
+            "package.json"
+          ]
+        },
+        {
+          "marker": "pyproject.toml",
+          "paths": [
+            "pyproject.toml"
+          ]
+        },
+        {
+          "marker": "package-lock.json",
+          "paths": [
+            "package-lock.json"
+          ]
+        },
+        {
+          "marker": "Makefile",
+          "paths": [
+            "Makefile"
+          ]
+        }
+      ]
+    }
+  ],
+  "inaccessible": [],
+  "totals": {
+    "repos": 13,
+    "ok": 13,
+    "tree_entries": 9930,
+    "workflow_files": 70
+  }
+}

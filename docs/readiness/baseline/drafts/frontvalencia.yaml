@@ -1,0 +1,53 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840159+00:00"
+source:
+  inventory_commit_sha: 0b27f0bd8f505df6d2af49ccea6d2ca4d7283999
+  inventory_tree_sha: c0fe9ff4e4d88b69e8498e30aec17c0ee0f4a355
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: frontvalencia
+  type: web-cms
+  full_name: Soluciones-Alexendros/frontvalencia
+readiness:
+  profile: P1
+  criticality: medium
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - node
+  - web
+validation_profiles:
+  - common
+  - node
+  - web
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/lighthouse.yml
+  - .github/workflows/release.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - pnpm-lock.yaml
+  - Dockerfile
+  - docker-compose.yml
+evidence_notes:
+  - Astro/CMS per zip; lighthouse workflow present
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

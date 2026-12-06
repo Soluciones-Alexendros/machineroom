@@ -1,0 +1,51 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840350+00:00"
+source:
+  inventory_commit_sha: d50fe8c76ca3570d4c36818ddea280ef90f2e8e1
+  inventory_tree_sha: 396fb9ef0852d94c6ec935faa33d57261640c922
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: repo-standard
+  type: canon-legacy
+  full_name: Soluciones-Alexendros/repo-standard
+readiness:
+  profile: P1
+  criticality: medium
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - shell
+  - python
+validation_profiles:
+  - common
+  - shell
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/reusable-node.yml
+  - .github/workflows/reusable-python.yml
+  - .github/workflows/reusable-rust.yml
+  - .github/workflows/reusable-static.yml
+  - .github/workflows/security.yml
+observed_manifest_markers:
+  - Makefile
+evidence_notes:
+  - legacy canon host; archive only with authorization
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

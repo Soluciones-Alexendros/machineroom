@@ -1,0 +1,67 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840086+00:00"
+source:
+  inventory_commit_sha: 5518094ad7f6e174aeef081950fda7124cc1fb78
+  inventory_tree_sha: fc6cd1a80176fd04c397b9d7bc98f9e0850421ad
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: zedazo
+  type: desktop-application
+  full_name: Soluciones-Alexendros/zedazo
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - rust
+  - desktop
+  - API
+  - web
+validation_profiles:
+  - common
+  - rust
+  - desktop
+  - release
+distribution:
+  targets: []
+  channels:
+    - github-releases
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/codeql.yml
+  - .github/workflows/publish-crates.yml
+  - .github/workflows/publish-legacy.yml
+  - .github/workflows/publish.yml
+  - .github/workflows/release-please.yml
+  - .github/workflows/release-validation.yml
+  - .github/workflows/release.yml
+  - .github/workflows/reusable-security.yml
+  - .github/workflows/sbom-crates.yml
+  - .github/workflows/scorecard.yml
+  - .github/workflows/security.yml
+observed_manifest_markers:
+  - package.json
+  - Cargo.toml
+  - Cargo.lock
+  - package-lock.json
+  - pnpm-lock.yaml
+  - Makefile
+  - docker-compose.yml
+evidence_notes:
+  - Cargo.toml observed; Arch/Debian NOT declared as targets here
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

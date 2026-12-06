@@ -1,0 +1,53 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840593+00:00"
+source:
+  inventory_commit_sha: 682ae350def5c60381e98385e0d743890d41df02
+  inventory_tree_sha: ba3b66a8b3c736e9b326ea1a35b98a0f64dfb109
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: omnigramatekh
+  type: knowledge-site
+  full_name: Soluciones-Alexendros/omnigramatekh
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - python
+  - node
+  - knowledge
+validation_profiles:
+  - common
+  - python
+  - node
+  - knowledge
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/scorecard.yml
+observed_manifest_markers:
+  - package.json
+  - pyproject.toml
+  - package-lock.json
+  - Makefile
+evidence_notes:
+  - pyproject + Node; LinkML contracts per zip
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

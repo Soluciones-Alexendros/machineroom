@@ -1,0 +1,51 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840473+00:00"
+source:
+  inventory_commit_sha: 065bd313c6f379e9ef25f82142015f21b7dbdaed
+  inventory_tree_sha: 69e46c48174acea0022568c8d29bfdfeab98f1ea
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: vapelog
+  type: web-app
+  full_name: Soluciones-Alexendros/vapelog
+readiness:
+  profile: P1
+  criticality: medium
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - node
+  - web
+validation_profiles:
+  - common
+  - node
+  - web
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/security.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - pnpm-lock.yaml
+  - Makefile
+evidence_notes:
+  - Vite/Playwright per zip
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

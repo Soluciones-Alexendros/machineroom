@@ -1,0 +1,65 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840219+00:00"
+source:
+  inventory_commit_sha: d444d080eadea8e59348f44a98ec751929dd7daa
+  inventory_tree_sha: a1c11d6262453f964b1b4f53c7b38e725980b028
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: ilutex
+  type: desktop-application
+  full_name: Soluciones-Alexendros/ilutex
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - rust
+  - desktop
+  - linux-arch
+validation_profiles:
+  - common
+  - rust
+  - desktop
+  - linux-arch
+  - release
+distribution:
+  targets:
+    - arch
+  channels:
+    - github-releases
+    - aur
+    - npm
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/benchmark.yml
+  - .github/workflows/ci.yml
+  - .github/workflows/codeql.yml
+  - .github/workflows/npm.yml
+  - .github/workflows/release.yml
+  - .github/workflows/scorecard.yml
+  - .github/workflows/version.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - Cargo.toml
+  - PKGBUILD
+  - Cargo.lock
+  - pnpm-lock.yaml
+  - Makefile
+evidence_notes:
+  - PKGBUILD markers in zip; Debian/Ubuntu NOT declared
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog
