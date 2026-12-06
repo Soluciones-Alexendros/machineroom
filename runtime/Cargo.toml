@@ -1,0 +1,21 @@
+[package]
+name = "machineroom-runtime"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+caseless = "0.2.2"
+flate2 = "1"
+libc = "0.2"
+semver = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tar = "0.4"
+tempfile = "3"
+unicode-normalization = "0.1.25"
+yaml_serde = "0.10.7"
+
+[profile.release]
+lto = "thin"
+strip = true

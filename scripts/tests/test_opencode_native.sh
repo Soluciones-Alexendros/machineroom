@@ -13,15 +13,20 @@ fi
 
 TMP=$(mktemp -d /tmp/machineroom-opencode-native-XXXXXX)
 cleanup() {
+  if [ -n "${SERVER_PID:-}" ]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
-mkdir -p "$TMP/project" "$TMP/home" "$TMP/xdg"
+mkdir -p "$TMP/project" "$TMP/home" "$TMP/xdg" "$TMP/run"
 export HOME="$TMP/home"
 export XDG_DATA_HOME="$TMP/data"
 export XDG_CACHE_HOME="$TMP/cache"
 export XDG_STATE_HOME="$TMP/state"
 export XDG_CONFIG_HOME="$TMP/xdg"
+export XDG_RUNTIME_DIR="$TMP/run"
 
 if ! VERSION=$(opencode --version); then
   echo "blocked: OpenCode version unavailable in isolated environment" >&2
@@ -80,6 +85,26 @@ assert report["outcome"] == "pass", report
 print("OpenCode A static:", by_id["opencode-skill-links"]["detail"])
 PY
 
+PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+git -C "$TMP/project" init -q
+export MR_OPENCODE_NATIVE_SERVER="http://127.0.0.1:$PORT"
+export OPENCODE_PASSWORD
+OPENCODE_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+(cd "$TMP/project" && exec opencode serve --hostname 127.0.0.1 --port "$PORT") >"$TMP/serve.log" 2>&1 &
+SERVER_PID=$!
+# Give the private service time to initialize the requested project catalog.
+for _ in 1 2 3 4 5; do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "blocked: failed to start the isolated OpenCode server" >&2
+    exit 3
+  fi
+  if opencode --server "$MR_OPENCODE_NATIVE_SERVER" api get /api/skill --param "location[directory]=$TMP/project" >"$TMP/warmup.json" 2>/dev/null \
+      && python3 -c 'import json,sys; raise SystemExit(not any(s.get("id") == "role-linux" for s in json.load(open(sys.argv[1]))["data"]))' "$TMP/warmup.json"; then
+    break
+  fi
+  sleep 1
+done
+
 set +e
 $DOCTOR --harness opencode --target "$TMP/project" --native --json >"$TMP/native.json"
 native_rc=$?
@@ -99,26 +124,22 @@ PY
 # The ids must resolve to the links we installed, not to a foreign catalog.
 (
   cd "$TMP/project"
-  opencode api get /api/skill >"$TMP/skills-api.json"
+  opencode --server "$MR_OPENCODE_NATIVE_SERVER" api get /api/skill --param "location[directory]=$TMP/project" >"$TMP/skills-api.json"
 )
-python3 - "$TMP/skills-api.json" <<'PY'
+python3 - "$TMP/skills-api.json" "$ROOT/skills" "$TMP/project/.opencode/skills" <<'PY'
 import json, sys
+from pathlib import Path
+
 payload = json.load(open(sys.argv[1], encoding="utf-8"))
 data = payload.get("data") or []
 by_id = {entry["id"]: entry for entry in data if isinstance(entry, dict) and "id" in entry}
-expected = {
-    "local-maintenance", "local-security", "plan-specification", "plan-testing",
-    "project-architecture", "project-machineroom", "project-status", "role-back",
-    "role-clean-code", "role-front", "role-linux", "web-compliance", "web-owasp",
-    "web-performance",
-}
+expected = {skill.parent.name for skill in Path(sys.argv[2]).glob("*/SKILL.md")}
 missing = sorted(expected - set(by_id))
 assert not missing, missing
-# The CLI talks to the operator's running service; its context may be another
-# project, so paths are reported but source provenance is proven by level A.
-for skill_id in ("local-maintenance", "role-linux", "web-owasp"):
-    print(f"  {skill_id} → {by_id[skill_id].get('path', '')}")
-print("OpenCode skill API lists the 18 catalog ids")
+for skill_id in expected:
+    source = Path(sys.argv[3]) / skill_id / "SKILL.md"
+    assert Path(by_id[skill_id]["path"]).resolve() == source.resolve(), skill_id
+print(f"OpenCode skill API lists {len(expected)} catalog IDs from the installed runtime")
 PY
 
 # Without opt-in B is not_run (exit 3), never PASS.

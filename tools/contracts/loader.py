@@ -254,7 +254,7 @@ def load_execution_contract(
         "distribution": tool.distribution,
         "shared_dependencies": list(tool.raw.get("shared_dependencies") or []),
         "system_requirements": dict(tool.raw.get("system_requirements") or {}),
-        "operations": [dict(op) for op in tool.operations],
+        "operations": [{key: value for key, value in op.items() if key != "sandbox"} for op in tool.operations],
     }
     md_ver = _skill_md_version(skill_path)
     if md_ver:

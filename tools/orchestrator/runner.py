@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import plan_runtime
 from execution.evidence import work_digest
 from execution.ops import OpResult, verify_and_store
 from execution.registry import get_operation
@@ -77,7 +78,9 @@ class WorktreeAdapter:
             # through verification and promotion so the checked base cannot change.
             with workspace.lock, workspace.candidate(str(task["id"])) as candidate:
                 workspace.manager.validate_patch_manifest(patch_artifact, manifest)
-                workspace.manager.apply_patch(candidate, patch_artifact)
+                workspace.manager.apply_patch(candidate, patch_artifact, manifest=manifest)
+                if plan_runtime.enabled():
+                    plan_runtime.call("verify_staging", root=str(candidate), manifest=manifest)
                 operation_result: OpResult = delegated.operation_result
                 verified = verify_and_store(
                     operation_result,

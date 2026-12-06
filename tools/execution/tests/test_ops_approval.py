@@ -59,6 +59,19 @@ def test_mutate_blocked_without_approval(monkeypatch: pytest.MonkeyPatch) -> Non
     assert r.outcome == "blocked"
 
 
+@pytest.mark.parametrize("operation", ["install", "create_snapshot", "hygiene", "publish"])
+def test_native_operator_profiles_block_before_approval(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
+    def unexpected_provider() -> ApprovalProvider:
+        raise AssertionError("an unsupported native operation must not invoke the approval provider")
+
+    monkeypatch.setenv("MR_CORE", "rs")
+    monkeypatch.setattr("execution.ops.provider_from_env", unexpected_provider)
+    result = run_registered(operation, {"snapshot_id": "snap-fixture"}, target="/fixture")
+    assert result.outcome == "blocked"
+    assert result.returncode == 3
+    assert f"mr plan-operation {operation}" in result.detail
+
+
 def test_free_form_mutation_rejected() -> None:
     r = run_operation(
         operation_id="evil",

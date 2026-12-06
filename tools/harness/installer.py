@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -28,13 +29,16 @@ from pathlib import Path
 from typing import Any
 
 from harness import naming
+from harness.activation import Activation
 from harness.base import Check
-from harness.bootstrap import safe_extract
+from harness.bootstrap import safe_extract, verify_release_lock
 from harness.cursor_install import install_full, uninstall_full
 from harness.runtime import (
     InstallFailure,
     make_relative_symlink,
+    managed_runtime_alias,
     read_runtime_manifest,
+    runtime_current,
 )
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.-]+)?$")
@@ -48,6 +52,7 @@ MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 
 # Payload copied from a verified release into ``$HOME/.machineroom``.
 RUNTIME_PAYLOAD_DIRS = ("skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules")
+RUST_PAYLOAD_FILES = ("bin/mr", "bin/mr-mcp")
 RUNTIME_PAYLOAD_FILES = (
     "package.json",
     ".cursor/hooks.json",
@@ -105,8 +110,8 @@ HARNESS_SPECS: dict[Harness, HarnessSpec] = {
     ),
     Harness.CODEX: HarnessSpec(
         harness=Harness.CODEX,
-        project_root=".codex",
-        user_root=".codex",
+        project_root=".agents",
+        user_root=".agents",
         xdg_config=False,
         full_components=False,
         payload_dirs=("skills",),
@@ -259,6 +264,20 @@ class RuntimeManager:
             "digest_matches": self.digest_matches_manifest() if not missing else False,
         }
 
+    def rollback(self) -> dict[str, Any]:
+        if self.override is None:
+            alias = self.home / naming.RUNTIME_DIRNAME
+            if alias.is_symlink() and not managed_runtime_alias(self.home):
+                raise InstallFailure("runtime", "rollback", f"unmanaged runtime alias: {alias}")
+        activation = Activation(self.root)
+        with activation.locked():
+            previous = activation.previous()
+            if previous is None:
+                raise InstallFailure("runtime", "rollback", "no previous runtime release to restore")
+            _verify_runtime_candidate(previous)
+            activation.activate(previous, _verify_runtime_candidate)
+            return self.verify()
+
 
 @dataclass
 class ReleaseFetcher:
@@ -274,13 +293,17 @@ class ReleaseFetcher:
     gh: str = "gh"
 
     def _run(self, args: Sequence[str], *, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [self.gh, *args],
-            cwd=str(cwd) if cwd is not None else None,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        try:
+            return subprocess.run(
+                [self.gh, *args],
+                cwd=str(cwd) if cwd is not None else None,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            action = "_".join(args[:2])
+            raise InstallFailure("release", action, f"gh {' '.join(args[:2])} exited {exc.returncode}") from exc
 
     def latest_version(self) -> str:
         result = self._run(
@@ -339,6 +362,7 @@ class ReleaseFetcher:
                 "fetch",
                 f"release version {version} does not match package.json {packaged}",
             )
+        verify_release_lock(package)
         return package.resolve()
 
     def _verify_checksum(self, archive: Path) -> None:
@@ -389,7 +413,7 @@ def absolute_hook_commands(runtime: Path, *, final: Path | None = None) -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return
-    prefix = f"python3 {root / '.cursor'}"
+    prefix = f"python3 {shlex.quote(str(root / '.cursor'))}"
     for entries in data.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))
@@ -400,7 +424,13 @@ def absolute_hook_commands(runtime: Path, *, final: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def sync_runtime(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branches
+def _verify_runtime_candidate(root: Path) -> None:
+    report = RuntimeManager(override=root).verify()
+    if report["status"] != "ok" or not report["digest_matches"]:
+        raise InstallFailure("runtime", "activate", f"runtime health check failed: {root}: {report}")
+
+
+def sync_runtime(  # noqa: C901, PLR0912  # validation and staging branches
     source: Path,
     destination: Path,
     *,
@@ -429,7 +459,7 @@ def sync_runtime(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
             raise InstallFailure("runtime", "sync_runtime", f"privileged runtime rejected: {resolved}")
 
     home_runtime = (Path.home() / naming.RUNTIME_DIRNAME).resolve()
-    is_home = resolved == home_runtime
+    is_home = resolved in {home_runtime, runtime_current(Path.home())}
     if is_home:
         if not origin.startswith("release:"):
             raise InstallFailure(
@@ -452,6 +482,13 @@ def sync_runtime(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
             )
 
     _require_payload(source, function="sync_runtime", origin=origin)
+    binaries: tuple[str, ...] = ()
+    if (source / "bin").exists():
+        if any(
+            not (source / binary).is_file() or not os.access(source / binary, os.X_OK) for binary in RUST_PAYLOAD_FILES
+        ):
+            raise InstallFailure("runtime", "sync_runtime", "release has an incomplete Rust binary set")
+        binaries = RUST_PAYLOAD_FILES
     if dry_run:
         return {
             "status": "simulated",
@@ -460,15 +497,13 @@ def sync_runtime(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
             "destination": str(resolved),
         }
 
-    staging = resolved.parent / f"{naming.RUNTIME_DIRNAME}-staging-{os.getpid()}"
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True)
-    backup: Path | None = None
-    try:
+    activation = Activation(resolved)
+    with activation.locked():
+        staging = activation.new_slot()
+        staging.mkdir()
         for relative in RUNTIME_PAYLOAD_DIRS:
             _copy_tree(source / relative, staging / relative)
-        for relative in RUNTIME_PAYLOAD_FILES:
+        for relative in (*RUNTIME_PAYLOAD_FILES, *binaries):
             target = staging / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / relative, target)
@@ -484,31 +519,33 @@ def sync_runtime(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
             "source": origin if origin.startswith("release:") else str(source),
         }
         (staging / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        if resolved.exists():
-            backup = resolved.parent / f"{naming.RUNTIME_DIRNAME}-backup-{os.getpid()}"
-            if backup.exists():
-                shutil.rmtree(backup)
-            resolved.rename(backup)
-            try:
-                staging.rename(resolved)
-            except OSError:
-                backup.rename(resolved)
-                backup = None
-                raise
-            shutil.rmtree(backup)
-            backup = None
-        else:
-            resolved.parent.mkdir(parents=True, exist_ok=True)
-            staging.rename(resolved)
-        _require_payload(resolved, function="sync_runtime", origin=origin)
-        return {"status": "ok", **manifest, "destination": str(resolved)}
-    except Exception:
-        if backup is not None and backup.exists() and not resolved.exists():
-            backup.rename(resolved)
-        raise
-    finally:
-        if staging.exists():
+        runtime = RuntimeManager(override=resolved)
+        if runtime.manifest() == manifest and runtime.digest_matches_manifest():
             shutil.rmtree(staging)
+            return {"status": "ok", **manifest, "destination": str(resolved)}
+        activation.activate(staging, _verify_runtime_candidate)
+        return {"status": "ok", **manifest, "destination": str(resolved)}
+
+
+def _import_home_runtime(legacy: Path, current: Path) -> bool:
+    """Make a verified copy first so migration also works across filesystems."""
+    activation = Activation(current)
+    with activation.locked():
+        try:
+            _verify_runtime_candidate(legacy)
+        except InstallFailure:
+            return False  # Preserve the damaged directory as a backup when publishing the replacement.
+        if current.is_symlink():
+            raise InstallFailure("runtime", "migrate", f"XDG current must be a real directory: {current}")
+        if current.exists():
+            _verify_runtime_candidate(current)
+            if read_runtime_manifest(legacy) != read_runtime_manifest(current):
+                raise InstallFailure("runtime", "migrate", f"existing XDG runtime differs from {legacy}: {current}")
+            return True
+        staging = activation.new_slot()
+        shutil.copytree(legacy, staging, symlinks=True)
+        activation.activate(staging, _verify_runtime_candidate)
+        return True
 
 
 @dataclass
@@ -519,7 +556,25 @@ class RuntimeSyncer:
 
     def install(self, version: str, *, source: Path | None = None) -> dict[str, Any]:
         package = source.resolve() if source is not None else self.fetcher.fetch(version)
-        return sync_runtime(package, self.runtime.root, origin=f"release:{version}", dry_run=self.dry_run)
+        origin = f"release:{version}"
+        if self.runtime.override is not None:
+            return sync_runtime(package, self.runtime.root, origin=origin, dry_run=self.dry_run)
+        current = runtime_current(self.runtime.home)
+        if self.dry_run:
+            return sync_runtime(package, current, origin=origin, dry_run=True)
+        alias = self.runtime.home / naming.RUNTIME_DIRNAME
+        if current.is_relative_to(alias) or alias.is_relative_to(current):
+            raise InstallFailure("runtime", "migrate", f"XDG runtime overlaps the legacy runtime: {current}")
+        legacy = Activation(alias)
+        with legacy.locked():
+            if alias.is_symlink() and not managed_runtime_alias(self.runtime.home):
+                raise InstallFailure("runtime", "migrate", f"unmanaged runtime alias: {alias}")
+            if alias.is_dir() and not alias.is_symlink() and _import_home_runtime(alias, current):
+                legacy.publish_alias(current)
+            result = sync_runtime(package, current, origin=origin)
+            if not alias.is_symlink():
+                legacy.publish_alias(current)
+            return result
 
     def update(self, version: str | None = None, *, allow_downgrade: bool = False) -> dict[str, Any]:
         target = version or self.fetcher.latest_version()
@@ -584,6 +639,10 @@ class HarnessInstaller:
             result = uninstall_full(self.runtime.root, target)
             result["harness"] = self.harness.value
             return result
+        if self.harness is Harness.CODEX and not (target / INSTALL_MANIFEST).is_file():
+            target = target.with_name(".codex")
+        if self.harness is Harness.CODEX and (target.is_symlink() or self._skills_dir(target).is_symlink()):
+            raise InstallFailure("runtime", "harness_uninstall", f"symlinked Codex target: {target}")
         return self._uninstall_skills_only(target)
 
     def _skills_dir(self, target: Path) -> Path:
@@ -626,12 +685,37 @@ class HarnessInstaller:
                 continue
         return False
 
-    def _install_skills_only(self, target: Path) -> dict[str, Any]:
+    def _legacy_codex_links(self, target: Path, catalog: dict[str, Path]) -> list[Path]:
+        if self.harness is not Harness.CODEX:
+            return []
+        legacy = target.with_name(".codex")
+        previous = self._previous_manifest(legacy)
+        owned = previous.get("resources", []) if previous and previous.get("harness") == "codex" else []
+        links = []
+        for name, source in catalog.items():
+            link = legacy / "skills" / name
+            if not (link.exists() or link.is_symlink()):
+                continue
+            if not (
+                isinstance(owned, list)
+                and name in owned
+                and link.is_symlink()
+                and link.resolve() == source
+                and not legacy.is_symlink()
+                and not link.parent.is_symlink()
+            ):
+                raise InstallFailure("codex", "harness_install", f"foreign skill collision in legacy directory: {link}")
+            links.append(link)
+        return links
+
+    def _install_skills_only(self, target: Path) -> dict[str, Any]:  # noqa: C901
         skills = catalog_skills(self.runtime.root)
         if not skills:
             raise InstallFailure("runtime", "harness_install", f"empty catalog at {self.runtime.root / 'skills'}")
-        target.mkdir(parents=True, exist_ok=True)
         skills_dir = self._skills_dir(target)
+        if self.harness is Harness.CODEX and (target.is_symlink() or skills_dir.is_symlink()):
+            raise InstallFailure("runtime", "harness_install", f"symlinked harness target: {skills_dir}")
+        legacy_links = self._legacy_codex_links(target, skills)
         counts = self._planned(target)
         result: dict[str, Any] = {
             "harness": self.harness.value,
@@ -642,6 +726,7 @@ class HarnessInstaller:
             "dry_run": self.dry_run,
             "status": "ok",
             "version": self.runtime.version(),
+            "migrated": len(legacy_links),
         }
         if self.dry_run:
             return result
@@ -688,6 +773,17 @@ class HarnessInstaller:
                     os.symlink(str(source), destination)
                 entry["applied"] = True
                 _write_json(journal_path, journal)
+            for link in legacy_links:
+                # Save the old link text before removing the managed duplicate.
+                entry = {
+                    "name": link.name,
+                    "dest": str(link),
+                    "previous": {"type": "symlink", "target": os.readlink(link)},
+                    "applied": True,
+                }
+                journal["entries"].append(entry)
+                _write_json(journal_path, journal)
+                link.unlink()
             manifest = {
                 "schema_version": 2,
                 "installer": "machineroom-install",

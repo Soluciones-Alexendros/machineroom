@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Machineroom diagnostics daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=machineroom-doctor.service
+
+[Install]
+WantedBy=timers.target

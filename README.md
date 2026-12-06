@@ -42,6 +42,47 @@ Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo 
 ./machineroom-install runtime-update --latest
 ```
 
+Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
+`./machineroom-install runtime-rollback`. El runtime activo está en
+`${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. La instalación migra el runtime anterior,
+conserva su directorio como respaldo y publica `~/.machineroom` como alias para los enlaces existentes.
+El directorio activo y las dos versiones disponibles para rollback comparten sistema de archivos. Si se
+interrumpe una activación antes de confirmarse, la siguiente instalación o rollback recupera la versión anterior.
+
+Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`.
+`mr install --version VERSION` descarga la release y verifica su checksum y atestación con `gh`.
+`mr runtime-sync --latest` actualiza la instalación y `mr rollback` restaura la versión anterior.
+Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lock`.
+
+`mr doctor --harness all --json` inspecciona los enlaces y la configuración de los clientes.
+`mr validate --check-index` comprueba el índice y los marcadores del catálogo.
+`mr validate --release DIR` verifica el inventario de un payload. MCP ofrece el estado, el diagnóstico
+rápido y la verificación de inventario por stdio o por socket local con `--unix`.
+`mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
+
+Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
+actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
+
+Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
+revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
+Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
+inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
+en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
+sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad. Las rutinas
+`diagnosticar` y `auditar` siguen disponibles en el CLI de compatibilidad.
+
+El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
+límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
+`mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al
+runner nativo. El mismo sandbox publica archivos nuevos para `schema_write`,
+`status_board`, `specify`, `plan`, `tasks` y `plan_self_change`. El comando acepta un
+objeto JSON con `name` y `content` por stdin con `--params -`. MCP habilita esos seis
+perfiles con `--allow-workspace`. `mr run local_gates|red_green|sbom_generate|package`
+ejecuta recetas fijas de Make en una copia de archivos versionados, con red desactivada.
+`mr review` verifica la evidencia de cambios preparados. `mr plan-operation` describe los
+requisitos de las operaciones de host y publicación externa. La promoción de cambios y las
+operaciones de host y publicación siguen bloqueadas en el núcleo nativo.
+
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 
 ```bash
@@ -55,7 +96,7 @@ bash machineroom/scripts/install.sh --harness grok-build --user
 
 ## Configuración en Grok Build, Codex CLI y OpenCode CLI
 
-Los tres harnesses beben del mismo catálogo: `~/.machineroom` es la única fuente de instalación y conocimiento. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
+Los tres harnesses usan el catálogo del runtime activo, accesible también desde `~/.machineroom`. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git

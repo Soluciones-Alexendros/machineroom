@@ -443,6 +443,54 @@ jobs:
             HOME="$tmp/home" bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
           done
 
+  runtime-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Check static Linux runtime
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo fmt --manifest-path runtime/Cargo.toml --check
+          cargo clippy --locked --manifest-path runtime/Cargo.toml --target "$target" --all-targets -- -D warnings
+          cargo test --locked --manifest-path runtime/Cargo.toml --target "$target"
+          cargo test --locked --manifest-path runtime/Cargo.toml --target "$target" \
+            --test runtime mcp_rejects_connected_peer_with_different_uid -- --ignored
+          cargo build --locked --manifest-path runtime/Cargo.toml --target "$target"
+      - name: Check plan execution through the native binary
+        run: |
+          set -euo pipefail
+          export MR_TEST_RUST_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
+          uv run --frozen --project tools pytest -q \
+            tools/orchestrator/tests/test_operator_flow.py tools/harness/tests/test_doctor.py
+          MR_PLAN_CORE="$MR_TEST_RUST_BIN" uv run --frozen --project tools pytest -q \
+            tools/execution/tests/test_product_closure_evidence.py \
+            tools/execution/tests/test_run_verified.py \
+            tools/execution/tests/test_verifiable_closure.py \
+            tools/orchestrator/tests/test_worktrees.py
+
+  arch-canary-manual:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pinned, latest]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-arch-canary.yml
+    with:
+      mode: ${{ matrix.mode }}
+
   ci-gate:
     name: ci-gate
     needs:
@@ -462,6 +510,7 @@ jobs:
         codeql,
         semgrep,
         distro-smoke,
+        runtime-rust,
       ]
     if: always()
     permissions: {}

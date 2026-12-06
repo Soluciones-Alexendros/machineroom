@@ -173,6 +173,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Write the index and fail if doc markers drift",
     )
+    ap.add_argument(
+        "--check-existing",
+        action="store_true",
+        help="Check the on-disk index and doc markers without writing",
+    )
     ap.add_argument("--sync-docs", action="store_true", help="Rewrite marker regions from skills/")
     ap.add_argument(
         "--json",
@@ -180,15 +185,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Print canonical index JSON to stdout without writing skill-index.json",
     )
     args = ap.parse_args(argv)
+    if args.check_existing and (args.check or args.sync_docs or args.json):
+        ap.error("--check-existing cannot be combined with --check, --sync-docs or --json")
     root = pathlib.Path(args.root)
     if args.json:
         sys.stdout.write(index_json(root))
         return 0
-    write_index(root)
-    if args.sync_docs:
-        sync_docs(root)
+    if not args.check_existing:
+        write_index(root)
+        if args.sync_docs:
+            sync_docs(root)
     errors = region_errors(root)
-    if args.check and errors:
+    if args.check_existing:
+        path = root / "skill-index.json"
+        if not path.is_file():
+            errors.append("[catalog] falta skill-index.json")
+        elif path.read_bytes() != index_json(root).encode("utf-8"):
+            errors.append("[catalog] skill-index.json distinto del generador")
+    if (args.check or args.check_existing) and errors:
         for item in errors:
             print("FAIL", item, file=sys.stderr)
         return 1

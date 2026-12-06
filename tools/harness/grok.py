@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import plan_runtime
 from execution.ops import OpResult
 from execution.registry import get_operation
 from orchestrator.model import RunContext
@@ -56,10 +57,14 @@ def grok_discovery_check(root: Path, expected_skills: set[str]) -> Check:
         return Check("grok-build-native-discovery", "B", "not_run", f"grok inspect exited {proc.returncode}")
     try:
         data = json.loads(proc.stdout)
-        discovered = {str(item["name"]) for item in data.get("skills", []) if isinstance(item, dict) and "name" in item}
-    except (json.JSONDecodeError, TypeError, KeyError):
+        if not isinstance(data, dict) or not isinstance(data.get("skills"), list):
+            raise ValueError("invalid skill inventory")
+        discovered = {str(item["name"]) for item in data["skills"] if isinstance(item, dict) and "name" in item}
+    except (ValueError, TypeError, KeyError):
         return Check("grok-build-native-discovery", "B", "not_run", "grok inspect JSON not understood")
     missing = sorted(expected_skills - discovered)
+    if missing and data.get("projectTrusted") is False:
+        return Check("grok-build-native-discovery", "B", "blocked", "Grok Build does not trust this project")
     if missing:
         return Check("grok-build-native-discovery", "B", "fail", f"missing skills: {missing}")
     return Check("grok-build-native-discovery", "B", "pass", f"{len(expected_skills)} skills discovered")
@@ -97,11 +102,7 @@ class GrokSubagentAdapter:
         else:
             prompt += "Read-only: do not create or modify files.\n"
             permission = "plan"
-        argv = [self.binary, "-p", prompt, "--cwd", str(context.repo), "--permission-mode", permission]
-        if self.model:
-            argv.extend(["-m", self.model])
-        argv.extend(["--sandbox", "enabled"])
-        assert_argv_policy(argv)
+        argv = self._argv(context.repo, permission, prompt)
         run = run_cancellable_subprocess(
             argv,
             cwd=str(context.repo),
@@ -132,3 +133,17 @@ class GrokSubagentAdapter:
             plan_digest=plan_digest,
         )
         return AdapterResult(outcome, detail=detail, operation_result=operation_result)
+
+    def _argv(self, repo: Path, permission: str, prompt: str) -> list[str]:
+        argv = [self.binary, "-p", prompt, "--cwd", str(repo), "--permission-mode", permission]
+        if self.model:
+            argv.extend(["-m", self.model])
+        argv.extend(["--sandbox", "enabled"])
+        assert_argv_policy(argv)
+        binary = Path(self.binary)
+        if (core := plan_runtime.worker()) and binary.is_absolute() and binary.name == "grok":
+            native = [core, "__grok-adapter", self.binary, str(repo), permission, prompt]
+            if self.model:
+                native.append(self.model)
+            return native
+        return argv

@@ -121,6 +121,7 @@ def excluded_prefixes() -> tuple[str, ...]:
                 f"{name}/status.yaml",
                 f"{name}/status.yaml.lock",
                 f"{name}/status.yaml.tmp",
+                f"{name}/.status.yaml.",
                 f"{name}/journal/",
                 f"{name}/diary/",
                 f"{name}/runs/",

@@ -9,7 +9,12 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  arch-canary:
+    uses: ./.github/workflows/reusable-arch-canary.yml
+    with:
+      mode: pinned
   publish:
+    needs: arch-canary
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -102,23 +107,46 @@ jobs:
       - name: Archive source
         run: |
           set -euo pipefail
-          git archive --format=tar.gz --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar.gz" HEAD
+          git archive --format=tar --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar" HEAD
           echo "ARCHIVE=machineroom-${VERSION}.tar.gz" >> "$GITHUB_ENV"
+      - name: Build and include static runtime
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target"
+          staging=$(mktemp -d)
+          for binary in mr mr-mcp; do
+            install -D -m 0755 "runtime/target/$target/release/$binary" "$staging/machineroom-${VERSION}/bin/$binary"
+            if readelf -l "runtime/target/$target/release/$binary" | grep -q INTERP; then
+              echo "ERROR: $binary has an ELF interpreter" >&2
+              exit 1
+            fi
+          done
+          tar --append --file "machineroom-${VERSION}.tar" -C "$staging" \
+            --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" "machineroom-${VERSION}/bin"
+      - name: Include release inventory
+        run: |
+          set -euo pipefail
+          PYTHONPATH=tools python3 -m harness.bootstrap "machineroom-${VERSION}.tar" "${VERSION}" --append-lock
+          gzip -n "machineroom-${VERSION}.tar"
       - name: Checksum source archive
         run: sha256sum "${ARCHIVE}" > SHA256SUMS
       - name: Verify payload completeness against this commit
         run: |
           set -euo pipefail
           EXTRACT=$(mktemp -d)
-          tar -xzf "${ARCHIVE}" -C "$EXTRACT"
+          tar --same-permissions -xzf "${ARCHIVE}" -C "$EXTRACT"
           PACKAGE="$EXTRACT/machineroom-${VERSION}"
           test -d "$PACKAGE"
-          PYTHONPATH="$PACKAGE/tools" python3 - "$PACKAGE" <<'PY'
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PACKAGE/tools" python3 - "$PACKAGE" <<'PY'
           import sys
           from pathlib import Path
+          from harness.bootstrap import verify_release_lock
           from harness.runtime import PAYLOAD_CURSOR, PAYLOAD_DIRS, PAYLOAD_FILES
 
           package = Path(sys.argv[1])
+          verify_release_lock(package, required=True)
           missing = []
           for relative in (*PAYLOAD_DIRS, *PAYLOAD_CURSOR):
               if not (package / relative).is_dir():

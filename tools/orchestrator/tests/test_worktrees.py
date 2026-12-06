@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 sys.path.insert(0, str(ROOT / "tools"))
 
-from orchestrator.worktrees import WorktreeManager, _clean_git_env  # noqa: E402
+from orchestrator.worktrees import RunWorkspace, WorktreeManager, _clean_git_env  # noqa: E402
 
 
 def _isolated_repo(tmp_path: Path) -> Path:
@@ -84,6 +84,25 @@ def test_binary_untracked_patch_preserves_bytes(tmp_path: Path) -> None:
         manager.cleanup()
 
 
+def test_tracked_patch_records_updated_and_deleted_artifacts(tmp_path: Path) -> None:
+    repo = _isolated_repo(tmp_path)
+    manager = WorktreeManager(repo, _head(repo), temp_root=tmp_path / "worktrees")
+    try:
+        writer = manager.create("writer")
+        (writer / "README.md").write_text("revised\n", encoding="utf-8")
+        (writer / "LICENSE").unlink()
+        patch, manifest = manager.capture_patch(writer, _task(["README.md", "LICENSE"]))
+        assert manifest["files"] == ["LICENSE", "README.md"]
+        assert manifest["sha256"]["LICENSE"] == "deleted"
+        staging = manager.create("staging")
+        manager.apply_patch(staging, patch, manifest=manifest)
+        assert (staging / "README.md").read_text(encoding="utf-8") == "revised\n"
+        assert not (staging / "LICENSE").exists()
+        assert (repo / "LICENSE").is_file()
+    finally:
+        manager.cleanup()
+
+
 def test_write_scope_violation_is_rejected(tmp_path: Path) -> None:
     repo = _isolated_repo(tmp_path)
     manager = WorktreeManager(repo, _head(repo), temp_root=tmp_path / "worktrees")
@@ -112,3 +131,32 @@ def test_cleanup_only_removes_temporary_worktrees(tmp_path: Path) -> None:
         text=True,
     ).stdout
     assert str(writer) not in listed
+
+
+def test_writer_seals_previous_patches_and_accepts_a_net_empty_base(tmp_path: Path) -> None:
+    repo = _isolated_repo(tmp_path)
+    base = _head(repo)
+    workspace = RunWorkspace(repo, base, "test-orchestration", temp_root=tmp_path / "worktrees")
+    filename = "reversible.bin"
+    payload = bytes(range(256))
+    try:
+        first = workspace.create_writer("first")
+        (first / filename).write_bytes(payload)
+        patch, manifest = workspace.manager.capture_patch(first, {"id": "first", "write_scope": [filename]})
+        workspace.integrate("first", patch, manifest)
+
+        second = workspace.create_writer("second")
+        assert (second / filename).read_bytes() == payload
+        assert workspace.manager._changed_files(second) == []
+        (second / filename).unlink()
+        patch, manifest = workspace.manager.capture_patch(second, {"id": "second", "write_scope": [filename]})
+        assert manifest["sha256"] == {filename: "deleted"}
+        workspace.integrate("second", patch, manifest)
+
+        with workspace.candidate("third") as candidate:
+            assert _head(candidate) == base
+            assert workspace.manager._changed_files(candidate) == []
+            assert not (candidate / filename).exists()
+        assert _head(repo) == base
+    finally:
+        workspace.cleanup()
