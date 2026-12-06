@@ -314,9 +314,7 @@
     "workflow": ".github/workflows/release.yml",
     "external_org_uses": [],
     "local_uses_count": 0,
-    "all_uses_sample": [
-      "changesets/action@v1"
-    ]
+    "all_uses_sample": ["changesets/action@v1"]
   },
   {
     "repo": "ilutex",
@@ -635,9 +633,7 @@
     "workflow": ".github/workflows/arch-canary.yml",
     "external_org_uses": [],
     "local_uses_count": 1,
-    "all_uses_sample": [
-      "./.github/workflows/reusable-arch-canary.yml"
-    ]
+    "all_uses_sample": ["./.github/workflows/reusable-arch-canary.yml"]
   },
   {
     "repo": "machineroom",
@@ -659,9 +655,7 @@
     "workflow": ".github/workflows/release.yml",
     "external_org_uses": [],
     "local_uses_count": 1,
-    "all_uses_sample": [
-      "./.github/workflows/reusable-arch-canary.yml"
-    ]
+    "all_uses_sample": ["./.github/workflows/reusable-arch-canary.yml"]
   },
   {
     "repo": "machineroom",

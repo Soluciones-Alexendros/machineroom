@@ -6,42 +6,42 @@ Orden de preferencia: reutilización del stack actual, ejecución local/CI, sali
 
 ## Núcleo transversal
 
-| Herramienta | Activación | Evidencia / decisión |
-|---|---|---|
-| [OpenSSF Scorecard](https://scorecard.dev/) | Repositorios GitHub, auditoría periódica | JSON por check; puntuación auxiliar, nunca DoD global |
-| [OSPS Baseline](https://baseline.openssf.org/versions/2026-08-28.html) | Open source, nivel elegido expresamente | Catálogo de controles; pruebas automáticas y manuales; no es escáner |
-| [Semgrep](https://semgrep.dev/docs/) | Lenguajes/reglas soportados | JSON/SARIF, reglas fijadas; no duplicar CodeQL sin cobertura diferencial |
-| [Trivy](https://trivy.dev/) | Dependencias, imágenes e IaC según alcance | JSON/SARIF, CVE y SBOM; fijar fecha base de vulnerabilidades |
-| [OSV-Scanner](https://google.github.io/osv-scanner/) | Cuando ya exista o aporte soporte diferencial | JSON; normalizar CVE/GHSA/OSV y evitar doble conteo |
-| [CodeQL](https://codeql.github.com/docs/) | Conservar donde exista y esté permitido por licencia/plan | SARIF; verificar lenguaje y cobertura |
-| [Gitleaks](https://github.com/gitleaks/gitleaks) / [GitGuardian](https://docs.gitguardian.com/) | Conservar canon y configuración existente | Hallazgos redactados; no incluir secretos en informe |
-| [actionlint](https://github.com/rhysd/actionlint), [zizmor](https://docs.zizmor.sh/) | Todo repo con Actions | Sintaxis y riesgos de workflows; adaptar salidas según versión |
-| [Lychee](https://lychee.cli.rs/) | Documentación | Enlaces internos obligatorios; externos con reintento y clasificación de error |
-| [REUSE](https://reuse.software/) | Según política de licencia | Informe de metadatos; no sustituye revisión legal |
-| [Renovate](https://docs.renovatebot.com/) | Dependencias | Mantener único bot de version-updates del canon; revisar PRs de seguridad |
-| [JSON Schema](https://json-schema.org/) + Python | Núcleo propio | Validar contratos y resultados; evitar OPA hasta requerir políticas complejas |
+| Herramienta                                                                                     | Activación                                                | Evidencia / decisión                                                           |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [OpenSSF Scorecard](https://scorecard.dev/)                                                     | Repositorios GitHub, auditoría periódica                  | JSON por check; puntuación auxiliar, nunca DoD global                          |
+| [OSPS Baseline](https://baseline.openssf.org/versions/2026-08-28.html)                          | Open source, nivel elegido expresamente                   | Catálogo de controles; pruebas automáticas y manuales; no es escáner           |
+| [Semgrep](https://semgrep.dev/docs/)                                                            | Lenguajes/reglas soportados                               | JSON/SARIF, reglas fijadas; no duplicar CodeQL sin cobertura diferencial       |
+| [Trivy](https://trivy.dev/)                                                                     | Dependencias, imágenes e IaC según alcance                | JSON/SARIF, CVE y SBOM; fijar fecha base de vulnerabilidades                   |
+| [OSV-Scanner](https://google.github.io/osv-scanner/)                                            | Cuando ya exista o aporte soporte diferencial             | JSON; normalizar CVE/GHSA/OSV y evitar doble conteo                            |
+| [CodeQL](https://codeql.github.com/docs/)                                                       | Conservar donde exista y esté permitido por licencia/plan | SARIF; verificar lenguaje y cobertura                                          |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) / [GitGuardian](https://docs.gitguardian.com/) | Conservar canon y configuración existente                 | Hallazgos redactados; no incluir secretos en informe                           | <!-- term-ok: tool upstream --> |
+| [actionlint](https://github.com/rhysd/actionlint), [zizmor](https://docs.zizmor.sh/)            | Todo repo con Actions                                     | Sintaxis y riesgos de workflows; adaptar salidas según versión                 | <!-- term-ok: tool upstream --> |
+| [Lychee](https://lychee.cli.rs/)                                                                | Documentación                                             | Enlaces internos obligatorios; externos con reintento y clasificación de error |
+| [REUSE](https://reuse.software/)                                                                | Según política de licencia                                | Informe de metadatos; no sustituye revisión legal                              |
+| [Renovate](https://docs.renovatebot.com/)                                                       | Dependencias                                              | Mantener único bot de version-updates del canon; revisar PRs de seguridad      |
+| [JSON Schema](https://json-schema.org/) + Python                                                | Núcleo propio                                             | Validar contratos y resultados; evitar OPA hasta requerir políticas complejas  |
 
 ## Perfiles tecnológicos
 
-| Perfil | Herramientas preferentes | Prueba decisiva |
-|---|---|---|
-| node | ESLint, tsc, Knip, Vitest | scripts existentes, lockfile congelado, build y tests; Knip con excepciones justificadas |
-| web | Playwright, axe-core, Lighthouse CI | journeys definidos, navegadores declarados, presupuestos versionados; revisión manual de accesibilidad |
-| datos | pgTAP, migraciones y fixtures | aislamiento RLS, integridad, restauración; nunca BD productiva |
-| rust | rustfmt, Clippy, cargo-nextest, cargo-llvm-cov, cargo-deny | workspace y features declaradas, doctests por separado, cobertura crítica |
-| rust-advanced | cargo-mutants, Criterion | mutación selectiva y benchmarks con baseline estable |
-| java | Maven/JUnit, JaCoCo, SpotBugs, PMD si diferencial, PIT | reactor completo, corpus crítico, cobertura y mutación selectiva |
-| python | Ruff, mypy, pytest, coverage.py | entorno bloqueado, pruebas y tipos según configuración |
-| shell | ShellCheck, shfmt, Bats | scripts con fixtures, códigos de salida y fallo controlado |
-| API | Schemathesis si OpenAPI válido, pruebas nativas de contrato | esquema y comportamiento; endpoints autenticados con fixtures |
-| MCP | MCP Inspector para diagnóstico, cliente de pruebas automatizadas | handshake, capacidades, herramientas, entradas inválidas y errores; no asumir Inspector como suite completa |
-| knowledge | LinkML, JSON Schema, Lychee, pytest | fixtures válidas/inválidas, referencias e integridad semántica |
-| skills | skills-ref o validador compatible, pytest, evals actuales | frontmatter, triggers positivos/negativos, routing, restricciones, resultados verificables por harness |
-| linux-arch | devtools, namcap, VM QEMU/KVM | build limpio PKGBUILD, instalación, upgrade y eliminación |
-| linux-debian | Lintian, piuparts, autopkgtest, VM QEMU/KVM | solo cuando exista `.deb` y soporte declarado; si AppImage, prueba del artefacto específico |
-| desktop | VM, herramientas E2E existentes, comprobaciones manuales | lanzamiento gráfico, tray, diálogos, integración del escritorio; no prometer automatización GUI universal |
-| release | Syft si Trivy no cubre SBOM requerido, Cosign o atestación GitHub | hash del binario, firma/procedencia, instalación del artefacto publicado |
-| rendimiento | k6 para HTTP, Criterion Rust, LHCI web | presupuesto acordado y ambiente reproducible |
+| Perfil        | Herramientas preferentes                                          | Prueba decisiva                                                                                             |
+| ------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| node          | ESLint, tsc, Knip, Vitest                                         | scripts existentes, lockfile congelado, build y tests; Knip con excepciones justificadas                    |
+| web           | Playwright, axe-core, Lighthouse CI                               | journeys definidos, navegadores declarados, presupuestos versionados; revisión manual de accesibilidad      |
+| datos         | pgTAP, migraciones y fixtures                                     | aislamiento RLS, integridad, restauración; nunca BD productiva                                              |
+| rust          | rustfmt, Clippy, cargo-nextest, cargo-llvm-cov, cargo-deny        | workspace y features declaradas, doctests por separado, cobertura crítica                                   |
+| rust-advanced | cargo-mutants, Criterion                                          | mutación selectiva y benchmarks con baseline estable                                                        |
+| java          | Maven/JUnit, JaCoCo, SpotBugs, PMD si diferencial, PIT            | reactor completo, corpus crítico, cobertura y mutación selectiva                                            |
+| python        | Ruff, mypy, pytest, coverage.py                                   | entorno bloqueado, pruebas y tipos según configuración                                                      |
+| shell         | ShellCheck, shfmt, Bats                                           | scripts con fixtures, códigos de salida y fallo controlado                                                  |
+| API           | Schemathesis si OpenAPI válido, pruebas nativas de contrato       | esquema y comportamiento; endpoints autenticados con fixtures                                               |
+| MCP           | MCP Inspector para diagnóstico, cliente de pruebas automatizadas  | handshake, capacidades, herramientas, entradas inválidas y errores; no asumir Inspector como suite completa |
+| knowledge     | LinkML, JSON Schema, Lychee, pytest                               | fixtures válidas/inválidas, referencias e integridad semántica                                              |
+| skills        | skills-ref o validador compatible, pytest, evals actuales         | frontmatter, triggers positivos/negativos, routing, restricciones, resultados verificables por harness      |
+| linux-arch    | devtools, namcap, VM QEMU/KVM                                     | build limpio PKGBUILD, instalación, upgrade y eliminación                                                   |
+| linux-debian  | Lintian, piuparts, autopkgtest, VM QEMU/KVM                       | solo cuando exista `.deb` y soporte declarado; si AppImage, prueba del artefacto específico                 |
+| desktop       | VM, herramientas E2E existentes, comprobaciones manuales          | lanzamiento gráfico, tray, diálogos, integración del escritorio; no prometer automatización GUI universal   |
+| release       | Syft si Trivy no cubre SBOM requerido, Cosign o atestación GitHub | hash del binario, firma/procedencia, instalación del artefacto publicado                                    |
+| rendimiento   | k6 para HTTP, Criterion Rust, LHCI web                            | presupuesto acordado y ambiente reproducible                                                                |
 
 ### Comandos de referencia para validar en F0
 

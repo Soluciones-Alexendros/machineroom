@@ -32,33 +32,23 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "package.json"
-          ]
+          "paths": ["package.json"]
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         },
         {
           "marker": "PRODUCCION-P0.md",
-          "paths": [
-            "PRODUCCION-P0.md"
-          ]
+          "paths": ["PRODUCCION-P0.md"]
         }
       ]
     },
@@ -98,46 +88,31 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "apps/web/package.json",
-            "package.json"
-          ]
+          "paths": ["apps/web/package.json", "package.json"]
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         },
         {
           "marker": "Dockerfile",
-          "paths": [
-            "Dockerfile"
-          ]
+          "paths": ["Dockerfile"]
         },
         {
           "marker": "docker-compose.yml",
-          "paths": [
-            "docker-compose.yml"
-          ]
+          "paths": ["docker-compose.yml"]
         },
         {
           "marker": "server.json",
-          "paths": [
-            "server.json"
-          ]
+          "paths": ["server.json"]
         }
       ]
     },
@@ -160,35 +135,24 @@
       "commit_subject": "fix(deps): next 16.4.6 y node 24 (#76)",
       "tree_truncated": false,
       "tree_entries": 306,
-      "workflow_files": [
-        ".github/workflows/ci.yml"
-      ],
+      "workflow_files": [".github/workflows/ci.yml"],
       "workflow_count": 1,
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "apps/web/package.json",
-            "package.json"
-          ]
+          "paths": ["apps/web/package.json", "package.json"]
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     },
@@ -219,34 +183,23 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "docs/scripts/package.json",
-            "package.json"
-          ]
+          "paths": ["docs/scripts/package.json", "package.json"]
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         },
         {
           "marker": "CHECKLIST-PROD.md",
-          "paths": [
-            "CHECKLIST-PROD.md"
-          ]
+          "paths": ["CHECKLIST-PROD.md"]
         }
       ]
     },
@@ -287,10 +240,7 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "apps/web/package.json",
-            "scripts/desktop/e2e/package.json"
-          ]
+          "paths": ["apps/web/package.json", "scripts/desktop/e2e/package.json"]
         },
         {
           "marker": "Cargo.toml",
@@ -305,33 +255,23 @@
         },
         {
           "marker": "Cargo.lock",
-          "paths": [
-            "Cargo.lock"
-          ]
+          "paths": ["Cargo.lock"]
         },
         {
           "marker": "package-lock.json",
-          "paths": [
-            "scripts/desktop/e2e/package-lock.json"
-          ]
+          "paths": ["scripts/desktop/e2e/package-lock.json"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "apps/web/pnpm-lock.yaml"
-          ]
+          "paths": ["apps/web/pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         },
         {
           "marker": "docker-compose.yml",
-          "paths": [
-            "deploy/docker-compose.yml"
-          ]
+          "paths": ["deploy/docker-compose.yml"]
         }
       ]
     },
@@ -374,27 +314,19 @@
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Dockerfile",
-          "paths": [
-            "apps/cms/Dockerfile"
-          ]
+          "paths": ["apps/cms/Dockerfile"]
         },
         {
           "marker": "docker-compose.yml",
-          "paths": [
-            "docker-compose.yml"
-          ]
+          "paths": ["docker-compose.yml"]
         }
       ]
     },
@@ -439,9 +371,7 @@
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "apps/desktop/pnpm-workspace.yaml"
-          ]
+          "paths": ["apps/desktop/pnpm-workspace.yaml"]
         },
         {
           "marker": "Cargo.toml",
@@ -462,21 +392,15 @@
         },
         {
           "marker": "Cargo.lock",
-          "paths": [
-            "Cargo.lock"
-          ]
+          "paths": ["Cargo.lock"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "apps/desktop/pnpm-lock.yaml"
-          ]
+          "paths": ["apps/desktop/pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     },
@@ -516,9 +440,7 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "package.json"
-          ]
+          "paths": ["package.json"]
         },
         {
           "marker": "pom.xml",
@@ -539,27 +461,19 @@
         },
         {
           "marker": "package-lock.json",
-          "paths": [
-            "package-lock.json"
-          ]
+          "paths": ["package-lock.json"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         },
         {
           "marker": "Dockerfile",
-          "paths": [
-            "tests/interop-dss/Dockerfile"
-          ]
+          "paths": ["tests/interop-dss/Dockerfile"]
         },
         {
           "marker": "docker-compose.yml",
-          "paths": [
-            "packaging/triphase-compose/docker-compose.yml"
-          ]
+          "paths": ["packaging/triphase-compose/docker-compose.yml"]
         }
       ]
     },
@@ -594,9 +508,7 @@
       "manifests": [
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     },
@@ -634,52 +546,35 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "package.json"
-          ]
+          "paths": ["package.json"]
         },
         {
           "marker": "Cargo.toml",
-          "paths": [
-            "runtime/Cargo.toml"
-          ]
+          "paths": ["runtime/Cargo.toml"]
         },
         {
           "marker": "pyproject.toml",
-          "paths": [
-            "tools/pyproject.toml"
-          ]
+          "paths": ["tools/pyproject.toml"]
         },
         {
           "marker": "PKGBUILD",
-          "paths": [
-            "packaging/arch/git/PKGBUILD"
-          ]
+          "paths": ["packaging/arch/git/PKGBUILD"]
         },
         {
           "marker": "uv.lock",
-          "paths": [
-            "tools/uv.lock"
-          ]
+          "paths": ["tools/uv.lock"]
         },
         {
           "marker": "Cargo.lock",
-          "paths": [
-            "runtime/Cargo.lock"
-          ]
+          "paths": ["runtime/Cargo.lock"]
         },
         {
           "marker": "package-lock.json",
-          "paths": [
-            "package-lock.json"
-          ]
+          "paths": ["package-lock.json"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile",
-            "templates/product/Makefile"
-          ]
+          "paths": ["Makefile", "templates/product/Makefile"]
         }
       ]
     },
@@ -710,27 +605,19 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "package.json"
-          ]
+          "paths": ["package.json"]
         },
         {
           "marker": "pnpm-workspace.yaml",
-          "paths": [
-            "pnpm-workspace.yaml"
-          ]
+          "paths": ["pnpm-workspace.yaml"]
         },
         {
           "marker": "pnpm-lock.yaml",
-          "paths": [
-            "pnpm-lock.yaml"
-          ]
+          "paths": ["pnpm-lock.yaml"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     },
@@ -772,15 +659,11 @@
         },
         {
           "marker": "Cargo.lock",
-          "paths": [
-            "Cargo.lock"
-          ]
+          "paths": ["Cargo.lock"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     },
@@ -811,27 +694,19 @@
       "manifests": [
         {
           "marker": "package.json",
-          "paths": [
-            "package.json"
-          ]
+          "paths": ["package.json"]
         },
         {
           "marker": "pyproject.toml",
-          "paths": [
-            "pyproject.toml"
-          ]
+          "paths": ["pyproject.toml"]
         },
         {
           "marker": "package-lock.json",
-          "paths": [
-            "package-lock.json"
-          ]
+          "paths": ["package-lock.json"]
         },
         {
           "marker": "Makefile",
-          "paths": [
-            "Makefile"
-          ]
+          "paths": ["Makefile"]
         }
       ]
     }

@@ -12,13 +12,13 @@
 
 ## Reproduction (this session)
 
-| Probe | Result |
-|---|---|
-| `evaluate({}, set(), False)` | `returncode=0`, `message=ci-gate: OK` — see [`evaluate-empty.json`](evaluate-empty.json) |
-| `NEEDS_JSON='{}' python tools/validate/ci_gate.py` | exit `0`, stdout `ci-gate: OK` — see [`main-empty.stdout`](main-empty.stdout) |
-| Existing `test_ci_gate.py` (G07–G13) | 8 passed — does **not** cover empty dict |
-| File SHA-256 | `f25ca511caba6b5858e1f4114030367a37e8d033441a93b9e8c67d965da043b7` |
-| Commit | `4b817bfc0c2f9f37ab2004558a56dd56a23f8e47` |
+| Probe                                              | Result                                                                                   |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `evaluate({}, set(), False)`                       | `returncode=0`, `message=ci-gate: OK` — see [`evaluate-empty.json`](evaluate-empty.json) |
+| `NEEDS_JSON='{}' python tools/validate/ci_gate.py` | exit `0`, stdout `ci-gate: OK` — see [`main-empty.stdout`](main-empty.stdout)            |
+| Existing `test_ci_gate.py` (G07–G13)               | 8 passed — does **not** cover empty dict                                                 |
+| File SHA-256                                       | `f25ca511caba6b5858e1f4114030367a37e8d033441a93b9e8c67d965da043b7`                       |
+| Commit                                             | `4b817bfc0c2f9f37ab2004558a56dd56a23f8e47`                                               |
 
 ## What F0 deliberately does not do
 

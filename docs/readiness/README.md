@@ -10,13 +10,13 @@ Convertir Machineroom en un sistema reproducible que descubre la composición de
 
 ## Orden de lectura y ejecución
 
-| Documento | Contenido |
-|---|---|
-| [01-inventario.md](01-inventario.md) | Evidencias de la inspección y perfiles por repositorio |
-| [02-herramientas.md](02-herramientas.md) | Selección, activación y límites de herramientas |
-| [03-especificacion.md](03-especificacion.md) | Arquitectura, contratos, scoring, seguridad y CLI |
-| [04-roadmap.md](04-roadmap.md) | Paquetes de trabajo, dependencias, aceptación y despliegue |
-| [05-referencias.md](05-referencias.md) | Fuentes oficiales y matriz de trazabilidad |
+| Documento                                    | Contenido                                                  |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| [01-inventario.md](01-inventario.md)         | Evidencias de la inspección y perfiles por repositorio     |
+| [02-herramientas.md](02-herramientas.md)     | Selección, activación y límites de herramientas            |
+| [03-especificacion.md](03-especificacion.md) | Arquitectura, contratos, scoring, seguridad y CLI          |
+| [04-roadmap.md](04-roadmap.md)               | Paquetes de trabajo, dependencias, aceptación y despliegue |
+| [05-referencias.md](05-referencias.md)       | Fuentes oficiales y matriz de trazabilidad                 |
 
 ## Decisiones principales
 

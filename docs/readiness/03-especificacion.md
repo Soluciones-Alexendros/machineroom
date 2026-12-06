@@ -93,7 +93,7 @@ criteria:
   "policy_digest": "sha256:<digest>",
   "criterion_id": "TEST-UNIT-001",
   "status": "UNKNOWN",
-  "tool": {"name": "cargo-nextest", "version": null},
+  "tool": { "name": "cargo-nextest", "version": null },
   "observed_at": null,
   "artifact_digest": null,
   "evidence": [],

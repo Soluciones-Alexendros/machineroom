@@ -12,13 +12,9 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (canon job)",
       "checksum_sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "linux_amd64"
-      ],
+      "arch_support_declared": ["linux_amd64"],
       "notes": "Downloaded with curl + sha256sum verify before use."
     },
     {
@@ -27,13 +23,9 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (zizmor job)",
       "checksum_sha256": "d185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "x86_64-unknown-linux-gnu"
-      ],
+      "arch_support_declared": ["x86_64-unknown-linux-gnu"],
       "notes": "Run offline: zizmor --offline --min-severity=medium .github/workflows"
     },
     {
@@ -42,13 +34,9 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (gates job)",
       "checksum_sha256": "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "linux.x86_64"
-      ]
+      "arch_support_declared": ["linux.x86_64"]
     },
     {
       "name": "gitleaks",
@@ -56,13 +44,9 @@
       "status": "pinned",
       "pin_source": "skills/project-status/actions/secret-scan/action.yml",
       "checksum_sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "linux_x64"
-      ],
+      "arch_support_declared": ["linux_x64"],
       "notes": "Redacted detect; no SARIF upload of secret material."
     },
     {
@@ -71,13 +55,9 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (license-gate) and release.yml",
       "checksum_sha256": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
-      "output_formats": [
-        "cyclonedx-json"
-      ],
+      "output_formats": ["cyclonedx-json"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "linux_amd64"
-      ]
+      "arch_support_declared": ["linux_amd64"]
     },
     {
       "name": "semgrep",
@@ -85,13 +65,9 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (semgrep job)",
       "checksum_sha256": "54ebaf79adf4e5855c54d5e4457d8d03f27cc6bf73d79642281790b833d92e4f",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
-      "arch_support_declared": [
-        "manylinux_2_34_x86_64 wheel"
-      ],
+      "arch_support_declared": ["manylinux_2_34_x86_64 wheel"],
       "notes": "Configs: p/python, r/bash. ERROR severity fails the job."
     },
     {
@@ -100,24 +76,16 @@
       "status": "pinned",
       "pin_source": ".github/workflows/ci.yml (codeql job)",
       "pin_ref": "github/codeql-action/*@9418214df1f2c4b8128c770156c409013b07d6b9",
-      "output_formats": [
-        "SARIF (GitHub code scanning)"
-      ],
+      "output_formats": ["SARIF (GitHub code scanning)"],
       "license": "unknown_not_verified_in_f0",
-      "languages_configured": [
-        "python",
-        "actions"
-      ]
+      "languages_configured": ["python", "actions"]
     },
     {
       "name": "pytest",
       "version": "9.0.3",
       "status": "pinned",
       "pin_source": "tools/pyproject.toml dependency-groups.dev",
-      "output_formats": [
-        "junit/xml via plugins when configured",
-        "text"
-      ],
+      "output_formats": ["junit/xml via plugins when configured", "text"],
       "license": "MIT (upstream; not re-audited in F0)"
     },
     {
@@ -125,9 +93,7 @@
       "version": "7.1.0",
       "status": "pinned",
       "pin_source": "tools/pyproject.toml dependency-groups.dev",
-      "output_formats": [
-        "coverage"
-      ],
+      "output_formats": ["coverage"],
       "license": "unknown_not_verified_in_f0"
     },
     {
@@ -135,9 +101,7 @@
       "version": ">=0.8 (lockfile resolves exact)",
       "status": "pinned_range",
       "pin_source": "tools/pyproject.toml + uv.lock",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0",
       "notes": "Exact patch from uv.lock not expanded in this JSON; treat as lockfile-bound."
     },
@@ -146,9 +110,7 @@
       "version": "2.4.0",
       "status": "pinned",
       "pin_source": "tools/pyproject.toml dependency-groups.dev",
-      "output_formats": [
-        "text"
-      ],
+      "output_formats": ["text"],
       "license": "unknown_not_verified_in_f0"
     },
     {
@@ -156,9 +118,7 @@
       "version": "4.26.0",
       "status": "pinned",
       "pin_source": "tools/pyproject.toml dependencies",
-      "output_formats": [
-        "python exceptions / structured errors"
-      ],
+      "output_formats": ["python exceptions / structured errors"],
       "license": "unknown_not_verified_in_f0"
     },
     {
@@ -166,9 +126,7 @@
       "version": "via astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb (v6.1.0)",
       "status": "pinned_action",
       "pin_source": ".github/workflows/ci.yml",
-      "output_formats": [
-        "n/a"
-      ],
+      "output_formats": ["n/a"],
       "license": "unknown_not_verified_in_f0"
     },
     {

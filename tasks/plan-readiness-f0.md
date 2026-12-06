@@ -11,13 +11,13 @@ Pin a reproducible baseline for the Product Readiness Engine proposal without im
 
 ## Deliverables (this increment)
 
-| ID | Artifact | Acceptance |
-|---|---|---|
-| F0.1 | [`docs/readiness/baseline/inventory.json`](../docs/readiness/baseline/inventory.json) | 13 repos with commit + tree SHA; unknowns explicit |
-| F0.2 | [`docs/readiness/baseline/canon-map.md`](../docs/readiness/baseline/canon-map.md) | ADR ownership cited; consumer scan; no new host-ownership ADR |
-| F0.3 | [`docs/readiness/baseline/drafts/`](../docs/readiness/baseline/drafts/) | 13 YAML drafts marked `draft_inference`; maintainer review required |
-| F0.4 | [`docs/readiness/baseline/tools.json`](../docs/readiness/baseline/tools.json) | Pinned tools listed; proposed-only tools `not_run` |
-| F0.5 | [`docs/readiness/baseline/h04/`](../docs/readiness/baseline/h04/) | Empty-needs PASS reproduced; no red CI test; no code fix |
+| ID   | Artifact                                                                              | Acceptance                                                          |
+| ---- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| F0.1 | [`docs/readiness/baseline/inventory.json`](../docs/readiness/baseline/inventory.json) | 13 repos with commit + tree SHA; unknowns explicit                  |
+| F0.2 | [`docs/readiness/baseline/canon-map.md`](../docs/readiness/baseline/canon-map.md)     | ADR ownership cited; consumer scan; no new host-ownership ADR       |
+| F0.3 | [`docs/readiness/baseline/drafts/`](../docs/readiness/baseline/drafts/)               | 13 YAML drafts marked `draft_inference`; maintainer review required |
+| F0.4 | [`docs/readiness/baseline/tools.json`](../docs/readiness/baseline/tools.json)         | Pinned tools listed; proposed-only tools `not_run`                  |
+| F0.5 | [`docs/readiness/baseline/h04/`](../docs/readiness/baseline/h04/)                     | Empty-needs PASS reproduced; no red CI test; no code fix            |
 
 ## Explicit non-goals
 

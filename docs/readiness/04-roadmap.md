@@ -73,13 +73,13 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 
 ## Calendario de ejecución propuesto (sin duración comprometida)
 
-| Evento | Alcance | Resultado |
-|---|---|---|
-| Local | lint, contratos y pruebas rápidas | feedback antes de PR |
-| PR | quality/test/build/smoke y no-regresión | ci-gate |
-| Merge | integración y baseline | evidence por SHA |
-| Semanal | vulnerabilidades, Scorecard, deuda y evidencias caducadas | informe de flota |
-| Release | artefacto exacto, matriz OS/arch, seguridad y DoD | GO / NO-GO / GO_WITH_EXCEPTION |
+| Evento  | Alcance                                                   | Resultado                      |
+| ------- | --------------------------------------------------------- | ------------------------------ |
+| Local   | lint, contratos y pruebas rápidas                         | feedback antes de PR           |
+| PR      | quality/test/build/smoke y no-regresión                   | ci-gate                        |
+| Merge   | integración y baseline                                    | evidence por SHA               |
+| Semanal | vulnerabilidades, Scorecard, deuda y evidencias caducadas | informe de flota               |
+| Release | artefacto exacto, matriz OS/arch, seguridad y DoD         | GO / NO-GO / GO_WITH_EXCEPTION |
 
 ## Definition of Done del propio proyecto Readiness Engine
 
