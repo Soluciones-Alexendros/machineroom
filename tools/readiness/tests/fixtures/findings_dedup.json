@@ -1,0 +1,68 @@
+{
+  "duplicates_same_cause": [
+    {
+      "criterion_id": "TEST-UNIT-001",
+      "severity": "R0",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "unit suite failed",
+      "location": "./src/lib/foo.py",
+      "evidence_ids": ["ev-a"],
+      "tool": "junit"
+    },
+    {
+      "criterion_id": "TEST-UNIT-001",
+      "severity": "R0",
+      "status": "FAIL",
+      "kind": "hypothesis",
+      "summary": "unit suite failed",
+      "location": "src/lib/foo.py",
+      "evidence_ids": ["ev-b"],
+      "tool": "pytest"
+    }
+  ],
+  "distinct_cve_aliases": [
+    {
+      "criterion_id": "SEC-SCA-001",
+      "severity": "R0",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "vulnerable dependency",
+      "location": "package.lock",
+      "proposal": "upgrade left-pad",
+      "evidence_ids": ["sarif-1"],
+      "aliases": ["CVE-2024-0001"]
+    },
+    {
+      "criterion_id": "SEC-SCA-001",
+      "severity": "R0",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "vulnerable dependency",
+      "location": "package.lock",
+      "proposal": "upgrade left-pad",
+      "evidence_ids": ["sarif-2"],
+      "aliases": ["CVE-2024-0002"]
+    }
+  ],
+  "status_merge": [
+    {
+      "criterion_id": "CI-GATE-001",
+      "severity": "R1",
+      "status": "UNKNOWN",
+      "kind": "hypothesis",
+      "summary": "gate evidence missing",
+      "location": ".github/workflows/ci.yml",
+      "evidence_ids": ["e1"]
+    },
+    {
+      "criterion_id": "CI-GATE-001",
+      "severity": "R1",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "gate evidence missing",
+      "location": ".github/workflows/ci.yml",
+      "evidence_ids": ["e2"]
+    }
+  ]
+}
