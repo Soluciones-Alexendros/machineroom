@@ -58,7 +58,7 @@ Entregable: roadmap accionable, trazable y sin duplicados. Aceptación: ninguna 
 - [ ] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Reutilizar configuraciones actuales; verificar journeys y presupuestos.
 - [ ] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Reutilizar contratos, release-validation, pruebas MCP/API y auditorías existentes.
 - [ ] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Validar LinkML/corpus de firmas; mantener gates existentes y revisión especializada.
-- [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización.
+- [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización. **Progreso Wave I:** inventario F0.2 confirmado (0 product pins remotos); plan en [`fleet/CALLERS.md`](fleet/CALLERS.md) + [`ADR-F5.5-repo-standard-migration.md`](ADR-F5.5-repo-standard-migration.md); sin archivar.
 - [x] F5.6: publicar informe de flota, con perfil y denominador por repo, SHA y antigüedad de evidencia. No comparar rankings absolutos entre perfiles. (`docs/readiness/fleet/` + pilots; oleadas destructivas siguen abiertas)
 
 Entregable: 13 repos con estado conocido o excepción documentada; cero cambio destructivo de canon. Rollback: revertir caller al SHA previo y modo informativo; preservar informes.
