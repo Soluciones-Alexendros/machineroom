@@ -2,22 +2,17 @@
 # Executed only in the Arch VM after cloud-init mounts the seed volume.
 set -Eeuo pipefail
 
+seed=/run/mr-test-seed
+# Assigned here so shellcheck sees a top-level binding; init may refresh it.
 results=${MR_ARCH_SANDBOX_RESULTS:-/run/mr-results}
-mkdir -p "$results"
-LAST_STEP=start
+# shellcheck source=arch_sandbox_stages.sh
+source "$seed/arch_sandbox_stages.sh"
+arch_sandbox_stages_init
 
-emit() {
-    # Keep a durable copy and mirror to the kernel ring so the host serial log
-    # still shows progress when agetty or cloud-init share ttyS0.
-    printf '%s\n' "$*" | tee -a "$results/steps.log" >/dev/kmsg
-    printf '%s\n' "$*"
-}
-
-step() {
-    LAST_STEP=$1
-    printf '%s\n' "$LAST_STEP" >"$results/last-step"
-    emit "STEP $LAST_STEP"
-}
+if [[ -f $seed/fail-at ]]; then
+    MR_ARCH_SANDBOX_FAIL_AT=$(tr -d '[:space:]' <"$seed/fail-at")
+    export MR_ARCH_SANDBOX_FAIL_AT
+fi
 
 write_diagnosis() {
     {
@@ -31,6 +26,12 @@ write_diagnosis() {
         else
             printf '(missing)\n'
         fi
+        printf '\nstages:\n'
+        if [[ -f $results/stages.log ]]; then
+            cat "$results/stages.log"
+        else
+            printf '(missing)\n'
+        fi
         printf '\njournal_cloud_init:\n'
         journalctl --no-pager -u cloud-init-local.service -u cloud-init-main.service \
             -u cloud-init-network.service -u cloud-config.service -u cloud-final.service -n 200 2>/dev/null || true
@@ -40,6 +41,7 @@ write_diagnosis() {
 
 on_err() {
     local line=$1 code=$2
+    arch_sandbox_close_stage "$code"
     printf 'MACHINEROOM_ARCH_SANDBOX_FAIL line=%s exit=%s step=%s\n' \
         "$line" "$code" "$LAST_STEP" | tee "$results/fail.log" >/dev/kmsg
     printf 'MACHINEROOM_ARCH_SANDBOX_FAIL line=%s exit=%s step=%s\n' \
@@ -48,7 +50,15 @@ on_err() {
 }
 trap 'on_err "$LINENO" "$?"' ERR
 
-seed=/run/mr-test-seed
+step() {
+    local code=0
+    arch_sandbox_step "$1" || code=$?
+    if [[ $code -ne 0 ]]; then
+        write_diagnosis
+        exit "$code"
+    fi
+}
+
 package="$seed/bubblewrap.pkg.tar.zst"
 keyring=/usr/share/pacman/keyrings
 trust=$(mktemp -d /run/mr-pacman-trust.XXXXXX)
@@ -92,7 +102,7 @@ step guest-identity
 [[ $(< /usr/lib/os-release) == *$'\nID=arch\n'* ]]
 kernel=$(uname -r)
 [[ $kernel =~ ^[0-9]+\.[0-9]+\.[0-9]+-arch[0-9]+-[0-9]+$ ]]
-emit "Guest kernel: $kernel"
+arch_sandbox_emit "Guest kernel: $kernel"
 pacman -Q linux systemd
 
 step user-session
@@ -229,6 +239,7 @@ trap - EXIT
 trap 'on_err "$LINENO" "$?"' ERR
 
 step pass
+arch_sandbox_close_stage 0
 printf 'MACHINEROOM_ARCH_SANDBOX_PASS\n' | tee -a "$results/steps.log" >/dev/kmsg
 printf 'MACHINEROOM_ARCH_SANDBOX_PASS\n'
 write_diagnosis

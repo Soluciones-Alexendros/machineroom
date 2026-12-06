@@ -23,6 +23,8 @@ _score_spec = importlib.util.spec_from_file_location("web_compliance_score", _sc
 if _score_spec is None or _score_spec.loader is None:
     raise ImportError(f"Could not load score module from {_score_path}")
 _score_module = importlib.util.module_from_spec(_score_spec)
+# Register before exec_module so @dataclass can resolve cls.__module__ in sys.modules.
+sys.modules[_score_spec.name] = _score_module
 _score_spec.loader.exec_module(_score_module)
 score = _score_module.score
 
@@ -48,8 +50,21 @@ def render(sc: dict[str, Any]) -> str:
 
     lines.append("## 1. Resumen ejecutivo\n")
     pct = sc["pct_global"]
-    lines.append(f"- **Dictamen: {sc['dictamen']}** — {sc['motivo_dictamen']}")
+    evaluados = sc.get("pilares_evaluados") or []
+    obligatorios = sc.get("pilares_obligatorios") or []
+    eval_txt = ", ".join(evaluados) if evaluados else "(ninguno)"
+    obl_txt = ", ".join(obligatorios) if obligatorios else "(ninguno)"
+    lines.append(
+        f"- **Dictamen: {sc['dictamen']}** — {sc['motivo_dictamen']} "
+        f"(pilares evaluados: {eval_txt}; obligatorios: {obl_txt})"
+    )
     lines.append(f"- Cumplimiento global: **{pct}%**" if pct is not None else "- Cumplimiento global: SIN DATOS")
+    cob = sc.get("cobertura_pct")
+    lines.append(
+        f"- Cobertura de controles aplicables: **{cob}%**"
+        if cob is not None
+        else "- Cobertura de controles aplicables: SIN DATOS"
+    )
     lines.append(
         f"- FAIL críticos: **{sc['fails_criticos']}** · Hallazgos totales: {sc['total_hallazgos']}"
         f" · Pendientes de verificación: {sc['pendientes']}"
