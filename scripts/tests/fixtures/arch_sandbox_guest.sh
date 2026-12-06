@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 
 seed=/run/mr-test-seed
+# Assigned here so shellcheck sees a top-level binding; init may refresh it.
+results=${MR_ARCH_SANDBOX_RESULTS:-/run/mr-results}
 # shellcheck source=arch_sandbox_stages.sh
 source "$seed/arch_sandbox_stages.sh"
 arch_sandbox_stages_init

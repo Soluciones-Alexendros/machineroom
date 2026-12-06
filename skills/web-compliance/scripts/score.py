@@ -117,11 +117,7 @@ def _dictamen_positivo(
     if faltan_datos:
         return False, f"pilares obligatorios sin datos: {', '.join(faltan_datos)}"
 
-    incumple = [
-        pid
-        for pid in obligatorios
-        if por_pilar[pid]["pct"] < min_pilar.get(pid, 0)
-    ]
+    incumple = [pid for pid in obligatorios if por_pilar[pid]["pct"] < min_pilar.get(pid, 0)]
     if incumple:
         detalle = ", ".join(f"{pid}={por_pilar[pid]['pct']}%" for pid in incumple)
         return False, f"pilares obligatorios bajo umbral: {detalle}"
@@ -253,10 +249,7 @@ def score(resultados: list[dict[str, Any]], config_dir: str | None = None) -> di
         )
         if ok_pos:
             dictamen = "POSITIVO"
-            motivo = (
-                "0 FAIL/WARN, pilares obligatorios con datos y sobre umbral, "
-                "críticos del encargo evaluados"
-            )
+            motivo = "0 FAIL/WARN, pilares obligatorios con datos y sobre umbral, críticos del encargo evaluados"
         elif pct_global is not None and pct_global >= thresholds["dictamen"]["parcial"]["min_pct_global"]:
             dictamen = "PARCIAL"
             motivo = motivo_pos or f"Global {pct_global}% bajo umbral POSITIVO"
