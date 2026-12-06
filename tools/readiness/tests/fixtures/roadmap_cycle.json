@@ -1,0 +1,101 @@
+{
+  "initial_findings": [
+    {
+      "criterion_id": "TEST-UNIT-001",
+      "severity": "R0",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "unit suite failed",
+      "location": "src/lib/foo.py",
+      "evidence_ids": ["ev-1"],
+      "proposal": "fix failing assertion in foo",
+      "acceptance_test": "pytest src/lib/foo.py exits 0"
+    },
+    {
+      "criterion_id": "CI-GATE-001",
+      "severity": "R1",
+      "status": "UNKNOWN",
+      "kind": "hypothesis",
+      "summary": "ci gate evidence missing",
+      "location": ".github/workflows/ci.yml",
+      "evidence_ids": ["ev-2"],
+      "proposal": "add junit artifact upload",
+      "acceptance_test": "readiness shows CI-GATE-001 PASS"
+    },
+    {
+      "criterion_id": "SEC-SCA-001",
+      "severity": "R2",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "vulnerable dependency",
+      "location": "package.lock",
+      "evidence_ids": ["ev-3"],
+      "proposal": "bump left-pad",
+      "acceptance_test": "sca adapter PASS"
+    }
+  ],
+  "deps": {
+    "by_criterion": {
+      "SEC-SCA-001": ["TEST-UNIT-001"],
+      "CI-GATE-001": ["TEST-UNIT-001"]
+    }
+  },
+  "revalidation_all_pass": [
+    {
+      "criterion_id": "TEST-UNIT-001",
+      "severity": "R0",
+      "status": "PASS",
+      "kind": "demonstrated",
+      "summary": "unit suite failed",
+      "location": "src/lib/foo.py",
+      "evidence_ids": ["ev-1"]
+    },
+    {
+      "criterion_id": "CI-GATE-001",
+      "severity": "R1",
+      "status": "PASS",
+      "kind": "hypothesis",
+      "summary": "ci gate evidence missing",
+      "location": ".github/workflows/ci.yml",
+      "evidence_ids": ["ev-2"]
+    },
+    {
+      "criterion_id": "SEC-SCA-001",
+      "severity": "R2",
+      "status": "PASS",
+      "kind": "demonstrated",
+      "summary": "vulnerable dependency",
+      "location": "package.lock",
+      "evidence_ids": ["ev-3"]
+    }
+  ],
+  "revalidation_partial": [
+    {
+      "criterion_id": "TEST-UNIT-001",
+      "severity": "R0",
+      "status": "PASS",
+      "kind": "demonstrated",
+      "summary": "unit suite failed",
+      "location": "src/lib/foo.py",
+      "evidence_ids": ["ev-1"]
+    },
+    {
+      "criterion_id": "CI-GATE-001",
+      "severity": "R1",
+      "status": "UNKNOWN",
+      "kind": "hypothesis",
+      "summary": "ci gate evidence missing",
+      "location": ".github/workflows/ci.yml",
+      "evidence_ids": ["ev-2"]
+    },
+    {
+      "criterion_id": "SEC-SCA-001",
+      "severity": "R2",
+      "status": "FAIL",
+      "kind": "demonstrated",
+      "summary": "vulnerable dependency",
+      "location": "package.lock",
+      "evidence_ids": ["ev-3"]
+    }
+  ]
+}

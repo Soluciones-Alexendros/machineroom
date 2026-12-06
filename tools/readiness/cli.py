@@ -1,8 +1,9 @@
-"""Offline readiness CLI: audit | readiness.
+"""Offline readiness CLI: audit | readiness | roadmap.
 
 Usage:
   PYTHONPATH=tools python -m readiness.cli audit --repo <path> --offline --out <dir>
   PYTHONPATH=tools python -m readiness.cli readiness --repo <path> --evidence <dir> --json
+  PYTHONPATH=tools python -m readiness.cli roadmap --repo <path> --evidence <dir> --dry-run
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from readiness.paths import PathEscapeError, assert_out_outside_repo, atomic_write_text, resolve_confined
+from readiness.reporting.extract import collect_findings
+from readiness.reporting.roadmap import generate_roadmap_bundle
 from readiness.runner import evaluate_repo, run_adapters
 
 
@@ -35,12 +38,36 @@ def main(argv: list[str] | None = None) -> int:
     ready.add_argument("--commit", default="offline")
     ready.add_argument("--maturity", default="P1")
 
+    road = sub.add_parser(
+        "roadmap",
+        help="Corrective roadmap + report (dry-run proposals; never creates GitHub issues)",
+    )
+    road.add_argument("--repo", required=True, type=Path)
+    road.add_argument("--evidence", required=True, type=Path, help="Dir with readiness.json / evidence.json")
+    road.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=True,
+        help="Never create GitHub issues (always true; proposals stay dry_run)",
+    )
+    road.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Write report.md/roadmap.md/JSON outside repo (optional)",
+    )
+    road.add_argument("--json", action="store_true", default=False)
+    road.add_argument("--commit", default=None)
+    road.add_argument("--findings", type=Path, default=None, help="Optional findings.json override")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "audit":
             return cmd_audit(args)
         if args.command == "readiness":
             return cmd_readiness(args)
+        if args.command == "roadmap":
+            return cmd_roadmap(args)
     except PathEscapeError as exc:
         print(f"readiness: path escape: {exc}", file=sys.stderr)
         return 2
@@ -124,6 +151,97 @@ def cmd_readiness(args: argparse.Namespace) -> int:
     if evaluation.blocking_failures > 0:
         return 1
     return 0
+
+
+def cmd_roadmap(args: argparse.Namespace) -> int:
+    """Build corrective roadmap; proposals are always dry-run (no GitHub issues)."""
+    del args.dry_run  # flag documented; proposals always dry_run=True
+    repo = args.repo.resolve(strict=False)
+    evidence_dir = args.evidence.resolve(strict=False)
+    if not repo.is_dir():
+        print(f"readiness: repo not a directory: {repo}", file=sys.stderr)
+        return 2
+    if not evidence_dir.is_dir():
+        print(f"readiness: evidence dir missing: {evidence_dir}", file=sys.stderr)
+        return 3
+
+    readiness_doc = _load_json_optional(evidence_dir / "readiness.json")
+    evidence_doc = _load_json_optional(evidence_dir / "evidence.json")
+    if readiness_doc is None and evidence_doc is None:
+        print(f"readiness: need readiness.json or evidence.json under {evidence_dir}", file=sys.stderr)
+        return 3
+
+    explicit: list[dict[str, Any]] = []
+    findings_path = args.findings
+    if findings_path is None:
+        candidate = evidence_dir / "findings.json"
+        if candidate.is_file():
+            findings_path = candidate
+    if findings_path is not None:
+        try:
+            loaded = json.loads(Path(findings_path).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"readiness: cannot read findings: {exc}", file=sys.stderr)
+            return 3
+        if isinstance(loaded, list):
+            explicit = [dict(x) for x in loaded if isinstance(x, dict)]
+        elif isinstance(loaded, dict) and isinstance(loaded.get("findings"), list):
+            explicit = [dict(x) for x in loaded["findings"] if isinstance(x, dict)]
+        else:
+            print("readiness: findings.json must be a list or {findings: [...]}", file=sys.stderr)
+            return 2
+
+    findings = collect_findings(
+        readiness=readiness_doc,
+        evidence=evidence_doc,
+        explicit=explicit,
+    )
+    commit_sha = (
+        args.commit or (readiness_doc or {}).get("commit_sha") or (evidence_doc or {}).get("commit_sha") or "offline"
+    )
+    try:
+        bundle = generate_roadmap_bundle(
+            findings=findings,
+            readiness=readiness_doc or {},
+            evidence_sha=str(commit_sha),
+            commit_sha=str(commit_sha),
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"readiness: roadmap planning failed: {exc}", file=sys.stderr)
+        return 3
+
+    # Secret hygiene on generated blobs
+    for blob in (bundle.roadmap, bundle.report, bundle.proposals):
+        if "ghp_" in json.dumps(blob):
+            print("readiness: secret leaked into roadmap artifacts", file=sys.stderr)
+            return 3
+
+    if args.out is not None:
+        out = args.out.resolve(strict=False)
+        assert_out_outside_repo(out, repo)
+        out.mkdir(parents=True, exist_ok=True)
+        _write_json(out / "findings.json", {"schema_version": 1, "findings": bundle.findings})
+        _write_json(out / "roadmap.json", bundle.roadmap)
+        _write_json(out / "report.json", bundle.report)
+        _write_json(out / "issue_proposals.json", {"schema_version": 1, "proposals": bundle.proposals})
+        atomic_write_text(out / "roadmap.md", bundle.roadmap_md)
+        atomic_write_text(out / "report.md", bundle.report_md)
+
+    if args.json:
+        print(json.dumps(bundle.roadmap, indent=2, sort_keys=True))
+    else:
+        print(bundle.roadmap_md, end="" if bundle.roadmap_md.endswith("\n") else "\n")
+    return 0
+
+
+def _load_json_optional(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _write_json(path: Path, doc: dict[str, Any]) -> None:
