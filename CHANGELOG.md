@@ -8,6 +8,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Added
 
+- Readiness F3.1: piloto Machineroom bajo `docs/readiness/pilots/machineroom/` (audit offline + contraste con `run-validation.sh`).
 - Readiness F2: discovery (`scan_repo`), adaptadores offline con fixtures PASS/FAIL/ERROR, CLI `python -m readiness.cli` (`audit` / `readiness`).
 - Readiness F1: `config/readiness` + `tools/readiness` (catálogo YAML, evaluator, evidencia, referencia generada) y ADR-0023 Proposed.
 - Baseline F0 del Product Readiness Engine bajo `docs/readiness/` (inventario, mapa de canon, borradores, herramientas, H04).
