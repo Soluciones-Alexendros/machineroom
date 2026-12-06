@@ -64,8 +64,8 @@ Template: [`stacks/readiness/ci.yml`](../../../stacks/readiness/ci.yml).
 | Repo | `reusable-readiness` SHA | PR | Notes |
 | ---- | ------------------------ | -- | ----- |
 | `machineroom` | self `./reusable-readiness.yml` | F6.1 (#118) | Required via path filter + `ci-gate` |
-| `loghub` | pending merge | TBD | `.github/workflows/readiness.yml` informational |
-| `protonsuite-tools` | pending merge | TBD | `.github/workflows/readiness.yml` informational |
+| `loghub` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#19](https://github.com/Soluciones-Alexendros/loghub/pull/19) | informational; bump SHA after [#125](https://github.com/Soluciones-Alexendros/machineroom/pull/125) merges |
+| `protonsuite-tools` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#144](https://github.com/Soluciones-Alexendros/protonsuite-tools/pull/144) | same pin; not in `ci-gate` |
 
 ## Pilot checklist (per product)
 
