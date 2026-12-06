@@ -8,4 +8,4 @@ Offline `audit|readiness` packs for products with a local checkout, plus `eviden
 | loghub, omnigramatekh, protonsuite-tools, repo-standard, zedazo, clienteafirma-alexendros | offline audit                                                                               |
 | atlaps, frontvalencia, graficasnasve, vapelog                                             | evidence_request (checkout `~/Work/web/*`; offline pack deferred until CI/journey evidence) |
 
-See [WAVES.md](WAVES.md). Rule: UNKNOWN/skip/absence is never PASS.
+See [WAVES.md](WAVES.md) and fleet caller adoption [CALLERS.md](CALLERS.md). Rule: UNKNOWN/skip/absence is never PASS.

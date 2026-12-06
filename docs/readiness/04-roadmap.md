@@ -58,7 +58,7 @@ Entregable: roadmap accionable, trazable y sin duplicados. Aceptación: ninguna 
 - [x] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Packs `evidence_request` refrescados en `docs/readiness/fleet/` (checkout local + URLs/journeys pedidos; verdict `not_run`, sin PASS inventado).
 - [x] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Re-auditoría offline 2026-12-06 @ HEAD local; packs en `docs/readiness/fleet/` (deuda UNKNOWN bloqueante documentada; sin migrate).
 - [x] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Packs offline refrescados + notas owner-owned (LinkML/corpus; firmas cripto); sin PASS criptográfico sin evidencia.
-- [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización.
+- [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización. **Progreso Wave I:** inventario F0.2 confirmado (0 product pins remotos); plan en [`fleet/CALLERS.md`](fleet/CALLERS.md) + [`ADR-F5.5-repo-standard-migration.md`](ADR-F5.5-repo-standard-migration.md); sin archivar.
 - [x] F5.6: publicar informe de flota, con perfil y denominador por repo, SHA y antigüedad de evidencia. No comparar rankings absolutos entre perfiles. (`docs/readiness/fleet/` + pilots; oleadas destructivas siguen abiertas)
 
 Entregable: 13 repos con estado conocido o excepción documentada; cero cambio destructivo de canon. Rollback: revertir caller al SHA previo y modo informativo; preservar informes.
@@ -67,7 +67,7 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 
 - [x] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada. ([`ADR-F6.1-required-gate.md`](ADR-F6.1-required-gate.md); `fail-on-blocking=true` tras burn-down Wave B + GO Wave C)
 - [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release` dry-run por defecto; `--install` valida artefacto real + smoke extract en tmpdir)
-- [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (runbook + cron borrador **desactivado**)
+- [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (`.github/workflows/readiness-weekly.yml` + runbook; opt-out `vars.READINESS_WEEKLY_DISABLED`)
 - [x] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas. (`docs/readiness/runbooks/`)
 - [x] F6.5: revisión final humana: seguridad, licencias, UX, criptografía y requisitos de producto no automatizables. Aprobación formal del sistema, no certificación externa. (GO operador 2026-12-06; no es certificación externa)
 

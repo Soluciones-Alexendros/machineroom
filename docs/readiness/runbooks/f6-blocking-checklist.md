@@ -48,8 +48,4 @@
 - Enabling weekly cron (`weekly-ops.md`)
 - Destructive `repo-standard` consumer migration (F5.5)
 - Fleet-wide callers outside machineroom
-<<<<<<< HEAD
-- Mutating release install / signature beyond `verify-release --dry-run`
-=======
 - Mutating host install outside `verify-release --install` temp-dir smoke extract
->>>>>>> origin/plan/readiness-f6-release-install
