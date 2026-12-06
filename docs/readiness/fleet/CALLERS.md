@@ -4,9 +4,9 @@ Wave I∥J (2026-12-06). **Non-destructive:** no archive of `repo-standard`, no 
 
 ## Canon host (today)
 
-| Host | Role |
-| ---- | ---- |
-| `Soluciones-Alexendros/machineroom` | Fleet canon + `tools/readiness/` engine |
+| Host                                  | Role                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `Soluciones-Alexendros/machineroom`   | Fleet canon + `tools/readiness/` engine                                |
 | `Soluciones-Alexendros/repo-standard` | Legacy mirror (`archived=false`); self-pins `reusable-static.yml` only |
 
 Ownership is already decided: [ADR-0016](../../architecture/decisions/ADR-0016-autoworkspace-host-del-canon.md), [ADR-0018](../../architecture/decisions/ADR-0018-rename-a-machineroom.md). See [ADR-F5.5-repo-standard-migration](../ADR-F5.5-repo-standard-migration.md) for F5.5 closure criteria.
@@ -15,12 +15,12 @@ Ownership is already decided: [ADR-0016](../../architecture/decisions/ADR-0016-a
 
 Sources: F0.2 [`baseline/canon-map.md`](../baseline/canon-map.md), [`baseline/_uses-scan.json`](../baseline/_uses-scan.json) (68 workflow files × 13 repos, 2026-12-06), GitHub API `repos/Soluciones-Alexendros/repo-standard` (`archived=false`).
 
-| Consumer class | Count | Evidence |
-| -------------- | ----- | -------- |
-| Remote `uses:` pin to `repo-standard/.github/workflows/*` | **1** | Only `repo-standard` → `reusable-static.yml@edf41453…` |
-| Product repos pinning `machineroom` reusables via remote `uses:` | **0** in scan | Fleet products use local CI or third-party actions |
-| `machineroom` in-repo references to `repo-standard` (docs/archives/plans) | **Historical** | Not workflow consumers; grep in this repo |
-| Renovate / template / README on `repo-standard` | Stale org names (H06) | [`fleet/repo-standard/STATUS.md`](repo-standard/STATUS.md) |
+| Consumer class                                                            | Count                 | Evidence                                                   |
+| ------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------- |
+| Remote `uses:` pin to `repo-standard/.github/workflows/*`                 | **1**                 | Only `repo-standard` → `reusable-static.yml@edf41453…`     |
+| Product repos pinning `machineroom` reusables via remote `uses:`          | **0** in scan         | Fleet products use local CI or third-party actions         |
+| `machineroom` in-repo references to `repo-standard` (docs/archives/plans) | **Historical**        | Not workflow consumers; grep in this repo                  |
+| Renovate / template / README on `repo-standard`                           | Stale org names (H06) | [`fleet/repo-standard/STATUS.md`](repo-standard/STATUS.md) |
 
 **Unknowns (not blocking inventory):** org-wide `gh search code` returned 0 (treated unreliable); non-workflow doc links in external repos not exhaustively grepped.
 
@@ -50,22 +50,22 @@ Template: [`stacks/readiness/ci.yml`](../../../stacks/readiness/ci.yml).
 
 ## Pilot order (Wave J)
 
-| Order | Repo | Rationale | Fleet caller PR |
-| ----- | ---- | --------- | --------------- |
-| 1 | `loghub` | Rust integration; offline pack exists; no `ci-gate` yet | See tracking table |
-| 2 | `protonsuite-tools` | Node/MCP; heavy CI but caller is separate workflow | See tracking table |
-| 3 | `zedazo` | Local reusable self-host; adopt after 1–2 prove engine checkout | Checklist only |
-| — | Web wave (F5.2) | `evidence_request` first | No caller until journeys |
+| Order | Repo                | Rationale                                                       | Fleet caller PR          |
+| ----- | ------------------- | --------------------------------------------------------------- | ------------------------ |
+| 1     | `loghub`            | Rust integration; offline pack exists; no `ci-gate` yet         | See tracking table       |
+| 2     | `protonsuite-tools` | Node/MCP; heavy CI but caller is separate workflow              | See tracking table       |
+| 3     | `zedazo`            | Local reusable self-host; adopt after 1–2 prove engine checkout | Checklist only           |
+| —     | Web wave (F5.2)     | `evidence_request` first                                        | No caller until journeys |
 
 **Out of scope this wave:** requiring readiness in foreign `ci-gate`, flipping `fail-on-blocking: true` on fleet, archiving `repo-standard`.
 
 ## Tracking
 
-| Repo | `reusable-readiness` SHA | PR | Notes |
-| ---- | ------------------------ | -- | ----- |
-| `machineroom` | self `./reusable-readiness.yml` | F6.1 (#118) | Required via path filter + `ci-gate` |
-| `loghub` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#19](https://github.com/Soluciones-Alexendros/loghub/pull/19) | informational; bump SHA after [#125](https://github.com/Soluciones-Alexendros/machineroom/pull/125) merges |
-| `protonsuite-tools` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#144](https://github.com/Soluciones-Alexendros/protonsuite-tools/pull/144) | same pin; not in `ci-gate` |
+| Repo                | `reusable-readiness` SHA                   | PR                                                                          | Notes                                                                                                      |
+| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `machineroom`       | self `./reusable-readiness.yml`            | F6.1 (#118)                                                                 | Required via path filter + `ci-gate`                                                                       |
+| `loghub`            | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#19](https://github.com/Soluciones-Alexendros/loghub/pull/19)              | informational; bump SHA after [#125](https://github.com/Soluciones-Alexendros/machineroom/pull/125) merges |
+| `protonsuite-tools` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#144](https://github.com/Soluciones-Alexendros/protonsuite-tools/pull/144) | same pin; not in `ci-gate`                                                                                 |
 
 ## Pilot checklist (per product)
 

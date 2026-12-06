@@ -22,7 +22,7 @@ def load_exceptions(root: Path, *, now: datetime | None = None) -> dict[str, lis
     if not path.is_file():
         return {}
     try:
-        import yaml  # type: ignore[import-untyped]
+        import yaml
     except ImportError:
         return {}
     try:
