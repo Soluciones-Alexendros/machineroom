@@ -49,5 +49,9 @@
     "R": 13.333333333333334
   },
   "valid": true,
-  "validation_profiles_draft": ["common", "node", "rust"]
+  "validation_profiles_draft": [
+    "common",
+    "node",
+    "rust"
+  ]
 }

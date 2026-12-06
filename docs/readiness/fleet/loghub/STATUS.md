@@ -14,11 +14,11 @@ Offline classification for Soluciones-Alexendros/loghub. **Not a release GO.** A
 | Scores (R / E / D)         | 13.333333333333334 / 13.333333333333334 / 15.0                            |
 | Blocking failures          | 3 (UNKNOWN counts; never treat absence as PASS)                           |
 | Pending criteria           | 4                                                                         |
-| Draft profiles (discovery) | `common`, `rust`                                                          |
+| Draft profiles (discovery) | `common, rust`                                                            |
 | Wave hint                  | `F5.3-integrations`                                                       |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/loghub.yaml`](../../baseline/drafts/loghub.yaml)  |
 | Draft YAML SHA-256         | `035c6557813b6e6d4d93cb9590ab9c181d92ad5e35712a604d43e02f1b00aef7`        |
-| Generated at (UTC)         | `2026-12-06T20:23:32Z`                                                    |
+| Generated at (UTC)         | `2026-12-06T22:42:46Z`                                                    |
 
 Draft profiles and `readiness.profile: P1` remain **inference**, not a maintainer contract.
 

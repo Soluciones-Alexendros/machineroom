@@ -49,5 +49,8 @@
     "R": 13.333333333333334
   },
   "valid": true,
-  "validation_profiles_draft": ["common", "rust"]
+  "validation_profiles_draft": [
+    "common",
+    "rust"
+  ]
 }
