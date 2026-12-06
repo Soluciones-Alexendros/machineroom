@@ -58,7 +58,7 @@ El validador `check_terminology` lee este bloque y recorre `*.md`, `*.yml`, `*.y
     {
       "pattern": "Iniciativas-Alexendros",
       "use": "Soluciones-Alexendros",
-      "allow_paths": ["docs/plans/**", "docs/archives/**"]
+      "allow_paths": ["docs/plans/**", "docs/archives/**", "docs/readiness/**"]
     },
     {
       "pattern": "Soluciones-Alexendros/repo-standard(/|\\.git)",
@@ -66,6 +66,7 @@ El validador `check_terminology` lee este bloque y recorre `*.md`, `*.yml`, `*.y
       "allow_paths": [
         "docs/plans/**",
         "docs/archives/**",
+        "docs/readiness/**",
         "CHANGELOG.md",
         ".github/policy-exceptions.md",
         "docs/architecture/decisions/ADR-0001*",

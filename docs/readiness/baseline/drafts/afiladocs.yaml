@@ -1,0 +1,56 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.839532+00:00"
+source:
+  inventory_commit_sha: 20d35eafe9ef003f84aa5f4094f2734b273823ed
+  inventory_tree_sha: 1de69fba336e2d2b30af761e5806fc1763e2c9f9
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: afiladocs
+  type: web-service
+  full_name: Soluciones-Alexendros/afiladocs
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - node
+  - web
+  - datos
+validation_profiles:
+  - common
+  - node
+  - web
+  - datos
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+  - .github/workflows/post-merge.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - pnpm-lock.yaml
+  - Makefile
+  - PRODUCCION-P0.md
+evidence_notes:
+  - PRODUCCION-P0.md present
+  - pnpm workspace
+  - no PKGBUILD/debian observed
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

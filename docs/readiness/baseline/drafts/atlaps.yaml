@@ -1,0 +1,50 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.839918+00:00"
+source:
+  inventory_commit_sha: 684d80b3c0325ba52ac8418fc961c99c6d3197f3
+  inventory_tree_sha: 57fd8678e55a37a8c9c571ba9b35ee2e8b98ffe6
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: atlaps
+  type: web-monorepo
+  full_name: Soluciones-Alexendros/atlaps
+readiness:
+  profile: P1
+  criticality: medium
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - node
+  - web
+validation_profiles:
+  - common
+  - node
+  - web
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/ci.yml
+observed_manifest_markers:
+  - package.json
+  - pnpm-workspace.yaml
+  - pnpm-lock.yaml
+  - Makefile
+evidence_notes:
+  - pnpm workspace observed
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

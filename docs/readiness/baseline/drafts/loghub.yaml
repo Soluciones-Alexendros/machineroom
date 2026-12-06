@@ -1,0 +1,54 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840527+00:00"
+source:
+  inventory_commit_sha: 6ed6b30f788fc719cde27930521184f3d2812f55
+  inventory_tree_sha: 0881a4cc83ca4376ef83e6cb83707332abdf34e0
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: loghub
+  type: cli-api-tooling
+  full_name: Soluciones-Alexendros/loghub
+readiness:
+  profile: P1
+  criticality: high
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - rust
+  - CLI
+  - TUI
+  - API
+  - MCP
+validation_profiles:
+  - common
+  - rust
+  - API
+  - MCP
+distribution:
+  targets: []
+  channels:
+    - github
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/audit.yml
+  - .github/workflows/ci.yml
+observed_manifest_markers:
+  - Cargo.toml
+  - Cargo.lock
+  - Makefile
+evidence_notes:
+  - Cargo workspace; no linux packaging targets declared
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog

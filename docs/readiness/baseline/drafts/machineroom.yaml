@@ -1,0 +1,68 @@
+schema_version: 1
+status: draft_inference
+maintainer_review: required
+generated_at: "2026-12-06T00:48:23.840404+00:00"
+source:
+  inventory_commit_sha: 4b817bfc0c2f9f37ab2004558a56dd56a23f8e47
+  inventory_tree_sha: be0644484d333aae08f207b3892a357e18a5e58f
+  default_branch: main
+  zip_profiles: docs/readiness/01-inventario.md
+  note: Automatic inference from manifests + zip proposal. NOT an agreed product contract.
+product:
+  name: machineroom
+  type: agentic-pipeline
+  full_name: Soluciones-Alexendros/machineroom
+readiness:
+  profile: P1
+  criticality: critical
+  profile_note: P0/P1/P2 are canon maturity profiles; not confirmed per product in F0.
+stacks:
+  - python
+  - node
+  - skills
+  - rust
+validation_profiles:
+  - common
+  - python
+  - node
+  - shell
+  - skills
+  - release
+distribution:
+  targets:
+    - arch
+  channels:
+    - github-releases
+quality:
+  coverage:
+    metric: line
+    minimum: 70
+    critical: 80
+    gate: optional_until_suite_stable
+    reference: ADR-0007 (Proposed)
+observed_workflows:
+  - .github/workflows/arch-canary.yml
+  - .github/workflows/ci.yml
+  - .github/workflows/release.yml
+  - .github/workflows/reusable-arch-canary.yml
+  - .github/workflows/reusable-node.yml
+  - .github/workflows/reusable-python.yml
+  - .github/workflows/reusable-rust.yml
+  - .github/workflows/reusable-static.yml
+  - .github/workflows/security.yml
+observed_manifest_markers:
+  - package.json
+  - Cargo.toml
+  - pyproject.toml
+  - PKGBUILD
+  - uv.lock
+  - Cargo.lock
+  - package-lock.json
+  - Makefile
+evidence_notes:
+  - canon host per ADR-0018; Arch packaging present via canary; Debian not declared
+explicitly_not_declared:
+  - debian_ubuntu_support
+  - architectures_beyond_observed_packaging
+  - critical_modules_list
+  - journey_catalog
