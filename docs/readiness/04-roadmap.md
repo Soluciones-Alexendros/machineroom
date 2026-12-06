@@ -66,7 +66,7 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 ## F6 — Gates y operación (depende de F5)
 
 - [x] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada. ([`ADR-F6.1-required-gate.md`](ADR-F6.1-required-gate.md); `fail-on-blocking=false` hasta burn-down)
-- [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release --dry-run`; instalación real / firma mutante diferida)
+- [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release` dry-run por defecto; `--install` valida artefacto real + smoke extract en tmpdir)
 - [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (runbook + cron borrador **desactivado**)
 - [x] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas. (`docs/readiness/runbooks/`)
 - [x] F6.5: revisión final humana: seguridad, licencias, UX, criptografía y requisitos de producto no automatizables. Aprobación formal del sistema, no certificación externa. (GO operador 2026-12-06; no es certificación externa)
@@ -90,6 +90,6 @@ GO operador 2026-12-06 (aprobación formal del sistema en `machineroom`; residua
 - [x] Todos los adaptadores activos poseen tests y documentación de versión/licencia.
 - [x] Los 13 repos quedan clasificados; todo requisito pendiente tiene tarea y evidencia o petición de evidencia.
 - [x] Tres pilotos reproducibles con resultados contrastados y revisión humana.
-- [ ] Cada release soportada se valida sobre el artefacto real y targets declarados. (solo `--dry-run` hoy; install real diferido)
+- [x] Cada release soportada se valida sobre el artefacto real y targets declarados. (`verify-release --install` + tests de sesión; CI release sigue siendo fuente canónica para cosign/attestation)
 - [x] El agente no puede cambiar veredictos ni ejecutar mutaciones sin autorización.
 - [x] Rollback probado, informe legible y JSON validado, runbooks y mantenimiento asignado.
