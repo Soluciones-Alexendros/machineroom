@@ -60,9 +60,7 @@ def test_mutate_blocked_without_approval(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 @pytest.mark.parametrize("operation", ["install", "create_snapshot", "hygiene", "publish"])
-def test_native_operator_profiles_block_before_approval(
-    monkeypatch: pytest.MonkeyPatch, operation: str
-) -> None:
+def test_native_operator_profiles_block_before_approval(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
     def unexpected_provider() -> ApprovalProvider:
         raise AssertionError("an unsupported native operation must not invoke the approval provider")
 

@@ -78,7 +78,9 @@ def test_optional_benchmark_does_not_change_client_promotion_verdict(
     def call(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         if script == "benchmark_hooks.py":
             assert args == ("--runtime", str(Path(env["HOME"]) / ".machineroom"))
-            return subprocess.CompletedProcess(args, 1, "", "sessionStart: command does not point to the installed hook")
+            return subprocess.CompletedProcess(
+                args, 1, "", "sessionStart: command does not point to the installed hook"
+            )
         return subprocess.CompletedProcess(args, 0, '{"capabilities":{"A":"pass"}}', "")
 
     monkeypatch.setattr(arch_canary, "_call", call)

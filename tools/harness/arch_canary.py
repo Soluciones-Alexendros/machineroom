@@ -167,9 +167,7 @@ def _hook_benchmark(env: dict[str, str]) -> dict[str, Any]:
         return {"outcome": "fail", "detail": f"hook benchmark failed ({type(exc).__name__})"}
 
 
-def run_canary(
-    source: Path, image: str, pins: dict[str, str], *, benchmark_hooks: bool = False
-) -> dict[str, Any]:
+def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hooks: bool = False) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="mr-arch-canary-") as directory:
         temp = Path(directory)
         env = {

@@ -97,7 +97,7 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
         "#!/bin/sh\n"
         "printf '%s\\n' '# Inicio de sesión' '## Alcance' 'Validar el formulario.' "
         "'## Casos de prueba' 'Rechazar una clave vacía.' > propuesta-de-cambio.md\n"
-        "printf '%s\\n' '{\"type\":\"end\",\"stopReason\":\"end_turn\"}'\n"
+        'printf \'%s\\n\' \'{"type":"end","stopReason":"end_turn"}\'\n'
     )
     fixture.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
@@ -108,9 +108,7 @@ def test_operator_runs_the_reviewed_change_in_an_isolated_repo(tmp_path: Path) -
         [*cli, "plan", intention], env=env, cwd=repo, check=True, capture_output=True, text=True, timeout=15
     )
     run_cli = _installed_run_cli(tmp_path, repo, env)
-    subprocess.run(
-        [*run_cli[:-1], "plan", intention, "--out", str(plan)], env=env, cwd=repo, check=True, timeout=15
-    )
+    subprocess.run([*run_cli[:-1], "plan", intention, "--out", str(plan)], env=env, cwd=repo, check=True, timeout=15)
     assert json.loads(plan.read_text()) == json.loads(expected.stdout)
     if "MR_TEST_RUST_BIN" in os.environ:
         original_plan = plan.read_bytes()

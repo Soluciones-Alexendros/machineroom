@@ -4,17 +4,42 @@ set -Eeuo pipefail
 trap 'printf "MACHINEROOM_ARCH_SANDBOX_FAIL line=%s exit=%s\n" "$LINENO" "$?" >&2' ERR
 
 seed=/run/mr-test-seed
-pacman-key --init
-pacman-key --populate archlinux
-pacman-key --verify "$seed/bubblewrap.pkg.tar.zst.sig" "$seed/bubblewrap.pkg.tar.zst"
-pacman -U --noconfirm "$seed/bubblewrap.pkg.tar.zst"
+package="$seed/bubblewrap.pkg.tar.zst"
+keyring=/usr/share/pacman/keyrings
+trust=$(mktemp -d /run/mr-pacman-trust.XXXXXX)
+gpg_options=(--homedir "$trust" --batch --no-autostart)
+# The signed cloud image supplies the Arch public keys and trust anchors.
+# Verification in the offline guest requires no generated local signing key.
+gpg "${gpg_options[@]}" --quiet --import-options import-export \
+    --import "$keyring/archlinux.gpg" > "$trust/pubring.gpg"
+awk -F: 'length($1) == 40 && $1 ~ /^[[:xdigit:]]+$/ {print $1 ":6:"}' \
+    "$keyring/archlinux-trusted" | gpg "${gpg_options[@]}" --import-ownertrust
+gpg "${gpg_options[@]}" --keyring "$trust/pubring.gpg" --no-auto-key-retrieve \
+    --status-fd 1 --verify "$package.sig" "$package" > "$trust/status"
+awk '
+    FILENAME == ARGV[1] { revoked[toupper($1)] = 1; next }
+    $1 == "[GNUPG:]" && $2 == "GOODSIG" { good++ }
+    $1 == "[GNUPG:]" && $2 == "VALIDSIG" {
+        valid++
+        if (toupper($3) in revoked || toupper($NF) in revoked) bad = 1
+    }
+    $1 == "[GNUPG:]" && $2 ~ /^TRUST_(FULLY|ULTIMATE)$/ { trusted++ }
+    $1 == "[GNUPG:]" && $2 ~ /^(BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG)$/ { bad = 1 }
+    END { exit !(good == 1 && valid == 1 && trusted == 1 && !bad) }
+' "$keyring/archlinux-revoked" "$trust/status"
+package_info=$(bsdtar -xOf "$package" .PKGINFO)
+grep -Fxq 'pkgname = bubblewrap' <<< "$package_info"
+grep '^pkgver = ' <<< "$package_info"
+bsdtar -xOf "$package" usr/bin/bwrap > "$trust/bwrap"
+test -s "$trust/bwrap"
+install -m 755 "$trust/bwrap" /usr/bin/bwrap
 install -m 755 "$seed/mr" "$seed/mr-mcp" /usr/local/bin/
 
 [[ $(< /usr/lib/os-release) == *$'\nID=arch\n'* ]]
 kernel=$(uname -r)
 [[ $kernel =~ ^[0-9]+\.[0-9]+\.[0-9]+-arch[0-9]+-[0-9]+$ ]]
 printf 'Guest kernel: %s\n' "$kernel"
-pacman -Q linux bubblewrap systemd
+pacman -Q linux systemd
 
 uid=$(id -u mr-check)
 runtime=/run/user/$uid

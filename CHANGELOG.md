@@ -8,6 +8,9 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Added
 
+- Runtime Linux en Rust con instalación XDG atómica y rollback, MCP local y ejecución de propuestas guardadas sin Python ni uv.
+- Perfiles de sandbox para inicialización, publicación de artefactos y cuatro recetas de herramientas. `mr review` verifica evidencias y `mr plan-operation` describe los requisitos de operaciones privilegiadas.
+- Canary Arch con el kernel stock en QEMU y comprobaciones de descubrimiento y MCP para Codex, OpenCode y Grok Build.
 - Catálogo 14 → 18 skills: `project-definition-of-done`, `plan-agentic-loop`,
   `plan-spec-driven`, `web-design-system-audit` (ADR-0021).
 - Snapshot `docs/architecture/skill-index-10.1.0.json`.

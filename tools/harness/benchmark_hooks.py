@@ -61,9 +61,7 @@ def benchmark(runtime: Path, interpreter: str, samples: int) -> dict[str, str | 
     manifest = json.loads((runtime / ".runtime-manifest.json").read_text(encoding="utf-8"))
     shell = _configured_script(runtime, "beforeShellExecution", "shell_gate.py")
     session_hook = _configured_script(runtime, "sessionStart", "session_start.py")
-    shell_p95, decision = measure(
-        interpreter, shell, json.dumps({"command": SHELL_COMMAND}), samples
-    )
+    shell_p95, decision = measure(interpreter, shell, json.dumps({"command": SHELL_COMMAND}), samples)
     if decision.get("permission") != "allow":
         raise ValueError(f"unexpected shell gate decision: {decision}")
     session_p95, session = measure(interpreter, session_hook, "", samples)

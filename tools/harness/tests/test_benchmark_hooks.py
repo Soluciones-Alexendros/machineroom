@@ -18,8 +18,8 @@ def test_reports_installed_hook_measurement_without_claiming_token_count(tmp_pat
     hooks = tmp_path / ".cursor" / "hooks"
     hooks.mkdir(parents=True)
     (tmp_path / ".runtime-manifest.json").write_text('{"version":"1.0.0","digest":"fixture"}', encoding="utf-8")
-    (hooks / "shell_gate.py").write_text("print('{\"permission\":\"allow\"}')\n", encoding="utf-8")
-    (hooks / "session_start.py").write_text("print('{\"additional_context\":\"á\"}')\n", encoding="utf-8")
+    (hooks / "shell_gate.py").write_text('print(\'{"permission":"allow"}\')\n', encoding="utf-8")
+    (hooks / "session_start.py").write_text('print(\'{"additional_context":"á"}\')\n', encoding="utf-8")
     config = hooks.parent / "hooks.json"
     commands = {
         event: [{"command": f"python3 {shlex.quote(str(hooks / script))}"}]

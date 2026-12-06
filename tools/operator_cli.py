@@ -129,7 +129,9 @@ def prepare(repo: Path, data: dict[str, Any], harness: str) -> int:
         except FileExistsError:
             if path.read_text() != content and load_plan(path) != parse_plan(content):
                 raise ValueError(f"plan existente distinto: {path}") from None
-        return call("tools/orchestrator/run.py", "--repo", str(repo), "--adapter", harness, "--plan", str(path), "--json")
+        return call(
+            "tools/orchestrator/run.py", "--repo", str(repo), "--adapter", harness, "--plan", str(path), "--json"
+        )
 
 
 def main() -> int:
