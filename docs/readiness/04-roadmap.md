@@ -35,10 +35,10 @@ Entregable: auditoría local reproducible. Aceptación: cada adaptador activado 
 
 ## F3 — Pilotos (depende de F2; no activar bloqueo global)
 
-- [ ] F3.1: Machineroom: ejecutar su suite y el auditor sobre sí mismo; comparar con run-validation.sh, corregir discrepancias; evaluar triggers y restricciones por harness.
-- [ ] F3.2: Ilutex: build Rust/Tauri y paquetes declarados; validar PKGBUILD en chroot, VM Arch/Omarchy, CLI/GUI, tray y npm. No declarar Debian/Ubuntu soportado sin prueba.
-- [ ] F3.3: Afiladocs: ejecutar Vitest/Playwright y pruebas RLS/migraciones con fixtures; convertir PRODUCCION-P0.md en criterios concretos tras revisar su contenido.
-- [ ] F3.4: comparar resultados contra CI actual, revisar falsos positivos y negativos, rendimiento, coste y calidad de evidencias. Aceptación: discrepancias explicadas y cada criterio obligatorio probado o explícitamente pendiente.
+- [x] F3.1: Machineroom: ejecutar su suite y el auditor sobre sí mismo; comparar con run-validation.sh, corregir discrepancias; evaluar triggers y restricciones por harness. (offline pilot #109; harness/VM debt → pending_adapter)
+- [x] F3.2: Ilutex: build Rust/Tauri y paquetes declarados; validar PKGBUILD en chroot, VM Arch/Omarchy, CLI/GUI, tray y npm. No declarar Debian/Ubuntu soportado sin prueba. (offline pilot #110; QEMU/chroot/nextest/linux-arch → pending_adapter)
+- [x] F3.3: Afiladocs: ejecutar Vitest/Playwright y pruebas RLS/migraciones con fixtures; convertir PRODUCCION-P0.md en criterios concretos tras revisar su contenido. (offline pilot #112; Vitest→junit/Playwright/RLS → pending_adapter)
+- [x] F3.4: comparar resultados contra CI actual, revisar falsos positivos y negativos, rendimiento, coste y calidad de evidencias. Aceptación: discrepancias explicadas y cada criterio obligatorio probado o explícitamente pendiente. ([`pilots/SYNTHESIS.md`](pilots/SYNTHESIS.md); human DoD GO still open)
 
 Entregable: tres informes reales y roadmaps preliminares. No exige que los productos estén ya terminados: exige que el auditor los evalúe correctamente.
 
