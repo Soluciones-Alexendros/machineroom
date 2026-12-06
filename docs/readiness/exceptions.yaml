@@ -1,0 +1,10 @@
+# Machine-readable readiness exceptions (F6.4). Not PASS — N/A with verified rules only.
+schema_version: 1
+items:
+  - criterion_id: DIST-ARCH-001
+    status: N/A
+    na_rule: linux-arch-offline-inactive
+    na_justification: EXC-20251206-01 in docs/readiness/pilots/machineroom/exceptions.md — linux-arch adapter inactive; offline audit does not replay arch-canary/VM.
+    reason: not_applicable per EXC-20251206-01 (distro-smoke remains CI-owned)
+    owner: operaciones@alexendros.dev
+    expires: "2027-06-30"

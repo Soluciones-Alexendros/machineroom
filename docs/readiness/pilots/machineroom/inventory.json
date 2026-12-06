@@ -16,9 +16,16 @@
     },
     {
       "activated": true,
+      "adapter_id": "ci-gate",
+      "artifact_paths": ["reports/ci-gate.json"],
+      "artifact_present": true,
+      "criterion_id": "CI-GATE-001"
+    },
+    {
+      "activated": true,
       "adapter_id": "sarif",
-      "artifact_paths": [],
-      "artifact_present": false,
+      "artifact_paths": ["reports/results.sarif"],
+      "artifact_present": true,
       "criterion_id": "SEC-PRACTICE-001"
     },
     {
@@ -139,7 +146,7 @@
     "pnpm_workspace": false
   },
   "note": "validation_profiles_draft is inference only; maintainer review required",
-  "root": ".",
+  "root": "/home/alexendros/Work/machineroom-readiness-debt-burndown",
   "scan_summary": {
     "ci_detectado": [".github/workflows"],
     "error": null,
@@ -153,7 +160,7 @@
       "security_policy": true
     },
     "lenguaje_principal": "Markdown",
-    "total_ficheros": 765
+    "total_ficheros": 871
   },
   "schema_version": 1,
   "status": "draft_inference",

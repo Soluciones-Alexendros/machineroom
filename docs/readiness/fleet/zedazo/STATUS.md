@@ -14,11 +14,11 @@ Offline classification for Soluciones-Alexendros/zedazo. **Not a release GO.** A
 | Scores (R / E / D)         | 13.333333333333334 / 13.333333333333334 / 15.0                            |
 | Blocking failures          | 3 (UNKNOWN counts; never treat absence as PASS)                           |
 | Pending criteria           | 4                                                                         |
-| Draft profiles (discovery) | `common`, `node`, `rust`                                                  |
+| Draft profiles (discovery) | `common, node, rust`                                                      |
 | Wave hint                  | `F5.3-integrations`                                                       |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/zedazo.yaml`](../../baseline/drafts/zedazo.yaml)  |
 | Draft YAML SHA-256         | `b8a529613905981c17652b2983ebd6c5d956d3939209f59df672b43bb3d593f8`        |
-| Generated at (UTC)         | `2026-12-06T20:23:32Z`                                                    |
+| Generated at (UTC)         | `2026-12-06T22:42:46Z`                                                    |
 
 Draft profiles and `readiness.profile: P1` remain **inference**, not a maintainer contract.
 

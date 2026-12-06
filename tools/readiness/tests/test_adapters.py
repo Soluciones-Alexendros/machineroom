@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from readiness.adapters import ACTIVATED_ADAPTERS, INACTIVE_ADAPTERS  # noqa: E402
+from readiness.adapters.ci_gate import CiGateAdapter  # noqa: E402
 from readiness.adapters.cyclonedx import CycloneDxAdapter  # noqa: E402
 from readiness.adapters.junit import JUnitAdapter  # noqa: E402
 from readiness.adapters.sarif import SarifAdapter  # noqa: E402
@@ -52,6 +53,16 @@ def test_structure_pass_fail_error(tmp_path: Path) -> None:
         shutil.copy(FIXTURES / "structure" / name, root / "structure-report.json")
         result = adapter.run(root)
         assert result.status == status
+        assert SECRET not in result.reason
+        assert SECRET not in json.dumps(result.evidence)
+
+
+def test_ci_gate_pass_fail_error(tmp_path: Path) -> None:
+    adapter = CiGateAdapter()
+    for status, name in (("PASS", "pass.json"), ("FAIL", "fail.json"), ("FAIL", "error.json")):
+        root = _plant(tmp_path / f"ci-{status.lower()}-{name}", "reports/ci-gate.json", src=FIXTURES / "ci-gate" / name)
+        result = adapter.run(root)
+        assert result.status == status, (status, result.reason)
         assert SECRET not in result.reason
         assert SECRET not in json.dumps(result.evidence)
 

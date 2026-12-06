@@ -14,11 +14,11 @@ Offline classification for Soluciones-Alexendros/clienteafirma-alexendros. **Not
 | Scores (R / E / D)         | 13.333333333333334 / 13.333333333333334 / 15.0                                                               |
 | Blocking failures          | 3 (UNKNOWN counts; never treat absence as PASS)                                                              |
 | Pending criteria           | 4                                                                                                            |
-| Draft profiles (discovery) | `common`, `node`, `java`                                                                                     |
+| Draft profiles (discovery) | `common, node, java`                                                                                         |
 | Wave hint                  | `F5.4-specialized`                                                                                           |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/clienteafirma-alexendros.yaml`](../../baseline/drafts/clienteafirma-alexendros.yaml) |
 | Draft YAML SHA-256         | `adbf78519dbf4193f26bc3b1cddfeaa015b1aeceac05e2cc5fa59d6a958b14e3`                                           |
-| Generated at (UTC)         | `2026-12-06T20:23:32Z`                                                                                       |
+| Generated at (UTC)         | `2026-12-06T22:42:46Z`                                                                                       |
 
 Draft profiles and `readiness.profile: P1` remain **inference**, not a maintainer contract.
 
@@ -51,6 +51,12 @@ Draft profiles and `readiness.profile: P1` remain **inference**, not a maintaine
 | linkml     | —                | UNKNOWN | no        | LinkML toolchain absent; not activated in F2          |
 | linux-arch | —                | UNKNOWN | no        | Arch/Omarchy VM absent; not activated in F2           |
 | debian     | —                | UNKNOWN | no        | Debian/Ubuntu VM absent; not activated in F2          |
+
+## Owner-owned gates (F5.4 specialized)
+
+- **Cryptographic signatures / release artifacts:** verification of signing keys, DSS images, and interop matrices is **owner-owned**; no crypto PASS without session evidence.
+- Workflows (`interop.yml`, `dss-image.yml`, `release.yml`) imply specialized gates — fleet offline audit does not execute Java/crypto suites here.
+- **SEC-PRACTICE-001** stays UNKNOWN until redacted SARIF/evidence from maintainer CI is staged.
 
 ## Artifacts in this directory
 

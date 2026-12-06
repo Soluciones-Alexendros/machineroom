@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from readiness.adapters.base import AdapterResult, AdapterSpec
+from readiness.adapters.ci_gate import CiGateAdapter
 from readiness.adapters.cyclonedx import CycloneDxAdapter
 from readiness.adapters.inactive import INACTIVE_ADAPTERS
 from readiness.adapters.junit import JUnitAdapter
@@ -15,6 +16,7 @@ from readiness.adapters.structure import StructureAdapter
 ACTIVATED_ADAPTERS = (
     StructureAdapter(),
     JUnitAdapter(),
+    CiGateAdapter(),
     SarifAdapter(),
     CycloneDxAdapter(),
     SkillsAdapter(),

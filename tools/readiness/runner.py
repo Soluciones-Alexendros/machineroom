@@ -11,6 +11,7 @@ from readiness.catalog import load_catalog
 from readiness.discovery import build_plan
 from readiness.evaluation.engine import CriterionEvidence, EvaluationResult, evaluate
 from readiness.evidence.normalize import redact_secrets
+from readiness.exceptions_loader import load_exceptions, merge_exceptions
 
 
 def run_adapters(root: Path, *, offline: bool = True) -> list[AdapterResult]:
@@ -86,12 +87,14 @@ def evaluate_repo(
     evidence_doc = evidence_document(root, results, commit_sha=commit_sha)
     catalog = load_catalog()
     profiles = list(plan.get("validation_profiles_draft") or ["common"])
+    by_c = evidence_by_criterion(results, commit_sha=commit_sha)
+    by_c = merge_exceptions(by_c, load_exceptions(root))
     evaluation = evaluate(
         catalog,
         validation_profiles=profiles,
         maturity=maturity,
         expected_commit=commit_sha,
-        evidence_by_criterion=evidence_by_criterion(results, commit_sha=commit_sha),
+        evidence_by_criterion=by_c,
     )
     readiness_doc = {
         "schema_version": 1,
