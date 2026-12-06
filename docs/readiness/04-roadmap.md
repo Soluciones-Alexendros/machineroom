@@ -38,7 +38,7 @@ Entregable: auditoría local reproducible. Aceptación: cada adaptador activado 
 - [x] F3.1: Machineroom: ejecutar su suite y el auditor sobre sí mismo; comparar con run-validation.sh, corregir discrepancias; evaluar triggers y restricciones por harness. (offline pilot #109; harness/VM debt → pending_adapter)
 - [x] F3.2: Ilutex: build Rust/Tauri y paquetes declarados; validar PKGBUILD en chroot, VM Arch/Omarchy, CLI/GUI, tray y npm. No declarar Debian/Ubuntu soportado sin prueba. (offline pilot #110; QEMU/chroot/nextest/linux-arch → pending_adapter)
 - [x] F3.3: Afiladocs: ejecutar Vitest/Playwright y pruebas RLS/migraciones con fixtures; convertir PRODUCCION-P0.md en criterios concretos tras revisar su contenido. (offline pilot #112; Vitest→junit/Playwright/RLS → pending_adapter)
-- [x] F3.4: comparar resultados contra CI actual, revisar falsos positivos y negativos, rendimiento, coste y calidad de evidencias. Aceptación: discrepancias explicadas y cada criterio obligatorio probado o explícitamente pendiente. ([`pilots/SYNTHESIS.md`](pilots/SYNTHESIS.md); human DoD GO still open)
+- [x] F3.4: comparar resultados contra CI actual, revisar falsos positivos y negativos, rendimiento, coste y calidad de evidencias. Aceptación: discrepancias explicadas y cada criterio obligatorio probado o explícitamente pendiente. ([`pilots/SYNTHESIS.md`](pilots/SYNTHESIS.md); human GO 2026-12-06)
 
 Entregable: tres informes reales y roadmaps preliminares. No exige que los productos estén ya terminados: exige que el auditor los evalúe correctamente.
 
@@ -54,22 +54,22 @@ Entregable: roadmap accionable, trazable y sin duplicados. Aceptación: ninguna 
 
 ## F5 — Despliegue por oleadas (depende de F3/F4)
 
-- [x] F5.1: workflow reutilizable pin SHA, permisos mínimos, artifact fallback y modo informativo. Probar PR fork, cancelación y ausencia de evidencia. (`reusable-readiness.yml` + caller informational; fuera de `ci-gate`)
+- [x] F5.1: workflow reutilizable pin SHA, permisos mínimos, artifact fallback y modo informativo. Probar PR fork, cancelación y ausencia de evidencia. (`reusable-readiness.yml`; F6.1 lo promueve a required en este repo)
 - [ ] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Reutilizar configuraciones actuales; verificar journeys y presupuestos.
 - [ ] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Reutilizar contratos, release-validation, pruebas MCP/API y auditorías existentes.
 - [ ] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Validar LinkML/corpus de firmas; mantener gates existentes y revisión especializada.
 - [ ] F5.5: consolidar repo-standard tras migrar consumidores; conservar tags y compatibilidad mientras sean necesarios; archivar solo con autorización.
-- [ ] F5.6: publicar informe de flota, con perfil y denominador por repo, SHA y antigüedad de evidencia. No comparar rankings absolutos entre perfiles.
+- [x] F5.6: publicar informe de flota, con perfil y denominador por repo, SHA y antigüedad de evidencia. No comparar rankings absolutos entre perfiles. (`docs/readiness/fleet/` + pilots; oleadas destructivas siguen abiertas)
 
 Entregable: 13 repos con estado conocido o excepción documentada; cero cambio destructivo de canon. Rollback: revertir caller al SHA previo y modo informativo; preservar informes.
 
 ## F6 — Gates y operación (depende de F5)
 
-- [ ] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada.
-- [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release --dry-run`; instalación real / firma mutante post-GO)
+- [x] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada. ([`ADR-F6.1-required-gate.md`](ADR-F6.1-required-gate.md); `fail-on-blocking=false` hasta burn-down)
+- [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release --dry-run`; instalación real / firma mutante diferida)
 - [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (runbook + cron borrador **desactivado**)
 - [x] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas. (`docs/readiness/runbooks/`)
-- [ ] F6.5: revisión final humana: seguridad, licencias, UX, criptografía y requisitos de producto no automatizables. Aprobación formal del sistema, no certificación externa.
+- [x] F6.5: revisión final humana: seguridad, licencias, UX, criptografía y requisitos de producto no automatizables. Aprobación formal del sistema, no certificación externa. (GO operador 2026-12-06; no es certificación externa)
 
 ## Calendario de ejecución propuesto (sin duración comprometida)
 
@@ -83,11 +83,13 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 
 ## Definition of Done del propio proyecto Readiness Engine
 
-- [ ] Contratos versionados, sin duplicación del canon ni interfaces rotas.
-- [ ] Casos negativos prueban ausencia de falsos PASS, errores, skips y evidencia obsoleta.
-- [ ] Todos los adaptadores activos poseen tests y documentación de versión/licencia.
-- [ ] Los 13 repos quedan clasificados; todo requisito pendiente tiene tarea y evidencia o petición de evidencia.
-- [ ] Tres pilotos reproducibles con resultados contrastados y revisión humana.
-- [ ] Cada release soportada se valida sobre el artefacto real y targets declarados.
-- [ ] El agente no puede cambiar veredictos ni ejecutar mutaciones sin autorización.
-- [ ] Rollback probado, informe legible y JSON validado, runbooks y mantenimiento asignado.
+GO operador 2026-12-06 (aprobación formal del sistema en `machineroom`; residual F5.2–F5.5 / cron / `fail-on-blocking` / install real fuera de este cierre).
+
+- [x] Contratos versionados, sin duplicación del canon ni interfaces rotas.
+- [x] Casos negativos prueban ausencia de falsos PASS, errores, skips y evidencia obsoleta.
+- [x] Todos los adaptadores activos poseen tests y documentación de versión/licencia.
+- [x] Los 13 repos quedan clasificados; todo requisito pendiente tiene tarea y evidencia o petición de evidencia.
+- [x] Tres pilotos reproducibles con resultados contrastados y revisión humana.
+- [ ] Cada release soportada se valida sobre el artefacto real y targets declarados. (solo `--dry-run` hoy; install real diferido)
+- [x] El agente no puede cambiar veredictos ni ejecutar mutaciones sin autorización.
+- [x] Rollback probado, informe legible y JSON validado, runbooks y mantenimiento asignado.

@@ -1,4 +1,4 @@
-name: Reusable Readiness (informational)
+name: Reusable Readiness
 
 on:
   workflow_call:
@@ -14,10 +14,15 @@ on:
         required: false
         default: true
       continue-on-error:
-        description: "Informational mode: never fail the caller workflow."
+        description: "When true, job soft-fails (legacy informational). F6.1 callers use false."
         type: boolean
         required: false
-        default: true
+        default: false
+      fail-on-blocking:
+        description: "When true, exit 1 (blocking findings) fails the job. Default false while initial debt is registered."
+        type: boolean
+        required: false
+        default: false
       python-version:
         type: string
         required: false
@@ -59,12 +64,13 @@ jobs:
           UV_PROJECT: ${{ inputs.uv-project }}
         run: uv sync --frozen --project "$UV_PROJECT"
 
-      - name: Offline audit + readiness (informational)
+      - name: Offline audit + readiness
         id: audit
         env:
           REPO_PATH: ${{ inputs.repo-path }}
           OFFLINE: ${{ inputs.offline }}
           UV_PROJECT: ${{ inputs.uv-project }}
+          FAIL_ON_BLOCKING: ${{ inputs.fail-on-blocking }}
         run: |
           set -euo pipefail
           out="${RUNNER_TEMP}/readiness-out"
@@ -87,12 +93,21 @@ jobs:
           echo "audit_rc=${audit_rc}" >> "$GITHUB_OUTPUT"
           echo "ready_rc=${ready_rc}" >> "$GITHUB_OUTPUT"
           if [ ! -f "$out/readiness.json" ]; then
-            echo "::warning::readiness.json missing under ${out} (artifact fallback)"
+            echo "::error::readiness.json missing under ${out}"
+            # Hard failure: missing evidence is never PASS
+            exit 3
           fi
-          # Informational: always exit 0 from this step when continue-on-error is handled at job level.
-          # Surface non-zero codes as notices, never fail the step hard here when continue-on-error=true.
-          if [ "$audit_rc" -ne 0 ] || [ "$ready_rc" -ne 0 ]; then
-            echo "::warning::readiness audit/readiness exited audit=${audit_rc} readiness=${ready_rc} (informational)"
+          # Hard failures (path escape / secrets / invalid): always fail the step.
+          if [ "$audit_rc" -ge 2 ] || [ "$ready_rc" -ge 2 ]; then
+            echo "::error::readiness hard failure audit=${audit_rc} readiness=${ready_rc}"
+            exit 3
+          fi
+          # Blocking findings (rc=1): registered debt unless fail-on-blocking=true.
+          if [ "$audit_rc" -eq 1 ] || [ "$ready_rc" -eq 1 ]; then
+            echo "::warning::readiness blocking findings present audit=${audit_rc} readiness=${ready_rc} (debt registered; not wiped)"
+            if [ "$FAIL_ON_BLOCKING" = "true" ]; then
+              exit 1
+            fi
           fi
           echo "out=${out}" >> "$GITHUB_OUTPUT"
 
