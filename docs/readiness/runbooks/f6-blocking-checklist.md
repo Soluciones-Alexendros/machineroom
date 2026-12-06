@@ -29,11 +29,11 @@
 
 ## Decision (GO) — fail on blocking (Wave C)
 
-| Field    | Value                                                                                 |
-| -------- | ------------------------------------------------------------------------------------- |
-| Date     | 2026-12-06                                                                            |
-| Approver | operator Build GO (Wave C flip; post #121 debt burn-down)                             |
-| Scope    | this repo (`machineroom`) caller in `ci.yml` only                                     |
+| Field    | Value                                                                               |
+| -------- | ----------------------------------------------------------------------------------- |
+| Date     | 2026-12-06                                                                          |
+| Approver | operator Build GO (Wave C flip; post #121 debt burn-down)                           |
+| Scope    | this repo (`machineroom`) caller in `ci.yml` only                                   |
 | Mode     | required job in `ci-gate`; `continue-on-error: false`; **`fail-on-blocking: true`** |
 
 ## Flip steps (executed) — blocking enforcement

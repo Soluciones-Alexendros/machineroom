@@ -10,7 +10,7 @@ Self-audit of Soluciones-Alexendros/machineroom with the F2 offline readiness CL
 | Maturity                   | P1                                                                                 |
 | Policy digest              | `sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b`          |
 | Scores (R / E / D)         | 69.57 / 69.57 / 23.0                                                               |
-| Blocking failures          | 0 (`DIST-ARCH-001` formal N/A — [`exceptions.md`](exceptions.md))                    |
+| Blocking failures          | 0 (`DIST-ARCH-001` formal N/A — [`exceptions.md`](exceptions.md))                  |
 | Pending criteria           | 1 (`TEST-COV-001`, non-blocking)                                                   |
 | Draft profiles (discovery) | `common`, `node`, `skills`, `linux-arch`, `release`                                |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/machineroom.yaml`](../../baseline/drafts/machineroom.yaml) |
@@ -19,14 +19,14 @@ Draft profiles remain **inference**, not a maintainer contract (same rule as F0.
 
 ## Activated adapter outcomes
 
-| Adapter   | Criterion           | Status  | Evidence                                |
-| --------- | ------------------- | ------- | --------------------------------------- |
-| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`            |
-| ci-gate   | CI-GATE-001         | PASS    | `reports/ci-gate.json` (staging)        |
-| junit     | TEST-UNIT-001       | PASS    | `reports/junit.xml` (staging)           |
-| skills    | SKILL-FORMAT-001    | PASS    | 18 skill frontmatters                   |
-| sarif     | SEC-PRACTICE-001    | PASS    | `reports/results.sarif` (staging)       |
-| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (syft not installed)    |
+| Adapter   | Criterion           | Status  | Evidence                             |
+| --------- | ------------------- | ------- | ------------------------------------ |
+| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`         |
+| ci-gate   | CI-GATE-001         | PASS    | `reports/ci-gate.json` (staging)     |
+| junit     | TEST-UNIT-001       | PASS    | `reports/junit.xml` (staging)        |
+| skills    | SKILL-FORMAT-001    | PASS    | 18 skill frontmatters                |
+| sarif     | SEC-PRACTICE-001    | PASS    | `reports/results.sarif` (staging)    |
+| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (syft not installed) |
 
 ## Inactive adapters (UNKNOWN by design)
 

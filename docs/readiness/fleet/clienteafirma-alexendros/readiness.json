@@ -49,9 +49,5 @@
     "R": 13.333333333333334
   },
   "valid": true,
-  "validation_profiles_draft": [
-    "common",
-    "node",
-    "java"
-  ]
+  "validation_profiles_draft": ["common", "node", "java"]
 }

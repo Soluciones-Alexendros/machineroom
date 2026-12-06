@@ -8,10 +8,10 @@ Refresh maturity/security signals, expire stale evidence, refresh roadmaps — w
 
 Workflow: [`.github/workflows/readiness-weekly.yml`](../../../.github/workflows/readiness-weekly.yml)
 
-| Trigger            | Behavior                                              |
-| ------------------ | ----------------------------------------------------- |
-| `schedule`         | Mondays 06:00 UTC (`0 6 * * 1`)                       |
-| `workflow_dispatch`| Same pipeline; `product` input locked to `machineroom` |
+| Trigger             | Behavior                                               |
+| ------------------- | ------------------------------------------------------ |
+| `schedule`          | Mondays 06:00 UTC (`0 6 * * 1`)                        |
+| `workflow_dispatch` | Same pipeline; `product` input locked to `machineroom` |
 
 Scope (safe rollout): **machineroom self-audit only** via `reusable-readiness.yml` + `readiness.cli roadmap --dry-run`. Fleet products stay manual until per-product GO.
 

@@ -6,19 +6,19 @@
 
 Classification legend: `aligned` | `pending_adapter` | `false_positive` | `false_negative` | `not_applicable`.
 
-| Canonical gate / signal                         | Readiness criterion / adapter   | Readiness status | Classification  | Notes                                                                 |
-| ----------------------------------------------- | ------------------------------- | ---------------- | --------------- | --------------------------------------------------------------------- |
-| `skill_spec.py` SPEC OK (18 skills)             | `SKILL-FORMAT-001` / `skills`   | PASS             | aligned         | Frontmatter mini-check matches catalog count                          |
-| Pytest (readiness test slice → junit staging)   | `TEST-UNIT-001` / `junit`       | PASS             | aligned         | Full fleet pytest still via `run-validation.sh`; staging scoped       |
-| Hygiene / README + CI present                   | `REPO-STRUCT-001` / `structure` | PASS             | aligned         | `scan_repo` markers                                                   |
+| Canonical gate / signal                         | Readiness criterion / adapter   | Readiness status | Classification  | Notes                                                                  |
+| ----------------------------------------------- | ------------------------------- | ---------------- | --------------- | ---------------------------------------------------------------------- |
+| `skill_spec.py` SPEC OK (18 skills)             | `SKILL-FORMAT-001` / `skills`   | PASS             | aligned         | Frontmatter mini-check matches catalog count                           |
+| Pytest (readiness test slice → junit staging)   | `TEST-UNIT-001` / `junit`       | PASS             | aligned         | Full fleet pytest still via `run-validation.sh`; staging scoped        |
+| Hygiene / README + CI present                   | `REPO-STRUCT-001` / `structure` | PASS             | aligned         | `scan_repo` markers                                                    |
 | CI `semgrep` / CodeQL (workflows)               | `SEC-PRACTICE-001` / `sarif`    | PASS             | aligned         | Staged SARIF (`semgrep --sarif` or parseable fixture under `reports/`) |
-| `ci_gate.py` fail-closed matrix                 | `CI-GATE-001` / `ci-gate`       | PASS             | aligned         | `reports/ci-gate.json` evaluated via `ci_gate.evaluate`               |
-| Arch canary / PKGBUILD (CI distro-smoke)        | `DIST-ARCH-001` / `linux-arch`  | N/A              | not_applicable  | EXC-20251206-01 — offline VM adapter inactive; CI still owns smoke    |
-| Release SBOM + `license_gate.py` (CI/release)   | `cyclonedx` adapter             | UNKNOWN          | pending_adapter | `syft` absent locally; no `bom.json`                                  |
-| Coverage threshold (pipeline-python)            | `TEST-COV-001`                  | UNKNOWN          | pending_adapter | No coverage-report adapter in F2 (non-blocking)                       |
-| `skill_links.py` / naming / release_coherence   | (none)                          | —                | not_applicable  | No matching readiness criterion in F1 catalog                         |
-| Execution registry / contracts / harness matrix | (none)                          | —                | not_applicable  | Product-specific gates; out of F3.1 offline adapter set             |
-| Inactive stubs (scorecard, trivy, nextest, …)   | inactive adapters               | UNKNOWN          | pending_adapter | Explicit F2 stubs; never PASS by absence                              |
+| `ci_gate.py` fail-closed matrix                 | `CI-GATE-001` / `ci-gate`       | PASS             | aligned         | `reports/ci-gate.json` evaluated via `ci_gate.evaluate`                |
+| Arch canary / PKGBUILD (CI distro-smoke)        | `DIST-ARCH-001` / `linux-arch`  | N/A              | not_applicable  | EXC-20251206-01 — offline VM adapter inactive; CI still owns smoke     |
+| Release SBOM + `license_gate.py` (CI/release)   | `cyclonedx` adapter             | UNKNOWN          | pending_adapter | `syft` absent locally; no `bom.json`                                   |
+| Coverage threshold (pipeline-python)            | `TEST-COV-001`                  | UNKNOWN          | pending_adapter | No coverage-report adapter in F2 (non-blocking)                        |
+| `skill_links.py` / naming / release_coherence   | (none)                          | —                | not_applicable  | No matching readiness criterion in F1 catalog                          |
+| Execution registry / contracts / harness matrix | (none)                          | —                | not_applicable  | Product-specific gates; out of F3.1 offline adapter set                |
+| Inactive stubs (scorecard, trivy, nextest, …)   | inactive adapters               | UNKNOWN          | pending_adapter | Explicit F2 stubs; never PASS by absence                               |
 
 ## False positives / negatives
 
