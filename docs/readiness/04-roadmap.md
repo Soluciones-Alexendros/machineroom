@@ -54,7 +54,7 @@ Entregable: roadmap accionable, trazable y sin duplicados. Aceptación: ninguna 
 
 ## F5 — Despliegue por oleadas (depende de F3/F4)
 
-- [ ] F5.1: workflow reutilizable pin SHA, permisos mínimos, artifact fallback y modo informativo. Probar PR fork, cancelación y ausencia de evidencia.
+- [x] F5.1: workflow reutilizable pin SHA, permisos mínimos, artifact fallback y modo informativo. Probar PR fork, cancelación y ausencia de evidencia. (`reusable-readiness.yml` + caller informational; fuera de `ci-gate`)
 - [ ] F5.2: oleada web: atlaps, graficasnasve, frontvalencia, vapelog. Reutilizar configuraciones actuales; verificar journeys y presupuestos.
 - [ ] F5.3: oleada integraciones: protonsuite-tools, loghub, zedazo. Reutilizar contratos, release-validation, pruebas MCP/API y auditorías existentes.
 - [ ] F5.4: oleada especializada: omnigramatekh y clienteafirma-alexendros. Validar LinkML/corpus de firmas; mantener gates existentes y revisión especializada.
@@ -66,9 +66,9 @@ Entregable: 13 repos con estado conocido o excepción documentada; cero cambio d
 ## F6 — Gates y operación (depende de F5)
 
 - [ ] F6.1: activar no-regresión en PR y `ci-gate` requerido conforme a ADR y permisos; deuda inicial registrada, no blanqueada.
-- [ ] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración.
-- [ ] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues.
-- [ ] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas.
+- [x] F6.2: release gate verifica hash, firma/procedencia, SBOM, instalación real y DoD; tests de artefacto incorrecto y expiración. (`verify-release --dry-run`; instalación real / firma mutante post-GO)
+- [x] F6.3: ejecución semanal de seguridad/madurez, actualizar roadmap, TTL y herramientas; controlar costes y concurrencia; evitar tormenta de issues. (runbook + cron borrador **desactivado**)
+- [x] F6.4: documentar runbooks de fallo del auditor, rollback, incidentes, excepciones y actualización de reglas. (`docs/readiness/runbooks/`)
 - [ ] F6.5: revisión final humana: seguridad, licencias, UX, criptografía y requisitos de producto no automatizables. Aprobación formal del sistema, no certificación externa.
 
 ## Calendario de ejecución propuesto (sin duración comprometida)

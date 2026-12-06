@@ -1,9 +1,10 @@
-"""Offline readiness CLI: audit | readiness | roadmap.
+"""Offline readiness CLI: audit | readiness | roadmap | verify-release.
 
 Usage:
   PYTHONPATH=tools python -m readiness.cli audit --repo <path> --offline --out <dir>
   PYTHONPATH=tools python -m readiness.cli readiness --repo <path> --evidence <dir> --json
   PYTHONPATH=tools python -m readiness.cli roadmap --repo <path> --evidence <dir> --dry-run
+  PYTHONPATH=tools python -m readiness.cli verify-release --artifact <path> --dry-run ...
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from readiness.paths import PathEscapeError, assert_out_outside_repo, atomic_write_text, resolve_confined
+from readiness.release_gate import run_release_gate
 from readiness.reporting.extract import collect_findings
 from readiness.reporting.roadmap import generate_roadmap_bundle
 from readiness.runner import evaluate_repo, run_adapters
@@ -60,6 +62,29 @@ def main(argv: list[str] | None = None) -> int:
     road.add_argument("--commit", default=None)
     road.add_argument("--findings", type=Path, default=None, help="Optional findings.json override")
 
+    verify = sub.add_parser(
+        "verify-release",
+        help="Release gate dry-run: artifact digest, optional SBOM, DoD scores, evidence TTL",
+    )
+    verify.add_argument("--artifact", required=True, type=Path, help="Release artifact file to hash")
+    verify.add_argument("--expected-sha256", default=None, help="Expected SHA-256 (hex or sha256:hex)")
+    verify.add_argument("--sbom", type=Path, default=None, help="Optional CycloneDX/SPDX JSON path")
+    verify.add_argument("--readiness-json", type=Path, default=None, help="Path to readiness.json")
+    verify.add_argument("--evidence-json", type=Path, default=None, help="Path to evidence.json (TTL)")
+    verify.add_argument(
+        "--max-age-hours",
+        type=float,
+        default=168.0,
+        help="Evidence TTL in hours (default 168 = 7d)",
+    )
+    verify.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=True,
+        help="Dry-run mode (default; mutating install checks not run)",
+    )
+    verify.add_argument("--json", action="store_true", default=False)
+
     args = parser.parse_args(argv)
     try:
         if args.command == "audit":
@@ -68,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_readiness(args)
         if args.command == "roadmap":
             return cmd_roadmap(args)
+        if args.command == "verify-release":
+            return cmd_verify_release(args)
     except PathEscapeError as exc:
         print(f"readiness: path escape: {exc}", file=sys.stderr)
         return 2
@@ -232,6 +259,32 @@ def cmd_roadmap(args: argparse.Namespace) -> int:
     else:
         print(bundle.roadmap_md, end="" if bundle.roadmap_md.endswith("\n") else "\n")
     return 0
+
+
+def cmd_verify_release(args: argparse.Namespace) -> int:
+    """F6.2 dry-run release gate. Exit 0 only on overall PASS; never promote skip/blocked."""
+    result = run_release_gate(
+        artifact=args.artifact,
+        expected_sha256=args.expected_sha256,
+        sbom=args.sbom,
+        readiness_json=args.readiness_json,
+        evidence_json=args.evidence_json,
+        max_age_hours=args.max_age_hours,
+        dry_run=True,  # Wave 3: always dry-run (mutating install checks deferred)
+    )
+    payload = result.to_dict()
+    if args.json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        print(f"dry_run={result.dry_run} overall={result.overall}")
+        for check in result.checks:
+            print(f"  {check.name}: {check.verdict} — {check.detail}")
+    if result.overall == "PASS":
+        return 0
+    if result.overall == "FAIL":
+        return 1
+    # blocked / not_run / not_applicable — not PASS
+    return 3
 
 
 def _load_json_optional(path: Path) -> dict[str, Any] | None:
