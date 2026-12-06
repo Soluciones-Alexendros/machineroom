@@ -64,6 +64,16 @@ jobs:
           UV_PROJECT: ${{ inputs.uv-project }}
         run: uv sync --frozen --project "$UV_PROJECT"
 
+      - name: Stage offline adapter artifacts
+        env:
+          REPO_PATH: ${{ inputs.repo-path }}
+          UV_PROJECT: ${{ inputs.uv-project }}
+        run: |
+          set -euo pipefail
+          repo="$(pwd)/${REPO_PATH}"
+          repo="$(cd "$repo" && pwd)"
+          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.staging.offline --repo "$repo"
+
       - name: Offline audit + readiness
         id: audit
         env:
