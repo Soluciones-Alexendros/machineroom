@@ -1,0 +1,14 @@
+schema_version: 1
+organization: Soluciones-Alexendros
+canon_host: machineroom
+maturity_profiles:
+  P0:
+    inherits: []
+    description: Base fleet controls
+  P1:
+    inherits: [P0]
+    description: Product readiness
+  P2:
+    inherits: [P1]
+    description: Public / release grade
+notes: Stub fleet index for F1. Product drafts remain draft_inference until maintainer review.

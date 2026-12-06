@@ -523,6 +523,10 @@ jobs:
       - name: Evaluar needs y hold
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
+          REQUIRED_JOBS: >-
+            pipeline-python pipeline-node canon caller-reusable-path gates zizmor
+            private-denylist validate changes diagrams secret-scan license-gate
+            codeql semgrep distro-smoke runtime-rust
           # PR: private-denylist skipped by contract; diagrams may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
           ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}

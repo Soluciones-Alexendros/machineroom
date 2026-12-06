@@ -14,3 +14,6 @@ docs/archives/
 
 # Test fixtures: exact-bytes inputs, must not be reformatted.
 **/fixtures/
+
+# Generated from config/readiness (tools/readiness/reporting/generate_reference.py).
+docs/readiness/criteria-reference.md
