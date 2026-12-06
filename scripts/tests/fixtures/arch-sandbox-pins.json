@@ -1,0 +1,8 @@
+{
+  "image_version": "v20261201.633489",
+  "image_url": "https://geo.mirror.pkgbuild.com/images/v20261201.633489/Arch-Linux-x86_64-cloudimg-20261201.633489.qcow2",
+  "image_sha256": "5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361",
+  "bubblewrap_pkgver": "0.13.1-1",
+  "bubblewrap_url": "https://archive.archlinux.org/packages/b/bubblewrap/bubblewrap-0.13.1-1-x86_64.pkg.tar.zst",
+  "bubblewrap_sha256": "f0efc4e02138b1b1f0719f37008da58b03213122d4881cfe949681fcbd72b36e"
+}

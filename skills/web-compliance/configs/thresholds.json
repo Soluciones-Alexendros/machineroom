@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "cwv": {
     "lcp_ms": { "bueno": 2500, "mejorable": 4000 },
     "inp_ms": { "bueno": 200, "mejorable": 500 },
@@ -26,14 +26,24 @@
     "security_headers_min": 4
   },
   "semaforo": { "verde": 90, "ambar": 70 },
+  "pilares_peso": {
+    "ACC": 0.3,
+    "TEC": 0.25,
+    "ONP": 0.2,
+    "OFF": 0.05,
+    "SEM": 0.1,
+    "ANA": 0.05,
+    "LEG": 0.05
+  },
   "dictamen": {
     "positivo": {
-      "max_fail_criticos": 0,
+      "max_fail_warn": 0,
+      "pilares_obligatorios": ["ACC", "TEC", "LEG"],
       "min_pct_pilar": { "ACC": 90, "TEC": 85, "LEG": 90 },
       "min_pct_global": 85
     },
     "parcial": { "min_pct_global": 70 },
-    "notas": "1 FAIL Crítico => NEGATIVO. Por debajo de umbral global de parcial => NEGATIVO. N/A se excluye del denominador. PENDING se excluye del denominador pero se reporta."
+    "notas": "Tres cifras: cobertura_pct (aplicables con resultado definitivo), pct_global (media ponderada por pilares_peso solo entre pilares con datos) y dictamen. POSITIVO: 0 FAIL/WARN activos; ACC/TEC/LEG con datos y sobre umbral; ningún crítico PENDING en pilares obligatorios o abiertos. N/A fuera del denominador. FAIL/WARN sticky frente a PENDING/PASS/NA en la misma evaluación."
   },
   "rice": {
     "sprints": [

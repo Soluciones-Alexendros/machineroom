@@ -48,8 +48,21 @@ def render(sc: dict[str, Any]) -> str:
 
     lines.append("## 1. Resumen ejecutivo\n")
     pct = sc["pct_global"]
-    lines.append(f"- **Dictamen: {sc['dictamen']}** — {sc['motivo_dictamen']}")
+    evaluados = sc.get("pilares_evaluados") or []
+    obligatorios = sc.get("pilares_obligatorios") or []
+    eval_txt = ", ".join(evaluados) if evaluados else "(ninguno)"
+    obl_txt = ", ".join(obligatorios) if obligatorios else "(ninguno)"
+    lines.append(
+        f"- **Dictamen: {sc['dictamen']}** — {sc['motivo_dictamen']} "
+        f"(pilares evaluados: {eval_txt}; obligatorios: {obl_txt})"
+    )
     lines.append(f"- Cumplimiento global: **{pct}%**" if pct is not None else "- Cumplimiento global: SIN DATOS")
+    cob = sc.get("cobertura_pct")
+    lines.append(
+        f"- Cobertura de controles aplicables: **{cob}%**"
+        if cob is not None
+        else "- Cobertura de controles aplicables: SIN DATOS"
+    )
     lines.append(
         f"- FAIL críticos: **{sc['fails_criticos']}** · Hallazgos totales: {sc['total_hallazgos']}"
         f" · Pendientes de verificación: {sc['pendientes']}"
