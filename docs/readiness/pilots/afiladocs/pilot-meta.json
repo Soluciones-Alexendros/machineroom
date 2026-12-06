@@ -1,0 +1,15 @@
+{
+  "artifacts": {
+    "cyclonedx": "absent (syft not installed locally)",
+    "junit": "absent (vitest has no junit reporter; adapter paths empty)",
+    "playwright": "inactive (F3.3 policy); product e2e uses html/list reporters only",
+    "sarif": "absent (no local SARIF; gitleaks/osv in CI are not SARIF adapters)"
+  },
+  "audited_commit_sha": "20d35eafe9ef003f84aa5f4094f2734b273823ed",
+  "afiladocs_remote": "Soluciones-Alexendros/afiladocs",
+  "local_validation_facade": "make validate / pnpm run validate (not_run this session: no node_modules)",
+  "maturity": "P1",
+  "pilot": "F3.3",
+  "product": "afiladocs",
+  "schema_version": 1
+}
