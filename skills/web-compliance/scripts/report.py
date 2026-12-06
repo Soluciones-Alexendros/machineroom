@@ -23,6 +23,8 @@ _score_spec = importlib.util.spec_from_file_location("web_compliance_score", _sc
 if _score_spec is None or _score_spec.loader is None:
     raise ImportError(f"Could not load score module from {_score_path}")
 _score_module = importlib.util.module_from_spec(_score_spec)
+# Register before exec_module so @dataclass can resolve cls.__module__ in sys.modules.
+sys.modules[_score_spec.name] = _score_module
 _score_spec.loader.exec_module(_score_module)
 score = _score_module.score
 
