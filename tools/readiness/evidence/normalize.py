@@ -5,10 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from defusedxml.ElementTree import ParseError, parse
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,8 +53,8 @@ def fingerprint(*parts: str) -> str:
 
 def load_junit(path: Path) -> dict[str, Any]:
     try:
-        root = ET.parse(path).getroot()
-    except ET.ParseError as exc:
+        root = parse(path)
+    except ParseError as exc:
         raise EvidenceError(f"invalid junit xml: {exc}") from exc
     suites = root.findall(".//testsuite") or ([root] if root.tag == "testsuite" else [])
     if not suites:

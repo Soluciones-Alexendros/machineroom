@@ -149,21 +149,11 @@ def evaluate(
             reason="D=0: evaluation invalid",
         )
 
-    pass_w = sum(
-        by_criterion[c.id]["weight"]
-        for c in applicable
-        if by_criterion[c.id]["status"] == "PASS"
-    )
+    pass_w = sum(by_criterion[c.id]["weight"] for c in applicable if by_criterion[c.id]["status"] == "PASS")
     decided_w = sum(
-        by_criterion[c.id]["weight"]
-        for c in applicable
-        if by_criterion[c.id]["status"] in {"PASS", "FAIL"}
+        by_criterion[c.id]["weight"] for c in applicable if by_criterion[c.id]["status"] in {"PASS", "FAIL"}
     )
-    blocking = sum(
-        1
-        for c in applicable
-        if c.blocking and by_criterion[c.id]["status"] != "PASS"
-    )
+    blocking = sum(1 for c in applicable if c.blocking and by_criterion[c.id]["status"] != "PASS")
     pending = sum(1 for c in applicable if by_criterion[c.id]["status"] != "PASS")
     return EvaluationResult(
         valid=True,

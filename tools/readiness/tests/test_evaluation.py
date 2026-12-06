@@ -125,9 +125,7 @@ def test_tool_error() -> None:
         maturity="P1",
         expected_commit=COMMIT,
         evidence_by_criterion={
-            "TEST-UNIT-001": [
-                CriterionEvidence(status="PASS", tool_error=True, reason="timeout")
-            ],
+            "TEST-UNIT-001": [CriterionEvidence(status="PASS", tool_error=True, reason="timeout")],
             "TEST-COV-001": [CriterionEvidence(status="PASS", commit_sha=COMMIT)],
         },
     )
