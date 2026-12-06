@@ -94,14 +94,10 @@ def link_finding(
         status=str(finding.get("status") or "UNKNOWN"),
         kind=str(finding.get("kind") or "hypothesis"),
         summary=summary,
-        evidence_ids=list(evidence_ids)
-        if evidence_ids is not None
-        else list(finding.get("evidence_ids") or []),
+        evidence_ids=list(evidence_ids) if evidence_ids is not None else list(finding.get("evidence_ids") or []),
         location=resolved_location,
         tool=finding.get("tool") if isinstance(finding.get("tool"), (str, type(None))) else None,
-        proposal=finding.get("proposal")
-        if isinstance(finding.get("proposal"), (str, type(None)))
-        else None,
+        proposal=finding.get("proposal") if isinstance(finding.get("proposal"), (str, type(None))) else None,
         acceptance_test=finding.get("acceptance_test")
         if isinstance(finding.get("acceptance_test"), (str, type(None)))
         else None,
@@ -155,9 +151,7 @@ def _merge_group(items: list[dict[str, Any]]) -> dict[str, Any]:
         location=location or None,
         tool=tool if isinstance(tool, str) else None,
         proposal=preferred.get("proposal") if isinstance(preferred.get("proposal"), str) else None,
-        acceptance_test=preferred.get("acceptance_test")
-        if isinstance(preferred.get("acceptance_test"), str)
-        else None,
+        acceptance_test=preferred.get("acceptance_test") if isinstance(preferred.get("acceptance_test"), str) else None,
     )
     validate_finding(merged)
     return merged

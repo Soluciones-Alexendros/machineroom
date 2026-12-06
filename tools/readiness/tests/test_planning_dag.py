@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -21,19 +22,20 @@ from readiness.planning.dag import (  # noqa: E402
 FIXTURES = Path(__file__).parent / "fixtures" / "planning_dag.json"
 
 
-def _load() -> dict:
-    return json.loads(FIXTURES.read_text(encoding="utf-8"))
+def _load() -> dict[str, Any]:
+    data = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], data)
 
 
-def _nodes(raw_nodes: list[dict]) -> list[PlanNode]:
+def _nodes(raw_nodes: list[dict[str, Any]]) -> list[PlanNode]:
     return [
         PlanNode(
-            node_id=n["node_id"],
-            severity=n["severity"],
-            impact=n.get("impact", 1),
-            exposure=n.get("exposure", 1),
-            effort=n.get("effort", 1),
-            depends_on=tuple(n.get("depends_on") or []),
+            node_id=str(n["node_id"]),
+            severity=str(n["severity"]),
+            impact=int(n.get("impact", 1)),
+            exposure=int(n.get("exposure", 1)),
+            effort=int(n.get("effort", 1)),
+            depends_on=tuple(str(x) for x in (n.get("depends_on") or [])),
         )
         for n in raw_nodes
     ]

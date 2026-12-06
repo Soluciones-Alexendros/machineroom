@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -21,8 +22,9 @@ from readiness.findings.dedup import (  # noqa: E402
 FIXTURES = Path(__file__).parent / "fixtures" / "findings_dedup.json"
 
 
-def _load() -> dict:
-    return json.loads(FIXTURES.read_text(encoding="utf-8"))
+def _load() -> dict[str, Any]:
+    data = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    return cast(dict[str, Any], data)
 
 
 def test_normalize_location() -> None:
@@ -53,9 +55,7 @@ def test_ensure_fingerprint_computes_when_missing() -> None:
         "summary": "suite failed",
         "location": "src/x.py",
     }
-    assert ensure_fingerprint(raw) == fingerprint(
-        "TEST-UNIT-001", "R0", "FAIL", "src/x.py", "suite failed"
-    )
+    assert ensure_fingerprint(raw) == fingerprint("TEST-UNIT-001", "R0", "FAIL", "src/x.py", "suite failed")
 
 
 def test_link_finding_binds_criterion_evidence_location() -> None:

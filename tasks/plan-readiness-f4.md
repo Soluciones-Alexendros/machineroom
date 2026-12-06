@@ -10,9 +10,9 @@ Ship findings deduplication with fingerprint reuse and a deterministic DAG plann
 
 ## Tasks
 
-| ID   | Work                                                         | Done when                                                              |
-| ---- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| F4.1 | `tools/readiness/findings/` dedup + link + fingerprint reuse | merges same cause/location; distinct CVE aliases stay apart; schema OK |
+| ID   | Work                                                         | Done when                                                                |
+| ---- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| F4.1 | `tools/readiness/findings/` dedup + link + fingerprint reuse | merges same cause/location; distinct CVE aliases stay apart; schema OK   |
 | F4.2 | `tools/readiness/planning/dag.py`                            | fixture tests: topo order, priority, deps outrank severity, cycles ERROR |
 
 ## Modules
