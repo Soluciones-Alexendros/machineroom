@@ -122,9 +122,7 @@
   "note": "validation_profiles_draft is inference only; maintainer review required",
   "root": "<afiladocs-checkout>",
   "scan_summary": {
-    "ci_detectado": [
-      ".github/workflows"
-    ],
+    "ci_detectado": [".github/workflows"],
     "error": null,
     "ficheros_estandar": {
       "changelog": true,
@@ -140,9 +138,5 @@
   },
   "schema_version": 1,
   "status": "draft_inference",
-  "validation_profiles_draft": [
-    "common",
-    "node",
-    "web"
-  ]
+  "validation_profiles_draft": ["common", "node", "web"]
 }

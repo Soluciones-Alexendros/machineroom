@@ -6,22 +6,22 @@
 
 Classification legend: `aligned` | `pending_adapter` | `false_positive` | `false_negative` | `not_applicable` | `not_run`.
 
-| Canonical gate / signal | Readiness criterion / adapter | Readiness status | Classification | Notes |
-| ----------------------- | ----------------------------- | ---------------- | -------------- | ----- |
-| README + CI workflows present | `REPO-STRUCT-001` / `structure` | PASS | aligned | `scan_repo` markers match Afiladocs layout |
-| `pnpm test` / `pnpm run test:coverage` (Vitest) | `TEST-UNIT-001` / `junit` | UNKNOWN | pending_adapter | Vitest reporters are text/json/html/cobertura — **no** JUnit under `junit.xml`, `test-results/junit.xml`, or `reports/junit.xml`. Never PASS by absence |
-| `pnpm run test:e2e` (Playwright) | `playwright` adapter | UNKNOWN | pending_adapter | Adapter **inactive** by F3.3 policy; Playwright reporters are html/list, not adapter evidence paths |
-| Coverage gate (≥70 % críticos, draft ADR-0007) | `TEST-COV-001` | UNKNOWN | pending_adapter | Cobertura/json under `coverage/` when suite runs; no F2 coverage-report adapter consumes them yet |
-| `pnpm run typecheck` / `lint` / `check:env` | (none) | — | not_applicable | No F1 criterion for tsc/eslint/.env.example facade |
-| `pnpm run smoke` / `pnpm run build` | (none) | — | not_applicable | Product smoke/build; no matching readiness criterion |
-| Skills catalog | `SKILL-FORMAT-001` / `skills` | UNKNOWN | aligned | Afiladocs has no `skills/`; UNKNOWN is correct (not PASS) |
-| CI security (gitleaks + osv-scanner in `ci.yml`) | `SEC-PRACTICE-001` / `sarif` | UNKNOWN | pending_adapter | No local SARIF artifact; gitleaks/osv are not SARIF adapters in F2 |
-| SCA / SBOM | `cyclonedx` adapter | UNKNOWN | pending_adapter | `syft` absent; no `bom.json` / `reports/bom.json` |
-| `CI-GATE-001` | delivery criterion | UNKNOWN | pending_adapter | No ci-gate JSON evidence adapter yet |
-| RLS / migrations / pgTAP fixtures | (none) | — | pending_adapter | Roadmap F3.3 debt; out of offline F2 adapter set |
-| `PRODUCCION-P0.md` incident checklist | (none) | — | not_applicable | Ops runbook, not scored criterion; conversion deferred |
-| Inactive stubs (`playwright`, `trivy`, `osv`, …) | inactive adapters | UNKNOWN | pending_adapter | Explicit F2 stubs; never PASS by absence |
-| Local `make validate` green this session | (facade) | — | not_run | Shallow clone without `node_modules`; offline pilot does not substitute suite PASS |
+| Canonical gate / signal                          | Readiness criterion / adapter   | Readiness status | Classification  | Notes                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------- | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| README + CI workflows present                    | `REPO-STRUCT-001` / `structure` | PASS             | aligned         | `scan_repo` markers match Afiladocs layout                                                                                                              |
+| `pnpm test` / `pnpm run test:coverage` (Vitest)  | `TEST-UNIT-001` / `junit`       | UNKNOWN          | pending_adapter | Vitest reporters are text/json/html/cobertura — **no** JUnit under `junit.xml`, `test-results/junit.xml`, or `reports/junit.xml`. Never PASS by absence |
+| `pnpm run test:e2e` (Playwright)                 | `playwright` adapter            | UNKNOWN          | pending_adapter | Adapter **inactive** by F3.3 policy; Playwright reporters are html/list, not adapter evidence paths                                                     |
+| Coverage gate (≥70 % críticos, draft ADR-0007)   | `TEST-COV-001`                  | UNKNOWN          | pending_adapter | Cobertura/json under `coverage/` when suite runs; no F2 coverage-report adapter consumes them yet                                                       |
+| `pnpm run typecheck` / `lint` / `check:env`      | (none)                          | —                | not_applicable  | No F1 criterion for tsc/eslint/.env.example facade                                                                                                      |
+| `pnpm run smoke` / `pnpm run build`              | (none)                          | —                | not_applicable  | Product smoke/build; no matching readiness criterion                                                                                                    |
+| Skills catalog                                   | `SKILL-FORMAT-001` / `skills`   | UNKNOWN          | aligned         | Afiladocs has no `skills/`; UNKNOWN is correct (not PASS)                                                                                               |
+| CI security (gitleaks + osv-scanner in `ci.yml`) | `SEC-PRACTICE-001` / `sarif`    | UNKNOWN          | pending_adapter | No local SARIF artifact; gitleaks/osv are not SARIF adapters in F2                                                                                      |
+| SCA / SBOM                                       | `cyclonedx` adapter             | UNKNOWN          | pending_adapter | `syft` absent; no `bom.json` / `reports/bom.json`                                                                                                       |
+| `CI-GATE-001`                                    | delivery criterion              | UNKNOWN          | pending_adapter | No ci-gate JSON evidence adapter yet                                                                                                                    |
+| RLS / migrations / pgTAP fixtures                | (none)                          | —                | pending_adapter | Roadmap F3.3 debt; out of offline F2 adapter set                                                                                                        |
+| `PRODUCCION-P0.md` incident checklist            | (none)                          | —                | not_applicable  | Ops runbook, not scored criterion; conversion deferred                                                                                                  |
+| Inactive stubs (`playwright`, `trivy`, `osv`, …) | inactive adapters               | UNKNOWN          | pending_adapter | Explicit F2 stubs; never PASS by absence                                                                                                                |
+| Local `make validate` green this session         | (facade)                        | —                | not_run         | Shallow clone without `node_modules`; offline pilot does not substitute suite PASS                                                                      |
 
 ## False positives / negatives
 

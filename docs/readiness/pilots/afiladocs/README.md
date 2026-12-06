@@ -4,29 +4,29 @@ Offline readiness audit of Soluciones-Alexendros/afiladocs from the Machineroom 
 
 ## Snapshot
 
-| Field                      | Value                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------- |
-| Audited commit             | `20d35eafe9ef003f84aa5f4094f2734b273823ed`                                         |
+| Field                      | Value                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| Audited commit             | `20d35eafe9ef003f84aa5f4094f2734b273823ed`                                            |
 | Product tree               | local checkout of `Soluciones-Alexendros/afiladocs` (not vendored into this monorepo) |
-| Maturity                   | P1                                                                                 |
-| Policy digest              | `sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b`          |
-| Scores (R / E / D)         | 13.33 / 13.33 / 15.0                                                               |
-| Blocking failures          | 3 (all UNKNOWN — no FAIL from activated adapters)                                  |
-| Pending criteria           | 4                                                                                  |
-| Draft profiles (discovery) | `common`, `node`, `web`                                                            |
-| Draft YAML (F0.3)          | [`../../baseline/drafts/afiladocs.yaml`](../../baseline/drafts/afiladocs.yaml)     |
+| Maturity                   | P1                                                                                    |
+| Policy digest              | `sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b`             |
+| Scores (R / E / D)         | 13.33 / 13.33 / 15.0                                                                  |
+| Blocking failures          | 3 (all UNKNOWN — no FAIL from activated adapters)                                     |
+| Pending criteria           | 4                                                                                     |
+| Draft profiles (discovery) | `common`, `node`, `web`                                                               |
+| Draft YAML (F0.3)          | [`../../baseline/drafts/afiladocs.yaml`](../../baseline/drafts/afiladocs.yaml)        |
 
 Draft profiles remain **inference**, not a maintainer contract (same rule as F0.3 / F3.1 / F3.2).
 
 ## Activated adapter outcomes
 
-| Adapter   | Criterion           | Status  | Evidence                                                                 |
-| --------- | ------------------- | ------- | ------------------------------------------------------------------------ |
-| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`                                             |
-| junit     | TEST-UNIT-001       | UNKNOWN | no `junit.xml` / `test-results/junit.xml` / `reports/junit.xml` in tree  |
-| skills    | SKILL-FORMAT-001    | UNKNOWN | no `skills/*/SKILL.md` catalog under Afiladocs root                      |
-| sarif     | SEC-PRACTICE-001    | UNKNOWN | artifact absent (no local SARIF; semgrep not required for this pilot)    |
-| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (`syft` not installed; no `bom.json`)                    |
+| Adapter   | Criterion           | Status  | Evidence                                                                |
+| --------- | ------------------- | ------- | ----------------------------------------------------------------------- |
+| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`                                            |
+| junit     | TEST-UNIT-001       | UNKNOWN | no `junit.xml` / `test-results/junit.xml` / `reports/junit.xml` in tree |
+| skills    | SKILL-FORMAT-001    | UNKNOWN | no `skills/*/SKILL.md` catalog under Afiladocs root                     |
+| sarif     | SEC-PRACTICE-001    | UNKNOWN | artifact absent (no local SARIF; semgrep not required for this pilot)   |
+| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (`syft` not installed; no `bom.json`)                   |
 
 ## Inactive adapters (UNKNOWN by design)
 

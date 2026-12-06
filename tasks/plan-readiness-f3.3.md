@@ -10,11 +10,11 @@ Ship one real Afiladocs offline pilot report: `audit` / `readiness --offline` ag
 
 ## Tasks
 
-| ID    | Work                                                         | Done when                                                                 |
-| ----- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| F3.3a | Clone Afiladocs + offline audit/readiness                    | Redacted `inventory.json` / `evidence.json` / `readiness.json` in pilots  |
-| F3.3b | Contrast vs `make validate` / Vitest / Playwright facade     | `contrast.md` with UNKNOWN when no junit/sarif in adapter paths           |
-| F3.3c | Pilot README + plan                                          | SHA, scores, inactive adapters (incl. `playwright`) documented            |
+| ID    | Work                                                     | Done when                                                                |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| F3.3a | Clone Afiladocs + offline audit/readiness                | Redacted `inventory.json` / `evidence.json` / `readiness.json` in pilots |
+| F3.3b | Contrast vs `make validate` / Vitest / Playwright facade | `contrast.md` with UNKNOWN when no junit/sarif in adapter paths          |
+| F3.3c | Pilot README + plan                                      | SHA, scores, inactive adapters (incl. `playwright`) documented           |
 
 ## Snapshot (this PR)
 
@@ -27,11 +27,11 @@ Ship one real Afiladocs offline pilot report: `audit` / `readiness --offline` ag
 
 ## Out of this PR
 
-| ID   | Work                                      | Status   |
-| ---- | ----------------------------------------- | -------- |
-| F3.4 | Cross-pilot synthesis                     | deferred |
+| ID    | Work                                             | Status          |
+| ----- | ------------------------------------------------ | --------------- |
+| F3.4  | Cross-pilot synthesis                            | deferred        |
 | F3.3+ | Vitest→JUnit / Playwright adapter / RLS criteria | pending_adapter |
-| F4+  | `roadmap.md` / reusable workflow blocking | deferred |
+| F4+   | `roadmap.md` / reusable workflow blocking        | deferred        |
 
 ## Non-goals
 
