@@ -76,3 +76,4 @@ skills/**/audit-quick-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0
 .machineroom-policy-ask.txt
 .machineroom-policy-decisions.jsonl
 /runtime/target/
+reports/
