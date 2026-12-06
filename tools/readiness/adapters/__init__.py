@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from readiness.adapters.base import AdapterResult, AdapterSpec
 from readiness.adapters.cyclonedx import CycloneDxAdapter
 from readiness.adapters.inactive import INACTIVE_ADAPTERS
@@ -10,7 +12,7 @@ from readiness.adapters.sarif import SarifAdapter
 from readiness.adapters.skills import SkillsAdapter
 from readiness.adapters.structure import StructureAdapter
 
-ACTIVATED_ADAPTERS: tuple[AdapterSpec, ...] = (
+ACTIVATED_ADAPTERS = (
     StructureAdapter(),
     JUnitAdapter(),
     SarifAdapter(),
@@ -18,7 +20,10 @@ ACTIVATED_ADAPTERS: tuple[AdapterSpec, ...] = (
     SkillsAdapter(),
 )
 
-ALL_ADAPTERS: tuple[AdapterSpec, ...] = ACTIVATED_ADAPTERS + INACTIVE_ADAPTERS
+ALL_ADAPTERS: tuple[AdapterSpec, ...] = cast(
+    tuple[AdapterSpec, ...],
+    ACTIVATED_ADAPTERS + INACTIVE_ADAPTERS,
+)
 
 ADAPTER_BY_ID: dict[str, AdapterSpec] = {a.adapter_id: a for a in ALL_ADAPTERS}
 

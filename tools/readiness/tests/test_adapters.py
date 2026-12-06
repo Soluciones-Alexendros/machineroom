@@ -36,6 +36,8 @@ def test_activated_have_three_fixtures() -> None:
         names = {p.name for p in folder.iterdir()}
         if adapter.adapter_id == "skills":
             assert {"pass", "fail", "error"}.issubset(names)
+            for case in ("pass", "fail", "error"):
+                assert (folder / case / "frontmatter.md").is_file()
         else:
             assert any(n.startswith("pass.") for n in names)
             assert any(n.startswith("fail.") for n in names)
@@ -87,9 +89,13 @@ def test_cyclonedx_pass_fail_error(tmp_path: Path) -> None:
 def test_skills_pass_fail_error(tmp_path: Path) -> None:
     adapter = SkillsAdapter()
     for status in ("PASS", "FAIL", "ERROR"):
-        src = FIXTURES / "skills" / status.lower()
+        # Fixtures store frontmatter.md (not SKILL.md) so skill_spec catalog
+        # does not treat them as skills outside skills/.
+        src = FIXTURES / "skills" / status.lower() / "frontmatter.md"
         root = tmp_path / status.lower()
-        shutil.copytree(src, root)
+        dest = root / "skills" / "demo" / "SKILL.md"
+        dest.parent.mkdir(parents=True)
+        shutil.copy(src, dest)
         result = adapter.run(root)
         assert result.status == status, (status, result.reason)
         assert SECRET not in result.reason

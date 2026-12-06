@@ -66,7 +66,7 @@ def build_plan(root: Path | str) -> dict[str, Any]:
     }
 
 
-def detect_monorepo_markers(root: Path) -> dict[str, bool]:
+def detect_monorepo_markers(root: Path) -> dict[str, bool | int]:
     cargo = root / "Cargo.toml"
     cargo_workspace = False
     if cargo.is_file():
@@ -93,7 +93,7 @@ def detect_monorepo_markers(root: Path) -> dict[str, bool]:
 def infer_validation_profiles(
     root: Path,
     scan_report: dict[str, Any],
-    markers: dict[str, bool],
+    markers: dict[str, bool | int],
 ) -> list[str]:
     """Heuristic draft profiles from markers (never treated as PASS evidence)."""
     del scan_report  # reserved for richer inference later

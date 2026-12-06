@@ -10,11 +10,11 @@ Ship a reproducible local audit path: discovery that reuses `scan_repo`, adapter
 
 ## Tasks
 
-| ID     | Work                                                              | Done when                                                              |
-| ------ | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| F2.1   | `discovery.build_plan` via `scan_repo` + 13 synthetic profiles    | plan JSON with monorepo markers, draft profiles, adapter presence      |
-| F2.2–4 | Activated adapters + inactive stubs                               | each activated adapter has PASS/FAIL/ERROR fixtures; inactive UNKNOWN  |
-| F2.6   | CLI `audit` / `readiness` offline                                 | atomic `--out`, symlink escape exit 2, exit codes documented           |
+| ID     | Work                                                           | Done when                                                             |
+| ------ | -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| F2.1   | `discovery.build_plan` via `scan_repo` + 13 synthetic profiles | plan JSON with monorepo markers, draft profiles, adapter presence     |
+| F2.2–4 | Activated adapters + inactive stubs                            | each activated adapter has PASS/FAIL/ERROR fixtures; inactive UNKNOWN |
+| F2.6   | CLI `audit` / `readiness` offline                              | atomic `--out`, symlink escape exit 2, exit codes documented          |
 
 ## Activated adapters
 
