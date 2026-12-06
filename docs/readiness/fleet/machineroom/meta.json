@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "ce3518c1b14be3c9d2d482dadb35894c6e1d281d",
+  "blocking_failures": 4,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/machineroom.yaml",
+  "draft_yaml_sha256": "e4211637585d5738407f8477a95f28a1fc862fe42a404e4c970eb390caa72fe4",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T20:23:32Z",
+  "maturity": "P1",
+  "pending": 5,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "machineroom",
+  "schema_version": 1,
+  "scores": {
+    "D": 23.0,
+    "E": 21.73913043478261,
+    "R": 21.73913043478261
+  },
+  "track": "F5-fleet-classify",
+  "wave": "canon-host"
+}

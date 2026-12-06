@@ -1,0 +1,20 @@
+{
+  "classification": "evidence_requested",
+  "draft_yaml": "docs/readiness/baseline/drafts/frontvalencia.yaml",
+  "draft_yaml_sha256": "8d6b645aee19ec349a5fbf56a70aadba5f0a2b8dcc5fa189c00425222ea3c7dd",
+  "evidence_mode": "missing_checkout",
+  "evidence_request": [
+    "Clone or provide a local checkout for offline audit",
+    "Or attach redacted inventory.json / evidence.json / readiness.json",
+    "Confirm draft validation profiles with maintainer"
+  ],
+  "generated_at": "2026-12-06T20:23:44Z",
+  "inventory_commit_sha_from_draft": "0b27f0bd8f505df6d2af49ccea6d2ca4d7283999",
+  "inventory_tree_sha_from_draft": "c0fe9ff4e4d88b69e8498e30aec17c0ee0f4a355",
+  "product": "frontvalencia",
+  "schema_version": 1,
+  "track": "F5-fleet-classify",
+  "verdict": "not_run",
+  "verdict_reason": "No local checkout; offline audit not executed. Never PASS by absence.",
+  "wave": "F5.2-web"
+}

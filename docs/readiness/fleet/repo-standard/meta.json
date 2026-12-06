@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "d50fe8c76ca3570d4c36818ddea280ef90f2e8e1",
+  "blocking_failures": 2,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/repo-standard.yaml",
+  "draft_yaml_sha256": "aba81276387d71482fa1827d4afe0c9f97425476ee8055add65c9d53c6d51080",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T20:23:32Z",
+  "maturity": "P1",
+  "pending": 2,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "repo-standard",
+  "schema_version": 1,
+  "scores": {
+    "D": 10.0,
+    "E": 20.0,
+    "R": 20.0
+  },
+  "track": "F5-fleet-classify",
+  "wave": "F5.5-legacy-canon"
+}

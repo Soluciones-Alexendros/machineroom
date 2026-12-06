@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "3c1dea7728fa3f5ffa2d2742d86438150beb09fa",
+  "blocking_failures": 3,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/zedazo.yaml",
+  "draft_yaml_sha256": "b8a529613905981c17652b2983ebd6c5d956d3939209f59df672b43bb3d593f8",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T20:23:32Z",
+  "maturity": "P1",
+  "pending": 4,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "zedazo",
+  "schema_version": 1,
+  "scores": {
+    "D": 15.0,
+    "E": 13.333333333333334,
+    "R": 13.333333333333334
+  },
+  "track": "F5-fleet-classify",
+  "wave": "F5.3-integrations"
+}

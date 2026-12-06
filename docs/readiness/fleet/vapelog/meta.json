@@ -1,0 +1,20 @@
+{
+  "classification": "evidence_requested",
+  "draft_yaml": "docs/readiness/baseline/drafts/vapelog.yaml",
+  "draft_yaml_sha256": "0339a4c269bda8b46f007d69ec8b0721713ea4673c4e05a23cc289f15377d320",
+  "evidence_mode": "missing_checkout",
+  "evidence_request": [
+    "Clone or provide a local checkout for offline audit",
+    "Or attach redacted inventory.json / evidence.json / readiness.json",
+    "Confirm draft validation profiles with maintainer"
+  ],
+  "generated_at": "2026-12-06T20:23:44Z",
+  "inventory_commit_sha_from_draft": "065bd313c6f379e9ef25f82142015f21b7dbdaed",
+  "inventory_tree_sha_from_draft": "69e46c48174acea0022568c8d29bfdfeab98f1ea",
+  "product": "vapelog",
+  "schema_version": 1,
+  "track": "F5-fleet-classify",
+  "verdict": "not_run",
+  "verdict_reason": "No local checkout; offline audit not executed. Never PASS by absence.",
+  "wave": "F5.2-web"
+}
