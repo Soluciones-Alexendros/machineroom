@@ -1,0 +1,126 @@
+name: Readiness weekly
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC (F6.3)
+  workflow_dispatch:
+    inputs:
+      product:
+        description: "Pilot product slug (machineroom only until fleet GO per product)"
+        type: choice
+        options:
+          - machineroom
+        default: machineroom
+
+permissions: {}
+
+concurrency:
+  group: readiness-weekly-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WEEKLY_MAX_ISSUE_PROPOSALS: "5"
+  WEEKLY_MAX_PARALLEL_AUDITS: "3"
+
+jobs:
+  fleet-offline:
+    name: audit-${{ matrix.product }}
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.READINESS_WEEKLY_DISABLED != 'true')
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - product: machineroom
+            repo-path: "."
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-readiness.yml
+    with:
+      repo-path: ${{ matrix.repo-path }}
+      offline: true
+      continue-on-error: true
+      fail-on-blocking: false
+      uv-project: tools
+      artifact-name: readiness-weekly-${{ matrix.product }}
+
+  roadmap:
+    name: roadmap-dry-run
+    needs: fleet-offline
+    if: |
+      always() &&
+      needs.fleet-offline.result != 'cancelled' &&
+      needs.fleet-offline.result != 'skipped' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'schedule' && vars.READINESS_WEEKLY_DISABLED != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      UV_PROJECT: tools
+      WEEKLY_PRODUCT: ${{ github.event_name == 'workflow_dispatch' && inputs.product || 'machineroom' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Sync tools project
+        run: uv sync --frozen --project "$UV_PROJECT"
+
+      - name: Download audit evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v6.0.0
+        with:
+          name: readiness-weekly-${{ env.WEEKLY_PRODUCT }}
+          path: ${{ runner.temp }}/readiness-evidence
+
+      - name: Roadmap and dry-run proposals
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/readiness-evidence
+          OUT_DIR: ${{ runner.temp }}/readiness-weekly-out
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          repo="$(pwd)"
+          mkdir -p "$OUT_DIR"
+          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.cli roadmap \
+            --repo "$repo" \
+            --evidence "$EVIDENCE_DIR" \
+            --dry-run \
+            --out "$OUT_DIR" \
+            --commit "$COMMIT_SHA"
+
+      - name: Enforce weekly ops limits (no GitHub issues)
+        env:
+          OUT_DIR: ${{ runner.temp }}/readiness-weekly-out
+          MAX_PROPOSALS: ${{ env.WEEKLY_MAX_ISSUE_PROPOSALS }}
+        run: |
+          set -euo pipefail
+          proposals="$OUT_DIR/issue_proposals.json"
+          test -f "$proposals"
+          count="$(jq '.proposals | length' "$proposals")"
+          echo "dry_run_proposals=${count}" >> "$GITHUB_ENV"
+          jq -e '.proposals | all(.dry_run == true and .github_issue == null)' "$proposals" >/dev/null
+          if [ "$count" -gt "$MAX_PROPOSALS" ]; then
+            echo "::warning::${count} dry-run proposals; weekly policy allows materializing at most ${MAX_PROPOSALS} GitHub issues after operator review (this job never creates issues)."
+          fi
+          echo "Weekly ops: proposals are dry-run only; file ≤${MAX_PROPOSALS} issues manually per runbook."
+
+      - name: Upload weekly roadmap artifacts
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: readiness-weekly-roadmap-${{ env.WEEKLY_PRODUCT }}
+          path: ${{ runner.temp }}/readiness-weekly-out/
+          if-no-files-found: warn
+          retention-days: 14
