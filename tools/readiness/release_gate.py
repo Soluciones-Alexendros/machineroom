@@ -109,9 +109,7 @@ def _sigstore_bundle_has_signature_material(bundle: dict[str, Any]) -> bool:
     if bundle.get("mediaType") and bundle.get("signature"):
         return True
     message = bundle.get("message")
-    if isinstance(message, dict) and message.get("signature"):
-        return True
-    return False
+    return bool(isinstance(message, dict) and message.get("signature"))
 
 
 def verify_sigstore_bundle(
@@ -378,9 +376,7 @@ def run_release_gate(  # noqa: PLR0913 — explicit gate inputs; no kwargs bag
     bundle_path = sigstore_bundle
     if bundle_path is None:
         candidate = default_sigstore_bundle(artifact)
-        if candidate.is_file():
-            bundle_path = candidate
-        elif require_signature:
+        if candidate.is_file() or require_signature:
             bundle_path = candidate
 
     sums_path = sha256sums

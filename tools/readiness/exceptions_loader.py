@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from readiness.evaluation.engine import CriterionEvidence
 
 EXCEPTIONS_REL = "docs/readiness/exceptions.yaml"
@@ -20,10 +22,6 @@ def load_exceptions(root: Path, *, now: datetime | None = None) -> dict[str, lis
     now = now or datetime.now(UTC)
     path = root / EXCEPTIONS_REL
     if not path.is_file():
-        return {}
-    try:
-        import yaml
-    except ImportError:
         return {}
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
