@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Iterable
+from datetime import UTC, datetime
+from typing import Any
 
 from readiness.catalog import Catalog, Criterion, select_criteria
 
@@ -41,7 +42,7 @@ def _parse_ts(value: str | datetime | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
     text = value.replace("Z", "+00:00")
     return datetime.fromisoformat(text)
 
@@ -60,7 +61,7 @@ def resolve_criterion_status(
     expected_commit: str,
     now: datetime | None = None,
 ) -> tuple[str, str]:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if not evidences:
         return "UNKNOWN", "no evidence"
     resolved: list[str] = []
@@ -103,7 +104,7 @@ def resolve_criterion_status(
     return status, "; ".join(reasons) if reasons else status
 
 
-def evaluate(
+def evaluate(  # noqa: PLR0913  # public API: keyword-only evaluation inputs
     catalog: Catalog,
     *,
     validation_profiles: list[str],

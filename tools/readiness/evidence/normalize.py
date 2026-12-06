@@ -100,7 +100,7 @@ def load_cyclonedx(path: Path) -> dict[str, Any]:
     return {"format": "cyclonedx", "component_count": len(components), "schema_ok": True}
 
 
-def make_finding(
+def make_finding(  # noqa: PLR0913  # public API: keyword-only finding fields
     *,
     criterion_id: str,
     severity: str,

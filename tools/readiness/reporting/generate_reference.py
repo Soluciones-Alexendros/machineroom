@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from readiness.catalog import load_catalog  # noqa: E402
 
-
 HEADER = """# Readiness criteria reference
 
 Generated from `config/readiness/`. Do not edit by hand; regenerate with:

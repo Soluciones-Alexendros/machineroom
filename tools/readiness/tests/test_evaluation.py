@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,7 +14,6 @@ from readiness.evaluation.engine import (  # noqa: E402
     CriterionEvidence,
     evaluate,
 )
-
 
 COMMIT = "abc1234deadbeef"
 
@@ -95,7 +94,7 @@ def test_foreign_commit_sha() -> None:
 
 def test_expiration_unknown() -> None:
     catalog = load_catalog()
-    now = datetime(2026, 12, 6, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 6, tzinfo=UTC)
     result = evaluate(
         catalog,
         validation_profiles=["common"],

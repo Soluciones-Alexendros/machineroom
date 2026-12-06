@@ -21,7 +21,6 @@ from readiness.evidence.normalize import (  # noqa: E402
     validate_result,
 )
 
-
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
