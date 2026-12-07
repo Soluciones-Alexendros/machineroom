@@ -1,0 +1,80 @@
+# Plan: cierre del Definition of Done de Machineroom (núcleo Rust)
+
+> Plan canónico de este incremento. Fuente de verdad. No crear trackers paralelos.
+> Rama de trabajo: `plan/machineroom-dod-rust`. Base: `main` 7df5314 (producto 10.1.0).
+
+## Objetivo
+
+Cerrar el DoD con un núcleo `mr`/`mr-mcp` nativo, instalación de un paso sin
+Python ni `uv` en el host, release coherente, doctor reparador con rollback,
+enrutado híbrido y rutinas de auditoría/diagnóstico nativas.
+
+## Decisiones cerradas
+
+| #   | Decisión             | Valor                                                              |
+| --- | -------------------- | ------------------------------------------------------------------ |
+| D1  | Estrategia           | Opción A: migración total a Rust en `runtime/`                     |
+| D2  | Corpus del router    | Nativo en Rust; `intent-map.yaml` se consume como dato             |
+| D3  | Logs/issue #108      | Analizados con `gh`; la regresión era anterior a #105              |
+| D4  | Equivalencia P1 host | ADR-0024 en `docs/architecture/decisions/`, estado Proposed        |
+| D5  | Fixtures de harness  | Layouts generados en tests de `runtime/tests/`                     |
+| D6  | Versión única        | `README`, `CHANGELOG`, `package.json`, `runtime/Cargo.toml` y lock |
+
+## Estado por fase
+
+### Fase 1 — Release y coherencia de versiones
+
+| Tarea                               | Estado        | Evidencia                                                                                                                                                                     |
+| ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1.1 Arch canary #108               | Hecho (local) | La VM Arch pinnada pasa (`MACHINEROOM_ARCH_SANDBOX_PASS`); el fallo de `47656541959` precede a #105, que ya corrige el fixture. Falta el verde del próximo nightly en `main`. |
+| T1.2 Paridad de versión             | Hecho         | `runtime/Cargo.toml`/`Cargo.lock` en 10.1.1; `mr validate --versions`; `release_coherence.py` cubre Cargo.                                                                    |
+| T1.3 `release lock`/`verify` nativo | Hecho         | `machineroom.lock` byte-idéntico al generador Python; `release.yml` ya no usa Python para inventario ni payload.                                                              |
+
+### Fase 2 — Doctor reparador e instalación única
+
+| Tarea                                 | Estado | Evidencia                                                                                                                                    |
+| ------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| T2.1 `doctor --fix --verify`          | Hecho  | Repara enlaces, comprueba digest de runtime, rollback ante fallo; códigos 0/2/1.                                                             |
+| T2.2 Bootstrap de un paso             | Hecho  | `mr install --harness … --repo … --verify` enlaza y verifica; `scripts/bootstrap.sh` usa el binario de la release y no requiere Python/`uv`. |
+| T2.3 `post-release-smoke` fail-closed | Hecho  | Exit 3 ya no se tolera; layouts mínimos de los 3 harnesses cubiertos por test.                                                               |
+
+### Fase 3 — Enrutador híbrido e invocación automática
+
+| Tarea            | Estado | Evidencia                                                                                             |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| T3.1 `router.rs` | Hecho  | Intención ES/EN, cláusulas `Not for`, contexto Git/`.machineroom`, abstención `out_of_scope`.         |
+| T3.2 MCP y hooks | Hecho  | Tool `route_context`, CLI `mr route --context`, hook `sessionStart` con adaptador `route_context.py`. |
+
+### Fase 4 — Pipelines nativos, promoción y retirada de Python
+
+| Tarea                                 | Estado  | Evidencia                                                                                                                                                                                                                                                                  |
+| ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T4.1 `diagnosticar`/`auditar` nativos | Hecho   | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo.                                                                                                                                                     |
+| T4.2 Equivalencia P1 del host         | Hecho   | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura).                                                                                               |
+| T4.3 Promoción atómica                | Hecho   | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`.                                     |
+| T4.4 Retirada de `MR_CORE=py`         | Parcial | `mr`, los wrappers y `plan_runtime` ya no aceptan `MR_CORE=py`; se retiraron el ejecutor Python de planes y la caché de bundle. Queda la superficie Python de desarrollo (installer harness/doctor y fallback de checkout) y el corte de release tras el merge autorizado. |
+
+## Verificación ejecutada
+
+```bash
+cargo test --locked --manifest-path runtime/Cargo.toml   # 54 tests OK (2 ignored de sandbox)
+make validate                                            # gate canónico completo OK
+PYTHONPATH=tools python -m readiness.cli audit --repo . --offline --out DIR
+                                                        # P1 host: 0 bloqueos, 1 pendiente no bloqueante
+bash scripts/tests/test_arch_sandbox_vm.sh … pinned      # canary Arch local OK
+bash scripts/bootstrap.sh … --harness grok-build …        # bootstrap nativo OK sin Python/uv
+mr install --source PACKAGE --harness all --repo PROJECT --verify
+mr doctor --harness all --source RUNTIME --target PROJECT --json
+                                                        # T4.4: instalación y doctor pass
+```
+
+## Bloqueos y riesgos residuales
+
+- El verde del workflow `arch-canary` en `main` solo se confirma tras el
+  siguiente nightly o un `workflow_dispatch`; no se dispara sin autorización.
+- `MR_CORE=py` ya no selecciona Python. Queda retirar la superficie Python de
+  desarrollo (installer harness/doctor y fallback de checkout) y cortar la
+  release 10.1.1; ambas cosas requieren el merge autorizado del PR.
+- Los proveedores externos con modelo (Grok Build/Codex/OpenCode) requieren
+  credenciales para cobertura real; en CI sin credenciales se valida layout,
+  descubrimiento, hooks y protocolo MCP.

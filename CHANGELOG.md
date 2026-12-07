@@ -6,6 +6,25 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.1] - 2026-12-07
+
+### Added
+
+- `mr release lock` / `mr release verify` and `mr validate --versions`: native, deterministic payload inventory and version parity across `README.md`, `CHANGELOG.md`, `package.json`, `runtime/Cargo.toml` and the lock.
+- `mr doctor --fix --verify`: idempotent skill-link repair, runtime digest check and automatic rollback, with exit `0`/`2`/`1`.
+- Hybrid native router (`mr route`, MCP `route_context`, `sessionStart` hook): ES/EN intents, `Not for` clauses and Git/`.machineroom` context; abstains with `out_of_scope`.
+- One-step native install: `mr install --harness … --repo … --verify` links skills plus Grok full components; `scripts/bootstrap.sh` prefers the release binary and needs no Python/`uv`.
+- Native `diagnosticar` and `auditar` routines in `mr plan`/`mr run`; audits write `scan.json`/`scan.md` outside the project.
+- `mr promote`: atomic promotion of an integrated run (dry-run by default, staging replay, preflight `git apply --check`, reverse rollback, content-addressed `promotion.json` evidence).
+
+### Changed
+
+- `runtime/Cargo.toml` and `runtime/Cargo.lock` follow the single repository version.
+- `release.yml` builds the release inventory and verifies payload completeness with `mr`, without Python.
+- `post-release-smoke` fails closed: exit `3` is no longer treated as `not_run`.
+- `MR_CORE=py` is retired: `mr`, the wrappers and `plan_runtime` always use the native core; the Python plan executor and operator bundle cache were removed. Python tools remain only as a development surface.
+- ADR-0024 defines P1 host equivalence for `machineroom` as canon host; `tools/readiness/host_rules.py` applies it only to `canon_host` in `structure` and `ci-gate`, with regression tests.
+
 ## [10.1.0] - 2026-12-06
 
 ### Added

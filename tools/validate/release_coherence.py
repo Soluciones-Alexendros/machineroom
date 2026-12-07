@@ -114,6 +114,65 @@ def check_pyproject_version(root: Path, version: str | None) -> None:
         err(f"pyproject.toml version {py_ver} != package.json.version {version}")
 
 
+def cargo_version(root: Path) -> str | None:
+    path = root / "runtime" / "Cargo.toml"
+    if not path.is_file():
+        return None
+    in_package = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_package = stripped == "[package]"
+            continue
+        if in_package and stripped.startswith("version"):
+            m = re.match(r'version\s*=\s*"([^"]+)"', stripped)
+            if not m or canonical_version(m.group(1)) is None:
+                err(f"runtime/Cargo.toml version no semver: {stripped!r}")
+                return None
+            return m.group(1)
+    err("runtime/Cargo.toml sin version en [package]")
+    return None
+
+
+def check_cargo_version(root: Path, version: str | None) -> None:
+    cargo_ver = cargo_version(root)
+    if version is None or cargo_ver is None:
+        return
+    if not versions_equal(cargo_ver, version):
+        err(f"runtime/Cargo.toml version {cargo_ver} != package.json.version {version}")
+
+
+def cargo_lock_version(root: Path) -> str | None:
+    path = root / "runtime" / "Cargo.lock"
+    if not path.is_file():
+        return None
+    in_package = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped == "[[package]]":
+            in_package = False
+            continue
+        if stripped == 'name = "machineroom-runtime"':
+            in_package = True
+            continue
+        if in_package and stripped.startswith("version"):
+            m = re.match(r'version\s*=\s*"([^"]+)"', stripped)
+            if not m:
+                err("runtime/Cargo.lock: version de machineroom-runtime ilegible")
+                return None
+            return m.group(1)
+    err("runtime/Cargo.lock sin paquete machineroom-runtime")
+    return None
+
+
+def check_cargo_lock_version(root: Path, version: str | None) -> None:
+    lock_ver = cargo_lock_version(root)
+    if version is None or lock_ver is None:
+        return
+    if not versions_equal(lock_ver, version):
+        err(f"runtime/Cargo.lock machineroom-runtime {lock_ver} != package.json.version {version}")
+
+
 def check_package_lock_version(root: Path, version: str | None) -> None:
     path = root / "package-lock.json"
     if not path.is_file():
@@ -438,6 +497,8 @@ def run_coherence(root: Path, *, release_gate: bool = False) -> int:
     version = package_version(root)
     check_readme_version(root, version)
     check_pyproject_version(root, version)
+    check_cargo_version(root, version)
+    check_cargo_lock_version(root, version)
     check_package_lock_version(root, version)
     check_uv_lock_version(root, version)
     check_changelog(root, version, release_gate)

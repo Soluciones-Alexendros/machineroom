@@ -29,6 +29,8 @@ RELEASE_PATHS = {
     "CHANGELOG.md",
     "package.json",
     ".github/workflows/release.yml",
+    "runtime/Cargo.toml",
+    "runtime/Cargo.lock",
     "tools/version/cut_tag.py",
     "tools/validate/release_coherence.py",
 }

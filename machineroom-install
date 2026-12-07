@@ -1,28 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
-if [[ "${MR_CORE:-}" == rs ]]; then
-  case "${1:-}" in
-    runtime-install|runtime-update|runtime-rollback)
-      native=$ROOT/bin/mr
-      if [[ ! -x "$native" ]]; then
-        native=$HOME/.machineroom/bin/mr
-      fi
-      if [[ ! -x "$native" ]]; then
-        echo "not_run: install or select a release containing the Rust runtime" >&2
-        exit 3
-      fi
-      case "$1" in
-        runtime-install) command=install ;;
-        runtime-update) command=runtime-sync ;;
-        runtime-rollback) command=rollback ;;
-      esac
-      shift
-      exec "$native" "$command" "$@"
-      ;;
-  esac
-fi
-# Reuse a version-specific operator environment and keep the tree immutable.
+
+native=""
+for candidate in \
+  "$ROOT/bin/mr" \
+  "$HOME/.machineroom/bin/mr" \
+  "$ROOT/runtime/target/release/mr" \
+  "$ROOT/runtime/target/debug/mr"; do
+  if [[ -x "$candidate" ]]; then
+    native=$candidate
+    break
+  fi
+done
+
+case "${1:-}" in
+  runtime-install|runtime-update|runtime-rollback)
+    if [[ -z "$native" ]]; then
+      echo "not_run: install or build a release containing the Rust runtime" >&2
+      exit 3
+    fi
+    case "$1" in
+      runtime-install) command=install ;;
+      runtime-update) command=runtime-sync ;;
+      runtime-rollback) command=rollback ;;
+    esac
+    shift
+    exec "$native" "$command" "$@"
+    ;;
+esac
+
+# Development fallback for harness/diagnose/verify while those subcommands are
+# still Python-only. Release runtime install/update/rollback always use bin/mr.
 export PYTHONDONTWRITEBYTECODE=1
 export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/machineroom/envs/$(basename "$ROOT")"
 exec uv run --project "$ROOT/tools" --frozen --no-dev python "$ROOT/tools/harness/installer_cli.py" "$@"

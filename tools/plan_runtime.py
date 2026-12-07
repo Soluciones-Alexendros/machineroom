@@ -35,7 +35,7 @@ def worker() -> str | None:
 
 
 def enabled() -> bool:
-    return bool(os.environ.get("MR_PLAN_CORE")) and os.environ.get("MR_CORE") != "py"
+    return bool(os.environ.get("MR_PLAN_CORE"))
 
 
 def command(mode: str) -> list[str]:
