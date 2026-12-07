@@ -22,6 +22,7 @@ pub mod sandbox;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
 const LOCK_LIMIT: u64 = 8 * 1024 * 1024;
+pub(crate) const LOCK_NAME: &str = "machineroom.lock";
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -128,8 +129,14 @@ fn read_json(path: &Path) -> Result<Value> {
     )?)?)
 }
 
+pub(crate) fn payload_inventory(root: &Path) -> Result<BTreeMap<PathBuf, u32>> {
+    let mut inventory = BTreeMap::new();
+    files(root, Path::new(""), &mut inventory)?;
+    Ok(inventory)
+}
+
 pub fn validate_release(root: &Path) -> Result<Value> {
-    let lock = read_json(&root.join("machineroom.lock"))?;
+    let lock = read_json(&root.join(LOCK_NAME))?;
     if lock["schema_version"].as_u64() != Some(1) {
         return Err("unsupported machineroom.lock schema_version".into());
     }
@@ -138,7 +145,7 @@ pub fn validate_release(root: &Path) -> Result<Value> {
         .ok_or("missing lock file inventory")?;
     let mut inventory = BTreeMap::new();
     files(root, Path::new(""), &mut inventory)?;
-    inventory.remove(Path::new("machineroom.lock"));
+    inventory.remove(Path::new(LOCK_NAME));
     for (name, mode) in &inventory {
         let path = name.to_str().ok_or("payload path must use UTF-8")?;
         let entry = expected

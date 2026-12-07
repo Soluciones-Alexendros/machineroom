@@ -12,6 +12,9 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --sandbox [--json]
        mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
+       mr validate --versions [--root DIR] [--json]
+       mr release lock DIR [--out FILE] [--force] [--json]
+       mr release verify DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
@@ -232,6 +235,81 @@ fn development_validate(args: Vec<OsString>) -> Result<u8> {
         .unwrap_or(1))
 }
 
+fn versions_validate(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut root = None;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--versions") => {}
+            Some("--json") => json_output = true,
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(args.next().ok_or("missing versions root")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.unwrap_or(std::env::current_dir()?).canonicalize()?;
+    let report = release::versions(&root)?;
+    if json_output {
+        println!("{report}");
+    } else if report["outcome"] == "pass" {
+        println!(
+            "Versions OK: {}",
+            report["version"].as_str().unwrap_or_default()
+        );
+    } else {
+        for check in report["checks"].as_array().into_iter().flatten() {
+            if check["outcome"] != "pass" {
+                eprintln!("FAIL {}", check["detail"].as_str().unwrap_or_default());
+            }
+        }
+    }
+    Ok(u8::from(report["outcome"] != "pass"))
+}
+
+fn release_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let operation = args.next().ok_or(USAGE)?;
+    let operation = operation.to_str().ok_or(USAGE)?;
+    let mut root = None;
+    let mut out = None;
+    let mut force = false;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--force") if operation == "lock" => force = true,
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(args.next().ok_or("missing release root")?));
+            }
+            Some("--out") if operation == "lock" && out.is_none() => {
+                out = Some(PathBuf::from(args.next().ok_or("missing lock output")?));
+            }
+            value if root.is_none() && !value.is_some_and(|value| value.starts_with('-')) => {
+                root = Some(PathBuf::from(flag));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.ok_or(USAGE)?;
+    let report = match operation {
+        "lock" => release::write_lock(&root, out.as_deref(), force)?,
+        "verify" => release::verify(&root)?,
+        _ => return Err(USAGE.into()),
+    };
+    if json_output {
+        println!("{report}");
+    } else {
+        println!(
+            "{}: {}",
+            operation,
+            report["outcome"].as_str().unwrap_or_default()
+        );
+    }
+    Ok(u8::from(report["outcome"] != "pass"))
+}
+
 fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
     if matches!(command, "install" | "runtime-sync") {
         return Ok(release::install(&release_options(command, args)?));
@@ -313,6 +391,9 @@ fn run() -> Result<u8> {
         return Ok(0);
     }
     let args: Vec<_> = args.collect();
+    if command == "release" {
+        return release_command(args);
+    }
     if command == "review" {
         let [operation, repo_flag, repo, params_flag, stdin] = args.as_slice() else {
             return Err(USAGE.into());
@@ -380,6 +461,9 @@ fn run() -> Result<u8> {
         let report = sandbox::preflight()?;
         println!("{report}");
         return Ok(if report["outcome"] == "pass" { 0 } else { 3 });
+    }
+    if command == "validate" && args.iter().any(|arg| arg == "--versions") {
+        return versions_validate(args);
     }
     if command == "validate" && args.iter().any(|arg| arg == "--development") {
         return development_validate(args);

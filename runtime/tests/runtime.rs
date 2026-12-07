@@ -1,4 +1,4 @@
-use machineroom_runtime::{doctor_fast, status, validate_release};
+use machineroom_runtime::{doctor_fast, release, status, validate_release};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -25,6 +25,83 @@ fn development_validation_forwards_flags_and_exit_status() {
         .status()
         .unwrap();
     assert_eq!(result.code(), Some(1));
+}
+
+#[test]
+fn version_parity_requires_readme_changelog_and_cargo() {
+    let temp = Scratch::new();
+    let root = &temp.0;
+    fs::write(root.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(root.join("README.md"), "Versión **10.1.0**. demo\n").unwrap();
+    fs::write(
+        root.join("CHANGELOG.md"),
+        "## [10.1.0] - 2026-12-07\n\n- demo\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("runtime")).unwrap();
+    fs::write(
+        root.join("runtime/Cargo.toml"),
+        "[package]\nname = \"machineroom-runtime\"\nversion = \"10.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("runtime/Cargo.lock"),
+        "[[package]]\nname = \"machineroom-runtime\"\nversion = \"10.1.0\"\n",
+    )
+    .unwrap();
+    let report = release::versions(root).unwrap();
+    assert_eq!(report["outcome"], "pass", "{report}");
+    fs::write(
+        root.join("runtime/Cargo.toml"),
+        "[package]\nname = \"machineroom-runtime\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let report = release::versions(root).unwrap();
+    assert_eq!(report["outcome"], "fail");
+    assert!(
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|check| { check["id"] == "cargo-version" && check["outcome"] == "fail" })
+    );
+}
+
+#[test]
+fn release_lock_is_deterministic_and_detects_tampering() {
+    let temp = Scratch::new();
+    let root = &temp.0;
+    for directory in [
+        ".cursor/agents",
+        ".cursor/hooks",
+        ".cursor/rules",
+        "skills/demo",
+    ] {
+        fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    for file in [
+        ".cursor/hooks.json",
+        ".cursor/rules/machineroom.mdc",
+        "extensions/machineroom/deny-list.json",
+        "tools/execution/__init__.py",
+        "tools/execution/deny_list.py",
+        "tools/structured_failure.py",
+    ] {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), "demo\n").unwrap();
+    }
+    fs::write(root.join("package.json"), "{\"version\":\"1.2.3\"}\n").unwrap();
+    fs::write(root.join("skills/demo/SKILL.md"), "# Demo\n").unwrap();
+    let report = release::write_lock(root, None, false).unwrap();
+    assert_eq!(report["outcome"], "pass");
+    let first = fs::read(root.join("machineroom.lock")).unwrap();
+    assert!(release::verify(root).is_ok());
+    fs::write(root.join("skills/demo/SKILL.md"), "# Tampered\n").unwrap();
+    assert!(release::verify(root).is_err());
+    fs::write(root.join("skills/demo/SKILL.md"), "# Demo\n").unwrap();
+    assert!(release::write_lock(root, None, false).is_err());
+    release::write_lock(root, None, true).unwrap();
+    assert_eq!(fs::read(root.join("machineroom.lock")).unwrap(), first);
 }
 
 struct Scratch(PathBuf);

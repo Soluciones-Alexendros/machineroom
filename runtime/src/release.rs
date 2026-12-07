@@ -6,7 +6,7 @@ use flate2::read::GzDecoder;
 use semver::Version;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
@@ -550,4 +550,199 @@ fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
         || ["/", "/etc", "/usr", "/var", "/root"]
             .iter()
             .any(|path| current == Path::new(path))
+}
+
+fn text_file(path: &Path) -> Result<String> {
+    if !path.is_file() {
+        return Err(format!("missing file: {}", path.display()).into());
+    }
+    Ok(String::from_utf8(read_bounded(
+        File::open(path)?,
+        crate::LOCK_LIMIT,
+    )?)?)
+}
+
+fn package_version(root: &Path) -> Result<String> {
+    let version = read_json(&root.join("package.json"))?["version"]
+        .as_str()
+        .ok_or("package.json has no version")?
+        .to_owned();
+    Version::parse(&version)?;
+    Ok(version)
+}
+
+fn readme_versions(root: &Path) -> Result<Vec<String>> {
+    let text = text_file(&root.join("README.md"))?;
+    let mut found = Vec::new();
+    let mut rest = text.as_str();
+    while let Some((_, tail)) = rest.split_once("Versión **") {
+        let Some((version, tail)) = tail.split_once("**") else {
+            break;
+        };
+        if Version::parse(version).is_ok() {
+            found.push(version.to_owned());
+        }
+        rest = tail;
+    }
+    Ok(found)
+}
+
+fn table_version(path: &Path, table: &str) -> Result<String> {
+    let text = text_file(path)?;
+    let mut current = false;
+    let mut version = None;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            current = line == table;
+            continue;
+        }
+        if !current {
+            continue;
+        }
+        if let Some(value) = line.strip_prefix("version")
+            && let Some((_, value)) = value.split_once('=')
+        {
+            version = Some(value.trim().trim_matches('"').to_owned());
+            break;
+        }
+    }
+    version.ok_or_else(|| format!("{} has no {} version", path.display(), table).into())
+}
+
+fn lock_package_version(root: &Path) -> Result<String> {
+    let path = root.join("runtime/Cargo.lock");
+    let text = text_file(&path)?;
+    let mut in_package = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line == "[[package]]" {
+            in_package = false;
+            continue;
+        }
+        if line == "name = \"machineroom-runtime\"" {
+            in_package = true;
+            continue;
+        }
+        if in_package
+            && let Some(value) = line.strip_prefix("version")
+            && let Some((_, value)) = value.split_once('=')
+        {
+            return Ok(value.trim().trim_matches('"').to_owned());
+        }
+    }
+    Err(format!("{} has no machineroom-runtime package", path.display()).into())
+}
+
+fn changelog_has(root: &Path, version: &str) -> Result<bool> {
+    let text = text_file(&root.join("CHANGELOG.md"))?;
+    Ok(text.lines().any(|line| {
+        line.strip_prefix("## [")
+            .and_then(|line| line.split_once(']'))
+            .is_some_and(|(name, _)| name == version || name == "Unreleased")
+    }))
+}
+
+fn parity_check(id: &str, observed: &str, expected: &str) -> Value {
+    json!({
+        "id": id,
+        "outcome": if observed == expected { "pass" } else { "fail" },
+        "detail": format!("{id}={observed} expected={expected}"),
+        "required": true
+    })
+}
+
+/// Verify the single semantic version shared by the release contract files.
+pub fn versions(root: &Path) -> Result<Value> {
+    let root = root.canonicalize()?;
+    let package = package_version(&root)?;
+    let mut checks = vec![parity_check("package-version", &package, &package)];
+    let readme = readme_versions(&root)?;
+    if readme.is_empty() {
+        checks.push(json!({
+            "id": "readme-version", "outcome": "fail",
+            "detail": "README.md has no 'Versión **X.Y.Z**' line", "required": true
+        }));
+    } else {
+        for value in readme {
+            checks.push(parity_check("readme-version", &value, &package));
+        }
+    }
+    let cargo = table_version(&root.join("runtime/Cargo.toml"), "[package]")?;
+    checks.push(parity_check("cargo-version", &cargo, &package));
+    let locked = lock_package_version(&root)?;
+    checks.push(parity_check("cargo-lock-version", &locked, &package));
+    let changelog = changelog_has(&root, &package)?;
+    checks.push(json!({
+        "id": "changelog-section", "outcome": if changelog { "pass" } else { "fail" },
+        "detail": if changelog { format!("CHANGELOG.md covers {package}") }
+                  else { format!("CHANGELOG.md has no [{package}] or [Unreleased] section") },
+        "required": true
+    }));
+    let pass = checks.iter().all(|check| check["outcome"] == "pass");
+    Ok(json!({
+        "outcome": if pass { "pass" } else { "fail" },
+        "version": package,
+        "checks": checks
+    }))
+}
+
+/// Verify a payload tree against its inventory and required release members.
+pub fn verify(root: &Path) -> Result<Value> {
+    let root = root.canonicalize()?;
+    let lock = validate_release(&root)?;
+    let binaries = payload(&root)?;
+    Ok(json!({
+        "outcome": "pass",
+        "files": lock["files"],
+        "binaries": binaries.len()
+    }))
+}
+
+/// Generate the deterministic `machineroom.lock` inventory for a payload tree.
+pub fn write_lock(root: &Path, output: Option<&Path>, overwrite: bool) -> Result<Value> {
+    let root = root.canonicalize()?;
+    if !root.is_dir() {
+        return Err("release payload root must be a directory".into());
+    }
+    let inventory = crate::payload_inventory(&root)?;
+    let mut files = BTreeMap::new();
+    for (name, mode) in &inventory {
+        if name == Path::new(crate::LOCK_NAME) {
+            continue;
+        }
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        let mut digest = Sha256::new();
+        io::copy(&mut File::open(root.join(name))?, &mut digest)?;
+        files.insert(
+            path.to_owned(),
+            json!([mode, format!("{:x}", digest.finalize())]),
+        );
+    }
+    let document = json!({"files": files, "schema_version": 1});
+    let text = format!("{}\n", serde_json::to_string_pretty(&document)?);
+    let target = output
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| root.join(crate::LOCK_NAME));
+    if target.exists() && !overwrite {
+        return Err(format!("{} already exists", target.display()).into());
+    }
+    let parent = target
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .ok_or("missing lock parent")?;
+    let mut file = tempfile::NamedTempFile::new_in(parent)?;
+    file.write_all(text.as_bytes())?;
+    file.as_file()
+        .set_permissions(Permissions::from_mode(0o644))?;
+    file.as_file().sync_all()?;
+    file.persist(&target)?;
+    File::open(parent)?.sync_all()?;
+    if target == root.join(crate::LOCK_NAME) {
+        validate_release(&root)?;
+    }
+    Ok(json!({
+        "outcome": "pass", "path": target, "files": inventory.len()
+            - usize::from(inventory.contains_key(Path::new(crate::LOCK_NAME)))
+    }))
 }
