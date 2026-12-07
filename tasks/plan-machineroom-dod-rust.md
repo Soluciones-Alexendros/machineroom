@@ -1,7 +1,7 @@
 # Plan: cierre del Definition of Done de Machineroom (núcleo Rust)
 
 > Plan canónico de este incremento. Fuente de verdad. No crear trackers paralelos.
-> Rama de trabajo: `plan/machineroom-dod-rust`. Base: `main` 7df5314 (producto 10.1.0).
+> Base: `main` con producto **10.1.4** (release `v10.1.4` publicada).
 
 ## Objetivo
 
@@ -47,12 +47,12 @@ enrutado híbrido y rutinas de auditoría/diagnóstico nativas.
 
 ### Fase 4 — Pipelines nativos, promoción y retirada de Python
 
-| Tarea                                 | Estado  | Evidencia                                                                                                                                                                                                                                                                  |
-| ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T4.1 `diagnosticar`/`auditar` nativos | Hecho   | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo.                                                                                                                                                     |
-| T4.2 Equivalencia P1 del host         | Hecho   | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura).                                                                                               |
-| T4.3 Promoción atómica                | Hecho   | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`.                                     |
-| T4.4 Retirada de `MR_CORE=py`         | Parcial | `mr`, los wrappers y `plan_runtime` ya no aceptan `MR_CORE=py`; se retiraron el ejecutor Python de planes y la caché de bundle. Queda la superficie Python de desarrollo (installer harness/doctor y fallback de checkout) y el corte de release tras el merge autorizado. |
+| Tarea                                 | Estado | Evidencia                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T4.1 `diagnosticar`/`auditar` nativos | Hecho  | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo.                                                                                                                                                                                                                          |
+| T4.2 Equivalencia P1 del host         | Hecho  | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura).                                                                                                                                                                    |
+| T4.3 Promoción atómica                | Hecho  | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`.                                                                                                          |
+| T4.4 Retirada de `MR_CORE=py`         | Hecho  | `mr`, los wrappers y `plan_runtime` ya no aceptan `MR_CORE=py`; se retiraron el ejecutor Python de planes y la caché de bundle. Release `v10.1.4` verificada con `mr install --harness all --verify` y `mr doctor --harness all`. La superficie Python de desarrollo (installer harness/doctor y fallback de checkout) queda solo para pruebas. |
 
 ## Verificación ejecutada
 
@@ -63,18 +63,19 @@ PYTHONPATH=tools python -m readiness.cli audit --repo . --offline --out DIR
                                                         # P1 host: 0 bloqueos, 1 pendiente no bloqueante
 bash scripts/tests/test_arch_sandbox_vm.sh … pinned      # canary Arch local OK
 bash scripts/bootstrap.sh … --harness grok-build …        # bootstrap nativo OK sin Python/uv
-mr install --source PACKAGE --harness all --repo PROJECT --verify
-mr doctor --harness all --source RUNTIME --target PROJECT --json
+mr install --version 10.1.4 --harness all --repo PROJECT --verify
+(cd PROJECT && mr doctor --harness all --json)
                                                         # T4.4: instalación y doctor pass
+                                                        # contra la release publicada v10.1.4
 ```
 
 ## Bloqueos y riesgos residuales
 
 - El verde del workflow `arch-canary` en `main` solo se confirma tras el
   siguiente nightly o un `workflow_dispatch`; no se dispara sin autorización.
-- `MR_CORE=py` ya no selecciona Python. Queda retirar la superficie Python de
-  desarrollo (installer harness/doctor y fallback de checkout) y cortar la
-  release 10.1.4; ambas cosas requieren el merge autorizado del PR.
+- La superficie Python de desarrollo (installer harness/doctor y fallback de
+  checkout) se mantiene para pruebas; las releases no la requieren.
+- Issue #108 se cierra cuando el `arch-canary` nocturno esté verde en `main`.
 - Los proveedores externos con modelo (Grok Build/Codex/OpenCode) requieren
   credenciales para cobertura real; en CI sin credenciales se valida layout,
   descubrimiento, hooks y protocolo MCP.
