@@ -50,15 +50,17 @@ enrutado híbrido y rutinas de auditoría/diagnóstico nativas.
 | Tarea | Estado | Evidencia |
 | --- | --- | --- |
 | T4.1 `diagnosticar`/`auditar` nativos | Hecho | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo. |
-| T4.2 Equivalencia P1 del host | Parcial | ADR-0024 escrito; el evaluador de `tools/readiness` que lee `canon_host` queda pendiente. La auditoría nativa P1 del host pasa. |
-| T4.3 Promoción atómica | Pendiente | Requiere diseñar `mr promote` sobre worktree aislado y evidencia; no se implementa en este incremento para no abrir una ruta de mutación sin pruebas dedicadas. |
-| T4.4 Retirada de `MR_CORE=py` | Pendiente | Depende de T4.3 y de una release verificada; no se retira Python antes de publicar y validar la paridad completa. |
+| T4.2 Equivalencia P1 del host | Hecho | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura). |
+| T4.3 Promoción atómica | Hecho | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`. |
+| T4.4 Retirada de `MR_CORE=py` | Bloqueado | Depende de una release verificada que publique T4.3 y de retirar el ejecutor Python de compatibilidad; no se elimina antes de publicar. |
 
 ## Verificación ejecutada
 
 ```bash
-cargo test --locked --manifest-path runtime/Cargo.toml   # 51 tests OK (2 ignored de sandbox)
+cargo test --locked --manifest-path runtime/Cargo.toml   # 54 tests OK (2 ignored de sandbox)
 make validate                                            # gate canónico completo OK
+PYTHONPATH=tools python -m readiness.cli audit --repo . --offline --out DIR
+                                                        # P1 host: 0 bloqueos, 1 pendiente no bloqueante
 bash scripts/tests/test_arch_sandbox_vm.sh … pinned      # canary Arch local OK
 bash scripts/bootstrap.sh … --harness grok-build …        # bootstrap nativo OK sin Python/uv
 ```
@@ -67,8 +69,9 @@ bash scripts/bootstrap.sh … --harness grok-build …        # bootstrap nativo
 
 - El verde del workflow `arch-canary` en `main` solo se confirma tras el
   siguiente nightly o un `workflow_dispatch`; no se dispara sin autorización.
-- La promoción atómica y la retirada de Python quedan fuera de este incremento;
-  `MR_CORE=py` sigue disponible como compatibilidad.
+- La retirada de `MR_CORE=py` queda bloqueada hasta publicar una release que
+  incluya `mr promote` y validar la paridad completa; sigue disponible como
+  compatibilidad.
 - Los proveedores externos con modelo (Grok Build/Codex/OpenCode) requieren
   credenciales para cobertura real; en CI sin credenciales se valida layout,
   descubrimiento, hooks y protocolo MCP.

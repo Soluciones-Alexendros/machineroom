@@ -77,8 +77,10 @@ Genera un plan con `mr plan "prepara un cambio con pruebas" --out PLAN`, revísa
 `mr run PLAN`. Las rutinas `preparar`, `diagnosticar` y `auditar` ejecutan en Rust sin Python ni
 `uv`. `preparar` requiere Git y Grok Build y verifica la propuesta en un árbol temporal. `auditar`
 genera `scan.json` y `scan.md` fuera del proyecto y comprueba la estructura P1; `diagnosticar`
-verifica el runtime instalado y su catálogo. `MR_CORE=py mr run PLAN` mantiene el ejecutor de
-compatibilidad durante la coexistencia.
+verifica el runtime instalado y su catálogo. `mr promote --repo DIR [--run UUID] [--apply]`
+promueve un run integrado: dry-run por defecto, replay en worktree temporal, `git apply --check`
+previo y rollback si un parche falla; deja `promotion.json` con digest de evidencia.
+`MR_CORE=py mr run PLAN` mantiene el ejecutor de compatibilidad durante la coexistencia.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia

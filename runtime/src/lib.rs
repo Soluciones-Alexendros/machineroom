@@ -17,6 +17,7 @@ pub(crate) mod native_audit;
 pub(crate) mod native_plan;
 pub mod plan_run;
 pub mod plan_worker;
+pub mod promote;
 pub mod registered;
 pub mod release;
 pub mod router;

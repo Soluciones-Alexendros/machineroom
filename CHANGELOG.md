@@ -13,13 +13,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - Hybrid native router (`mr route`, MCP `route_context`, `sessionStart` hook): ES/EN intents, `Not for` clauses and Git/`.machineroom` context; abstains with `out_of_scope`.
 - One-step native install: `mr install --harness … --repo … --verify` links skills plus Grok full components; `scripts/bootstrap.sh` prefers the release binary and needs no Python/`uv`.
 - Native `diagnosticar` and `auditar` routines in `mr plan`/`mr run`; audits write `scan.json`/`scan.md` outside the project.
+- `mr promote`: atomic promotion of an integrated run (dry-run by default, staging replay, preflight `git apply --check`, reverse rollback, content-addressed `promotion.json` evidence).
 
 ### Changed
 
 - `runtime/Cargo.toml` and `runtime/Cargo.lock` follow the single repository version.
 - `release.yml` builds the release inventory and verifies payload completeness with `mr`, without Python.
 - `post-release-smoke` fails closed: exit `3` is no longer treated as `not_run`.
-- ADR-0024 defines P1 host equivalence for `machineroom` as canon host.
+- ADR-0024 defines P1 host equivalence for `machineroom` as canon host; `tools/readiness/host_rules.py` applies it only to `canon_host` in `structure` and `ci-gate`, with regression tests.
 
 ## [10.1.0] - 2026-12-06
 

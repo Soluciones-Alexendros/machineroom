@@ -107,7 +107,7 @@ pub(crate) fn input_digest(root: &Path) -> Result<String> {
     evidence::canonical_digest(&serde_json::to_string(&entries)?)
 }
 
-pub(super) fn staging_digest(root: &Path) -> Result<String> {
+pub(crate) fn staging_digest(root: &Path) -> Result<String> {
     let pinned = directory(root)?;
     let mut paths = Vec::new();
     walk(

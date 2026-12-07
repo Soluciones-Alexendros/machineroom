@@ -61,9 +61,9 @@ producto que consumen terceros.
 ## Checklist de implementación
 
 - [x] ADR con la regla de equivalencia y su clave de selección.
-- [ ] Evaluador de readiness: leer `canon_host` y aplicar la regla solo al host.
-- [ ] Test de regresión: host pasa P1; un repo consumidor sin caller falla.
-- [ ] Enlazar la regla desde `docs/architecture/` y el informe de auditoría.
+- [x] Evaluador de readiness: `tools/readiness/host_rules.py` lee `canon_host` y los adaptadores `structure`/`ci-gate` aplican la regla solo al host.
+- [x] Test de regresión: host pasa P1; un repo consumidor sin caller falla.
+- [x] Enlazar la regla desde `docs/architecture/decisions/README.md`.
 
 ## Alternativas
 

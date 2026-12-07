@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, registered, release,
-    router, sandbox, status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, promote, registered,
+    release, router, sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -21,6 +21,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr route TEXT [--repo DIR] [--context] [--top N] [--json]
+       mr promote --repo DIR [--run UUID] [--apply] [--json]
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
@@ -324,6 +325,57 @@ fn route_command(args: Vec<OsString>) -> Result<u8> {
     Ok(u8::from(report["outcome"] != "pass") * 3)
 }
 
+fn promote_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut repo = None;
+    let mut run = None;
+    let mut apply = false;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--apply") => apply = true,
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(args.next().ok_or("missing promote repo")?));
+            }
+            Some("--run") if run.is_none() => {
+                run = Some(
+                    args.next()
+                        .and_then(|value| value.into_string().ok())
+                        .ok_or("missing promote run")?,
+                );
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let repo = repo.map_or_else(std::env::current_dir, Ok)?;
+    let report = match promote::promote(&repo, run.as_deref(), apply) {
+        Ok(report) => report,
+        Err(error) => {
+            if json_output {
+                println!(
+                    "{}",
+                    json!({"outcome": "fail", "detail": error.to_string()})
+                );
+            } else {
+                eprintln!("promote: {error}");
+            }
+            return Ok(1);
+        }
+    };
+    if json_output {
+        println!("{report}");
+    } else {
+        println!(
+            "promote: {} (run={}, applied={})",
+            report["outcome"].as_str().unwrap_or_default(),
+            report["run_id"].as_str().unwrap_or_default(),
+            report["applied"]
+        );
+    }
+    Ok(u8::from(report["outcome"] != "pass"))
+}
+
 fn versions_validate(args: Vec<OsString>) -> Result<u8> {
     let mut args = args.into_iter();
     let mut root = None;
@@ -482,6 +534,9 @@ fn run() -> Result<u8> {
     let args: Vec<_> = args.collect();
     if command == "route" {
         return route_command(args);
+    }
+    if command == "promote" {
+        return promote_command(args);
     }
     if command == "release" {
         return release_command(args);

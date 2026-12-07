@@ -8,6 +8,7 @@ from typing import Any
 
 from readiness.adapters.base import AdapterResult
 from readiness.evidence.normalize import redact_secrets
+from readiness.host_rules import agents_compliant, is_canon_host
 from readiness.paths import PathEscapeError, resolve_confined
 from readiness.scan_bridge import load_scan_repo
 
@@ -58,17 +59,26 @@ class StructureAdapter:
         standard = report.get("ficheros_estandar") or {}
         has_readme = bool(standard.get("readme"))
         has_ci = bool(report.get("ci_detectado"))
+        host = is_canon_host(root)
+        host_agents = agents_compliant(root) if host else None
         evidence = {
             "readme": has_readme,
             "ci_detectado": list(report.get("ci_detectado") or []),
             "ficheros_estandar": dict(standard),
+            "host": host,
+            "host_agents": host_agents,
         }
-        if has_readme and has_ci:
+        if has_readme and has_ci and (not host or host_agents):
+            reason = (
+                "README, CI and host AGENTS compliance present"
+                if host
+                else "README and CI present"
+            )
             return AdapterResult(
                 adapter_id=self.adapter_id,
                 criterion_id=self.criterion_id,
                 status="PASS",
-                reason="README and CI present",
+                reason=reason,
                 activated=True,
                 artifact_present=True,
                 evidence=evidence,
@@ -78,6 +88,8 @@ class StructureAdapter:
             missing.append("readme")
         if not has_ci:
             missing.append("ci")
+        if host and not host_agents:
+            missing.append("agents")
         return AdapterResult(
             adapter_id=self.adapter_id,
             criterion_id=self.criterion_id,
