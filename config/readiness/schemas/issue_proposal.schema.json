@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://machineroom.local/schemas/readiness/issue_proposal.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "title",
+    "objective",
+    "fingerprint",
+    "dod_criterion",
+    "dry_run",
+    "github_issue"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "objective": { "type": "string", "minLength": 1 },
+    "evidence_sha": { "type": ["string", "null"] },
+    "files": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "solution": { "type": ["string", "null"] },
+    "acceptance_test": { "type": ["string", "null"] },
+    "risks": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "dod_criterion": { "type": "string", "minLength": 1 },
+    "fingerprint": { "type": "string", "minLength": 8 },
+    "finding_id": { "type": ["string", "null"] },
+    "kind": {
+      "type": "string",
+      "enum": ["demonstrated", "hypothesis"]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["R0", "R1", "R2", "R3"]
+    },
+    "dry_run": { "type": "boolean", "const": true },
+    "github_issue": { "type": "null" }
+  }
+}

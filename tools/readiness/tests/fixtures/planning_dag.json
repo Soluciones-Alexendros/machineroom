@@ -1,0 +1,42 @@
+{
+  "linear": {
+    "nodes": [
+      {"node_id": "c", "severity": "R0", "impact": 3, "exposure": 3, "effort": 2, "depends_on": ["b"]},
+      {"node_id": "a", "severity": "R2", "impact": 1, "exposure": 1, "effort": 1, "depends_on": []},
+      {"node_id": "b", "severity": "R3", "impact": 1, "exposure": 1, "effort": 1, "depends_on": ["a"]}
+    ],
+    "expected_order": ["a", "b", "c"]
+  },
+  "priority_within_ready": {
+    "nodes": [
+      {"node_id": "low", "severity": "R2", "impact": 1, "exposure": 1, "effort": 5, "depends_on": []},
+      {"node_id": "high", "severity": "R0", "impact": 5, "exposure": 5, "effort": 1, "depends_on": []},
+      {"node_id": "mid", "severity": "R1", "impact": 3, "exposure": 2, "effort": 2, "depends_on": []}
+    ],
+    "expected_order": ["high", "mid", "low"]
+  },
+  "tie_break_by_id": {
+    "nodes": [
+      {"node_id": "z-node", "severity": "R1", "impact": 2, "exposure": 2, "effort": 2, "depends_on": []},
+      {"node_id": "a-node", "severity": "R1", "impact": 2, "exposure": 2, "effort": 2, "depends_on": []}
+    ],
+    "expected_order": ["a-node", "z-node"]
+  },
+  "dep_outranks_severity": {
+    "nodes": [
+      {"node_id": "blocker-r3", "severity": "R3", "impact": 1, "exposure": 1, "effort": 1, "depends_on": []},
+      {"node_id": "urgent-r0", "severity": "R0", "impact": 5, "exposure": 5, "effort": 1, "depends_on": ["blocker-r3"]}
+    ],
+    "expected_order": ["blocker-r3", "urgent-r0"]
+  },
+  "cycle": {
+    "nodes": [
+      {"node_id": "x", "severity": "R1", "impact": 1, "exposure": 1, "effort": 1, "depends_on": ["y"]},
+      {"node_id": "y", "severity": "R1", "impact": 1, "exposure": 1, "effort": 1, "depends_on": ["x"]}
+    ]
+  },
+  "index_cases": [
+    {"node_id": "n", "severity": "R1", "impact": 4, "exposure": 3, "effort": 2, "expected_index": 6.0},
+    {"node_id": "n2", "severity": "R2", "impact": 5, "exposure": 5, "effort": 5, "expected_index": 5.0}
+  ]
+}

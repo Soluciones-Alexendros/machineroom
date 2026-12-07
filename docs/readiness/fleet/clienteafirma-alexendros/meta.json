@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "c588f356e32205eeea0256458730a5b7aa24acf0",
+  "blocking_failures": 3,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/clienteafirma-alexendros.yaml",
+  "draft_yaml_sha256": "adbf78519dbf4193f26bc3b1cddfeaa015b1aeceac05e2cc5fa59d6a958b14e3",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T22:42:46Z",
+  "maturity": "P1",
+  "pending": 4,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "clienteafirma-alexendros",
+  "schema_version": 1,
+  "scores": {
+    "D": 15.0,
+    "E": 13.333333333333334,
+    "R": 13.333333333333334
+  },
+  "track": "F5-fleet-waves",
+  "wave": "F5.4-specialized"
+}

@@ -1,0 +1,170 @@
+{
+  "adapters": [
+    {
+      "activated": true,
+      "adapter_id": "structure",
+      "artifact_present": true,
+      "criterion_id": "REPO-STRUCT-001",
+      "evidence": {
+        "ci_detectado": [".github/workflows"],
+        "ficheros_estandar": {
+          "changelog": true,
+          "code_of_conduct": true,
+          "contributing": true,
+          "gitignore": true,
+          "licencia": false,
+          "readme": true,
+          "security_policy": true
+        },
+        "readme": true
+      },
+      "findings": [],
+      "reason": "README and CI present",
+      "status": "PASS"
+    },
+    {
+      "activated": true,
+      "adapter_id": "junit",
+      "artifact_present": false,
+      "criterion_id": "TEST-UNIT-001",
+      "evidence": {},
+      "findings": [],
+      "reason": "junit artifact absent",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": true,
+      "adapter_id": "sarif",
+      "artifact_present": false,
+      "criterion_id": "SEC-PRACTICE-001",
+      "evidence": {},
+      "findings": [],
+      "reason": "sarif artifact absent",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": true,
+      "adapter_id": "cyclonedx",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "cyclonedx artifact absent",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": true,
+      "adapter_id": "skills",
+      "artifact_present": false,
+      "criterion_id": "SKILL-FORMAT-001",
+      "evidence": {},
+      "findings": [],
+      "reason": "no skills/*/SKILL.md under root",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "scorecard",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "binary or API absent; Scorecard not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "trivy",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Trivy/OSV binary absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "osv",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "OSV scanner absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "nextest",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "cargo-nextest binary absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "playwright",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Playwright binary/browser absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "maven",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Maven/Java suite not executed in F2 offline scope",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "mcp",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "MCP inspector/runtime absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "linkml",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "LinkML toolchain absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "linux-arch",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Arch/Omarchy VM absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "debian",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Debian/Ubuntu VM absent; not activated in F2",
+      "status": "UNKNOWN"
+    }
+  ],
+  "commit_sha": "3c1dea7728fa3f5ffa2d2742d86438150beb09fa",
+  "observed_at": "2026-12-06T22:42:20.697640+00:00",
+  "root": "<checkout>",
+  "schema_version": 1
+}

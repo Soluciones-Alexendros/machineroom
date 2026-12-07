@@ -1,0 +1,24 @@
+{
+  "classification": "evidence_requested",
+  "draft_yaml": "docs/readiness/baseline/drafts/frontvalencia.yaml",
+  "draft_yaml_sha256": "8d6b645aee19ec349a5fbf56a70aadba5f0a2b8dcc5fa189c00425222ea3c7dd",
+  "evidence_mode": "checkout_present_offline_not_run",
+  "evidence_request": [
+    "Run offline audit/readiness from local checkout (web/frontvalencia) with --out outside repo",
+    "Attach redacted junit/sarif/cyclonedx from informative CI (web stacks)",
+    "Document Playwright or journey evidence and performance budgets (CI workflow badge present; attach journey artifacts from informative CI)",
+    "Confirm production/preview URLs: https://github.com/Soluciones-Alexendros/website-frontvalencia",
+    "Confirm draft validation profiles with maintainer"
+  ],
+  "generated_at": "2026-12-06T22:42:46Z",
+  "inventory_commit_sha_from_draft": "61b196b869d72edaa7f34c829d9d9ec8c246637f",
+  "inventory_tree_sha_from_draft": "517009b86641bd7c0268297545237f6737ce797a",
+  "local_checkout_commit_sha": "61b196b869d72edaa7f34c829d9d9ec8c246637f",
+  "local_checkout_path": "web/frontvalencia",
+  "product": "frontvalencia",
+  "schema_version": 1,
+  "track": "F5-fleet-waves",
+  "verdict": "not_run",
+  "verdict_reason": "F5.2 wave: local checkout present; full offline pack deferred until staged CI/journey evidence. Never PASS by absence.",
+  "wave": "F5.2-web"
+}

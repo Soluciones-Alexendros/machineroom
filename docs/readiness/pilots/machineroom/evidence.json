@@ -1,0 +1,199 @@
+{
+  "adapters": [
+    {
+      "activated": true,
+      "adapter_id": "structure",
+      "artifact_present": true,
+      "criterion_id": "REPO-STRUCT-001",
+      "evidence": {
+        "ci_detectado": [".github/workflows"],
+        "ficheros_estandar": {
+          "changelog": true,
+          "code_of_conduct": true,
+          "contributing": true,
+          "gitignore": true,
+          "licencia": true,
+          "readme": true,
+          "security_policy": true
+        },
+        "readme": true
+      },
+      "findings": [],
+      "reason": "README and CI present",
+      "status": "PASS"
+    },
+    {
+      "activated": true,
+      "adapter_id": "junit",
+      "artifact_present": true,
+      "criterion_id": "TEST-UNIT-001",
+      "evidence": {
+        "errors": 0,
+        "failures": 0,
+        "format": "junit",
+        "passed": true,
+        "path": "reports/junit.xml",
+        "tests": 72
+      },
+      "findings": [],
+      "reason": "all tests passed",
+      "status": "PASS"
+    },
+    {
+      "activated": true,
+      "adapter_id": "ci-gate",
+      "artifact_present": true,
+      "criterion_id": "CI-GATE-001",
+      "evidence": {
+        "exit_code": 0,
+        "message": "ci-gate: OK",
+        "path": "reports/ci-gate.json",
+        "required_count": 17
+      },
+      "findings": [],
+      "reason": "ci-gate evaluate OK",
+      "status": "PASS"
+    },
+    {
+      "activated": true,
+      "adapter_id": "sarif",
+      "artifact_present": true,
+      "criterion_id": "SEC-PRACTICE-001",
+      "evidence": {
+        "format": "sarif",
+        "path": "reports/results.sarif",
+        "result_count": 0,
+        "schema_ok": true
+      },
+      "findings": [],
+      "reason": "sarif parseable; result_count=0",
+      "status": "PASS"
+    },
+    {
+      "activated": true,
+      "adapter_id": "cyclonedx",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "cyclonedx artifact absent",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": true,
+      "adapter_id": "skills",
+      "artifact_present": true,
+      "criterion_id": "SKILL-FORMAT-001",
+      "evidence": {
+        "checked": 18
+      },
+      "findings": [],
+      "reason": "18 skill frontmatter(s) valid",
+      "status": "PASS"
+    },
+    {
+      "activated": false,
+      "adapter_id": "scorecard",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "binary or API absent; Scorecard not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "trivy",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Trivy/OSV binary absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "osv",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "OSV scanner absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "nextest",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "cargo-nextest binary absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "playwright",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Playwright binary/browser absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "maven",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Maven/Java suite not executed in F2 offline scope",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "mcp",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "MCP inspector/runtime absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "linkml",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "LinkML toolchain absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "linux-arch",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Arch/Omarchy VM absent; not activated in F2",
+      "status": "UNKNOWN"
+    },
+    {
+      "activated": false,
+      "adapter_id": "debian",
+      "artifact_present": false,
+      "criterion_id": null,
+      "evidence": {},
+      "findings": [],
+      "reason": "Debian/Ubuntu VM absent; not activated in F2",
+      "status": "UNKNOWN"
+    }
+  ],
+  "commit_sha": "8cd92ba43b8ed52f07528da2993c0295a03eb704",
+  "observed_at": "2026-12-06T22:43:27.379836+00:00",
+  "root": "/home/alexendros/Work/machineroom-readiness-debt-burndown",
+  "schema_version": 1
+}

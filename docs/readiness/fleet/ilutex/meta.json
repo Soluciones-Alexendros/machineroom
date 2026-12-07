@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "59b3d375785267479a696d6cd4ee1c2f301649cf",
+  "blocking_failures": 4,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/ilutex.yaml",
+  "draft_yaml_sha256": "244482f61ca17a2ce0b51c63e699d3c41c8be31fe34d7b1b8454580e2ca720ab",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T20:23:32Z",
+  "maturity": "P1",
+  "pending": 5,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "ilutex",
+  "schema_version": 1,
+  "scores": {
+    "D": 20.0,
+    "E": 10.0,
+    "R": 10.0
+  },
+  "track": "F5-fleet-classify",
+  "wave": "pilot"
+}

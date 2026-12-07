@@ -1,0 +1,53 @@
+{
+  "blocking_failures": 3,
+  "by_criterion": {
+    "CI-GATE-001": {
+      "blocking": true,
+      "domain": "delivery",
+      "reason": "no evidence",
+      "status": "UNKNOWN",
+      "weight": 5.0
+    },
+    "REPO-STRUCT-001": {
+      "blocking": true,
+      "domain": "completeness",
+      "reason": "README and CI present",
+      "status": "PASS",
+      "weight": 2.0
+    },
+    "SEC-PRACTICE-001": {
+      "blocking": true,
+      "domain": "security",
+      "reason": "sarif artifact absent",
+      "status": "UNKNOWN",
+      "weight": 3.0
+    },
+    "TEST-COV-001": {
+      "blocking": false,
+      "domain": "testing",
+      "reason": "no evidence",
+      "status": "UNKNOWN",
+      "weight": 2.0
+    },
+    "TEST-UNIT-001": {
+      "blocking": true,
+      "domain": "testing",
+      "reason": "junit artifact absent",
+      "status": "UNKNOWN",
+      "weight": 3.0
+    }
+  },
+  "commit_sha": "3c1dea7728fa3f5ffa2d2742d86438150beb09fa",
+  "maturity": "P1",
+  "pending": 4,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "reason": "",
+  "schema_version": 1,
+  "scores": {
+    "D": 15.0,
+    "E": 13.333333333333334,
+    "R": 13.333333333333334
+  },
+  "valid": true,
+  "validation_profiles_draft": ["common", "node", "rust"]
+}

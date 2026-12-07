@@ -1,0 +1,16 @@
+{
+  "artifacts": {
+    "ci-gate": "reports/ci-gate.json (staging via readiness.staging.offline; not committed)",
+    "cyclonedx": "absent (syft not installed locally)",
+    "junit": "reports/junit.xml (staging via readiness.staging.offline; not committed)",
+    "sarif": "reports/results.sarif (semgrep SARIF or pass.sarif fixture; not committed)"
+  },
+  "audited_commit_sha": "8cd92ba43b8ed52f07528da2993c0295a03eb704",
+  "exceptions": ["EXC-20251206-01 (DIST-ARCH-001 N/A)"],
+  "maturity": "P1",
+  "pilot": "F3.1",
+  "product": "machineroom",
+  "run_validation": "PYTHONPATH=tools uv run --project tools python -m readiness.staging.offline --repo . && audit --offline",
+  "schema_version": 1,
+  "wave_b": "2026-12-06 debt burn-down: blocking_failures 4→0"
+}

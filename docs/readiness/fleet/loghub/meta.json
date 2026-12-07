@@ -1,0 +1,22 @@
+{
+  "audited_commit_sha": "9f31df8f532a4fc6299c732243f58a541bbda044",
+  "blocking_failures": 3,
+  "classification": "classified_offline_unknown_debt",
+  "cli_exit_note": "audit/readiness exit 1 expected when blocking UNKNOWN criteria remain; not a fleet PASS",
+  "draft_yaml": "docs/readiness/baseline/drafts/loghub.yaml",
+  "draft_yaml_sha256": "035c6557813b6e6d4d93cb9590ab9c181d92ad5e35712a604d43e02f1b00aef7",
+  "evidence_mode": "offline_audit",
+  "generated_at": "2026-12-06T22:42:46Z",
+  "maturity": "P1",
+  "pending": 4,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "product": "loghub",
+  "schema_version": 1,
+  "scores": {
+    "D": 15.0,
+    "E": 13.333333333333334,
+    "R": 13.333333333333334
+  },
+  "track": "F5-fleet-waves",
+  "wave": "F5.3-integrations"
+}

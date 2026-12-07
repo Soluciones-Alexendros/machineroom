@@ -1,0 +1,73 @@
+{
+  "blocking_failures": 0,
+  "by_criterion": {
+    "CI-GATE-001": {
+      "blocking": true,
+      "domain": "delivery",
+      "reason": "ci-gate evaluate OK",
+      "status": "PASS",
+      "weight": 5.0
+    },
+    "DIST-ARCH-001": {
+      "blocking": true,
+      "domain": "distribution",
+      "reason": "not_applicable per EXC-20251206-01 (distro-smoke remains CI-owned)",
+      "status": "N/A",
+      "weight": 5.0
+    },
+    "REPO-STRUCT-001": {
+      "blocking": true,
+      "domain": "completeness",
+      "reason": "README and CI present",
+      "status": "PASS",
+      "weight": 2.0
+    },
+    "SEC-PRACTICE-001": {
+      "blocking": true,
+      "domain": "security",
+      "reason": "sarif parseable; result_count=0",
+      "status": "PASS",
+      "weight": 3.0
+    },
+    "SKILL-FORMAT-001": {
+      "blocking": true,
+      "domain": "skills",
+      "reason": "18 skill frontmatter(s) valid",
+      "status": "PASS",
+      "weight": 3.0
+    },
+    "TEST-COV-001": {
+      "blocking": false,
+      "domain": "testing",
+      "reason": "no evidence",
+      "status": "UNKNOWN",
+      "weight": 2.0
+    },
+    "TEST-UNIT-001": {
+      "blocking": true,
+      "domain": "testing",
+      "reason": "all tests passed",
+      "status": "PASS",
+      "weight": 3.0
+    }
+  },
+  "commit_sha": "8cd92ba43b8ed52f07528da2993c0295a03eb704",
+  "maturity": "P1",
+  "pending": 1,
+  "policy_digest": "sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b",
+  "reason": "",
+  "schema_version": 1,
+  "scores": {
+    "D": 18.0,
+    "E": 88.88888888888889,
+    "R": 88.88888888888889
+  },
+  "valid": true,
+  "validation_profiles_draft": [
+    "common",
+    "node",
+    "skills",
+    "linux-arch",
+    "release"
+  ]
+}
