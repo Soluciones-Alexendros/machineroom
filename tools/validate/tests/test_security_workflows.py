@@ -53,12 +53,16 @@ def test_mutmut_pilot_cfg_also_copy_and_tests_dir_are_lists() -> None:
     also_copy = _mutmut_34_list(parser.get("mutmut", "also_copy"))
     tests_dir = _mutmut_34_list(parser.get("mutmut", "tests_dir"))
     assert also_copy == ["tools/", "skills/", "skill-index.json"]
-    assert tests_dir == ["tools/validate/tests", "tools/skill-router/tests"]
+    assert tests_dir == [
+        "tools/validate/tests/test_ci_gate.py",
+        "tools/skill-router/tests/test_route.py",
+    ]
+    assert "tools/validate/tests" not in tests_dir
     assert (ROOT / "tools").is_dir()
     assert (ROOT / "skills").is_dir()
     # skill-index.json is generated and gitignored; mutmut skips missing also_copy paths.
     for rel in tests_dir:
-        assert (ROOT / rel).is_dir(), rel
+        assert (ROOT / rel).is_file(), rel
 
 
 def test_security_workflow_copies_committed_mutmut_cfg() -> None:
@@ -72,16 +76,16 @@ def test_security_workflow_copies_committed_mutmut_cfg() -> None:
 
 
 def test_security_pr_trigger_covers_pilot_paths() -> None:
-    data = _load_workflow(SECURITY)
-    # PyYAML parses the workflow key `on` as boolean True.
-    triggers = data.get("on") or data.get(True)
-    assert isinstance(triggers, dict)
-    pr = triggers["pull_request"]
-    paths = set(pr["paths"])
-    assert ".github/workflows/security.yml" in paths
-    assert "tools/validate/mutmut-pilot.cfg" in paths
-    assert "tools/validate/ci_gate.py" in paths
-    assert "tools/skill-router/route.py" in paths
+    # Read the YAML text: PyYAML 1.1 turns the key `on` into boolean True.
+    text = SECURITY.read_text(encoding="utf-8")
+    assert "\n  pull_request:\n" in text
+    for path in (
+        ".github/workflows/security.yml",
+        "tools/validate/mutmut-pilot.cfg",
+        "tools/validate/ci_gate.py",
+        "tools/skill-router/route.py",
+    ):
+        assert f'- "{path}"' in text, path
 
 
 def test_reusable_checkouts_omit_explicit_ref_and_repository() -> None:
