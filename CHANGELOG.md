@@ -6,6 +6,13 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.2] - 2026-12-07
+
+### Fixed
+
+- Release inventory extraction uses `--same-permissions`, so `machineroom.lock` matches the attested archive modes.
+- `release.yml` accepts `workflow_dispatch` with an existing version to re-attest a release; tag publication is idempotent and provenance/smoke run for the dispatch.
+
 ## [10.1.1] - 2026-12-07
 
 ### Added

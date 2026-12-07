@@ -27,7 +27,7 @@ enrutado híbrido y rutinas de auditoría/diagnóstico nativas.
 | Tarea                               | Estado        | Evidencia                                                                                                                                                                     |
 | ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1.1 Arch canary #108               | Hecho (local) | La VM Arch pinnada pasa (`MACHINEROOM_ARCH_SANDBOX_PASS`); el fallo de `47656541959` precede a #105, que ya corrige el fixture. Falta el verde del próximo nightly en `main`. |
-| T1.2 Paridad de versión             | Hecho         | `runtime/Cargo.toml`/`Cargo.lock` en 10.1.1; `mr validate --versions`; `release_coherence.py` cubre Cargo.                                                                    |
+| T1.2 Paridad de versión             | Hecho         | `runtime/Cargo.toml`/`Cargo.lock` en 10.1.2; `mr validate --versions`; `release_coherence.py` cubre Cargo.                                                                    |
 | T1.3 `release lock`/`verify` nativo | Hecho         | `machineroom.lock` byte-idéntico al generador Python; `release.yml` ya no usa Python para inventario ni payload.                                                              |
 
 ### Fase 2 — Doctor reparador e instalación única
@@ -74,7 +74,7 @@ mr doctor --harness all --source RUNTIME --target PROJECT --json
   siguiente nightly o un `workflow_dispatch`; no se dispara sin autorización.
 - `MR_CORE=py` ya no selecciona Python. Queda retirar la superficie Python de
   desarrollo (installer harness/doctor y fallback de checkout) y cortar la
-  release 10.1.1; ambas cosas requieren el merge autorizado del PR.
+  release 10.1.2; ambas cosas requieren el merge autorizado del PR.
 - Los proveedores externos con modelo (Grok Build/Codex/OpenCode) requieren
   credenciales para cobertura real; en CI sin credenciales se valida layout,
   descubrimiento, hooks y protocolo MCP.
