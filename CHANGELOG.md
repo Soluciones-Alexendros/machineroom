@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.1] - 2026-12-07
+
 ### Added
 
 - `mr release lock` / `mr release verify` and `mr validate --versions`: native, deterministic payload inventory and version parity across `README.md`, `CHANGELOG.md`, `package.json`, `runtime/Cargo.toml` and the lock.

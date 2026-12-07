@@ -119,10 +119,7 @@ class CiGateAdapter:
                     reduced_code, reduced_msg = mod.evaluate(needs, reduced, allowed, hold)
                     if reduced_code == 0:
                         code = 0
-                        msg = (
-                            "host reusable equivalence: "
-                            f"{len(reusables)} reusable workflow(s) invoked from ci.yml"
-                        )
+                        msg = f"host reusable equivalence: {len(reusables)} reusable workflow(s) invoked from ci.yml"
                         host_equivalence = "caller-reusable-path"
                     else:
                         msg = reduced_msg

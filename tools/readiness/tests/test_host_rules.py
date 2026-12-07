@@ -15,22 +15,14 @@ def _repo(parent: Path, name: str, *, agents: bool, invokes_reusable: bool = Tru
     workflows = root / ".github" / "workflows"
     workflows.mkdir(parents=True)
     (root / "README.md").write_text("# Fixture\n", encoding="utf-8")
-    invocation = (
-        "      - uses: ./.github/workflows/reusable-node.yml\n"
-        if invokes_reusable
-        else ""
-    )
+    invocation = "      - uses: ./.github/workflows/reusable-node.yml\n" if invokes_reusable else ""
     (workflows / "ci.yml").write_text(
         "name: ci\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n" + invocation,
         encoding="utf-8",
     )
-    (workflows / "reusable-node.yml").write_text(
-        "name: reusable\non: workflow_call\n", encoding="utf-8"
-    )
+    (workflows / "reusable-node.yml").write_text("name: reusable\non: workflow_call\n", encoding="utf-8")
     if agents:
-        (root / "AGENTS.md").write_text(
-            "This repository complies with the fleet contract.\n", encoding="utf-8"
-        )
+        (root / "AGENTS.md").write_text("This repository complies with the fleet contract.\n", encoding="utf-8")
     return root
 
 

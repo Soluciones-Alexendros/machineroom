@@ -69,11 +69,7 @@ class StructureAdapter:
             "host_agents": host_agents,
         }
         if has_readme and has_ci and (not host or host_agents):
-            reason = (
-                "README, CI and host AGENTS compliance present"
-                if host
-                else "README and CI present"
-            )
+            reason = "README, CI and host AGENTS compliance present" if host else "README and CI present"
             return AdapterResult(
                 adapter_id=self.adapter_id,
                 criterion_id=self.criterion_id,

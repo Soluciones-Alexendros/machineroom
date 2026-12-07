@@ -16,7 +16,7 @@
 | ------------------------------- | ---------------------------------------------------------------------- |
 | `skills/<name>/`                | One skill per folder; `SKILL.md` is the contract (no `execution.yaml`) |
 | `tools/`                        | Routers, validators, versioning, execution layer                       |
-| `runtime/`                      | Núcleo nativo Rust: `mr` y `mr-mcp` (release, doctor, router, audit) |
+| `runtime/`                      | Núcleo nativo Rust: `mr` y `mr-mcp` (release, doctor, router, audit)   |
 | `tools/execution/registry.yaml` | Central execution SSOT (`run_registered` + approval)                   |
 | `docs/`                         | Product docs + fleet ADRs, guides, runbooks, REUTILIZACION             |
 | `docs/architecture/decisions/`  | ADR-0001… (fleet) + ADR-0016 (host) + ADR-0017 (execution)             |
