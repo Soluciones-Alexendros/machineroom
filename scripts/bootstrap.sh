@@ -132,7 +132,7 @@ if tar -tvzf "$ARCHIVE" | awk 'substr($1,1,1) !~ /^[-d]$/ {found=1} END {exit !f
   echo "ERROR: archive contains a link or special file" >&2
   exit 1
 fi
-tar -xzf "$ARCHIVE" -C "$EXTRACT"
+tar --same-permissions -xzf "$ARCHIVE" -C "$EXTRACT"
 PACKAGE="$EXTRACT/machineroom-${VERSION}"
 test -d "$PACKAGE"
 

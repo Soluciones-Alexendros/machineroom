@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.3] - 2026-12-07
+
+### Fixed
+
+- `scripts/bootstrap.sh` extracts the release with `--same-permissions`, so the native installer verifies the modes recorded in `machineroom.lock`.
+
 ## [10.1.2] - 2026-12-07
 
 ### Fixed
