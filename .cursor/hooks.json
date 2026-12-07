@@ -4,6 +4,10 @@
     "sessionStart": [
       {
         "command": "python3 .cursor/hooks/session_start.py"
+      },
+      {
+        "command": "python3 .cursor/hooks/route_context.py",
+        "timeout": 10
       }
     ],
     "beforeShellExecution": [

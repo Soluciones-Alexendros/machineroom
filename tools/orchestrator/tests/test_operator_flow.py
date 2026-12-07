@@ -64,7 +64,7 @@ def _installed_run_cli(tmp_path: Path, repo: Path, env: dict[str, str]) -> list[
         check=False,
     )
     assert install.returncode == 0, (install.stdout, install.stderr)
-    assert json.loads(install.stdout)["operator_bundle"]
+    assert "operator_bundle" not in json.loads(install.stdout)
     source.rename(tmp_path / "verified-source")
     installed = home / ".machineroom/bin/mr"
     assert installed.resolve(strict=True).is_relative_to(tmp_path / "data")

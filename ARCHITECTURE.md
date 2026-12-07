@@ -16,6 +16,7 @@
 | ------------------------------- | ---------------------------------------------------------------------- |
 | `skills/<name>/`                | One skill per folder; `SKILL.md` is the contract (no `execution.yaml`) |
 | `tools/`                        | Routers, validators, versioning, execution layer                       |
+| `runtime/`                      | Núcleo nativo Rust: `mr` y `mr-mcp` (release, doctor, router, audit)   |
 | `tools/execution/registry.yaml` | Central execution SSOT (`run_registered` + approval)                   |
 | `docs/`                         | Product docs + fleet ADRs, guides, runbooks, REUTILIZACION             |
 | `docs/architecture/decisions/`  | ADR-0001… (fleet) + ADR-0016 (host) + ADR-0017 (execution)             |
@@ -25,7 +26,7 @@
 | `templates/product/`            | Product P0/P1 skeleton (copy into a new repo)                          |
 | `templates/harness/`            | Scaffolding for `.machineroom/`                                        |
 
-Fourteen skills in five domains: `plan`, `local`, `project`, `web`, `role`.
+Eighteen skills in five domains: `plan`, `local`, `project`, `web`, `role`.
 
 Domain semantics (normative for new skills): `plan` is methodology (spec, test
 plan); `project` is the repo/product (architecture, status, self-audit); `role`
@@ -50,7 +51,7 @@ Phase routing:
 python tools/workspace-router/run.py --phase DEFINE --repo . --json
 ```
 
-Three control-plane routers: `workspace-router` selects the phase handoff skill; `skill-router` selects a skill by natural-language intent; `orchestrator` runs the active plan DAG. Per-task role selection (`role-back`, `role-front`, `role-clean-code`, `role-linux`; visual direction via the external Impeccable skill) is mandatory when the surface matches; the phase router skill is only a fallback.
+Three control-plane routers: `workspace-router` selects the phase handoff skill; the native `mr route` (and MCP `route_context`) selects a skill by intent plus Git/state context; `orchestrator` runs the active plan DAG. `mr plan`/`mr run` execute `preparar`, `diagnosticar` and `auditar` without Python. Per-task role selection (`role-back`, `role-front`, `role-clean-code`, `role-linux`; visual direction via the external Impeccable skill) is mandatory when the surface matches; the phase router skill is only a fallback.
 
 ## Capas canon / CI
 

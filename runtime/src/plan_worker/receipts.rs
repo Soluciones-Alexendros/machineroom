@@ -323,6 +323,6 @@ pub(crate) fn resume(binding: &RunBinding<'_>, status: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(crate) use tree::input_digest;
+pub(crate) use tree::{input_digest, staging_digest};
 
 mod tree;
