@@ -10,6 +10,7 @@ from typing import Any
 
 from readiness.adapters.base import AdapterResult
 from readiness.evidence.normalize import redact_secrets
+from readiness.host_rules import ci_invokes_reusable, is_canon_host, reusable_workflows
 from readiness.paths import PathEscapeError, resolve_confined
 
 DEFAULT_CANDIDATES = (
@@ -106,10 +107,22 @@ class CiGateAdapter:
                 activated=True,
                 artifact_present=True,
             )
+        host_equivalence: str | None = None
         try:
             needs, required, allowed, hold = _parse_doc(data)
             mod = _load_ci_gate_module()
             code, msg = mod.evaluate(needs, required, allowed, hold)
+            if code != 0 and "caller-reusable-path" in required and is_canon_host(root):
+                reusables = reusable_workflows(root)
+                if reusables and ci_invokes_reusable(root):
+                    reduced = required - {"caller-reusable-path"}
+                    reduced_code, reduced_msg = mod.evaluate(needs, reduced, allowed, hold)
+                    if reduced_code == 0:
+                        code = 0
+                        msg = f"host reusable equivalence: {len(reusables)} reusable workflow(s) invoked from ci.yml"
+                        host_equivalence = "caller-reusable-path"
+                    else:
+                        msg = reduced_msg
         except (ValueError, OSError) as exc:
             return AdapterResult(
                 adapter_id=self.adapter_id,
@@ -127,6 +140,8 @@ class CiGateAdapter:
             "message": redact_secrets(msg),
             "required_count": len(required),
         }
+        if host_equivalence is not None:
+            evidence["host_equivalence"] = host_equivalence
         if code == 0:
             return AdapterResult(
                 adapter_id=self.adapter_id,

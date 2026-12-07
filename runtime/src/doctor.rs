@@ -1,8 +1,10 @@
 //! Read-only harness diagnostics with the existing JSON report contract.
 use crate::{Result, activation};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 mod config;
 mod native;
@@ -18,6 +20,8 @@ pub struct Options {
     pub full: bool,
     pub native: bool,
     pub check_home: bool,
+    pub fix: bool,
+    pub verify: bool,
 }
 
 impl Default for Options {
@@ -31,6 +35,8 @@ impl Default for Options {
             full: false,
             native: false,
             check_home: false,
+            fix: false,
+            verify: false,
         }
     }
 }
@@ -248,6 +254,24 @@ fn home_checks(options: &Options, home: &Path, package: Option<&str>, checks: &m
             verdict(missing.is_empty()),
             detail,
         ));
+        let manifest_path = root.join(".runtime-manifest.json");
+        if manifest_path.is_file() {
+            let expected = read_json(&manifest_path)["digest"]
+                .as_str()
+                .map(str::to_owned);
+            let observed = crate::runtime_digest(&root).ok();
+            let matched = observed.is_some() && observed == expected;
+            checks.push(check(
+                "runtime-digest",
+                "contract",
+                verdict(matched),
+                format!(
+                    "digest={} expected={}",
+                    observed.as_deref().unwrap_or("missing"),
+                    expected.as_deref().unwrap_or("missing")
+                ),
+            ));
+        }
     } else {
         for id in ["runtime-version", "runtime-payload"] {
             let mut item = check(
@@ -511,4 +535,153 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         }),
         code,
     ))
+}
+
+fn selected_harnesses(harness: &str) -> impl Iterator<Item = &'static str> {
+    ["grok-build", "opencode", "codex"]
+        .into_iter()
+        .filter(move |name| harness == "all" || harness == *name)
+}
+
+fn skill_destination(harness: &str, root: &Path, names: &Skills) -> PathBuf {
+    let mut destination = root.join(match harness {
+        "codex" => ".agents/skills",
+        "opencode" => ".opencode/skills",
+        _ => ".cursor/skills",
+    });
+    if harness == "codex" {
+        let legacy = root.join(".codex/skills");
+        if legacy.is_dir()
+            && !names
+                .iter()
+                .any(|name| fs::symlink_metadata(destination.join(name)).is_ok())
+        {
+            destination = legacy;
+        }
+    }
+    destination
+}
+
+fn repair_links(
+    harness: &str,
+    target: &Path,
+    source: &Path,
+    home: &Path,
+    names: &Skills,
+) -> Result<Vec<String>> {
+    let destination = skill_destination(harness, target, names);
+    fs::create_dir_all(&destination)?;
+    let mut actions = Vec::new();
+    for name in names {
+        let expected = source
+            .join("skills")
+            .join(name)
+            .canonicalize()
+            .or_else(|_| home.join(".machineroom/skills").join(name).canonicalize())?;
+        let link = destination.join(name);
+        if link.canonicalize().ok().as_ref() == Some(&expected) {
+            continue;
+        }
+        match fs::symlink_metadata(&link) {
+            Ok(info) if info.file_type().is_symlink() => fs::remove_file(&link)?,
+            Ok(_) => {
+                return Err(format!(
+                    "refusing to replace non-symlink skill path: {}",
+                    link.display()
+                )
+                .into());
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        symlink(&expected, &link)?;
+        actions.push(format!("relinked {harness}:{name}"));
+    }
+    Ok(actions)
+}
+
+fn managed_runtime(home: &Path) -> Option<PathBuf> {
+    let alias = home.join(".machineroom");
+    if alias.is_symlink() || alias.is_dir() {
+        alias.canonicalize().ok()
+    } else {
+        None
+    }
+}
+
+fn seal(mut report: Value, status: &str, actions: Vec<String>) -> Value {
+    let evidence = serde_json::to_vec(&report["checks"])
+        .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+        .unwrap_or_default();
+    report["status"] = json!(status);
+    report["actions_taken"] = json!(actions);
+    report["evidence_sha256"] = json!(evidence);
+    report
+}
+
+/// Inspect, repair idempotently and verify; roll back the runtime when verification still fails.
+pub fn repair(options: &Options) -> Result<(Value, u8)> {
+    let (before, code) = report(options)?;
+    if before["outcome"] == "pass" {
+        return Ok((seal(before, "pass", Vec::new()), 0));
+    }
+    if !options.fix {
+        return Ok((seal(before, "fail", Vec::new()), code));
+    }
+    let target = options.target.canonicalize()?;
+    let source = options
+        .source
+        .as_deref()
+        .unwrap_or(&options.target)
+        .canonicalize()?;
+    let home = options
+        .home
+        .clone()
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_default();
+    let home = home.canonicalize().unwrap_or(home);
+    let names = skills(&source.join("skills"));
+    let failed: BTreeSet<String> = before["checks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|check| check["outcome"] != "pass")
+        .filter_map(|check| check["id"].as_str().map(str::to_owned))
+        .collect();
+    let mut actions = Vec::new();
+    let mut errors = Vec::new();
+    for harness in selected_harnesses(&options.harness) {
+        if !failed.contains(&format!("{harness}-skill-links")) {
+            continue;
+        }
+        match repair_links(harness, &target, &source, &home, &names) {
+            Ok(mut repaired) => actions.append(&mut repaired),
+            Err(error) => errors.push(format!("{harness}: {error}")),
+        }
+    }
+    let mut rolled_back = false;
+    if options.verify
+        && (failed.contains("runtime-digest") || failed.contains("runtime-payload"))
+        && let Some(runtime) = managed_runtime(&home)
+    {
+        match activation::rollback(Some(&runtime)) {
+            Ok(report) => {
+                rolled_back = true;
+                actions.push(format!(
+                    "rolled back runtime to {}",
+                    report["version"].as_str().unwrap_or("previous")
+                ));
+            }
+            Err(error) => errors.push(format!("rollback: {error}")),
+        }
+    }
+    let (after, _) = report(options)?;
+    let pass = after["outcome"] == "pass";
+    let status = if pass { "repaired" } else { "fail" };
+    let mut report = seal(after, status, actions);
+    if !errors.is_empty() {
+        report["repair_errors"] = json!(errors);
+    }
+    report["rolled_back"] = json!(rolled_back);
+    Ok((report, if pass { 2 } else { 1 }))
 }

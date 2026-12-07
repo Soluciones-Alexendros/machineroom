@@ -1,4 +1,4 @@
-use machineroom_runtime::{doctor_fast, status, validate_release};
+use machineroom_runtime::{doctor_fast, release, status, validate_release};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -25,6 +25,328 @@ fn development_validation_forwards_flags_and_exit_status() {
         .status()
         .unwrap();
     assert_eq!(result.code(), Some(1));
+}
+
+#[test]
+fn native_audit_plan_runs_without_python_and_writes_outside_the_repo() {
+    let temp = Scratch::new();
+    let repo = temp.0.join("repo");
+    let state = temp.0.join("state");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(repo.join(".github/workflows")).unwrap();
+    for file in [
+        "README.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "ARCHITECTURE.md",
+        "package.json",
+        "tests/demo.test.js",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security.yml",
+    ] {
+        fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+        fs::write(repo.join(file), "fixture\n").unwrap();
+    }
+    assert!(
+        Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["add", "-A"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let plan = temp.0.join("plan.json");
+    let generate = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &temp.0)
+        .env("XDG_STATE_HOME", &state)
+        .args(["plan", "audita el repositorio", "--repo"])
+        .arg(&repo)
+        .arg("--out")
+        .arg(&plan)
+        .output()
+        .unwrap();
+    assert_eq!(generate.status.code(), Some(0), "{generate:?}");
+    let document: Value = serde_json::from_slice(&fs::read(&plan).unwrap()).unwrap();
+    assert_eq!(document["routine"], "auditar");
+    assert_eq!(document["execution"], "native");
+    let run = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &temp.0)
+        .env("XDG_STATE_HOME", &state)
+        .arg("run")
+        .arg(&plan)
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(0), "{run:?}");
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["outcome"], "pass");
+    let scan = report["scan_json"].as_str().unwrap();
+    assert!(Path::new(scan).is_file());
+    assert!(!repo.join("scan.json").exists());
+    assert!(!repo.join(".machineroom").exists());
+}
+
+#[test]
+fn doctor_allows_codex_opencode_when_both_link_the_same_catalog() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    for path in ["skills/alpha", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.1\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.1\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    fs::write(source.join("skills/alpha/SKILL.md"), "# alpha\n").unwrap();
+    let target = temp.0.join("target");
+    for layout in [".opencode/skills", ".agents/skills"] {
+        fs::create_dir_all(target.join(layout)).unwrap();
+        symlink(
+            source.join("skills/alpha"),
+            target.join(layout).join("alpha"),
+        )
+        .unwrap();
+    }
+    let home = temp.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", "opencode", "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .arg("--json")
+            .output()
+            .unwrap()
+    };
+    let managed = run();
+    assert_eq!(managed.status.code(), Some(0), "{managed:?}");
+    fs::remove_file(target.join(".agents/skills/alpha")).unwrap();
+    fs::create_dir(target.join(".agents/skills/alpha")).unwrap();
+    fs::write(target.join(".agents/skills/alpha/SKILL.md"), "# foreign\n").unwrap();
+    let foreign = run();
+    assert_eq!(foreign.status.code(), Some(1), "{foreign:?}");
+    let report: Value = serde_json::from_slice(&foreign.stdout).unwrap();
+    assert!(
+        report["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason.as_str().unwrap().contains("duplicate skill ids"))
+    );
+}
+
+#[test]
+fn doctor_accepts_minimal_layouts_for_all_harnesses() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    for path in ["skills/alpha", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.0\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    fs::write(source.join("skills/alpha/SKILL.md"), "# alpha\n").unwrap();
+    let home = temp.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    for (harness, layout) in [
+        ("grok-build", ".cursor/skills"),
+        ("codex", ".agents/skills"),
+        ("opencode", ".opencode/skills"),
+    ] {
+        let target = temp.0.join(harness);
+        fs::create_dir_all(target.join(layout)).unwrap();
+        symlink(
+            source.join("skills/alpha"),
+            target.join(layout).join("alpha"),
+        )
+        .unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", harness, "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .arg("--json")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{harness}: {:?}", output);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&output.stdout).unwrap()["outcome"],
+            "pass"
+        );
+    }
+}
+
+#[test]
+fn doctor_repairs_broken_skill_links_and_verifies() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    let target = temp.0.join("target");
+    let home = temp.0.join("home");
+    for path in ["skills/alpha", "skills/beta", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.0\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    for name in ["alpha", "beta"] {
+        fs::write(
+            source.join(format!("skills/{name}/SKILL.md")),
+            format!("# {name}\n"),
+        )
+        .unwrap();
+    }
+    fs::create_dir_all(target.join(".cursor/skills")).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    symlink(
+        source.join("skills/alpha"),
+        target.join(".cursor/skills/alpha"),
+    )
+    .unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", "grok-build", "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .args(["--fix", "--verify", "--json"])
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert_eq!(first.status.code(), Some(2), "{:?}", first);
+    let report: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(report["status"], "repaired");
+    assert_eq!(report["outcome"], "pass");
+    assert_eq!(
+        target.join(".cursor/skills/beta").read_link().unwrap(),
+        source.join("skills/beta")
+    );
+    let second = run();
+    assert_eq!(second.status.code(), Some(0));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&second.stdout).unwrap()["status"],
+        "pass"
+    );
+}
+
+#[test]
+fn version_parity_requires_readme_changelog_and_cargo() {
+    let temp = Scratch::new();
+    let root = &temp.0;
+    fs::write(root.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(root.join("README.md"), "Versión **10.1.0**. demo\n").unwrap();
+    fs::write(
+        root.join("CHANGELOG.md"),
+        "## [10.1.0] - 2026-12-07\n\n- demo\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("runtime")).unwrap();
+    fs::write(
+        root.join("runtime/Cargo.toml"),
+        "[package]\nname = \"machineroom-runtime\"\nversion = \"10.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("runtime/Cargo.lock"),
+        "[[package]]\nname = \"machineroom-runtime\"\nversion = \"10.1.0\"\n",
+    )
+    .unwrap();
+    let report = release::versions(root).unwrap();
+    assert_eq!(report["outcome"], "pass", "{report}");
+    fs::write(
+        root.join("runtime/Cargo.toml"),
+        "[package]\nname = \"machineroom-runtime\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let report = release::versions(root).unwrap();
+    assert_eq!(report["outcome"], "fail");
+    assert!(
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|check| { check["id"] == "cargo-version" && check["outcome"] == "fail" })
+    );
+}
+
+#[test]
+fn release_lock_is_deterministic_and_detects_tampering() {
+    let temp = Scratch::new();
+    let root = &temp.0;
+    for directory in [
+        ".cursor/agents",
+        ".cursor/hooks",
+        ".cursor/rules",
+        "skills/demo",
+    ] {
+        fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    for file in [
+        ".cursor/hooks.json",
+        ".cursor/rules/machineroom.mdc",
+        "extensions/machineroom/deny-list.json",
+        "tools/execution/__init__.py",
+        "tools/execution/deny_list.py",
+        "tools/structured_failure.py",
+    ] {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), "demo\n").unwrap();
+    }
+    fs::write(root.join("package.json"), "{\"version\":\"1.2.3\"}\n").unwrap();
+    fs::write(root.join("skills/demo/SKILL.md"), "# Demo\n").unwrap();
+    let report = release::write_lock(root, None, false).unwrap();
+    assert_eq!(report["outcome"], "pass");
+    let first = fs::read(root.join("machineroom.lock")).unwrap();
+    assert!(release::verify(root).is_ok());
+    fs::write(root.join("skills/demo/SKILL.md"), "# Tampered\n").unwrap();
+    assert!(release::verify(root).is_err());
+    fs::write(root.join("skills/demo/SKILL.md"), "# Demo\n").unwrap();
+    assert!(release::write_lock(root, None, false).is_err());
+    release::write_lock(root, None, true).unwrap();
+    assert_eq!(fs::read(root.join("machineroom.lock")).unwrap(), first);
 }
 
 struct Scratch(PathBuf);
@@ -256,8 +578,9 @@ fn check_protocol(mut output: impl Write, mut input: impl BufRead) {
         &mut input,
         json!({"jsonrpc":"2.0", "id":2, "method":"tools/list"}),
     );
-    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 1);
+    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 2);
     assert_eq!(result["result"]["tools"][0]["name"], "status");
+    assert_eq!(result["result"]["tools"][1]["name"], "route_context");
     let result = request(
         &mut output,
         &mut input,
@@ -286,6 +609,43 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
         child.stdin.take().unwrap(),
         BufReader::new(child.stdout.take().unwrap()),
     );
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn mcp_route_context_uses_catalog_and_context() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mr-mcp"))
+        .arg("--repo")
+        .arg(repo)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = child.stdin.take().unwrap();
+    let mut input = BufReader::new(child.stdout.take().unwrap());
+    let ini = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}),
+    );
+    assert_eq!(ini["result"]["protocolVersion"], "2025-03-26");
+    writeln!(
+        output,
+        "{}",
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+    )
+    .unwrap();
+    let result = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+            "name":"route_context","arguments":{"text":"audita el repositorio","top":3}}}),
+    );
+    let content = &result["result"]["structuredContent"];
+    assert_eq!(content["outcome"], "pass", "{result}");
+    assert_eq!(content["results"][0]["name"], "project-status", "{content}");
+    drop(output);
     assert!(child.wait().unwrap().success());
 }
 
