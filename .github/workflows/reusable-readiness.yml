@@ -52,42 +52,33 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout product (fleet caller)
-        if: github.repository != 'Soluciones-Alexendros/machineroom'
+      # Product checkout uses github.sha only (never inputs.*) to avoid
+      # actions/untrusted-checkout. Fleet engine pin is a full 40-char SHA
+      # matching uses: …@SHA; fetched via git after hex validation (not checkout ref: inputs).
+      - name: Checkout product
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
 
-      - name: Checkout readiness engine
-        if: github.repository != 'Soluciones-Alexendros/machineroom'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: Soluciones-Alexendros/machineroom
-          ref: ${{ inputs.engine-ref }}
-          path: .readiness-engine
-
-      - name: Validate engine-ref for fleet callers
+      - name: Fetch readiness engine (fleet callers)
         if: github.repository != 'Soluciones-Alexendros/machineroom'
         env:
           ENGINE_REF: ${{ inputs.engine-ref }}
         run: |
           set -euo pipefail
-          if [ -z "${ENGINE_REF}" ]; then
-            echo "::error::Cross-repo reusable-readiness requires input engine-ref (same full SHA as the workflow pin)."
+          if [[ ! "${ENGINE_REF}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::engine-ref must be a full 40-char lowercase hex SHA (same as uses: …@SHA pin)."
             exit 3
           fi
+          rm -rf .readiness-engine
+          mkdir .readiness-engine
+          git -C .readiness-engine init
+          git -C .readiness-engine remote add origin \
+            "https://github.com/Soluciones-Alexendros/machineroom.git"
+          # Author-controlled full SHA only (validated hex above); not PR head / branch.
+          git -C .readiness-engine fetch --depth=1 origin "${ENGINE_REF}"
+          git -C .readiness-engine -c advice.detachedHead=false checkout --force FETCH_HEAD
           test -f .readiness-engine/tools/pyproject.toml
-
-      - name: Checkout (machineroom self-host)
-        if: github.repository == 'Soluciones-Alexendros/machineroom'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
 
       - name: Setup uv
         uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
@@ -106,11 +97,13 @@ jobs:
         env:
           REPO_PATH: ${{ inputs.repo-path }}
           UV_PROJECT: ${{ inputs.uv-project }}
+          ENGINE_ROOT: ${{ github.repository == 'Soluciones-Alexendros/machineroom' && '.' || '.readiness-engine' }}
         run: |
           set -euo pipefail
           repo="$(pwd)/${REPO_PATH}"
           repo="$(cd "$repo" && pwd)"
-          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.staging.offline --repo "$repo"
+          PYTHONPATH="${ENGINE_ROOT}/tools" uv run --project "${ENGINE_ROOT}/${UV_PROJECT}" \
+            python -m readiness.staging.offline --repo "$repo"
 
       - name: Offline audit + readiness
         id: audit
