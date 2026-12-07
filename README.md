@@ -80,12 +80,13 @@ genera `scan.json` y `scan.md` fuera del proyecto y comprueba la estructura P1; 
 verifica el runtime instalado y su catálogo. `mr promote --repo DIR [--run UUID] [--apply]`
 promueve un run integrado: dry-run por defecto, replay en worktree temporal, `git apply --check`
 previo y rollback si un parche falla; deja `promotion.json` con digest de evidencia.
-`MR_CORE=py mr run PLAN` mantiene el ejecutor de compatibilidad durante la coexistencia.
+`MR_CORE=py` ya no selecciona un ejecutor Python: las releases y el CLI ejecutan el núcleo nativo.
+Los scripts Python de `tools/` quedan como superficie de desarrollo y pruebas.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
-`mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al
-runner nativo. El mismo sandbox publica archivos nuevos para `schema_write`,
+`mr-mcp --repo DIR --allow-init`. El perfil `init` lo ejecuta el runner nativo tanto en CLI
+como en MCP. El mismo sandbox publica archivos nuevos para `schema_write`,
 `status_board`, `specify`, `plan`, `tasks` y `plan_self_change`. El comando acepta un
 objeto JSON con `name` y `content` por stdin con `--params -`. MCP habilita esos seis
 perfiles con `--allow-workspace`. `mr run local_gates|red_green|sbom_generate|package`

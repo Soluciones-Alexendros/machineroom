@@ -22,6 +22,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `runtime/Cargo.toml` and `runtime/Cargo.lock` follow the single repository version.
 - `release.yml` builds the release inventory and verifies payload completeness with `mr`, without Python.
 - `post-release-smoke` fails closed: exit `3` is no longer treated as `not_run`.
+- `MR_CORE=py` is retired: `mr`, the wrappers and `plan_runtime` always use the native core; the Python plan executor and operator bundle cache were removed. Python tools remain only as a development surface.
 - ADR-0024 defines P1 host equivalence for `machineroom` as canon host; `tools/readiness/host_rules.py` applies it only to `canon_host` in `structure` and `ci-gate`, with regression tests.
 
 ## [10.1.0] - 2026-12-06

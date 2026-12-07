@@ -22,7 +22,6 @@ pub struct Options {
     pub check_home: bool,
     pub fix: bool,
     pub verify: bool,
-    pub skip_collision: bool,
 }
 
 impl Default for Options {
@@ -38,7 +37,6 @@ impl Default for Options {
             check_home: false,
             fix: false,
             verify: false,
-            skip_collision: false,
         }
     }
 }
@@ -489,7 +487,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         if options.harness != "all" && options.harness != harness {
             continue;
         }
-        if harness == "opencode" && !options.skip_collision {
+        if harness == "opencode" {
             checks.push(config::opencode_collision(&target, &home, &names));
         }
         checks.push(links(harness, &target, &source, &home, &names));

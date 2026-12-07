@@ -63,62 +63,6 @@ fn write_inventory(root: &Path) {
     );
 }
 
-#[test]
-fn installed_run_uses_the_bound_bundle_and_rejects_modified_executor_bytes() {
-    let temp = tempdir().unwrap();
-    let home = temp.path();
-    let source = home.join("source");
-    fixture(&source, "1.0.0");
-    fs::create_dir(source.join("bin")).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_mr"), source.join("bin/mr")).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_mr-mcp"), source.join("bin/mr-mcp")).unwrap();
-    file(
-        &source.join("tools/operator_cli.py"),
-        "# synthetic bundle sentinel",
-    );
-    file(
-        &source.join("machineroom"),
-        "#!/bin/sh\n[ \"$1\" = run ] && [ \"$2\" = - ] && /usr/bin/cmp - \"$EXPECTED_PLAN\"\n",
-    );
-    fs::set_permissions(source.join("machineroom"), Permissions::from_mode(0o755)).unwrap();
-    write_inventory(&source);
-    let installed = json_success(
-        mr(home)
-            .args(["install", "--source"])
-            .arg(&source)
-            .output()
-            .unwrap(),
-    );
-    let bundle = home
-        .join(".local/share/machineroom/.operator-releases")
-        .join(installed["operator_bundle"].as_str().unwrap());
-    let plan = home.join("reviewed.json");
-    file(
-        &plan,
-        &json!({
-            "version": 1, "repo": home, "routine": "preparar",
-            "intention": "prepara un cambio con pruebas", "harness": "grok-build"
-        })
-        .to_string(),
-    );
-    let run = || {
-        Command::new(home.join(".machineroom/bin/mr"))
-            .env_clear()
-            .env("HOME", home)
-            .env("EXPECTED_PLAN", &plan)
-            .env("MR_CORE", "py")
-            .arg("run")
-            .arg(&plan)
-            .output()
-            .unwrap()
-    };
-    assert!(run().status.success());
-    file(&bundle.join("machineroom"), "#!/bin/sh\nexit 0\n");
-    let rejected = run();
-    assert_eq!(rejected.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&rejected.stderr).contains("machineroom.lock differs"));
-}
-
 fn mr(home: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_mr"));
     cmd.env_clear().env("HOME", home);

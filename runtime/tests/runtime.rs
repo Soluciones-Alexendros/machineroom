@@ -97,6 +97,66 @@ fn native_audit_plan_runs_without_python_and_writes_outside_the_repo() {
 }
 
 #[test]
+fn doctor_allows_codex_opencode_when_both_link_the_same_catalog() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    for path in ["skills/alpha", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.1\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.1\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    fs::write(source.join("skills/alpha/SKILL.md"), "# alpha\n").unwrap();
+    let target = temp.0.join("target");
+    for layout in [".opencode/skills", ".agents/skills"] {
+        fs::create_dir_all(target.join(layout)).unwrap();
+        symlink(
+            source.join("skills/alpha"),
+            target.join(layout).join("alpha"),
+        )
+        .unwrap();
+    }
+    let home = temp.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", "opencode", "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .arg("--json")
+            .output()
+            .unwrap()
+    };
+    let managed = run();
+    assert_eq!(managed.status.code(), Some(0), "{managed:?}");
+    fs::remove_file(target.join(".agents/skills/alpha")).unwrap();
+    fs::create_dir(target.join(".agents/skills/alpha")).unwrap();
+    fs::write(target.join(".agents/skills/alpha/SKILL.md"), "# foreign\n").unwrap();
+    let foreign = run();
+    assert_eq!(foreign.status.code(), Some(1), "{foreign:?}");
+    let report: Value = serde_json::from_slice(&foreign.stdout).unwrap();
+    assert!(
+        report["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason.as_str().unwrap().contains("duplicate skill ids"))
+    );
+}
+
+#[test]
 fn doctor_accepts_minimal_layouts_for_all_harnesses() {
     let temp = Scratch::new();
     let source = temp.0.join("source");

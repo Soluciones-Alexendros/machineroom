@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export MR_CORE=rs
 
 package_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../share/machineroom" && pwd -P)
 user_runtime="${HOME:?HOME is required}/.machineroom"

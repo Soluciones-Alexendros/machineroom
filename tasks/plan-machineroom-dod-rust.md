@@ -47,12 +47,12 @@ enrutado híbrido y rutinas de auditoría/diagnóstico nativas.
 
 ### Fase 4 — Pipelines nativos, promoción y retirada de Python
 
-| Tarea                                 | Estado    | Evidencia                                                                                                                                                                                                                              |
-| ------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| T4.1 `diagnosticar`/`auditar` nativos | Hecho     | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo.                                                                                                                 |
-| T4.2 Equivalencia P1 del host         | Hecho     | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura).                                                           |
-| T4.3 Promoción atómica                | Hecho     | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`. |
-| T4.4 Retirada de `MR_CORE=py`         | Bloqueado | Depende de una release verificada que publique T4.3 y de retirar el ejecutor Python de compatibilidad; no se elimina antes de publicar.                                                                                                |
+| Tarea                                 | Estado  | Evidencia                                                                                                                                                                                                                                                                  |
+| ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T4.1 `diagnosticar`/`auditar` nativos | Hecho   | `mr plan`/`mr run` ejecutan ambas rutinas sin `MR_CORE=py`; la auditoría escribe `scan.json`/`scan.md` fuera del repo.                                                                                                                                                     |
+| T4.2 Equivalencia P1 del host         | Hecho   | ADR-0024 + `tools/readiness/host_rules.py`; `structure` y `ci-gate` aplican la regla solo al host. Auditoría P1 del host: 0 bloqueos, 1 pendiente no bloqueante (cobertura).                                                                                               |
+| T4.3 Promoción atómica                | Hecho   | `mr promote --repo … [--run UUID] [--apply]`: dry-run por defecto, replay en worktree temporal, digest de staging, `git apply --check` previo y rollback inverso si falla un parche. Evidencia `promotion.json` con `evidence_sha256`.                                     |
+| T4.4 Retirada de `MR_CORE=py`         | Parcial | `mr`, los wrappers y `plan_runtime` ya no aceptan `MR_CORE=py`; se retiraron el ejecutor Python de planes y la caché de bundle. Queda la superficie Python de desarrollo (installer harness/doctor y fallback de checkout) y el corte de release tras el merge autorizado. |
 
 ## Verificación ejecutada
 
@@ -63,15 +63,18 @@ PYTHONPATH=tools python -m readiness.cli audit --repo . --offline --out DIR
                                                         # P1 host: 0 bloqueos, 1 pendiente no bloqueante
 bash scripts/tests/test_arch_sandbox_vm.sh … pinned      # canary Arch local OK
 bash scripts/bootstrap.sh … --harness grok-build …        # bootstrap nativo OK sin Python/uv
+mr install --source PACKAGE --harness all --repo PROJECT --verify
+mr doctor --harness all --source RUNTIME --target PROJECT --json
+                                                        # T4.4: instalación y doctor pass
 ```
 
 ## Bloqueos y riesgos residuales
 
 - El verde del workflow `arch-canary` en `main` solo se confirma tras el
   siguiente nightly o un `workflow_dispatch`; no se dispara sin autorización.
-- La retirada de `MR_CORE=py` queda bloqueada hasta publicar una release que
-  incluya `mr promote` y validar la paridad completa; sigue disponible como
-  compatibilidad.
+- `MR_CORE=py` ya no selecciona Python. Queda retirar la superficie Python de
+  desarrollo (installer harness/doctor y fallback de checkout) y cortar la
+  release 10.1.1; ambas cosas requieren el merge autorizado del PR.
 - Los proveedores externos con modelo (Grok Build/Codex/OpenCode) requieren
   credenciales para cobertura real; en CI sin credenciales se valida layout,
   descubrimiento, hooks y protocolo MCP.

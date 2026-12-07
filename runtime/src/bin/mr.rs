@@ -28,44 +28,6 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr run OPERATION --repo DIR [--params -]
        mr run PLAN";
 
-fn python(command: &str, args: &[OsString]) -> Result<u8> {
-    let source = PathBuf::from(
-        std::env::var_os("MR_SOURCE").ok_or("MR_SOURCE must point to the Python release")?,
-    )
-    .canonicalize()?;
-    let mut process = Command::new("python3");
-    match command {
-        "status" => {
-            process
-                .arg(source.join("tools/workspace-router/run.py"))
-                .arg("--status");
-        }
-        "doctor" => {
-            process
-                .arg(source.join("tools/harness/doctor.py"))
-                .arg("--source")
-                .arg(&source);
-        }
-        "validate" => {
-            process = Command::new("bash");
-            process
-                .current_dir(&source)
-                .arg(source.join("run-validation.sh"));
-        }
-        "install" | "runtime-sync" | "rollback" => {
-            process
-                .arg(source.join("tools/harness/installer_cli.py"))
-                .arg(match command {
-                    "install" => "runtime-install",
-                    "runtime-sync" => "runtime-update",
-                    _ => "runtime-rollback",
-                });
-        }
-        _ => return Err(USAGE.into()),
-    };
-    Ok(process.args(args).status()?.code().unwrap_or(1) as u8)
-}
-
 fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Options> {
     let mut args = args.into_iter();
     let mut options = release::Options::default();
@@ -614,11 +576,6 @@ fn run() -> Result<u8> {
     }
     if command == "validate" && args.iter().any(|arg| arg == "--development") {
         return development_validate(args);
-    }
-    match std::env::var("MR_CORE").as_deref() {
-        Ok("py") => return python(command, &args),
-        Ok("rs") | Err(std::env::VarError::NotPresent) => {}
-        _ => return Err("MR_CORE must be py or rs".into()),
     }
     if command == "doctor" && !args.iter().any(|arg| arg == "--fast") {
         return harness_doctor(args);
