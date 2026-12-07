@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.0] - 2026-12-06
+
 ### Added
 
 - Readiness F3.1: piloto Machineroom bajo `docs/readiness/pilots/machineroom/` (audit offline + contraste con `run-validation.sh`).

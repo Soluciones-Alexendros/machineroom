@@ -67,6 +67,8 @@ jobs:
           if-no-files-found: warn
 
   sandbox:
+    # Release/pinned path only: reproducible image + bubblewrap pins.
+    # Periodic latest tracking stays on the clients job above.
     if: inputs.mode == 'pinned'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -74,17 +76,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the static runtime and launch an official Arch kernel
+      - name: Build the static runtime and launch a pinned Arch kernel
+        env:
+          MR_ARCH_SANDBOX_MODE: pinned
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libarchive-tools ovmf qemu-system-x86 qemu-utils
+          sudo apt-get install -y --no-install-recommends e2fsprogs libarchive-tools ovmf qemu-system-x86 qemu-utils
           target=x86_64-unknown-linux-musl
           rustup target add "$target"
           cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target"
           bash scripts/tests/test_arch_sandbox_vm.sh \
             "runtime/target/$target/release/mr" "runtime/target/$target/release/mr-mcp" \
-            "$RUNNER_TEMP/arch-sandbox"
+            "$RUNNER_TEMP/arch-sandbox" pinned
+          python3 - <<'PY'
+          import json, pathlib, sys
+          evidence = pathlib.Path(__import__("os").environ["RUNNER_TEMP"]) / "arch-sandbox"
+          pins = json.loads((evidence / "pins-used.json").read_text(encoding="utf-8"))
+          expected = json.loads((evidence / "arch-sandbox-pins.json").read_text(encoding="utf-8"))
+          assert pins["mode"] == "pinned", pins
+          assert pins["image_sha256"] == expected["image_sha256"], pins
+          assert pins["bubblewrap_sha256"] == expected["bubblewrap_sha256"], pins
+          assert pins["bubblewrap_pkgver"] == expected["bubblewrap_pkgver"], pins
+          print(json.dumps(pins, sort_keys=True))
+          PY
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
