@@ -13,6 +13,7 @@ pub mod catalog;
 pub mod doctor;
 pub mod mcp;
 pub(crate) mod native_adapter;
+pub(crate) mod native_audit;
 pub(crate) mod native_plan;
 pub mod plan_run;
 pub mod plan_worker;

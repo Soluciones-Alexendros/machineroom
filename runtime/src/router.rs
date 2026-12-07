@@ -100,7 +100,7 @@ fn triggers(root: &Path) -> BTreeMap<String, Vec<String>> {
     result
 }
 
-fn routine(text: &str) -> Option<&'static str> {
+pub(crate) fn routine(text: &str) -> Option<&'static str> {
     let words: BTreeSet<String> = tokenize(text).into_iter().collect();
     let has = |candidates: &[&str]| candidates.iter().any(|token| words.contains(*token));
     if has(&[

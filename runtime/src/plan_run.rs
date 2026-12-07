@@ -133,8 +133,14 @@ pub fn execute(path: &Path) -> Result<u8> {
     let plan = load_plan(path)?;
     let document: Value = serde_json::from_slice(&plan)?;
     let core = std::env::var("MR_CORE").ok();
-    if core.as_deref() != Some("py") && document["routine"] == "preparar" {
-        return crate::native_plan::execute(&document);
+    if core.as_deref() != Some("py") {
+        match document["routine"].as_str() {
+            Some("preparar") => return crate::native_plan::execute(&document),
+            Some("auditar" | "diagnosticar") => {
+                return crate::native_audit::execute(&document);
+            }
+            _ => {}
+        }
     }
     let source = std::env::var_os("MR_SOURCE").map(PathBuf::from);
     let executable = std::env::current_exe()?;
@@ -192,7 +198,12 @@ pub fn generate(args: &[OsString]) -> Result<u8> {
         }
     }
     let repo = repo.map_or_else(std::env::current_dir, Ok)?;
-    crate::native_plan::generate(intention, harness, &repo, out.as_deref())
+    match crate::router::routine(intention) {
+        Some("repo_scan" | "self_audit") => {
+            crate::native_audit::generate(intention, harness, &repo, out.as_deref())
+        }
+        _ => crate::native_plan::generate(intention, harness, &repo, out.as_deref()),
+    }
 }
 
 pub fn exec_grok(args: &[OsString]) -> Result<u8> {

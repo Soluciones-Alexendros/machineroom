@@ -28,6 +28,75 @@ fn development_validation_forwards_flags_and_exit_status() {
 }
 
 #[test]
+fn native_audit_plan_runs_without_python_and_writes_outside_the_repo() {
+    let temp = Scratch::new();
+    let repo = temp.0.join("repo");
+    let state = temp.0.join("state");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(repo.join(".github/workflows")).unwrap();
+    for file in [
+        "README.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "ARCHITECTURE.md",
+        "package.json",
+        "tests/demo.test.js",
+        ".github/workflows/ci.yml",
+        ".github/workflows/security.yml",
+    ] {
+        fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+        fs::write(repo.join(file), "fixture\n").unwrap();
+    }
+    assert!(
+        Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["add", "-A"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let plan = temp.0.join("plan.json");
+    let generate = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &temp.0)
+        .env("XDG_STATE_HOME", &state)
+        .args(["plan", "audita el repositorio", "--repo"])
+        .arg(&repo)
+        .arg("--out")
+        .arg(&plan)
+        .output()
+        .unwrap();
+    assert_eq!(generate.status.code(), Some(0), "{generate:?}");
+    let document: Value = serde_json::from_slice(&fs::read(&plan).unwrap()).unwrap();
+    assert_eq!(document["routine"], "auditar");
+    assert_eq!(document["execution"], "native");
+    let run = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &temp.0)
+        .env("XDG_STATE_HOME", &state)
+        .arg("run")
+        .arg(&plan)
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(0), "{run:?}");
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["outcome"], "pass");
+    let scan = report["scan_json"].as_str().unwrap();
+    assert!(Path::new(scan).is_file());
+    assert!(!repo.join("scan.json").exists());
+    assert!(!repo.join(".machineroom").exists());
+}
+
+#[test]
 fn doctor_accepts_minimal_layouts_for_all_harnesses() {
     let temp = Scratch::new();
     let source = temp.0.join("source");

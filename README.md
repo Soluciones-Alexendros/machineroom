@@ -51,25 +51,34 @@ interrumpe una activación antes de confirmarse, la siguiente instalación o rol
 
 Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`.
 `mr install --version VERSION` descarga la release y verifica su checksum y atestación con `gh`.
+Con `--harness all|grok-build|codex|opencode --repo DIR --verify`, el mismo comando enlaza los
+harnesses y verifica la instalación; `scripts/bootstrap.sh` usa ese binario nativo cuando la
+release lo incluye, sin exigir Python ni `uv` en el host.
 `mr runtime-sync --latest` actualiza la instalación y `mr rollback` restaura la versión anterior.
 Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lock`.
 
 `mr doctor --harness all --json` inspecciona los enlaces y la configuración de los clientes.
+`mr doctor --harness all --fix --verify --json` repara enlaces y repara el runtime desde la versión
+retenida; devuelve `0` sano, `2` reparado y verificado, `1` fallo con rollback intentado.
 `mr validate --check-index` comprueba el índice y los marcadores del catálogo.
-`mr validate --release DIR` verifica el inventario de un payload. MCP ofrece el estado, el diagnóstico
-rápido y la verificación de inventario por stdio o por socket local con `--unix`.
+`mr validate --versions --root DIR` exige la misma versión en `README.md`, `CHANGELOG.md`,
+`package.json` y `runtime/Cargo.toml`.
+`mr validate --release DIR` y `mr release verify DIR` verifican el inventario de un payload.
+`mr release lock DIR` genera el `machineroom.lock` determinista sin Python. MCP ofrece el estado,
+el diagnóstico rápido, la verificación de inventario y `route_context` por stdio o socket local con `--unix`.
 `mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
 
-Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
-actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
+`mr route "endurece el host" --context --repo DIR --json` selecciona skill y roles combinando
+intención ES/EN, cláusulas `Not for` y estado real del repositorio (Git, `.machineroom`, pruebas).
+El hook `sessionStart` y la tool MCP `route_context` consumen el mismo motor; una petición sin
+señal devuelve `out_of_scope` y código `3`, nunca la primera skill del catálogo.
 
-Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
-revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
-Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
-inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
-en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
-sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad. Las rutinas
-`diagnosticar` y `auditar` siguen disponibles en el CLI de compatibilidad.
+Genera un plan con `mr plan "prepara un cambio con pruebas" --out PLAN`, revísalo y ejecútalo con
+`mr run PLAN`. Las rutinas `preparar`, `diagnosticar` y `auditar` ejecutan en Rust sin Python ni
+`uv`. `preparar` requiere Git y Grok Build y verifica la propuesta en un árbol temporal. `auditar`
+genera `scan.json` y `scan.md` fuera del proyecto y comprueba la estructura P1; `diagnosticar`
+verifica el runtime instalado y su catálogo. `MR_CORE=py mr run PLAN` mantiene el ejecutor de
+compatibilidad durante la coexistencia.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
