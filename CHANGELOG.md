@@ -13,6 +13,11 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Fixed
+
+- El piloto de mutación de `security.yml` deja de tratar `paths_to_mutate` como un solo fichero: mutmut 3.4.0 solo parte listas por salto de línea, no por coma.
+- Los checkouts de `reusable-rust.yml` (y los reusables python/node/static con el mismo patrón) ya no pasan `ref`/`repository` explícitos, que CodeQL marca como `actions/untrusted-checkout`.
+
 ## [10.1.0] - 2026-12-06
 
 ### Added
