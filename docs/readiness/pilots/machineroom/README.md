@@ -6,12 +6,12 @@ Self-audit of Soluciones-Alexendros/machineroom with the F2 offline readiness CL
 
 | Field                      | Value                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------- |
-| Audited commit             | `852d3a372c47f3343f4c29c19de59be693f0beee`                                         |
+| Audited commit             | `8cd92ba43b8ed52f07528da2993c0295a03eb704` (Wave B refresh)                        |
 | Maturity                   | P1                                                                                 |
 | Policy digest              | `sha256:0da963c870865682cb1730c77827a4d21f8df2936460877f9ab2e58dec30ed3b`          |
-| Scores (R / E / D)         | 34.78 / 34.78 / 23.0                                                               |
-| Blocking failures          | 3 (all UNKNOWN — no FAIL from activated adapters)                                  |
-| Pending criteria           | 4                                                                                  |
+| Scores (R / E / D)         | 69.57 / 69.57 / 23.0                                                               |
+| Blocking failures          | 0 (`DIST-ARCH-001` formal N/A — [`exceptions.md`](exceptions.md))                  |
+| Pending criteria           | 1 (`TEST-COV-001`, non-blocking)                                                   |
 | Draft profiles (discovery) | `common`, `node`, `skills`, `linux-arch`, `release`                                |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/machineroom.yaml`](../../baseline/drafts/machineroom.yaml) |
 
@@ -19,13 +19,14 @@ Draft profiles remain **inference**, not a maintainer contract (same rule as F0.
 
 ## Activated adapter outcomes
 
-| Adapter   | Criterion           | Status  | Evidence                                |
-| --------- | ------------------- | ------- | --------------------------------------- |
-| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`            |
-| junit     | TEST-UNIT-001       | PASS    | 817 tests, 0 failures (staging junit)   |
-| skills    | SKILL-FORMAT-001    | PASS    | 18 skill frontmatters                   |
-| sarif     | SEC-PRACTICE-001    | UNKNOWN | artifact absent (semgrep not installed) |
-| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (syft not installed)    |
+| Adapter   | Criterion           | Status  | Evidence                             |
+| --------- | ------------------- | ------- | ------------------------------------ |
+| structure | REPO-STRUCT-001     | PASS    | README + `.github/workflows`         |
+| ci-gate   | CI-GATE-001         | PASS    | `reports/ci-gate.json` (staging)     |
+| junit     | TEST-UNIT-001       | PASS    | `reports/junit.xml` (staging)        |
+| skills    | SKILL-FORMAT-001    | PASS    | 18 skill frontmatters                |
+| sarif     | SEC-PRACTICE-001    | PASS    | `reports/results.sarif` (staging)    |
+| cyclonedx | (inventory/license) | UNKNOWN | artifact absent (syft not installed) |
 
 ## Inactive adapters (UNKNOWN by design)
 

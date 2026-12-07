@@ -14,11 +14,11 @@ Offline classification for Soluciones-Alexendros/omnigramatekh. **Not a release 
 | Scores (R / E / D)         | 13.333333333333334 / 13.333333333333334 / 15.0                                         |
 | Blocking failures          | 3 (UNKNOWN counts; never treat absence as PASS)                                        |
 | Pending criteria           | 4                                                                                      |
-| Draft profiles (discovery) | `common`, `python`, `node`, `release`                                                  |
+| Draft profiles (discovery) | `common, python, node, release`                                                        |
 | Wave hint                  | `F5.4-specialized`                                                                     |
 | Draft YAML (F0.3)          | [`../../baseline/drafts/omnigramatekh.yaml`](../../baseline/drafts/omnigramatekh.yaml) |
 | Draft YAML SHA-256         | `2929c62141dc4af07ecb8c15f869ceaba96be44a54807ae64ed2a52dd02556e8`                     |
-| Generated at (UTC)         | `2026-12-06T20:23:32Z`                                                                 |
+| Generated at (UTC)         | `2026-12-06T22:42:46Z`                                                                 |
 
 Draft profiles and `readiness.profile: P1` remain **inference**, not a maintainer contract.
 
@@ -51,6 +51,12 @@ Draft profiles and `readiness.profile: P1` remain **inference**, not a maintaine
 | linkml     | —                | UNKNOWN | no        | LinkML toolchain absent; not activated in F2          |
 | linux-arch | —                | UNKNOWN | no        | Arch/Omarchy VM absent; not activated in F2           |
 | debian     | —                | UNKNOWN | no        | Debian/Ubuntu VM absent; not activated in F2          |
+
+## Owner-owned gates (F5.4 specialized)
+
+- **LinkML / knowledge corpus:** schema generation and corpus integrity are **owner-owned**; `linkml` adapter inactive offline → UNKNOWN, not PASS.
+- **Scorecard workflow** observed in draft; offline Scorecard adapter inactive — attach CI/scorecard artifacts for delivery evidence.
+- Maintainer review required before treating `validation_profiles` (`knowledge`, LinkML) as contract.
 
 ## Artifacts in this directory
 

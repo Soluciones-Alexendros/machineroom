@@ -1,4 +1,7 @@
-"""Release gate checks (F6.2 dry-run): digest, optional SBOM, DoD scores, evidence TTL.
+"""Release gate checks (F6.2): digest, SBOM, optional signature, DoD scores, evidence TTL.
+
+Dry-run (default) documents intent without requiring full release inputs.
+``--install`` mode validates a real artifact (SBOM required; smoke extract in tmpdir only).
 
 UNKNOWN / skip / missing evidence never map to PASS.
 """
@@ -7,6 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import tarfile
+import tempfile
+import zipfile
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -67,15 +74,143 @@ def _load_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def repo_signs_releases(repo: Path | None) -> bool:
+    """True when the repo ships cosign sign-blob bundles on release (machineroom pattern)."""
+    if repo is None or not repo.is_dir():
+        return False
+    workflow = repo / ".github/workflows/release.yml"
+    if not workflow.is_file():
+        return False
+    text = workflow.read_text(encoding="utf-8", errors="replace")
+    return "cosign" in text and "sign-blob" in text
+
+
+def repo_uses_sha256sums(repo: Path | None) -> bool:
+    if repo is None or not repo.is_dir():
+        return False
+    workflow = repo / ".github/workflows/release.yml"
+    if not workflow.is_file():
+        return False
+    text = workflow.read_text(encoding="utf-8", errors="replace")
+    return "SHA256SUMS" in text and "sha256sum -c" in text
+
+
+def default_sigstore_bundle(artifact: Path) -> Path:
+    return artifact.parent / f"{artifact.name}.sigstore.json"
+
+
+def default_sha256sums(artifact: Path) -> Path:
+    return artifact.parent / "SHA256SUMS"
+
+
+def _sigstore_bundle_has_signature_material(bundle: dict[str, Any]) -> bool:
+    if bundle.get("base64Signature") and (bundle.get("cert") or bundle.get("chain")):
+        return True
+    if bundle.get("mediaType") and bundle.get("signature"):
+        return True
+    message = bundle.get("message")
+    return bool(isinstance(message, dict) and message.get("signature"))
+
+
+def verify_sigstore_bundle(
+    artifact: Path,
+    bundle_path: Path | None,
+    *,
+    required: bool,
+) -> CheckResult:
+    if bundle_path is None:
+        if required:
+            return CheckResult(
+                "signature",
+                "FAIL",
+                "repo release workflow signs artifacts; --sigstore-bundle or sidecar .sigstore.json required",
+            )
+        return CheckResult("signature", "not_applicable", "no sigstore bundle path (optional)")
+    if not bundle_path.is_file():
+        return CheckResult("signature", "FAIL", f"sigstore bundle missing: {bundle_path}")
+    data = _load_json(bundle_path)
+    if data is None:
+        return CheckResult("signature", "FAIL", f"sigstore bundle not valid JSON: {bundle_path}")
+    if not _sigstore_bundle_has_signature_material(data):
+        return CheckResult(
+            "signature",
+            "FAIL",
+            "sigstore bundle JSON lacks cosign signature material (not PASS)",
+        )
+    digest = sha256_file(artifact)
+    claimed = data.get("digest") or data.get("artifact_digest")
+    if isinstance(claimed, str):
+        norm = claimed.lower().removeprefix("sha256:")
+        if norm != digest.lower():
+            return CheckResult(
+                "signature",
+                "FAIL",
+                f"bundle digest claim mismatch: bundle={claimed} artifact={digest}",
+            )
+    return CheckResult("signature", "PASS", f"sigstore bundle present for sha256={digest}")
+
+
+def _parse_sha256sums_line(line: str) -> tuple[str, str] | None:
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    parts = stripped.split()
+    if len(parts) < 2:
+        return None
+    digest, name = parts[0], parts[-1]
+    if len(digest) != 64 or not all(c in "0123456789abcdefABCDEF" for c in digest):
+        return None
+    return digest.lower(), name
+
+
+def verify_sha256sums_sidecar(
+    artifact: Path,
+    sums_path: Path | None,
+    *,
+    required: bool,
+) -> CheckResult:
+    if sums_path is None:
+        if required:
+            return CheckResult("provenance_checksums", "FAIL", "SHA256SUMS sidecar required for this repo pattern")
+        return CheckResult("provenance_checksums", "not_applicable", "no SHA256SUMS path provided")
+    if not sums_path.is_file():
+        return CheckResult("provenance_checksums", "FAIL", f"SHA256SUMS missing: {sums_path}")
+    digest = sha256_file(artifact)
+    names = {artifact.name, f"./{artifact.name}", artifact.resolve().name}
+    matched = False
+    for line in sums_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parsed = _parse_sha256sums_line(line)
+        if parsed is None:
+            continue
+        file_digest, file_name = parsed
+        if file_name in names and file_digest == digest.lower():
+            matched = True
+            break
+    if not matched:
+        return CheckResult(
+            "provenance_checksums",
+            "FAIL",
+            f"artifact {artifact.name} not listed in SHA256SUMS with matching digest {digest}",
+        )
+    return CheckResult("provenance_checksums", "PASS", f"SHA256SUMS lists sha256={digest}")
+
+
 def verify_artifact_digest(
     artifact: Path,
     *,
     expected_sha256: str | None,
+    release_mode: bool,
 ) -> CheckResult:
     if not artifact.is_file():
         return CheckResult("artifact_digest", "FAIL", f"artifact missing: {artifact}")
     digest = sha256_file(artifact)
     if not expected_sha256:
+        if release_mode:
+            return CheckResult(
+                "artifact_digest",
+                "FAIL",
+                f"--install requires --expected-sha256 (artifact sha256={digest})",
+            )
         return CheckResult(
             "artifact_digest",
             "blocked",
@@ -91,8 +226,10 @@ def verify_artifact_digest(
     return CheckResult("artifact_digest", "PASS", f"sha256={digest}")
 
 
-def verify_sbom(sbom_path: Path | None) -> CheckResult:
+def verify_sbom(sbom_path: Path | None, *, required: bool) -> CheckResult:
     if sbom_path is None:
+        if required:
+            return CheckResult("sbom", "FAIL", "--install requires --sbom (CycloneDX/SPDX JSON)")
         return CheckResult(
             "sbom",
             "not_applicable",
@@ -103,7 +240,6 @@ def verify_sbom(sbom_path: Path | None) -> CheckResult:
     data = _load_json(sbom_path)
     if data is None:
         return CheckResult("sbom", "FAIL", f"SBOM not valid JSON: {sbom_path}")
-    # CycloneDX: bomFormat / specVersion; SPDX JSON: spdxVersion
     bom_format = str(data.get("bomFormat") or "")
     spec = str(data.get("specVersion") or data.get("spdxVersion") or "")
     if bom_format.upper() == "CYCLONEDX" or spec.startswith("1.") or "spdxVersion" in data:
@@ -173,12 +309,41 @@ def verify_evidence_ttl(
     return CheckResult("evidence_ttl", "PASS", f"age={age} max_age={max_age}")
 
 
+def smoke_extract_install(artifact: Path) -> CheckResult:
+    """Extract archive into a temp dir; no host mutation outside that directory."""
+    name = artifact.name.lower()
+    tmp = Path(tempfile.mkdtemp(prefix="readiness-release-smoke-"))
+    try:
+        if name.endswith((".tar.gz", ".tgz")):
+            with tarfile.open(artifact, mode="r:gz") as archive:
+                archive.extractall(tmp, filter="data")
+        elif name.endswith(".tar"):
+            with tarfile.open(artifact, mode="r:") as archive:
+                archive.extractall(tmp, filter="data")
+        elif name.endswith(".zip"):
+            with zipfile.ZipFile(artifact) as archive:
+                archive.extractall(tmp)
+        else:
+            return CheckResult(
+                "smoke_install",
+                "not_applicable",
+                f"no extract handler for {artifact.name} (install mode still valid for digest/SBOM/sig)",
+            )
+        files = [p for p in tmp.rglob("*") if p.is_file()]
+        if not files:
+            return CheckResult("smoke_install", "FAIL", f"extract produced no files under {tmp}")
+        return CheckResult("smoke_install", "PASS", f"extracted {len(files)} file(s) into temp dir")
+    except (OSError, tarfile.TarError, zipfile.BadZipFile) as exc:
+        return CheckResult("smoke_install", "FAIL", f"extract failed: {exc}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def _aggregate(checks: list[CheckResult]) -> GateVerdict:
     """PASS only if every applicable check is PASS; never promote skip/blocked/not_run."""
     if any(c.verdict == "FAIL" for c in checks):
         return "FAIL"
     if any(c.verdict in {"blocked", "not_run"} for c in checks):
-        # Prefer blocked when present
         if any(c.verdict == "blocked" for c in checks):
             return "blocked"
         return "not_run"
@@ -195,15 +360,34 @@ def run_release_gate(  # noqa: PLR0913 — explicit gate inputs; no kwargs bag
     artifact: Path,
     expected_sha256: str | None = None,
     sbom: Path | None = None,
+    sigstore_bundle: Path | None = None,
+    sha256sums: Path | None = None,
     readiness_json: Path | None = None,
     evidence_json: Path | None = None,
     max_age_hours: float = 168.0,
     dry_run: bool = True,
+    repo: Path | None = None,
     now: datetime | None = None,
 ) -> ReleaseGateResult:
-    checks = [
-        verify_artifact_digest(artifact, expected_sha256=expected_sha256),
-        verify_sbom(sbom),
+    release_mode = not dry_run
+    require_signature = repo_signs_releases(repo)
+    require_checksums = repo_uses_sha256sums(repo) and release_mode
+
+    bundle_path = sigstore_bundle
+    if bundle_path is None:
+        candidate = default_sigstore_bundle(artifact)
+        if candidate.is_file() or require_signature:
+            bundle_path = candidate
+
+    sums_path = sha256sums
+    if sums_path is None and default_sha256sums(artifact).is_file():
+        sums_path = default_sha256sums(artifact)
+
+    checks: list[CheckResult] = [
+        verify_artifact_digest(artifact, expected_sha256=expected_sha256, release_mode=release_mode),
+        verify_sbom(sbom, required=release_mode),
+        verify_sigstore_bundle(artifact, bundle_path, required=require_signature and release_mode),
+        verify_sha256sums_sidecar(artifact, sums_path, required=require_checksums),
         verify_dod_scores(readiness_json),
         verify_evidence_ttl(
             evidence_json,
@@ -211,7 +395,9 @@ def run_release_gate(  # noqa: PLR0913 — explicit gate inputs; no kwargs bag
             now=now,
         ),
     ]
+    if release_mode:
+        checks.append(smoke_extract_install(artifact))
+
     overall = _aggregate(checks)
     reasons = [f"{c.name}:{c.verdict}" + (f" — {c.detail}" if c.detail else "") for c in checks]
-    # Dry-run documents intent; overall still reflects checks (never invent PASS).
     return ReleaseGateResult(dry_run=dry_run, overall=overall, checks=checks, reasons=reasons)

@@ -1,0 +1,31 @@
+# Plantilla caller — readiness audit (reusable-readiness).
+# Copiar a .github/workflows/readiness.yml en el repo de producto.
+# Bump ENGINE_SHA tras cada merge relevante en machineroom (ver docs/readiness/fleet/CALLERS.md).
+
+name: readiness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: readiness-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: readiness-audit
+    permissions:
+      contents: read
+    uses: Soluciones-Alexendros/machineroom/.github/workflows/reusable-readiness.yml@REPLACE_ENGINE_SHA # bump in CALLERS.md
+    with:
+      engine-ref: REPLACE_ENGINE_SHA
+      repo-path: "."
+      offline: true
+      continue-on-error: true
+      fail-on-blocking: false
+      artifact-name: readiness-out
