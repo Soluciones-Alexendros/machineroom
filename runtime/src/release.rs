@@ -22,6 +22,10 @@ pub struct Options {
     pub version: Option<String>,
     pub source: Option<PathBuf>,
     pub runtime: Option<PathBuf>,
+    pub harness: Option<String>,
+    pub repo: Option<PathBuf>,
+    pub user: bool,
+    pub verify: bool,
     pub latest: bool,
     pub dry_run: bool,
     pub allow_downgrade: bool,
@@ -454,6 +458,278 @@ fn import_legacy(alias: &Path, current: &Path) -> Result<bool> {
     Ok(true)
 }
 
+fn relative_path(from: &Path, to: &Path) -> PathBuf {
+    let from: Vec<_> = from.components().collect();
+    let to: Vec<_> = to.components().collect();
+    let common = from
+        .iter()
+        .zip(&to)
+        .take_while(|(left, right)| left == right)
+        .count();
+    let mut path = PathBuf::new();
+    for _ in common..from.len() {
+        path.push("..");
+    }
+    for component in &to[common..] {
+        path.push(component.as_os_str());
+    }
+    path
+}
+
+fn link_path(source: &Path, destination: &Path, user: bool) -> Result<()> {
+    let expected = source.canonicalize()?;
+    if destination.canonicalize().ok().as_ref() == Some(&expected) {
+        return Ok(());
+    }
+    match fs::symlink_metadata(destination) {
+        Ok(info) if info.file_type().is_symlink() => fs::remove_file(destination)?,
+        Ok(_) => {
+            return Err(format!(
+                "refusing to replace non-symlink harness path: {}",
+                destination.display()
+            )
+            .into());
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    let parent = destination.parent().ok_or("missing harness link parent")?;
+    fs::create_dir_all(parent)?;
+    let target = if user {
+        relative_path(parent, &expected)
+    } else {
+        expected.clone()
+    };
+    symlink(&target, destination)?;
+    if destination.canonicalize()? != expected {
+        return Err(format!("harness link does not resolve: {}", destination.display()).into());
+    }
+    Ok(())
+}
+
+fn harness_root(
+    harness: &str,
+    target: &Path,
+    user: bool,
+    home: &Path,
+) -> Result<(PathBuf, PathBuf)> {
+    let (root, skills) = match (harness, user) {
+        ("grok-build", false) => (target.join(".cursor"), PathBuf::from("skills")),
+        ("grok-build", true) => (home.join(".cursor"), PathBuf::from("skills")),
+        ("codex", false) => (target.join(".agents"), PathBuf::from("skills")),
+        ("codex", true) => (home.join(".agents"), PathBuf::from("skills")),
+        ("opencode", false) => (target.join(".opencode"), PathBuf::from("skills")),
+        ("opencode", true) => {
+            let base = std::env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .filter(|value| value.is_absolute())
+                .unwrap_or_else(|| home.join(".config"));
+            (base.join("opencode"), PathBuf::from("skills"))
+        }
+        _ => return Err(format!("unsupported harness: {harness}").into()),
+    };
+    let skills = root.join(skills);
+    Ok((root, skills))
+}
+
+fn link_matching(
+    directory: &Path,
+    suffix: Option<&str>,
+    destination: &Path,
+    user: bool,
+    actions: &mut Vec<String>,
+) -> Result<()> {
+    if !directory.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        if suffix.is_some_and(|suffix| {
+            !entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.ends_with(suffix))
+        }) {
+            continue;
+        }
+        link_path(&entry.path(), &destination.join(entry.file_name()), user)?;
+        actions.push(format!(
+            "linked {}",
+            destination.join(entry.file_name()).display()
+        ));
+    }
+    Ok(())
+}
+
+fn write_full_manifest(
+    root: &Path,
+    runtime: &Path,
+    skills: &BTreeSet<String>,
+    user: bool,
+) -> Result<()> {
+    let mut resources: Vec<String> = skills.iter().map(|name| format!("skills/{name}")).collect();
+    resources.push("hooks.json".into());
+    for (relative, suffix) in [
+        (".cursor/agents", ".md"),
+        (".cursor/hooks", ".py"),
+        (".cursor/rules", ""),
+    ] {
+        if user && relative == ".cursor/rules" {
+            continue;
+        }
+        let directory = runtime.join(relative);
+        if !directory.is_dir() {
+            continue;
+        }
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            if !entry.file_type()?.is_file() {
+                continue;
+            }
+            let name = entry.file_name();
+            if !suffix.is_empty() && !name.to_string_lossy().ends_with(suffix) {
+                continue;
+            }
+            let prefix = relative.trim_start_matches(".cursor/");
+            resources.push(format!("{prefix}/{}", name.to_string_lossy()));
+        }
+    }
+    resources.sort();
+    resources.dedup();
+    let manifest = json!({
+        "schema_version": 1,
+        "scope": if user { "user" } else { "project" },
+        "source_root": runtime,
+        "resources": resources.iter().map(|path| json!({"path": path, "kind": "symlink"})).collect::<Vec<_>>()
+    });
+    let path = root.join(".machineroom-full-manifest.json");
+    let mut file = File::create(&path)?;
+    writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
+    file.sync_all()?;
+    Ok(())
+}
+
+/// Link one harness (or all) from the installed runtime and verify every link.
+pub fn link_harnesses(
+    runtime: &Path,
+    harness: &str,
+    target: &Path,
+    user: bool,
+    home: &Path,
+) -> Result<Value> {
+    let runtime = runtime.canonicalize()?;
+    let skills = crate::doctor::skills(&runtime.join("skills"));
+    if skills.is_empty() {
+        return Err("runtime skill catalog is empty".into());
+    }
+    let selected: Vec<&str> = if harness == "all" {
+        vec!["grok-build", "opencode", "codex"]
+    } else {
+        vec![harness]
+    };
+    let mut actions = Vec::new();
+    for name in &selected {
+        let (root, skills_dir) = harness_root(name, target, user, home)?;
+        fs::create_dir_all(&skills_dir)?;
+        for skill in &skills {
+            link_path(
+                &runtime.join("skills").join(skill),
+                &skills_dir.join(skill),
+                user,
+            )?;
+        }
+        actions.push(format!("{name}: {} skills linked", skills.len()));
+        if *name == "grok-build" {
+            link_matching(
+                &runtime.join(".cursor/agents"),
+                Some(".md"),
+                &root.join("agents"),
+                user,
+                &mut actions,
+            )?;
+            link_matching(
+                &runtime.join(".cursor/hooks"),
+                Some(".py"),
+                &root.join("hooks"),
+                user,
+                &mut actions,
+            )?;
+            link_path(
+                &runtime.join(".cursor/hooks.json"),
+                &root.join("hooks.json"),
+                user,
+            )?;
+            if !user {
+                link_matching(
+                    &runtime.join(".cursor/rules"),
+                    None,
+                    &root.join("rules"),
+                    user,
+                    &mut actions,
+                )?;
+            }
+            write_full_manifest(&root, &runtime, &skills, user)?;
+        }
+    }
+    Ok(json!({
+        "outcome": "pass",
+        "harness": harness,
+        "scope": if user { "user" } else { "project" },
+        "target": target,
+        "actions": actions
+    }))
+}
+
+fn attach_harness(mut report: Value, options: &Options) -> Result<Value> {
+    let Some(harness) = options.harness.as_deref() else {
+        return Ok(report);
+    };
+    let runtime = PathBuf::from(
+        report["destination"]
+            .as_str()
+            .ok_or("installed runtime has no destination")?,
+    );
+    let home = PathBuf::from(std::env::var_os("HOME").ok_or("HOME is required")?);
+    let home = home.canonicalize().unwrap_or(home);
+    let target = options
+        .repo
+        .clone()
+        .map(|path| path.canonicalize().unwrap_or(path))
+        .unwrap_or(std::env::current_dir()?);
+    let links = link_harnesses(&runtime, harness, &target, options.user, &home)?;
+    report["harness_links"] = links;
+    report["status"] = json!("installed");
+    if options.verify {
+        if options.user {
+            report["verification"] =
+                json!({"outcome": "pass", "scope": "user", "check": "link-resolution"});
+        } else {
+            let verification = crate::doctor::report(&crate::doctor::Options {
+                harness: harness.to_owned(),
+                target: target.clone(),
+                source: Some(runtime.clone()),
+                home: Some(home.clone()),
+                full: true,
+                // A single installer owns both link sets, so the Codex/OpenCode
+                // compatibility directories are not a foreign catalog collision.
+                skip_collision: harness == "all",
+                ..Default::default()
+            })?;
+            let passed = verification.0["outcome"] == "pass";
+            if !passed {
+                return Err(
+                    format!("harness verification failed: {}", verification.0["reasons"]).into(),
+                );
+            }
+            report["verification"] = verification.0;
+        }
+    }
+    Ok(report)
+}
+
 pub fn install(options: &Options) -> Result<Value> {
     let repo = repository();
     let local = options
@@ -521,7 +797,7 @@ pub fn install(options: &Options) -> Result<Value> {
             "origin": format!("release:{version}"), "destination": current
         }));
     }
-    if let Some(alias) = &alias {
+    let report = if let Some(alias) = &alias {
         let (store, _guard) = open_store(alias)?;
         // Recheck the alias after acquiring the compatibility lock.
         if alias.is_symlink() && alias.canonicalize()? != current {
@@ -538,10 +814,11 @@ pub fn install(options: &Options) -> Result<Value> {
         if !alias.is_symlink() {
             publish_alias(alias, &current, &store)?;
         }
-        Ok(report)
+        report
     } else {
-        install_at(&source, &current, &version, guard_downgrade)
-    }
+        install_at(&source, &current, &version, guard_downgrade)?
+    };
+    attach_harness(report, options)
 }
 
 fn directory_is_unsafe(current: &Path, source: &Path) -> bool {

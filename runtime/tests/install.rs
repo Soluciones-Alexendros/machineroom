@@ -24,7 +24,9 @@ fn fixture(root: &Path, version: &str) {
     );
     for name in [
         ".cursor/agents/example.md",
+        ".cursor/agents/mr-verifier.md",
         ".cursor/hooks/start.py",
+        ".cursor/hooks/shell_gate.py",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "skills/example/SKILL.md",
@@ -177,6 +179,38 @@ fn install_dry_run_repeat_upgrade_rollback_and_reject_drift_without_python() {
     assert_eq!(
         fs::read_to_string(alias.join("skills/example/SKILL.md")).unwrap(),
         "1.0.0"
+    );
+}
+
+#[test]
+fn install_links_all_harnesses_and_verifies_in_one_step() {
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let source = home.join("source");
+    let project = home.join("project");
+    fs::create_dir_all(&project).unwrap();
+    fixture(&source, "1.0.0");
+    let output = mr(home)
+        .args(["install", "--source"])
+        .arg(&source)
+        .args(["--harness", "all", "--repo"])
+        .arg(&project)
+        .args(["--verify", "--json"])
+        .output()
+        .unwrap();
+    let report = json_success(output);
+    assert_eq!(report["status"], "installed");
+    assert_eq!(report["verification"]["outcome"], "pass");
+    for layout in [".cursor/skills", ".agents/skills", ".opencode/skills"] {
+        assert!(
+            project.join(layout).join("example").is_symlink(),
+            "{layout}"
+        );
+    }
+    assert!(
+        project
+            .join(".cursor/.machineroom-full-manifest.json")
+            .is_file()
     );
 }
 

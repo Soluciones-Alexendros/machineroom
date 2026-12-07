@@ -1,4 +1,4 @@
-use crate::{Result, doctor_fast, registered, status, validate_release};
+use crate::{Result, doctor_fast, registered, router, status, validate_release};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -40,10 +40,21 @@ impl Tools {
     }
 
     fn list(&self) -> Value {
-        let mut tools = vec![tool(
-            "status",
-            "Read state for the configured Machineroom project",
-        )];
+        let mut tools = vec![
+            tool(
+                "status",
+                "Read state for the configured Machineroom project",
+            ),
+            json!({
+                "name": "route_context",
+                "description": "Select skills and roles from the request plus repository context",
+                "inputSchema": {"type": "object", "properties": {
+                    "text": {"type": "string"},
+                    "top": {"type": "integer", "minimum": 1, "maximum": 18}
+                }, "required": ["text"], "additionalProperties": false},
+                "annotations": {"readOnlyHint": true}
+            }),
+        ];
         if self.runtime.is_some() {
             tools.push(tool("doctor", "Verify the installed runtime digest"));
         }
@@ -67,14 +78,37 @@ impl Tools {
         json!({"tools": tools})
     }
 
-    fn call(&self, name: &str) -> Option<Result<Value>> {
+    fn call(&self, name: &str, arguments: Option<&Value>) -> Option<Result<Value>> {
         match name {
             "status" => Some(status(&self.project)),
             "doctor" => self.runtime.as_deref().map(doctor_fast),
             "validate" => self.release.as_deref().map(validate_release),
+            "route_context" => Some(route_context(&self.project, arguments)),
             _ => None,
         }
     }
+}
+
+fn route_context(project: &std::path::Path, arguments: Option<&Value>) -> Result<Value> {
+    let args = arguments
+        .and_then(Value::as_object)
+        .ok_or("route_context requires arguments")?;
+    if args.keys().any(|key| key != "text" && key != "top") {
+        return Err("invalid route_context arguments".into());
+    }
+    let text = args
+        .get("text")
+        .and_then(Value::as_str)
+        .ok_or("route_context requires text")?;
+    let top = args.get("top").and_then(Value::as_u64).unwrap_or(3) as usize;
+    router::route(
+        text,
+        &router::Options {
+            repo: project.to_path_buf(),
+            context: true,
+            top,
+        },
+    )
 }
 
 fn error(id: &Value, code: i32, message: &str) -> Value {
@@ -162,12 +196,17 @@ impl Session {
                         &tools.project,
                         args.get("params").unwrap_or(&json!({})),
                     )
+                } else if name == "route_context" {
+                    match route_context(&tools.project, arguments) {
+                        Ok(value) => Ok(value),
+                        Err(detail) => return Some(error(id, -32602, &detail.to_string())),
+                    }
                 } else {
                     if arguments.is_some_and(|args| !args.as_object().is_some_and(|o| o.is_empty()))
                     {
                         return Some(error(id, -32602, "This tool takes no arguments"));
                     }
-                    let Some(outcome) = tools.call(name) else {
+                    let Some(outcome) = tools.call(name, arguments) else {
                         return Some(error(id, -32602, "Unknown tool"));
                     };
                     outcome

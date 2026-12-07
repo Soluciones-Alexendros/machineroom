@@ -1,6 +1,6 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, registered, release,
-    sandbox, status, validate_release,
+    router, sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -10,16 +10,17 @@ use std::process::{Command, ExitCode};
 const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
-       mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
+       mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--fix] [--verify] [--json]
        mr validate --release DIR [--json]
        mr validate --versions [--root DIR] [--json]
        mr release lock DIR [--out FILE] [--force] [--json]
        mr release verify DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--json]
-       mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr install [--version VERSION] [--source DIR] [--runtime DIR] [--harness all|grok-build|codex|opencode] [--repo DIR] [--user] [--verify] [--dry-run] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
+       mr route TEXT [--repo DIR] [--context] [--top N] [--json]
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
@@ -85,6 +86,24 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
             Some("--source") if command == "install" && options.source.is_none() => {
                 options.source = Some(PathBuf::from(args.next().ok_or("missing release source")?));
             }
+            Some("--harness") if command == "install" && options.harness.is_none() => {
+                let harness = args
+                    .next()
+                    .and_then(|value| value.into_string().ok())
+                    .ok_or("missing install harness")?;
+                if !matches!(
+                    harness.as_str(),
+                    "all" | "codex" | "opencode" | "grok-build"
+                ) {
+                    return Err("unsupported harness".into());
+                }
+                options.harness = Some(harness);
+            }
+            Some("--repo") if command == "install" && options.repo.is_none() => {
+                options.repo = Some(PathBuf::from(args.next().ok_or("missing install repo")?));
+            }
+            Some("--user") if command == "install" => options.user = true,
+            Some("--verify") if command == "install" => options.verify = true,
             Some("--runtime") if options.runtime.is_none() => {
                 options.runtime = Some(PathBuf::from(
                     args.next().ok_or("missing runtime directory")?,
@@ -110,6 +129,8 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
             Some("--native") => options.native = true,
             Some("--full") => options.full = true,
             Some("--check-home") => options.check_home = true,
+            Some("--fix") => options.fix = true,
+            Some("--verify") => options.verify = true,
             Some("--target") => options.target = PathBuf::from(arg()?),
             Some("--source") => options.source = Some(PathBuf::from(arg()?)),
             Some("--home") => options.home = Some(PathBuf::from(arg()?)),
@@ -140,7 +161,11 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
         );
         return Ok(2);
     }
-    let (report, code) = doctor::report(&options)?;
+    let (report, code) = if options.fix {
+        doctor::repair(&options)?
+    } else {
+        doctor::report(&options)?
+    };
     if json_output {
         println!("{report}");
     } else {
@@ -233,6 +258,70 @@ fn development_validate(args: Vec<OsString>) -> Result<u8> {
         .code()
         .and_then(|code| u8::try_from(code).ok())
         .unwrap_or(1))
+}
+
+fn route_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter().peekable();
+    let mut words = Vec::new();
+    while let Some(next) = args.peek() {
+        if next.to_str().is_some_and(|value| value.starts_with("--")) {
+            break;
+        }
+        words.push(
+            args.next()
+                .and_then(|value| value.into_string().ok())
+                .ok_or("route text must be UTF-8")?,
+        );
+    }
+    let text = words.join(" ");
+    let mut repo = None;
+    let mut context = false;
+    let mut top = 3usize;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--context") => context = true,
+            Some("--json") => json_output = true,
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(args.next().ok_or("missing route repo")?));
+            }
+            Some("--top") => {
+                top = args
+                    .next()
+                    .and_then(|value| value.into_string().ok())
+                    .and_then(|value| value.parse().ok())
+                    .ok_or("invalid route top")?;
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if text.is_empty() && !context {
+        return Err(USAGE.into());
+    }
+    let report = router::route(
+        &text,
+        &router::Options {
+            repo: repo.map_or_else(std::env::current_dir, Ok)?,
+            context,
+            top,
+        },
+    )?;
+    if json_output {
+        println!("{report}");
+    } else {
+        for row in report["results"].as_array().into_iter().flatten() {
+            println!(
+                "{:.2} {} [{}]",
+                row["score"].as_f64().unwrap_or_default(),
+                row["name"].as_str().unwrap_or_default(),
+                row["score_kind"].as_str().unwrap_or_default()
+            );
+        }
+        if report["abstain"] == true {
+            eprintln!("ABSTAIN: no lexical or contextual signal");
+        }
+    }
+    Ok(u8::from(report["outcome"] != "pass") * 3)
 }
 
 fn versions_validate(args: Vec<OsString>) -> Result<u8> {
@@ -391,6 +480,9 @@ fn run() -> Result<u8> {
         return Ok(0);
     }
     let args: Vec<_> = args.collect();
+    if command == "route" {
+        return route_command(args);
+    }
     if command == "release" {
         return release_command(args);
     }

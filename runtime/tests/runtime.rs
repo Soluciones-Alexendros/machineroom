@@ -28,6 +28,122 @@ fn development_validation_forwards_flags_and_exit_status() {
 }
 
 #[test]
+fn doctor_accepts_minimal_layouts_for_all_harnesses() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    for path in ["skills/alpha", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.0\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    fs::write(source.join("skills/alpha/SKILL.md"), "# alpha\n").unwrap();
+    let home = temp.0.join("home");
+    fs::create_dir_all(&home).unwrap();
+    for (harness, layout) in [
+        ("grok-build", ".cursor/skills"),
+        ("codex", ".agents/skills"),
+        ("opencode", ".opencode/skills"),
+    ] {
+        let target = temp.0.join(harness);
+        fs::create_dir_all(target.join(layout)).unwrap();
+        symlink(
+            source.join("skills/alpha"),
+            target.join(layout).join("alpha"),
+        )
+        .unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", harness, "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .arg("--json")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(0), "{harness}: {:?}", output);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&output.stdout).unwrap()["outcome"],
+            "pass"
+        );
+    }
+}
+
+#[test]
+fn doctor_repairs_broken_skill_links_and_verifies() {
+    let temp = Scratch::new();
+    let source = temp.0.join("source");
+    let target = temp.0.join("target");
+    let home = temp.0.join("home");
+    for path in ["skills/alpha", "skills/beta", ".cursor-plugin"] {
+        fs::create_dir_all(source.join(path)).unwrap();
+    }
+    fs::create_dir_all(source.join("scripts/lib")).unwrap();
+    fs::write(source.join("package.json"), "{\"version\":\"10.1.0\"}\n").unwrap();
+    fs::write(
+        source.join(".cursor-plugin/plugin.json"),
+        "{\"version\":\"10.1.0\"}\n",
+    )
+    .unwrap();
+    fs::write(
+        source.join("scripts/lib/link-skills.sh"),
+        "VERSION=$(node -p \"require('./package.json').version\")\n",
+    )
+    .unwrap();
+    for name in ["alpha", "beta"] {
+        fs::write(
+            source.join(format!("skills/{name}/SKILL.md")),
+            format!("# {name}\n"),
+        )
+        .unwrap();
+    }
+    fs::create_dir_all(target.join(".cursor/skills")).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    symlink(
+        source.join("skills/alpha"),
+        target.join(".cursor/skills/alpha"),
+    )
+    .unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_mr"))
+            .args(["doctor", "--harness", "grok-build", "--source"])
+            .arg(&source)
+            .arg("--target")
+            .arg(&target)
+            .arg("--home")
+            .arg(&home)
+            .args(["--fix", "--verify", "--json"])
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert_eq!(first.status.code(), Some(2), "{:?}", first);
+    let report: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(report["status"], "repaired");
+    assert_eq!(report["outcome"], "pass");
+    assert_eq!(
+        target.join(".cursor/skills/beta").read_link().unwrap(),
+        source.join("skills/beta")
+    );
+    let second = run();
+    assert_eq!(second.status.code(), Some(0));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&second.stdout).unwrap()["status"],
+        "pass"
+    );
+}
+
+#[test]
 fn version_parity_requires_readme_changelog_and_cargo() {
     let temp = Scratch::new();
     let root = &temp.0;
@@ -333,8 +449,9 @@ fn check_protocol(mut output: impl Write, mut input: impl BufRead) {
         &mut input,
         json!({"jsonrpc":"2.0", "id":2, "method":"tools/list"}),
     );
-    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 1);
+    assert_eq!(result["result"]["tools"].as_array().unwrap().len(), 2);
     assert_eq!(result["result"]["tools"][0]["name"], "status");
+    assert_eq!(result["result"]["tools"][1]["name"], "route_context");
     let result = request(
         &mut output,
         &mut input,
@@ -363,6 +480,43 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
         child.stdin.take().unwrap(),
         BufReader::new(child.stdout.take().unwrap()),
     );
+    assert!(child.wait().unwrap().success());
+}
+
+#[test]
+fn mcp_route_context_uses_catalog_and_context() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mr-mcp"))
+        .arg("--repo")
+        .arg(repo)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut output = child.stdin.take().unwrap();
+    let mut input = BufReader::new(child.stdout.take().unwrap());
+    let ini = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}),
+    );
+    assert_eq!(ini["result"]["protocolVersion"], "2025-03-26");
+    writeln!(
+        output,
+        "{}",
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+    )
+    .unwrap();
+    let result = request(
+        &mut output,
+        &mut input,
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
+            "name":"route_context","arguments":{"text":"audita el repositorio","top":3}}}),
+    );
+    let content = &result["result"]["structuredContent"];
+    assert_eq!(content["outcome"], "pass", "{result}");
+    assert_eq!(content["results"][0]["name"], "project-status", "{content}");
+    drop(output);
     assert!(child.wait().unwrap().success());
 }
 

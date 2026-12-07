@@ -1,0 +1,444 @@
+//! Hybrid skill router: lexical intent plus repository context.
+//!
+//! The router is deterministic and offline. It reads the installed catalog
+//! (`skills/*/SKILL.md`) and, when present, the development intent map. It
+//! never selects the first catalog entry by default: a request without any
+//! lexical or contextual signal abstains with `out_of_scope`.
+use crate::Result;
+use caseless::Caseless;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
+
+const STOPWORDS: &[&str] = &[
+    "de", "del", "el", "la", "las", "los", "en", "con", "un", "una", "uno", "y", "o", "que", "qué",
+    "a", "al", "mi", "mis", "tu", "tus", "su", "sus", "por", "para", "es", "son", "the", "of",
+    "and", "or", "to", "in", "on", "with", "for", "my", "this", "that", "is", "are", "a", "an",
+];
+
+const ROUTINES: &[(&str, &str)] = &[
+    ("self_audit", "project-machineroom"),
+    ("repo_scan", "project-status"),
+    ("specify", "plan-specification"),
+];
+
+pub struct Options {
+    pub repo: PathBuf,
+    pub context: bool,
+    pub top: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            repo: PathBuf::from("."),
+            context: false,
+            top: 3,
+        }
+    }
+}
+
+fn normalized(text: &str) -> String {
+    text.chars()
+        .default_case_fold()
+        .nfkd()
+        .filter(|&ch| canonical_combining_class(ch) == 0)
+        .collect()
+}
+
+fn tokenize(text: &str) -> Vec<String> {
+    normalized(text)
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn query_tokens(text: &str) -> Vec<String> {
+    tokenize(text)
+        .into_iter()
+        .filter(|token| !STOPWORDS.contains(&token.as_str()))
+        .collect()
+}
+
+fn triggers(root: &Path) -> BTreeMap<String, Vec<String>> {
+    let path = root.join("tools/skill-router/intent-map.yaml");
+    let mut result: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let Ok(bytes) = std::fs::read(path) else {
+        return result;
+    };
+    let Ok(data) = yaml_serde::from_slice::<Value>(&bytes) else {
+        return result;
+    };
+    for intent in data["intents"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, value)| value)
+    {
+        let patterns: Vec<String> = intent["patterns"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(normalized)
+            .collect();
+        for skill in intent["skills"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            result
+                .entry(skill.to_owned())
+                .or_default()
+                .extend(patterns.iter().cloned());
+        }
+    }
+    result
+}
+
+fn routine(text: &str) -> Option<&'static str> {
+    let words: BTreeSet<String> = tokenize(text).into_iter().collect();
+    let has = |candidates: &[&str]| candidates.iter().any(|token| words.contains(*token));
+    if has(&[
+        "instalar",
+        "instalacion",
+        "diagnostica",
+        "diagnosticar",
+        "diagnostico",
+    ]) && has(&[
+        "agente",
+        "grok",
+        "codex",
+        "opencode",
+        "habilidades",
+        "skills",
+        "machineroom",
+    ]) {
+        return Some("self_audit");
+    }
+    if has(&["audita", "auditar", "auditoria", "revisa", "revisar"])
+        && has(&["repositorio", "repo", "proyecto"])
+    {
+        return Some("repo_scan");
+    }
+    if has(&["prepara", "preparar", "planifica", "planificar"])
+        && has(&["cambio", "feature", "funcionalidad", "pruebas", "tests"])
+    {
+        return Some("specify");
+    }
+    None
+}
+
+fn negative_targets(description: &str) -> BTreeSet<String> {
+    let mut targets = BTreeSet::new();
+    for marker in ["→", "->"] {
+        let mut rest = description;
+        while let Some((_, tail)) = rest.split_once(marker) {
+            let name: String = tail
+                .trim_start()
+                .chars()
+                .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '-')
+                .collect();
+            if !name.is_empty() {
+                targets.insert(name);
+            }
+            rest = tail;
+        }
+    }
+    targets
+}
+
+fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &[String]) -> f64 {
+    let document: Vec<String> = tokenize(&format!(
+        "{description} {} {}",
+        keywords.join(" "),
+        triggers.join(" ")
+    ));
+    let document_set: BTreeSet<&str> = document.iter().map(String::as_str).collect();
+    let mut frequencies: BTreeMap<&str, usize> = BTreeMap::new();
+    for token in &document {
+        *frequencies.entry(token.as_str()).or_default() += 1;
+    }
+    let mut query_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for token in query {
+        *query_counts.entry(token.as_str()).or_default() += 1;
+    }
+    let mut score = 0.0;
+    for (token, count) in frequencies {
+        if let Some(query_count) = query_counts.get(token) {
+            let qf = *query_count as f64;
+            score += count as f64 * (1.0 + (1.0 + qf).ln()) * 1.5;
+        }
+    }
+    if !document.is_empty() {
+        score /= (document.len() as f64).sqrt() + 1.0;
+    }
+    let joined = query.join(" ");
+    for trigger in triggers {
+        if joined.contains(trigger.as_str()) || query.iter().any(|token| trigger.contains(token)) {
+            score += 5.0;
+        }
+    }
+    for keyword in keywords {
+        if query.iter().any(|token| token == keyword)
+            || (!keyword.is_empty() && joined.contains(keyword))
+        {
+            score += 2.0;
+        }
+    }
+    let _ = document_set;
+    score
+}
+
+fn modified_paths(repo: &Path) -> Vec<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["status", "--porcelain"])
+        .output();
+    let Ok(output) = output else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let path = line.get(3..)?.trim();
+            if path.is_empty() {
+                None
+            } else {
+                Some(path.rsplit(" -> ").next().unwrap_or(path).to_owned())
+            }
+        })
+        .collect()
+}
+
+fn phase(repo: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(repo.join(".machineroom/status.yaml")).ok()?;
+    text.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("phase:")
+            .map(|value| value.trim().trim_matches('"').to_owned())
+    })
+}
+
+fn context_boosts(repo: &Path) -> (BTreeMap<String, f64>, Vec<String>) {
+    let mut boosts: BTreeMap<String, f64> = BTreeMap::new();
+    let mut signals = Vec::new();
+    let add = |boosts: &mut BTreeMap<String, f64>, name: &str, score: f64| {
+        *boosts.entry(name.to_owned()).or_default() += score;
+    };
+    for path in modified_paths(repo) {
+        signals.push(format!("git:{path}"));
+        if path.starts_with("skills/")
+            || path.starts_with(".cursor/")
+            || path.starts_with("tools/execution/")
+        {
+            add(&mut boosts, "project-machineroom", 4.0);
+        }
+        if path.starts_with("runtime/") || path == "Cargo.lock" {
+            add(&mut boosts, "role-linux", 3.0);
+            add(&mut boosts, "project-machineroom", 2.0);
+        }
+        if path.starts_with(".github/workflows/") || path.starts_with("release") {
+            add(&mut boosts, "project-status", 3.0);
+        }
+        if path.starts_with("docs/") {
+            add(&mut boosts, "project-architecture", 2.0);
+        }
+        if path.starts_with("tests/") || path.contains("/tests/") || path.contains("_test.") {
+            add(&mut boosts, "plan-testing", 3.0);
+        }
+        if path.starts_with("web/") {
+            add(&mut boosts, "web-compliance", 2.0);
+        }
+    }
+    if repo.join(".machineroom/project.yaml").is_file() {
+        signals.push("state:project.yaml".into());
+        if repo.join(".machineroom/status.yaml").is_file() {
+            add(&mut boosts, "project-status", 1.0);
+        }
+    }
+    if let Some(phase) = phase(repo) {
+        signals.push(format!("phase:{phase}"));
+        match phase.as_str() {
+            "DEFINE" => add(&mut boosts, "plan-specification", 3.0),
+            "VALIDATE" => add(&mut boosts, "plan-testing", 3.0),
+            "INTEGRATE" | "STATUS" => add(&mut boosts, "project-status", 3.0),
+            _ => {}
+        }
+    }
+    if repo.join("specs").is_dir() || repo.join("tasks").is_dir() {
+        signals.push("state:specs-or-tasks".into());
+        add(&mut boosts, "plan-specification", 1.0);
+    }
+    (boosts, signals)
+}
+
+pub fn route(text: &str, options: &Options) -> Result<Value> {
+    let repo = options.repo.canonicalize()?;
+    let index = crate::catalog::index(&repo)?;
+    let intent = triggers(&repo);
+    let query = query_tokens(text);
+    let mut results = Vec::new();
+    let mut matched: BTreeMap<String, f64> = BTreeMap::new();
+    for skill in index["skills"].as_array().into_iter().flatten() {
+        let name = skill["name"].as_str().unwrap_or_default().to_owned();
+        let description = skill["description"].as_str().unwrap_or_default();
+        let empty = Vec::new();
+        let skill_triggers = skill["triggers"]
+            .as_array()
+            .map(|values| {
+                values
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_else(|| intent.get(&name).cloned().unwrap_or(empty.clone()));
+        let keywords: Vec<String> = skill["keywords"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(normalized)
+            .collect();
+        let score = lexical(description, &skill_triggers, &keywords, &query);
+        if score > 0.0 {
+            matched.insert(name.clone(), score);
+        }
+        results.push((name, description.to_owned(), score));
+    }
+    let (boosts, signals) = if options.context {
+        context_boosts(&repo)
+    } else {
+        (BTreeMap::new(), Vec::new())
+    };
+    let mut rows = Vec::new();
+    for (name, description, lexical_score) in results {
+        let negative = negative_targets(&description)
+            .iter()
+            .any(|target| matched.contains_key(target));
+        let penalty = if negative { 3.0 } else { 0.0 };
+        let context = boosts.get(&name).copied().unwrap_or(0.0);
+        let score = (lexical_score - penalty) + context;
+        if score <= 0.0 {
+            continue;
+        }
+        let kind = if context > 0.0 && lexical_score > 0.0 {
+            "lexical+context"
+        } else if context > 0.0 {
+            "context"
+        } else {
+            "lexical"
+        };
+        rows.push(json!({
+            "name": name,
+            "score": (score * 100.0).round() / 100.0,
+            "score_kind": kind,
+            "entry": format!("skills/{name}/SKILL.md")
+        }));
+    }
+    rows.sort_by(|left, right| {
+        right["score"]
+            .as_f64()
+            .partial_cmp(&left["score"].as_f64())
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| left["name"].as_str().cmp(&right["name"].as_str()))
+    });
+    rows.truncate(options.top.max(1));
+    if let Some(routine) = routine(text)
+        && let Some((_, skill)) = ROUTINES.iter().find(|(id, _)| *id == routine)
+    {
+        rows.insert(
+            0,
+            json!({
+                "name": skill, "score": 1.0, "score_kind": "routine",
+                "entry": format!("skills/{skill}/SKILL.md")
+            }),
+        );
+        rows.truncate(options.top.max(1));
+    }
+    let outcome = if rows.is_empty() {
+        "out_of_scope"
+    } else {
+        "pass"
+    };
+    Ok(json!({
+        "outcome": outcome,
+        "abstain": rows.is_empty(),
+        "reason": if rows.is_empty() { "no lexical or contextual signal" } else { "" },
+        "score_kind": "lexical_not_probabilistic",
+        "results": rows,
+        "signals": signals
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .to_path_buf()
+    }
+
+    fn first(text: &str, context: bool) -> Value {
+        let report = route(
+            text,
+            &Options {
+                repo: root(),
+                context,
+                top: 5,
+            },
+        )
+        .unwrap();
+        report["results"]
+            .as_array()
+            .and_then(|rows| rows.first())
+            .cloned()
+            .unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn routes_spanish_maintenance_request() {
+        let top = first("limpia mi sistema Arch y revisa paquetes huérfanos", false);
+        assert_eq!(top["name"], "local-maintenance", "{top}");
+    }
+
+    #[test]
+    fn routes_host_hardening_to_security() {
+        let top = first("hardening del host y revisión de auditd", false);
+        assert_eq!(top["name"], "local-security", "{top}");
+    }
+
+    #[test]
+    fn routes_repository_audit_routine() {
+        let top = first("audita el repositorio", false);
+        assert_eq!(top["name"], "project-status", "{top}");
+        assert_eq!(top["score_kind"], "routine");
+    }
+
+    #[test]
+    fn abstains_outside_the_catalog() {
+        let report = route(
+            "previsión meteorológica para mañana",
+            &Options {
+                repo: root(),
+                context: false,
+                top: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(report["outcome"], "out_of_scope", "{report}");
+        assert_eq!(report["abstain"], true);
+    }
+}

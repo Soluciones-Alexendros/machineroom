@@ -18,6 +18,7 @@ pub mod plan_run;
 pub mod plan_worker;
 pub mod registered;
 pub mod release;
+pub mod router;
 pub mod sandbox;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
@@ -176,7 +177,7 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
 }
 
-fn runtime_digest(root: &Path) -> Result<String> {
+pub(crate) fn runtime_digest(root: &Path) -> Result<String> {
     let mut inventory = BTreeMap::new();
     files(root, Path::new(""), &mut inventory)?;
     inventory.remove(Path::new(".runtime-manifest.json"));

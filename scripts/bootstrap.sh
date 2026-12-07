@@ -44,26 +44,25 @@ if [[ "$TARGET_INPUT" == *..* ]]; then
   echo "ERROR: --target must not contain .." >&2
   exit 2
 fi
-TARGET=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve())' "$TARGET_INPUT")
+TARGET=$(realpath -m -- "$TARGET_INPUT")
 case "$TARGET" in
   /|/etc|/usr|/var|/root) echo "ERROR: privileged target rejected: $TARGET" >&2; exit 3 ;;
 esac
 
 report_json() {
-  python3 - "$1" "$VERSION" "$HARNESS" "$TARGET" "${PACKAGE:-}" <<'PYJSON'
-import json, sys
-from pathlib import Path
-status, version, harness, target, package = sys.argv[1:]
-data = dict(status=status, version=version, harness=harness, target=target)
-if status == "simulated":
-    data["dry_run"] = True
-if status == "installed":
-    data["doctor"] = "pass"
-    cli = Path(package) / "machineroom"
-    if cli.is_file():
-        data["cli"] = str(cli)
-print(json.dumps(data))
-PYJSON
+  local status=$1
+  local extra=""
+  if [[ "$status" == "simulated" ]]; then
+    extra=',"dry_run":true'
+  fi
+  if [[ "$status" == "installed" ]]; then
+    extra=',"doctor":"pass"'
+    if [[ -n "${PACKAGE:-}" && -f "$PACKAGE/machineroom" ]]; then
+      extra+=",\"cli\":\"$PACKAGE/machineroom\""
+    fi
+  fi
+  printf '{"status":"%s","version":"%s","harness":"%s","target":"%s"%s}\n' \
+    "$status" "$VERSION" "$HARNESS" "$TARGET" "$extra"
 }
 
 if [[ "$DRY_RUN" == true ]]; then
@@ -75,7 +74,7 @@ if [[ "$DRY_RUN" == true ]]; then
   exit 0
 fi
 
-for dependency in gh python3 uv; do
+for dependency in gh tar sha256sum realpath; do
   if ! command -v "$dependency" >/dev/null 2>&1; then
     echo "not_run: required dependency not found: $dependency" >&2
     exit 3
@@ -122,28 +121,57 @@ gh release download "v${VERSION}" --repo "$REPOSITORY" \
   sha256sum -c SHA256SUMS
 ) >"$WORK/checksum.log" 2>&1
 gh attestation verify "$ARCHIVE" -R "$REPOSITORY" >"$WORK/attestation.log" 2>&1
-STORE="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/releases"
-export PYTHONDONTWRITEBYTECODE=1
-PACKAGE=$(PYTHONPATH="$ROOT/tools" python3 -m harness.bootstrap "$ARCHIVE" "$STORE" --persist-version "$VERSION")
-export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
 mkdir -p "$TARGET"
+EXTRACT="$WORK/extract"
+mkdir -m 700 "$EXTRACT"
+if tar -tzf "$ARCHIVE" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+  echo "ERROR: unsafe archive path" >&2
+  exit 1
+fi
+if tar -tvzf "$ARCHIVE" | awk 'substr($1,1,1) !~ /^[-d]$/ {found=1} END {exit !found}'; then
+  echo "ERROR: archive contains a link or special file" >&2
+  exit 1
+fi
+tar -xzf "$ARCHIVE" -C "$EXTRACT"
+PACKAGE="$EXTRACT/machineroom-${VERSION}"
+test -d "$PACKAGE"
 
-# 1. Materialise the single shared runtime at $HOME/.machineroom.
-uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-  runtime-install --version "$VERSION" --source "$PACKAGE" --json >"$WORK/runtime.json"
+if [[ -x "$PACKAGE/bin/mr" ]]; then
+  # Native release path: no Python or uv on the host.
+  "$PACKAGE/bin/mr" release verify "$PACKAGE" --json >"$WORK/verify-release.json"
+  "$PACKAGE/bin/mr" install --source "$PACKAGE" --version "$VERSION" \
+    --harness "$HARNESS" --repo "$TARGET" --verify --json >"$WORK/install.json"
+  INSTALLED="$HARNESS"
+else
+  # Development fixtures that predate the Rust binary keep the reference path.
+  for dependency in python3 uv; do
+    if ! command -v "$dependency" >/dev/null 2>&1; then
+      echo "not_run: required dependency not found: $dependency" >&2
+      exit 3
+    fi
+  done
+  STORE="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/releases"
+  export PYTHONDONTWRITEBYTECODE=1
+  PACKAGE=$(PYTHONPATH="$ROOT/tools" python3 -m harness.bootstrap "$ARCHIVE" "$STORE" --persist-version "$VERSION")
+  export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
 
-# 2. Link the requested harness to the runtime.
-INSTALLED="$HARNESS"
-uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-  harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
+  # 1. Materialise the single shared runtime at $HOME/.machineroom.
+  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+    runtime-install --version "$VERSION" --source "$PACKAGE" --json >"$WORK/runtime.json"
 
-# 3. Post-install verification (runtime + harness links).
-uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-  verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
-python3 - "$WORK/verify.json" <<'PY'
+  # 2. Link the requested harness to the runtime.
+  INSTALLED="$HARNESS"
+  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+    harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
+
+  # 3. Post-install verification (runtime + harness links).
+  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+    verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
+  python3 - "$WORK/verify.json" <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
 if report.get("outcome") != "pass":
     print(f"verify failed: {report.get('checks')}", file=sys.stderr)
     raise SystemExit(1)
 PY
+fi
