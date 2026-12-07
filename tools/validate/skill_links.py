@@ -41,7 +41,20 @@ TERM_SCAN_ROOT = (
     "CODE_OF_CONDUCT.md",
 )
 TERM_OK_RE = re.compile(r"<!--\s*term-ok:")
-TERM_SKIP_PARTS = {".git", "__pycache__", "node_modules", ".cache"}
+# Skip by relative path parts under --root (not absolute parents like ~/.cache).
+TERM_SKIP_PARTS = {
+    ".git",
+    "__pycache__",
+    "node_modules",
+    ".cache",
+    ".tmp-agent",
+    ".pytest_cache",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
+    "target",
+}
 
 LINK_SCAN_DIRS = ("docs", "templates")
 LINK_SUFFIXES = {".md", ".yml", ".yaml"}
@@ -87,6 +100,19 @@ def _allowed(rel: str, allow_paths: object) -> bool:
     return any(isinstance(p, str) and fnmatch.fnmatch(rel, p) for p in allow_paths)
 
 
+def _relative_parts(root: Path, path: Path) -> set[str]:
+    try:
+        return set(path.resolve().relative_to(root.resolve()).parts)
+    except ValueError:
+        # Outside --root: force-skip. Never use absolute path.parts — host
+        # segments like ".cache" would falsely skip every fixture under TMPDIR.
+        return {".git"}
+
+
+def _is_skipped(root: Path, path: Path) -> bool:
+    return bool(TERM_SKIP_PARTS & _relative_parts(root, path))
+
+
 def _term_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for name in TERM_SCAN_ROOT:
@@ -102,7 +128,7 @@ def _term_files(root: Path) -> list[Path]:
                 files.append(path)
     out: list[Path] = []
     for path in files:
-        if TERM_SKIP_PARTS & set(path.parts):
+        if _is_skipped(root, path):
             continue
         rel = path.relative_to(root).as_posix()
         if rel == GLOSSARY_REL:
@@ -159,7 +185,7 @@ def _link_files(root: Path) -> list[Path]:
         for path in sorted(base.rglob("*")):
             if path.is_file() and path.suffix in LINK_SUFFIXES:
                 files.append(path)
-    return [p for p in files if not (TERM_SKIP_PARTS & set(p.parts))]
+    return [p for p in files if not _is_skipped(root, p)]
 
 
 def check_github_owners(root: Path) -> None:
@@ -216,7 +242,7 @@ def check_adr_citations(root: Path) -> None:
     if not skills.is_dir():
         return
     for md in sorted(skills.rglob("*.md")):
-        if any(p in md.parts for p in (".git", "__pycache__", "node_modules")):
+        if _is_skipped(root, md):
             continue
         for i, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             for m in ADR_CITE_RE.finditer(line):
@@ -269,7 +295,9 @@ def check_md(md: Path) -> None:
 
 
 def main() -> int:
-    mds = sorted(p for p in ROOT.rglob("*.md") if not (TERM_SKIP_PARTS & set(p.parts)) and ".archivado" not in str(p))
+    mds = sorted(
+        p for p in ROOT.rglob("*.md") if not _is_skipped(ROOT, p) and ".archivado" not in p.relative_to(ROOT).as_posix()
+    )
     for md in mds:
         check_md(md)
     check_adr_citations(ROOT)

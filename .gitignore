@@ -27,6 +27,7 @@ Thumbs.db
 *.tmp
 *.bak
 *.log
+.tmp-agent/
 
 # Basura local / harness state
 artifacts/
@@ -76,4 +77,3 @@ skills/**/audit-quick-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0
 .machineroom-policy-ask.txt
 .machineroom-policy-decisions.jsonl
 /runtime/target/
-reports/

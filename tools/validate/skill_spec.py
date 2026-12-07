@@ -287,7 +287,7 @@ def check_compatibility(skill: str, fm: dict[str, Any]) -> None:
 
 
 def check_skill_md_locations(root: Path) -> None:
-    skip = {".git", ".worktrees", ".venv", "node_modules", "dist", ".cache"}
+    skip = {".git", ".worktrees", ".venv", "node_modules", "dist", ".cache", ".tmp-agent"}
     skills = (root / "skills").resolve()
     for path in root.rglob("SKILL.md"):
         if any(part in skip for part in path.parts):

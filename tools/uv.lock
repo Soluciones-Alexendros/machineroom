@@ -350,7 +350,7 @@ wheels = [
 
 [[package]]
 name = "machineroom"
-version = "10.1.4"
+version = "10.1.5"
 source = { virtual = "." }
 dependencies = [
     { name = "defusedxml" },
