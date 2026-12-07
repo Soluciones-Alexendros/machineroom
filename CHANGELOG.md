@@ -6,6 +6,13 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.4] - 2026-12-07
+
+### Fixed
+
+- Native release extraction skips PAX/GNU tar extension headers, so published archives with long paths install.
+- `mr doctor` without `--source` uses the installed runtime catalog, so `mr doctor --harness all` works from a consumer project.
+
 ## [10.1.3] - 2026-12-07
 
 ### Fixed

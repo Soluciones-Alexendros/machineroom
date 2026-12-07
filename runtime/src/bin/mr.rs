@@ -81,6 +81,19 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
     Ok(options)
 }
 
+fn installed_runtime() -> Option<PathBuf> {
+    let executable = std::env::current_exe().ok()?;
+    let root = executable.parent()?.parent()?;
+    if root.join("package.json").is_file() && root.join("skills").is_dir() {
+        return Some(root.to_path_buf());
+    }
+    let alias = PathBuf::from(std::env::var_os("HOME")?).join(".machineroom");
+    if alias.join("package.json").is_file() && alias.join("skills").is_dir() {
+        return Some(alias);
+    }
+    None
+}
+
 fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
     let mut options = doctor::Options::default();
     let mut json_output = false;
@@ -113,7 +126,8 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
             _ => return Err(USAGE.into()),
         }
     }
-    let source = options.source.as_deref().unwrap_or(&options.target);
+    let source_path = options.source.clone().or_else(installed_runtime);
+    let source = source_path.as_deref().unwrap_or(&options.target);
     if !options.target.is_dir() || !source.is_dir() {
         let absolute =
             |path: &std::path::Path| path.canonicalize().or_else(|_| std::path::absolute(path));
@@ -123,6 +137,9 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
             absolute(source)?.display()
         );
         return Ok(2);
+    }
+    if options.source.is_none() {
+        options.source = source_path.clone();
     }
     let (report, code) = if options.fix {
         doctor::repair(&options)?

@@ -22,6 +22,10 @@ fn fixture(root: &Path, version: &str) {
         &root.join(".cursor/hooks.json"),
         "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
     );
+    file(
+        &root.join(format!("docs/{}/file.md", "a".repeat(120))),
+        version,
+    );
     for name in [
         ".cursor/agents/example.md",
         ".cursor/agents/mr-verifier.md",
@@ -155,6 +159,17 @@ fn install_links_all_harnesses_and_verifies_in_one_step() {
         project
             .join(".cursor/.machineroom-full-manifest.json")
             .is_file()
+    );
+    let doctor = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", home)
+        .current_dir(&project)
+        .args(["doctor", "--harness", "all", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(doctor.status.code(), Some(0), "{doctor:?}");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&doctor.stdout).unwrap()["outcome"],
+        "pass"
     );
 }
 

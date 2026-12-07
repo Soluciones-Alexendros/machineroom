@@ -68,6 +68,14 @@ fn extract(archive: File, root: &Path) -> Result<()> {
     let mut bytes = 0u64;
     for raw in archive.entries()? {
         let mut entry = raw?;
+        let kind = entry.header().entry_type();
+        if kind.is_pax_global_extensions()
+            || kind.is_pax_local_extensions()
+            || kind.is_gnu_longname()
+            || kind.is_gnu_longlink()
+        {
+            continue;
+        }
         let path = entry.path()?.into_owned();
         if path.as_os_str().is_empty()
             || !path
@@ -80,7 +88,6 @@ fn extract(archive: File, root: &Path) -> Result<()> {
         if !seen.insert(target.clone()) || seen.len() > MAX_ENTRIES {
             return Err("duplicate entry or release archive file limit exceeded".into());
         }
-        let kind = entry.header().entry_type();
         if kind.is_dir() {
             fs::create_dir_all(&target)?;
             continue;
