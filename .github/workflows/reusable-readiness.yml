@@ -35,6 +35,11 @@ on:
         type: string
         required: false
         default: "readiness-out"
+      engine-ref:
+        description: "Machineroom commit SHA that provides tools/readiness (required for cross-repo callers; must match the workflow pin)."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -47,12 +52,33 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout
+      # Product checkout uses github.sha only (never inputs.*) to avoid
+      # actions/untrusted-checkout. Fleet engine pin is a full 40-char SHA
+      # matching uses: …@SHA; fetched via git after hex validation (not checkout ref: inputs).
+      - name: Checkout product
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
+
+      - name: Fetch readiness engine (fleet callers)
+        if: github.repository != 'Soluciones-Alexendros/machineroom'
+        env:
+          ENGINE_REF: ${{ inputs.engine-ref }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${ENGINE_REF}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::engine-ref must be a full 40-char lowercase hex SHA (same as uses: …@SHA pin)."
+            exit 3
+          fi
+          rm -rf .readiness-engine
+          mkdir .readiness-engine
+          git -C .readiness-engine init
+          git -C .readiness-engine remote add origin \
+            "https://github.com/Soluciones-Alexendros/machineroom.git"
+          # Author-controlled full SHA only (validated hex above); not PR head / branch.
+          git -C .readiness-engine fetch --depth=1 origin "${ENGINE_REF}"
+          git -C .readiness-engine -c advice.detachedHead=false checkout --force FETCH_HEAD
+          test -f .readiness-engine/tools/pyproject.toml
 
       - name: Setup uv
         uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
@@ -62,7 +88,22 @@ jobs:
       - name: Sync tools project
         env:
           UV_PROJECT: ${{ inputs.uv-project }}
-        run: uv sync --frozen --project "$UV_PROJECT"
+          ENGINE_ROOT: ${{ github.repository == 'Soluciones-Alexendros/machineroom' && '.' || '.readiness-engine' }}
+        run: |
+          set -euo pipefail
+          uv sync --frozen --project "${ENGINE_ROOT}/${UV_PROJECT}"
+
+      - name: Stage offline adapter artifacts
+        env:
+          REPO_PATH: ${{ inputs.repo-path }}
+          UV_PROJECT: ${{ inputs.uv-project }}
+          ENGINE_ROOT: ${{ github.repository == 'Soluciones-Alexendros/machineroom' && '.' || '.readiness-engine' }}
+        run: |
+          set -euo pipefail
+          repo="$(pwd)/${REPO_PATH}"
+          repo="$(cd "$repo" && pwd)"
+          PYTHONPATH="${ENGINE_ROOT}/tools" uv run --project "${ENGINE_ROOT}/${UV_PROJECT}" \
+            python -m readiness.staging.offline --repo "$repo"
 
       - name: Offline audit + readiness
         id: audit
@@ -71,6 +112,7 @@ jobs:
           OFFLINE: ${{ inputs.offline }}
           UV_PROJECT: ${{ inputs.uv-project }}
           FAIL_ON_BLOCKING: ${{ inputs.fail-on-blocking }}
+          ENGINE_ROOT: ${{ github.repository == 'Soluciones-Alexendros/machineroom' && '.' || '.readiness-engine' }}
         run: |
           set -euo pipefail
           out="${RUNNER_TEMP}/readiness-out"
@@ -78,14 +120,15 @@ jobs:
           repo="$(pwd)/${REPO_PATH}"
           repo="$(cd "$repo" && pwd)"
           commit="${GITHUB_SHA}"
+          py_path="${ENGINE_ROOT}/tools"
           if [ "$OFFLINE" != "true" ]; then
             echo "::warning::F2 contract expects offline=true; forcing --offline"
           fi
           set +e
-          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.cli audit \
+          PYTHONPATH="${py_path}" uv run --project "${ENGINE_ROOT}/${UV_PROJECT}" python -m readiness.cli audit \
             --repo "$repo" --offline --out "$out" --commit "$commit"
           audit_rc=$?
-          PYTHONPATH=tools uv run --project "$UV_PROJECT" python -m readiness.cli readiness \
+          PYTHONPATH="${py_path}" uv run --project "${ENGINE_ROOT}/${UV_PROJECT}" python -m readiness.cli readiness \
             --repo "$repo" --evidence "$out" --json --commit "$commit" \
             >"$out/readiness.eval.json" 2>"$out/readiness.eval.stderr"
           ready_rc=$?

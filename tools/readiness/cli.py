@@ -4,7 +4,8 @@ Usage:
   PYTHONPATH=tools python -m readiness.cli audit --repo <path> --offline --out <dir>
   PYTHONPATH=tools python -m readiness.cli readiness --repo <path> --evidence <dir> --json
   PYTHONPATH=tools python -m readiness.cli roadmap --repo <path> --evidence <dir> --dry-run
-  PYTHONPATH=tools python -m readiness.cli verify-release --artifact <path> --dry-run ...
+  PYTHONPATH=tools python -m readiness.cli verify-release --artifact <path>   # default: --dry-run
+  PYTHONPATH=tools python -m readiness.cli verify-release --artifact <path> --install --repo . ...
 """
 
 from __future__ import annotations
@@ -64,11 +65,29 @@ def main(argv: list[str] | None = None) -> int:
 
     verify = sub.add_parser(
         "verify-release",
-        help="Release gate dry-run: artifact digest, optional SBOM, DoD scores, evidence TTL",
+        help="Release gate: dry-run (default) or --install for real artifact validation",
     )
     verify.add_argument("--artifact", required=True, type=Path, help="Release artifact file to hash")
     verify.add_argument("--expected-sha256", default=None, help="Expected SHA-256 (hex or sha256:hex)")
-    verify.add_argument("--sbom", type=Path, default=None, help="Optional CycloneDX/SPDX JSON path")
+    verify.add_argument("--sbom", type=Path, default=None, help="CycloneDX/SPDX JSON path (required with --install)")
+    verify.add_argument(
+        "--sigstore-bundle",
+        type=Path,
+        default=None,
+        help="Cosign sigstore JSON bundle (auto-detect <artifact>.sigstore.json when present)",
+    )
+    verify.add_argument(
+        "--sha256sums",
+        type=Path,
+        default=None,
+        help="SHA256SUMS sidecar (auto-detect when present; required for repos that ship checksum files)",
+    )
+    verify.add_argument(
+        "--repo",
+        type=Path,
+        default=None,
+        help="Repo root for release signing/checksum patterns (.github/workflows/release.yml)",
+    )
     verify.add_argument("--readiness-json", type=Path, default=None, help="Path to readiness.json")
     verify.add_argument("--evidence-json", type=Path, default=None, help="Path to evidence.json (TTL)")
     verify.add_argument(
@@ -78,10 +97,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Evidence TTL in hours (default 168 = 7d)",
     )
     verify.add_argument(
-        "--dry-run",
+        "--install",
         action="store_true",
-        default=True,
-        help="Dry-run mode (default; mutating install checks not run)",
+        default=False,
+        help="Real release mode: require digest+SBOM, verify sigstore/SHA256SUMS when repo patterns match, "
+        "smoke-extract archive into a temp dir only (default is dry-run)",
     )
     verify.add_argument("--json", action="store_true", default=False)
 
@@ -262,15 +282,20 @@ def cmd_roadmap(args: argparse.Namespace) -> int:
 
 
 def cmd_verify_release(args: argparse.Namespace) -> int:
-    """F6.2 dry-run release gate. Exit 0 only on overall PASS; never promote skip/blocked."""
+    """F6.2 release gate. Exit 0 only on overall PASS; never promote skip/blocked."""
+    dry_run = not args.install
+    repo = args.repo.resolve(strict=False) if args.repo is not None else None
     result = run_release_gate(
         artifact=args.artifact,
         expected_sha256=args.expected_sha256,
         sbom=args.sbom,
+        sigstore_bundle=args.sigstore_bundle,
+        sha256sums=args.sha256sums,
         readiness_json=args.readiness_json,
         evidence_json=args.evidence_json,
         max_age_hours=args.max_age_hours,
-        dry_run=True,  # Wave 3: always dry-run (mutating install checks deferred)
+        dry_run=dry_run,
+        repo=repo,
     )
     payload = result.to_dict()
     if args.json:
