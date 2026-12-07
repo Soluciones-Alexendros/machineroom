@@ -77,14 +77,9 @@ pub(super) fn opencode_collision(root: &Path, home: &Path, names: &Skills) -> Va
         |outcome, detail: String| check("opencode-source-collision", "contract", outcome, detail);
     let native = skills(&root.join(".opencode/skills"));
     let compat = skills(&root.join(".agents/skills"));
-    let same_catalog = |name: &str| {
-        let opencode = root.join(".opencode/skills").join(name).canonicalize();
-        let codex = root.join(".agents/skills").join(name).canonicalize();
-        matches!((opencode, codex), (Ok(opencode), Ok(codex)) if opencode == codex)
-    };
     let duplicates: Vec<_> = names
         .intersection(&native)
-        .filter(|name| compat.contains(*name) && !same_catalog(name))
+        .filter(|name| compat.contains(*name))
         .cloned()
         .collect();
     if !duplicates.is_empty() {

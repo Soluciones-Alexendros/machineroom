@@ -45,16 +45,15 @@ def measure(interpreter: str, hook: Path, payload: str, samples: int) -> tuple[f
 
 def _configured_script(runtime: Path, event: str, script: str) -> Path:
     config = json.loads((runtime / ".cursor" / "hooks.json").read_text(encoding="utf-8"))
-    expected = runtime / ".cursor" / "hooks" / script
     try:
-        entries = config["hooks"][event]
-        for hook in entries:
-            command = shlex.split(hook["command"])
-            if command == ["python3", str(expected)] and expected.resolve(strict=True) == expected:
-                return expected
+        [hook] = config["hooks"][event]
+        command = shlex.split(hook["command"])
     except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"{event}: invalid installed hook configuration") from exc
-    raise ValueError(f"{event}: command does not point to the installed {script}")
+        raise ValueError(f"{event}: expected one Python hook in the installed configuration") from exc
+    expected = runtime / ".cursor" / "hooks" / script
+    if command != ["python3", str(expected)] or expected.resolve(strict=True) != expected:
+        raise ValueError(f"{event}: command does not point to the installed {script}")
+    return expected
 
 
 def benchmark(runtime: Path, interpreter: str, samples: int) -> dict[str, str | int | float]:

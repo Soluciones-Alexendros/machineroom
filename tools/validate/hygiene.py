@@ -20,7 +20,7 @@ RESIDUE_NAMES = {"__pycache__", ".pytest_cache"}
 RESIDUE_SUFFIXES = {".pyc", ".tmp", ".bak", ".log"}
 SECRET_NAMES = {".env", ".pem", ".key"}
 TEXT_SUFFIXES = {".md", ".py", ".sh", ".yml", ".yaml", ".json", ".toml"}
-SKIP_DIRS = {".git", "node_modules", ".venv", "venv"}
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", ".tmp-agent"}
 # audit-quick-<YYYYMMDD>-<HHMMSS>.json: salida real de local-maintenance.
 AUDIT_QUICK_NAME = re.compile(r"^audit-quick-\d{8}-\d{6}\.json$")
 HOST_AUDIT_TOP_KEYS = frozenset({"metadata", "health_score", "findings", "summary"})

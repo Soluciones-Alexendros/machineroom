@@ -57,6 +57,7 @@ EXCLUDED_DIR_NAMES = frozenset(
         ".mypy_cache",
         ".ruff_cache",
         ".git",
+        ".tmp-agent",
         "rendered",
     }
 )

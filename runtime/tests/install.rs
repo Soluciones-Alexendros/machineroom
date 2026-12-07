@@ -22,15 +22,9 @@ fn fixture(root: &Path, version: &str) {
         &root.join(".cursor/hooks.json"),
         "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
     );
-    file(
-        &root.join(format!("docs/{}/file.md", "a".repeat(120))),
-        version,
-    );
     for name in [
         ".cursor/agents/example.md",
-        ".cursor/agents/mr-verifier.md",
         ".cursor/hooks/start.py",
-        ".cursor/hooks/shell_gate.py",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "skills/example/SKILL.md",
@@ -65,6 +59,62 @@ fn write_inventory(root: &Path) {
         &root.join("machineroom.lock"),
         &json!({"schema_version": 1, "files": lock}).to_string(),
     );
+}
+
+#[test]
+fn installed_run_uses_the_bound_bundle_and_rejects_modified_executor_bytes() {
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let source = home.join("source");
+    fixture(&source, "1.0.0");
+    fs::create_dir(source.join("bin")).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_mr"), source.join("bin/mr")).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_mr-mcp"), source.join("bin/mr-mcp")).unwrap();
+    file(
+        &source.join("tools/operator_cli.py"),
+        "# synthetic bundle sentinel",
+    );
+    file(
+        &source.join("machineroom"),
+        "#!/bin/sh\n[ \"$1\" = run ] && [ \"$2\" = - ] && /usr/bin/cmp - \"$EXPECTED_PLAN\"\n",
+    );
+    fs::set_permissions(source.join("machineroom"), Permissions::from_mode(0o755)).unwrap();
+    write_inventory(&source);
+    let installed = json_success(
+        mr(home)
+            .args(["install", "--source"])
+            .arg(&source)
+            .output()
+            .unwrap(),
+    );
+    let bundle = home
+        .join(".local/share/machineroom/.operator-releases")
+        .join(installed["operator_bundle"].as_str().unwrap());
+    let plan = home.join("reviewed.json");
+    file(
+        &plan,
+        &json!({
+            "version": 1, "repo": home, "routine": "preparar",
+            "intention": "prepara un cambio con pruebas", "harness": "grok-build"
+        })
+        .to_string(),
+    );
+    let run = || {
+        Command::new(home.join(".machineroom/bin/mr"))
+            .env_clear()
+            .env("HOME", home)
+            .env("EXPECTED_PLAN", &plan)
+            .env("MR_CORE", "py")
+            .arg("run")
+            .arg(&plan)
+            .output()
+            .unwrap()
+    };
+    assert!(run().status.success());
+    file(&bundle.join("machineroom"), "#!/bin/sh\nexit 0\n");
+    let rejected = run();
+    assert_eq!(rejected.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("machineroom.lock differs"));
 }
 
 fn mr(home: &Path) -> Command {
@@ -127,49 +177,6 @@ fn install_dry_run_repeat_upgrade_rollback_and_reject_drift_without_python() {
     assert_eq!(
         fs::read_to_string(alias.join("skills/example/SKILL.md")).unwrap(),
         "1.0.0"
-    );
-}
-
-#[test]
-fn install_links_all_harnesses_and_verifies_in_one_step() {
-    let temp = tempdir().unwrap();
-    let home = temp.path();
-    let source = home.join("source");
-    let project = home.join("project");
-    fs::create_dir_all(&project).unwrap();
-    fixture(&source, "1.0.0");
-    let output = mr(home)
-        .args(["install", "--source"])
-        .arg(&source)
-        .args(["--harness", "all", "--repo"])
-        .arg(&project)
-        .args(["--verify", "--json"])
-        .output()
-        .unwrap();
-    let report = json_success(output);
-    assert_eq!(report["status"], "installed");
-    assert_eq!(report["verification"]["outcome"], "pass");
-    for layout in [".cursor/skills", ".agents/skills", ".opencode/skills"] {
-        assert!(
-            project.join(layout).join("example").is_symlink(),
-            "{layout}"
-        );
-    }
-    assert!(
-        project
-            .join(".cursor/.machineroom-full-manifest.json")
-            .is_file()
-    );
-    let doctor = Command::new(env!("CARGO_BIN_EXE_mr"))
-        .env("HOME", home)
-        .current_dir(&project)
-        .args(["doctor", "--harness", "all", "--json"])
-        .output()
-        .unwrap();
-    assert_eq!(doctor.status.code(), Some(0), "{doctor:?}");
-    assert_eq!(
-        serde_json::from_slice::<Value>(&doctor.stdout).unwrap()["outcome"],
-        "pass"
     );
 }
 

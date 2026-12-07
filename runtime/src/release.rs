@@ -1,10 +1,12 @@
 //! Verified release acquisition and atomic runtime installation.
-use crate::{Result, activation, read_bounded, read_json, runtime_digest, validate_release};
+use crate::{
+    Result, activation, plan_run, read_bounded, read_json, runtime_digest, validate_release,
+};
 use flate2::read::GzDecoder;
 use semver::Version;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
@@ -20,10 +22,6 @@ pub struct Options {
     pub version: Option<String>,
     pub source: Option<PathBuf>,
     pub runtime: Option<PathBuf>,
-    pub harness: Option<String>,
-    pub repo: Option<PathBuf>,
-    pub user: bool,
-    pub verify: bool,
     pub latest: bool,
     pub dry_run: bool,
     pub allow_downgrade: bool,
@@ -68,14 +66,6 @@ fn extract(archive: File, root: &Path) -> Result<()> {
     let mut bytes = 0u64;
     for raw in archive.entries()? {
         let mut entry = raw?;
-        let kind = entry.header().entry_type();
-        if kind.is_pax_global_extensions()
-            || kind.is_pax_local_extensions()
-            || kind.is_gnu_longname()
-            || kind.is_gnu_longlink()
-        {
-            continue;
-        }
         let path = entry.path()?.into_owned();
         if path.as_os_str().is_empty()
             || !path
@@ -88,6 +78,7 @@ fn extract(archive: File, root: &Path) -> Result<()> {
         if !seen.insert(target.clone()) || seen.len() > MAX_ENTRIES {
             return Err("duplicate entry or release archive file limit exceeded".into());
         }
+        let kind = entry.header().entry_type();
         if kind.is_dir() {
             fs::create_dir_all(&target)?;
             continue;
@@ -286,6 +277,58 @@ fn sync_tree(root: &Path) -> Result<()> {
     Ok(())
 }
 
+fn cache_operator_bundle(source: &Path, current: &Path) -> Result<Option<String>> {
+    let lock = source.join("machineroom.lock");
+    if !lock.is_file() || !plan_run::has_operator(source) {
+        return Ok(None);
+    }
+    let fingerprint = format!(
+        "{:x}",
+        Sha256::digest(read_bounded(File::open(lock)?, crate::LOCK_LIMIT)?)
+    );
+    let store = current
+        .parent()
+        .ok_or("missing runtime parent")?
+        .join(plan_run::BUNDLE_STORE);
+    match fs::symlink_metadata(&store) {
+        Ok(info) if !info.is_dir() => {
+            return Err("plan executor cache must be a real directory".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if let Err(error) = DirBuilder::new().mode(0o700).create(&store)
+                && error.kind() != io::ErrorKind::AlreadyExists
+            {
+                return Err(error.into());
+            }
+        }
+        Err(error) => return Err(error.into()),
+    }
+    activation::directory(&store)?.ok_or("missing plan executor cache")?;
+    let bundle = store.join(&fingerprint);
+    if activation::directory(&bundle)?.is_none() {
+        let stage = tempfile::tempdir_in(&store)?;
+        copy_tree(source, stage.path())?;
+        validate_release(stage.path())?;
+        if let Err(error) = fs::rename(stage.path(), &bundle)
+            && !matches!(error.raw_os_error(), Some(libc::EEXIST | libc::ENOTEMPTY))
+        {
+            return Err(error.into());
+        }
+        File::open(&store)?.sync_all()?;
+    }
+    activation::directory(&bundle)?.ok_or("missing cached plan executor")?;
+    let cached = read_bounded(
+        File::open(bundle.join("machineroom.lock"))?,
+        crate::LOCK_LIMIT,
+    )?;
+    if format!("{:x}", Sha256::digest(cached)) != fingerprint {
+        return Err("cached plan executor inventory has changed".into());
+    }
+    validate_release(&bundle)?;
+    Ok(Some(fingerprint))
+}
+
 fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -> Result<Value> {
     let binaries = payload(source)?;
     for relative in activation::PATHS {
@@ -296,10 +339,13 @@ fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -
     }
     absolute_hooks(stage, current)?;
     let origin = format!("release:{version}");
-    let manifest = json!({
+    let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
         "origin": origin, "source": origin
     });
+    if let Some(bundle) = cache_operator_bundle(source, current)? {
+        manifest["operator_bundle"] = json!(bundle);
+    }
     let mut file = File::create(stage.join(".runtime-manifest.json"))?;
     writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
     file.sync_all()?;
@@ -408,275 +454,6 @@ fn import_legacy(alias: &Path, current: &Path) -> Result<bool> {
     Ok(true)
 }
 
-fn relative_path(from: &Path, to: &Path) -> PathBuf {
-    let from: Vec<_> = from.components().collect();
-    let to: Vec<_> = to.components().collect();
-    let common = from
-        .iter()
-        .zip(&to)
-        .take_while(|(left, right)| left == right)
-        .count();
-    let mut path = PathBuf::new();
-    for _ in common..from.len() {
-        path.push("..");
-    }
-    for component in &to[common..] {
-        path.push(component.as_os_str());
-    }
-    path
-}
-
-fn link_path(source: &Path, destination: &Path, user: bool) -> Result<()> {
-    let expected = source.canonicalize()?;
-    if destination.canonicalize().ok().as_ref() == Some(&expected) {
-        return Ok(());
-    }
-    match fs::symlink_metadata(destination) {
-        Ok(info) if info.file_type().is_symlink() => fs::remove_file(destination)?,
-        Ok(_) => {
-            return Err(format!(
-                "refusing to replace non-symlink harness path: {}",
-                destination.display()
-            )
-            .into());
-        }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    let parent = destination.parent().ok_or("missing harness link parent")?;
-    fs::create_dir_all(parent)?;
-    let target = if user {
-        relative_path(parent, &expected)
-    } else {
-        expected.clone()
-    };
-    symlink(&target, destination)?;
-    if destination.canonicalize()? != expected {
-        return Err(format!("harness link does not resolve: {}", destination.display()).into());
-    }
-    Ok(())
-}
-
-fn harness_root(
-    harness: &str,
-    target: &Path,
-    user: bool,
-    home: &Path,
-) -> Result<(PathBuf, PathBuf)> {
-    let (root, skills) = match (harness, user) {
-        ("grok-build", false) => (target.join(".cursor"), PathBuf::from("skills")),
-        ("grok-build", true) => (home.join(".cursor"), PathBuf::from("skills")),
-        ("codex", false) => (target.join(".agents"), PathBuf::from("skills")),
-        ("codex", true) => (home.join(".agents"), PathBuf::from("skills")),
-        ("opencode", false) => (target.join(".opencode"), PathBuf::from("skills")),
-        ("opencode", true) => {
-            let base = std::env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .filter(|value| value.is_absolute())
-                .unwrap_or_else(|| home.join(".config"));
-            (base.join("opencode"), PathBuf::from("skills"))
-        }
-        _ => return Err(format!("unsupported harness: {harness}").into()),
-    };
-    let skills = root.join(skills);
-    Ok((root, skills))
-}
-
-fn link_matching(
-    directory: &Path,
-    suffix: Option<&str>,
-    destination: &Path,
-    user: bool,
-    actions: &mut Vec<String>,
-) -> Result<()> {
-    if !directory.is_dir() {
-        return Ok(());
-    }
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
-        if suffix.is_some_and(|suffix| {
-            !entry
-                .file_name()
-                .to_str()
-                .is_some_and(|name| name.ends_with(suffix))
-        }) {
-            continue;
-        }
-        link_path(&entry.path(), &destination.join(entry.file_name()), user)?;
-        actions.push(format!(
-            "linked {}",
-            destination.join(entry.file_name()).display()
-        ));
-    }
-    Ok(())
-}
-
-fn write_full_manifest(
-    root: &Path,
-    runtime: &Path,
-    skills: &BTreeSet<String>,
-    user: bool,
-) -> Result<()> {
-    let mut resources: Vec<String> = skills.iter().map(|name| format!("skills/{name}")).collect();
-    resources.push("hooks.json".into());
-    for (relative, suffix) in [
-        (".cursor/agents", Some(".md")),
-        (".cursor/hooks", Some(".py")),
-        (".cursor/rules", None),
-    ] {
-        if user && relative == ".cursor/rules" {
-            continue;
-        }
-        let directory = runtime.join(relative);
-        if !directory.is_dir() {
-            continue;
-        }
-        for entry in fs::read_dir(directory)? {
-            let entry = entry?;
-            if !entry.file_type()?.is_file() {
-                continue;
-            }
-            let name = entry.file_name();
-            if suffix.is_some_and(|suffix| !name.to_string_lossy().ends_with(suffix)) {
-                continue;
-            }
-            let prefix = relative.trim_start_matches(".cursor/");
-            resources.push(format!("{prefix}/{}", name.to_string_lossy()));
-        }
-    }
-    resources.sort();
-    resources.dedup();
-    let manifest = json!({
-        "schema_version": 1,
-        "scope": if user { "user" } else { "project" },
-        "source_root": runtime,
-        "resources": resources.iter().map(|path| json!({"path": path, "kind": "symlink"})).collect::<Vec<_>>()
-    });
-    let path = root.join(".machineroom-full-manifest.json");
-    let mut file = File::create(&path)?;
-    writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
-    file.sync_all()?;
-    Ok(())
-}
-
-/// Link one harness (or all) from the installed runtime and verify every link.
-pub fn link_harnesses(
-    runtime: &Path,
-    harness: &str,
-    target: &Path,
-    user: bool,
-    home: &Path,
-) -> Result<Value> {
-    let runtime = runtime.canonicalize()?;
-    let skills = crate::doctor::skills(&runtime.join("skills"));
-    if skills.is_empty() {
-        return Err("runtime skill catalog is empty".into());
-    }
-    let selected: Vec<&str> = if harness == "all" {
-        vec!["grok-build", "opencode", "codex"]
-    } else {
-        vec![harness]
-    };
-    let mut actions = Vec::new();
-    for name in &selected {
-        let (root, skills_dir) = harness_root(name, target, user, home)?;
-        fs::create_dir_all(&skills_dir)?;
-        for skill in &skills {
-            link_path(
-                &runtime.join("skills").join(skill),
-                &skills_dir.join(skill),
-                user,
-            )?;
-        }
-        actions.push(format!("{name}: {} skills linked", skills.len()));
-        if *name == "grok-build" {
-            link_matching(
-                &runtime.join(".cursor/agents"),
-                Some(".md"),
-                &root.join("agents"),
-                user,
-                &mut actions,
-            )?;
-            link_matching(
-                &runtime.join(".cursor/hooks"),
-                Some(".py"),
-                &root.join("hooks"),
-                user,
-                &mut actions,
-            )?;
-            link_path(
-                &runtime.join(".cursor/hooks.json"),
-                &root.join("hooks.json"),
-                user,
-            )?;
-            if !user {
-                link_matching(
-                    &runtime.join(".cursor/rules"),
-                    None,
-                    &root.join("rules"),
-                    user,
-                    &mut actions,
-                )?;
-            }
-            write_full_manifest(&root, &runtime, &skills, user)?;
-        }
-    }
-    Ok(json!({
-        "outcome": "pass",
-        "harness": harness,
-        "scope": if user { "user" } else { "project" },
-        "target": target,
-        "actions": actions
-    }))
-}
-
-fn attach_harness(mut report: Value, options: &Options) -> Result<Value> {
-    let Some(harness) = options.harness.as_deref() else {
-        return Ok(report);
-    };
-    let runtime = PathBuf::from(
-        report["destination"]
-            .as_str()
-            .ok_or("installed runtime has no destination")?,
-    );
-    let home = PathBuf::from(std::env::var_os("HOME").ok_or("HOME is required")?);
-    let home = home.canonicalize().unwrap_or(home);
-    let target = options
-        .repo
-        .clone()
-        .map(|path| path.canonicalize().unwrap_or(path))
-        .unwrap_or(std::env::current_dir()?);
-    let links = link_harnesses(&runtime, harness, &target, options.user, &home)?;
-    report["harness_links"] = links;
-    report["status"] = json!("installed");
-    if options.verify {
-        if options.user {
-            report["verification"] =
-                json!({"outcome": "pass", "scope": "user", "check": "link-resolution"});
-        } else {
-            let verification = crate::doctor::report(&crate::doctor::Options {
-                harness: harness.to_owned(),
-                target: target.clone(),
-                source: Some(runtime.clone()),
-                home: Some(home.clone()),
-                full: true,
-                ..Default::default()
-            })?;
-            let passed = verification.0["outcome"] == "pass";
-            if !passed {
-                return Err(
-                    format!("harness verification failed: {}", verification.0["reasons"]).into(),
-                );
-            }
-            report["verification"] = verification.0;
-        }
-    }
-    Ok(report)
-}
-
 pub fn install(options: &Options) -> Result<Value> {
     let repo = repository();
     let local = options
@@ -744,7 +521,7 @@ pub fn install(options: &Options) -> Result<Value> {
             "origin": format!("release:{version}"), "destination": current
         }));
     }
-    let report = if let Some(alias) = &alias {
+    if let Some(alias) = &alias {
         let (store, _guard) = open_store(alias)?;
         // Recheck the alias after acquiring the compatibility lock.
         if alias.is_symlink() && alias.canonicalize()? != current {
@@ -761,11 +538,10 @@ pub fn install(options: &Options) -> Result<Value> {
         if !alias.is_symlink() {
             publish_alias(alias, &current, &store)?;
         }
-        report
+        Ok(report)
     } else {
-        install_at(&source, &current, &version, guard_downgrade)?
-    };
-    attach_harness(report, options)
+        install_at(&source, &current, &version, guard_downgrade)
+    }
 }
 
 fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
@@ -774,197 +550,4 @@ fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
         || ["/", "/etc", "/usr", "/var", "/root"]
             .iter()
             .any(|path| current == Path::new(path))
-}
-
-fn text_file(path: &Path) -> Result<String> {
-    if !path.is_file() {
-        return Err(format!("missing file: {}", path.display()).into());
-    }
-    Ok(String::from_utf8(read_bounded(
-        File::open(path)?,
-        crate::LOCK_LIMIT,
-    )?)?)
-}
-
-fn package_version(root: &Path) -> Result<String> {
-    let version = read_json(&root.join("package.json"))?["version"]
-        .as_str()
-        .ok_or("package.json has no version")?
-        .to_owned();
-    Version::parse(&version)?;
-    Ok(version)
-}
-
-fn readme_versions(root: &Path) -> Result<Vec<String>> {
-    let text = text_file(&root.join("README.md"))?;
-    let mut found = Vec::new();
-    let mut rest = text.as_str();
-    while let Some((_, tail)) = rest.split_once("Versión **") {
-        let Some((version, tail)) = tail.split_once("**") else {
-            break;
-        };
-        if Version::parse(version).is_ok() {
-            found.push(version.to_owned());
-        }
-        rest = tail;
-    }
-    Ok(found)
-}
-
-fn table_version(path: &Path, table: &str) -> Result<String> {
-    let text = text_file(path)?;
-    let mut current = false;
-    let mut version = None;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            current = line == table;
-            continue;
-        }
-        if !current {
-            continue;
-        }
-        if let Some(value) = line.strip_prefix("version")
-            && let Some((_, value)) = value.split_once('=')
-        {
-            version = Some(value.trim().trim_matches('"').to_owned());
-            break;
-        }
-    }
-    version.ok_or_else(|| format!("{} has no {} version", path.display(), table).into())
-}
-
-fn lock_package_version(root: &Path) -> Result<String> {
-    let path = root.join("runtime/Cargo.lock");
-    let text = text_file(&path)?;
-    let mut in_package = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line == "[[package]]" {
-            in_package = false;
-            continue;
-        }
-        if line == "name = \"machineroom-runtime\"" {
-            in_package = true;
-            continue;
-        }
-        if in_package
-            && let Some(value) = line.strip_prefix("version")
-            && let Some((_, value)) = value.split_once('=')
-        {
-            return Ok(value.trim().trim_matches('"').to_owned());
-        }
-    }
-    Err(format!("{} has no machineroom-runtime package", path.display()).into())
-}
-
-fn changelog_has(root: &Path, version: &str) -> Result<bool> {
-    let text = text_file(&root.join("CHANGELOG.md"))?;
-    Ok(text.lines().any(|line| {
-        line.strip_prefix("## [")
-            .and_then(|line| line.split_once(']'))
-            .is_some_and(|(name, _)| name == version || name == "Unreleased")
-    }))
-}
-
-fn parity_check(id: &str, observed: &str, expected: &str) -> Value {
-    json!({
-        "id": id,
-        "outcome": if observed == expected { "pass" } else { "fail" },
-        "detail": format!("{id}={observed} expected={expected}"),
-        "required": true
-    })
-}
-
-/// Verify the single semantic version shared by the release contract files.
-pub fn versions(root: &Path) -> Result<Value> {
-    let root = root.canonicalize()?;
-    let package = package_version(&root)?;
-    let mut checks = vec![parity_check("package-version", &package, &package)];
-    let readme = readme_versions(&root)?;
-    if readme.is_empty() {
-        checks.push(json!({
-            "id": "readme-version", "outcome": "fail",
-            "detail": "README.md has no 'Versión **X.Y.Z**' line", "required": true
-        }));
-    } else {
-        for value in readme {
-            checks.push(parity_check("readme-version", &value, &package));
-        }
-    }
-    let cargo = table_version(&root.join("runtime/Cargo.toml"), "[package]")?;
-    checks.push(parity_check("cargo-version", &cargo, &package));
-    let locked = lock_package_version(&root)?;
-    checks.push(parity_check("cargo-lock-version", &locked, &package));
-    let changelog = changelog_has(&root, &package)?;
-    checks.push(json!({
-        "id": "changelog-section", "outcome": if changelog { "pass" } else { "fail" },
-        "detail": if changelog { format!("CHANGELOG.md covers {package}") }
-                  else { format!("CHANGELOG.md has no [{package}] or [Unreleased] section") },
-        "required": true
-    }));
-    let pass = checks.iter().all(|check| check["outcome"] == "pass");
-    Ok(json!({
-        "outcome": if pass { "pass" } else { "fail" },
-        "version": package,
-        "checks": checks
-    }))
-}
-
-/// Verify a payload tree against its inventory and required release members.
-pub fn verify(root: &Path) -> Result<Value> {
-    let root = root.canonicalize()?;
-    let lock = validate_release(&root)?;
-    let binaries = payload(&root)?;
-    Ok(json!({
-        "outcome": "pass",
-        "files": lock["files"],
-        "binaries": binaries.len()
-    }))
-}
-
-/// Generate the deterministic `machineroom.lock` inventory for a payload tree.
-pub fn write_lock(root: &Path, output: Option<&Path>, overwrite: bool) -> Result<Value> {
-    let root = root.canonicalize()?;
-    if !root.is_dir() {
-        return Err("release payload root must be a directory".into());
-    }
-    let inventory = crate::payload_inventory(&root)?;
-    let mut files = BTreeMap::new();
-    for (name, mode) in &inventory {
-        if name == Path::new(crate::LOCK_NAME) {
-            continue;
-        }
-        let path = name.to_str().ok_or("payload path must use UTF-8")?;
-        let mut digest = Sha256::new();
-        io::copy(&mut File::open(root.join(name))?, &mut digest)?;
-        files.insert(
-            path.to_owned(),
-            json!([mode, format!("{:x}", digest.finalize())]),
-        );
-    }
-    let count = files.len();
-    let document = json!({"files": files, "schema_version": 1});
-    let text = format!("{}\n", serde_json::to_string_pretty(&document)?);
-    let target = output
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| root.join(crate::LOCK_NAME));
-    if target.exists() && !overwrite {
-        return Err(format!("{} already exists", target.display()).into());
-    }
-    let parent = target
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .ok_or("missing lock parent")?;
-    let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    file.write_all(text.as_bytes())?;
-    file.as_file()
-        .set_permissions(Permissions::from_mode(0o644))?;
-    file.as_file().sync_all()?;
-    file.persist(&target)?;
-    File::open(parent)?.sync_all()?;
-    if target == root.join(crate::LOCK_NAME) {
-        validate_release(&root)?;
-    }
-    Ok(json!({"outcome": "pass", "path": target, "files": count}))
 }
