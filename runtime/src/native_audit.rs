@@ -7,14 +7,18 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const SKILLS: &[(&str, &str, &str)] = &[
-    ("self_audit", "project-machineroom", "diagnosticar"),
-    ("repo_scan", "project-status", "auditar"),
-];
+const OPERATIONS: &[(&str, &str)] = &[("self_audit", "diagnosticar"), ("repo_scan", "auditar")];
+
+fn operation(id: &str) -> Option<&'static str> {
+    OPERATIONS
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, operation)| *operation)
+}
 
 fn routine(text: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let id = router::routine(text)?;
-    SKILLS.iter().find(|(key, _, _)| *key == id).copied()
+    Some((id, router::routine_skill(id)?, operation(id)?))
 }
 
 fn digest(bytes: &[u8]) -> String {

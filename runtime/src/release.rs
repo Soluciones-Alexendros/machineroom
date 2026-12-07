@@ -573,9 +573,9 @@ fn write_full_manifest(
     let mut resources: Vec<String> = skills.iter().map(|name| format!("skills/{name}")).collect();
     resources.push("hooks.json".into());
     for (relative, suffix) in [
-        (".cursor/agents", ".md"),
-        (".cursor/hooks", ".py"),
-        (".cursor/rules", ""),
+        (".cursor/agents", Some(".md")),
+        (".cursor/hooks", Some(".py")),
+        (".cursor/rules", None),
     ] {
         if user && relative == ".cursor/rules" {
             continue;
@@ -590,7 +590,7 @@ fn write_full_manifest(
                 continue;
             }
             let name = entry.file_name();
-            if !suffix.is_empty() && !name.to_string_lossy().ends_with(suffix) {
+            if suffix.is_some_and(|suffix| !name.to_string_lossy().ends_with(suffix)) {
                 continue;
             }
             let prefix = relative.trim_start_matches(".cursor/");
@@ -996,6 +996,7 @@ pub fn write_lock(root: &Path, output: Option<&Path>, overwrite: bool) -> Result
             json!([mode, format!("{:x}", digest.finalize())]),
         );
     }
+    let count = files.len();
     let document = json!({"files": files, "schema_version": 1});
     let text = format!("{}\n", serde_json::to_string_pretty(&document)?);
     let target = output
@@ -1018,8 +1019,5 @@ pub fn write_lock(root: &Path, output: Option<&Path>, overwrite: bool) -> Result
     if target == root.join(crate::LOCK_NAME) {
         validate_release(&root)?;
     }
-    Ok(json!({
-        "outcome": "pass", "path": target, "files": inventory.len()
-            - usize::from(inventory.contains_key(Path::new(crate::LOCK_NAME)))
-    }))
+    Ok(json!({"outcome": "pass", "path": target, "files": count}))
 }

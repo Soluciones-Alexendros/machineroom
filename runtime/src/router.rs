@@ -100,6 +100,13 @@ fn triggers(root: &Path) -> BTreeMap<String, Vec<String>> {
     result
 }
 
+pub(crate) fn routine_skill(id: &str) -> Option<&'static str> {
+    ROUTINES
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, skill)| *skill)
+}
+
 pub(crate) fn routine(text: &str) -> Option<&'static str> {
     let words: BTreeSet<String> = tokenize(text).into_iter().collect();
     let has = |candidates: &[&str]| candidates.iter().any(|token| words.contains(*token));
@@ -152,15 +159,10 @@ fn negative_targets(description: &str) -> BTreeSet<String> {
     targets
 }
 
-fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &[String]) -> f64 {
-    let document: Vec<String> = tokenize(&format!(
-        "{description} {} {}",
-        keywords.join(" "),
-        triggers.join(" ")
-    ));
-    let document_set: BTreeSet<&str> = document.iter().map(String::as_str).collect();
+/// Weighted term frequency over the skill document, length-normalized.
+fn term_score(document: &[String], query: &[String]) -> f64 {
     let mut frequencies: BTreeMap<&str, usize> = BTreeMap::new();
-    for token in &document {
+    for token in document {
         *frequencies.entry(token.as_str()).or_default() += 1;
     }
     let mut query_counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -174,10 +176,16 @@ fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &
             score += count as f64 * (1.0 + (1.0 + qf).ln()) * 1.5;
         }
     }
-    if !document.is_empty() {
-        score /= (document.len() as f64).sqrt() + 1.0;
+    if document.is_empty() {
+        return 0.0;
     }
+    score / ((document.len() as f64).sqrt() + 1.0)
+}
+
+/// Exact trigger and keyword boosts; Spanish requests depend on these.
+fn boost_score(query: &[String], triggers: &[String], keywords: &[String]) -> f64 {
     let joined = query.join(" ");
+    let mut score = 0.0;
     for trigger in triggers {
         if joined.contains(trigger.as_str()) || query.iter().any(|token| trigger.contains(token)) {
             score += 5.0;
@@ -190,8 +198,16 @@ fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &
             score += 2.0;
         }
     }
-    let _ = document_set;
     score
+}
+
+fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &[String]) -> f64 {
+    let document = tokenize(&format!(
+        "{description} {} {}",
+        keywords.join(" "),
+        triggers.join(" ")
+    ));
+    term_score(&document, query) + boost_score(query, triggers, keywords)
 }
 
 fn modified_paths(repo: &Path) -> Vec<String> {
@@ -354,7 +370,7 @@ pub fn route(text: &str, options: &Options) -> Result<Value> {
     });
     rows.truncate(options.top.max(1));
     if let Some(routine) = routine(text)
-        && let Some((_, skill)) = ROUTINES.iter().find(|(id, _)| *id == routine)
+        && let Some(skill) = routine_skill(routine)
     {
         rows.insert(
             0,
