@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any
@@ -75,6 +76,29 @@ def test_security_workflow_copies_committed_mutmut_cfg() -> None:
     assert any("cp tools/validate/mutmut-pilot.cfg setup.cfg" in run for run in runs)
 
 
+def _mutmut_34_module_name(rel: str) -> str:
+    """Reproduce mutmut 3.4.0 module names from source paths (only `src.` is stripped)."""
+    path = Path(rel)
+    name = str(path)[: -len(path.suffix)].replace(os.sep, ".")
+    if name.startswith("src."):
+        return name[4:]
+    return name
+
+
+def test_pilot_tests_load_modules_under_mutmut_path_names() -> None:
+    mapping = {
+        "tools/validate/ci_gate.py": ROOT / "tools" / "validate" / "tests" / "test_ci_gate.py",
+        "tools/skill-router/route.py": ROOT / "tools" / "skill-router" / "tests" / "test_route.py",
+    }
+    for source, test_path in mapping.items():
+        module = _mutmut_34_module_name(source)
+        text = test_path.read_text(encoding="utf-8")
+        assert f'MUTMUT_MODULE = "{module}"' in text, test_path
+        assert "spec_from_file_location(MUTMUT_MODULE" in text, test_path
+        assert "ci_gate_mod" not in text
+        assert 'spec_from_file_location("skill_route"' not in text
+
+
 def test_security_pr_trigger_covers_pilot_paths() -> None:
     # Read the YAML text: PyYAML 1.1 turns the key `on` into boolean True.
     text = SECURITY.read_text(encoding="utf-8")
@@ -84,6 +108,8 @@ def test_security_pr_trigger_covers_pilot_paths() -> None:
         "tools/validate/mutmut-pilot.cfg",
         "tools/validate/ci_gate.py",
         "tools/skill-router/route.py",
+        "tools/validate/tests/test_ci_gate.py",
+        "tools/skill-router/tests/test_route.py",
     ):
         assert f'- "{path}"' in text, path
 

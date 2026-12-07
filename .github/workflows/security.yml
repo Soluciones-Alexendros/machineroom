@@ -12,6 +12,8 @@ on:
       - "tools/validate/mutmut-pilot.cfg"
       - "tools/validate/ci_gate.py"
       - "tools/skill-router/route.py"
+      - "tools/validate/tests/test_ci_gate.py"
+      - "tools/skill-router/tests/test_route.py"
 
 permissions: {}
 

@@ -11,13 +11,16 @@ from types import ModuleType
 import pytest
 
 GATE = Path(__file__).resolve().parents[1] / "ci_gate.py"
+# mutmut 3.4.0 names mutants from the source path (only strips a `src.` prefix).
+# The importlib module name must match so trampoline hits map to mutants.
+MUTMUT_MODULE = "tools.validate.ci_gate"
 
 
 def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("ci_gate_mod", GATE)
+    spec = importlib.util.spec_from_file_location(MUTMUT_MODULE, GATE)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["ci_gate_mod"] = mod
+    sys.modules[MUTMUT_MODULE] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -28,33 +31,35 @@ def _needs(**results: str) -> dict[str, dict[str, str]]:
 
 def test_g07_all_success() -> None:
     mod = _load()
-    code, _ = mod.evaluate(_needs(a="success", b="success"), {"a", "b"}, set(), False)
+    code, msg = mod.evaluate(_needs(a="success", b="success"), {"a", "b"}, set(), False)
     assert code == 0
+    assert msg == "ci-gate: OK"
 
 
 def test_g08_failure_blocks() -> None:
     mod = _load()
     code, msg = mod.evaluate(_needs(a="success", b="failure"), {"a", "b"}, set(), False)
     assert code == 1
-    assert "b=failure" in msg
+    assert msg == "ci-gate: jobs no success: b=failure"
 
 
 def test_g09_cancelled_blocks() -> None:
     mod = _load()
     code, msg = mod.evaluate(_needs(a="cancelled"), {"a"}, set(), False)
     assert code == 1
-    assert "cancelled" in msg
+    assert msg == "ci-gate: jobs no success: a=cancelled"
 
 
 def test_g10_expected_skip_ok() -> None:
     mod = _load()
-    code, _ = mod.evaluate(
+    code, msg = mod.evaluate(
         _needs(a="success", check_bump="skipped"),
         {"a", "check_bump"},
         {"check_bump"},
         False,
     )
     assert code == 0
+    assert msg == "ci-gate: OK"
 
 
 def test_g11_unexpected_skip_blocks() -> None:
@@ -66,53 +71,73 @@ def test_g11_unexpected_skip_blocks() -> None:
         False,
     )
     assert code == 1
-    assert "hygiene=skipped" in msg
+    assert msg == "ci-gate: jobs no success: hygiene=skipped"
 
 
 def test_g12_missing_result_blocks() -> None:
     mod = _load()
     code, msg = mod.evaluate({"a": {}}, {"a"}, set(), False)
     assert code == 1
-    assert "missing" in msg
+    assert msg == "ci-gate: jobs no success: a=missing"
 
 
 def test_g13_hold_blocks() -> None:
     mod = _load()
     code, msg = mod.evaluate(_needs(a="success"), {"a"}, set(), True)
     assert code == 1
-    assert "hold" in msg
+    assert msg == "ci-gate: hold activo"
 
 
 def test_empty_needs_fails_h04() -> None:
     mod = _load()
     code, msg = mod.evaluate({}, {"pipeline"}, set(), False)
     assert code == 1
-    assert "absent" in msg
+    assert msg == "ci-gate: jobs no success: pipeline=absent"
 
 
 def test_empty_required_fails() -> None:
     mod = _load()
     code, msg = mod.evaluate(_needs(a="success"), set(), set(), False)
     assert code == 1
-    assert "REQUIRED_JOBS vacío" in msg
+    assert msg == "ci-gate: REQUIRED_JOBS vacío"
 
 
 def test_absent_required_job_fails() -> None:
     mod = _load()
     code, msg = mod.evaluate(_needs(a="success"), {"a", "b"}, set(), False)
     assert code == 1
-    assert "b=absent" in msg
+    assert msg == "ci-gate: jobs no success: b=absent"
 
 
 def test_extra_needs_ignored() -> None:
     mod = _load()
-    code, _ = mod.evaluate(
+    code, msg = mod.evaluate(
         _needs(a="success", noise="failure"),
         {"a"},
         set(),
         False,
     )
     assert code == 0
+    assert msg == "ci-gate: OK"
+
+
+def test_evaluate_lists_every_failing_job() -> None:
+    mod = _load()
+    code, msg = mod.evaluate(
+        _needs(a="failure", b="cancelled", c="success"),
+        {"a", "b", "c", "d"},
+        set(),
+        False,
+    )
+    assert code == 1
+    assert msg == "ci-gate: jobs no success: a=failure, b=cancelled, d=absent"
+
+
+def test_evaluate_unknown_non_dict() -> None:
+    mod = _load()
+    code, msg = mod.evaluate({"a": "success", "b": ["failure"]}, {"a", "b"}, set(), False)
+    assert code == 1
+    assert msg == "ci-gate: jobs no success: a=unknown, b=unknown"
 
 
 def test_cli_announces_private_na(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -123,37 +148,104 @@ def test_cli_announces_private_na(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     monkeypatch.setenv("ALLOWED_SKIPS", "private-denylist")
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 0
-    out = capsys.readouterr().out
-    assert "PRIVATE_CHECK_NOT_APPLICABLE_TO_PR" in out
+    captured = capsys.readouterr()
+    assert captured.out == "PRIVATE_CHECK_NOT_APPLICABLE_TO_PR\nci-gate: OK\n"
+    assert captured.err == ""
 
 
-def test_cli_required_jobs_absent(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_required_jobs_absent(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     mod = _load()
     monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
     monkeypatch.delenv("REQUIRED_JOBS", raising=False)
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 1
+    captured = capsys.readouterr()
+    assert captured.err == "ci-gate: REQUIRED_JOBS ausente\n"
+    assert captured.out == ""
 
 
-def test_cli_required_jobs_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_required_jobs_empty(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     mod = _load()
     monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
     monkeypatch.setenv("REQUIRED_JOBS", "   ")
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 1
+    captured = capsys.readouterr()
+    assert captured.err == "ci-gate: REQUIRED_JOBS vacío\n"
 
 
-def test_cli_invalid_json(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_invalid_json(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     mod = _load()
     monkeypatch.setenv("NEEDS_JSON", "{")
     monkeypatch.setenv("REQUIRED_JOBS", "a")
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 1
+    captured = capsys.readouterr()
+    assert captured.err == "ci-gate: NEEDS_JSON inválido\n"
 
 
-def test_cli_empty_object_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_empty_object_fails(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     mod = _load()
     monkeypatch.setenv("NEEDS_JSON", "{}")
     monkeypatch.setenv("REQUIRED_JOBS", "pipeline")
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 1
+    captured = capsys.readouterr()
+    assert captured.out == "::error::ci-gate: jobs no success: pipeline=absent\n"
+    assert captured.err == ""
+
+
+def test_cli_needs_json_not_object(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.setenv("NEEDS_JSON", "[]")
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.setenv("HOLD", "false")
+    assert mod.main() == 1
+    assert capsys.readouterr().err == "ci-gate: NEEDS_JSON no es objeto\n"
+
+
+def test_cli_needs_json_absent(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.delenv("NEEDS_JSON", raising=False)
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.setenv("HOLD", "false")
+    assert mod.main() == 1
+    assert capsys.readouterr().err == "ci-gate: NEEDS_JSON ausente\n"
+
+
+def test_cli_hold_true_case_insensitive(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.setenv("HOLD", "TRUE")
+    assert mod.main() == 1
+    assert capsys.readouterr().out == "::error::ci-gate: hold activo\n"
+
+
+def test_cli_hold_yes_is_not_true(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.setenv("HOLD", "yes")
+    assert mod.main() == 0
+    assert capsys.readouterr().out == "ci-gate: OK\n"
+
+
+def test_cli_allowed_skip_announcement(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success", hygiene="skipped")))
+    monkeypatch.setenv("REQUIRED_JOBS", "a hygiene")
+    monkeypatch.setenv("ALLOWED_SKIPS", "hygiene")
+    monkeypatch.setenv("HOLD", "false")
+    assert mod.main() == 0
+    assert capsys.readouterr().out == "ALLOWED_SKIP: hygiene\nci-gate: OK\n"
+
+
+def test_cli_empty_allowed_skips_default(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load()
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.delenv("ALLOWED_SKIPS", raising=False)
+    monkeypatch.setenv("HOLD", "false")
+    assert mod.main() == 0
+    assert capsys.readouterr().out == "ci-gate: OK\n"
