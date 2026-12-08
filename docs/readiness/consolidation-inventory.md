@@ -16,27 +16,27 @@
 
 ## Worktrees auxiliares (19)
 
-| Worktree | Rama / HEAD | PR | Estado | Dirty |
-|---|---|---|---|---|
-| readiness-f0 | detached `b3b8d90` | #103 | MERGED | no |
-| readiness-f1 | detached `4eb99c5` | #104 | MERGED | **sí (1)** |
-| readiness-f32 | plan/readiness-f3-ilutex | #110 | MERGED | **sí (1)** |
-| readiness-f33 | plan/readiness-f3-afiladocs | #112 | MERGED | no |
-| readiness-f34 | plan/readiness-f3-synthesis | #113 | MERGED | no |
-| readiness-f4 | plan/readiness-f4-findings | #111 | MERGED | no |
-| readiness-f5-fleet | plan/readiness-f5-fleet-classify | #114 | MERGED | no |
-| readiness-f5-workflow | plan/readiness-f5-workflow | #116 | MERGED | no |
-| readiness-f6-blocking | plan/readiness-f6-blocking | #118 | MERGED | no |
-| readiness-f6-ops | plan/readiness-f6-ops | #117 | MERGED | no |
-| readiness-residual-ship | plan/readiness-residual-ship | #128 | MERGED | no |
-| readiness-debt-burndown | plan/readiness-debt-burndown | #121 | SUPERSEDED | no |
-| readiness-f5-fleet-waves | plan/readiness-f5-fleet-waves | #120 | SUPERSEDED | no |
-| readiness-f5-migrate-callers | plan/readiness-f5-migrate-callers | #125 | SUPERSEDED | no |
-| readiness-f6-fail-on-blocking | plan/readiness-f6-fail-on-blocking | #122 | SUPERSEDED | no |
-| readiness-f6-release-install | plan/readiness-f6-release-install | #123 | SUPERSEDED | no |
-| readiness-f6-weekly-cron | plan/readiness-f6-weekly-cron | #124 | SUPERSEDED | no |
-| readiness-roadmap-hygiene | plan/readiness-roadmap-hygiene | #119 | SUPERSEDED | no |
-| readiness-f4-roadmap | plan/readiness-residual-unify | #126 | SUPERSEDED | **sí (1)** |
+| Worktree                      | Rama / HEAD                        | PR   | Estado     | Dirty      |
+| ----------------------------- | ---------------------------------- | ---- | ---------- | ---------- |
+| readiness-f0                  | detached `b3b8d90`                 | #103 | MERGED     | no         |
+| readiness-f1                  | detached `4eb99c5`                 | #104 | MERGED     | **sí (1)** |
+| readiness-f32                 | plan/readiness-f3-ilutex           | #110 | MERGED     | **sí (1)** |
+| readiness-f33                 | plan/readiness-f3-afiladocs        | #112 | MERGED     | no         |
+| readiness-f34                 | plan/readiness-f3-synthesis        | #113 | MERGED     | no         |
+| readiness-f4                  | plan/readiness-f4-findings         | #111 | MERGED     | no         |
+| readiness-f5-fleet            | plan/readiness-f5-fleet-classify   | #114 | MERGED     | no         |
+| readiness-f5-workflow         | plan/readiness-f5-workflow         | #116 | MERGED     | no         |
+| readiness-f6-blocking         | plan/readiness-f6-blocking         | #118 | MERGED     | no         |
+| readiness-f6-ops              | plan/readiness-f6-ops              | #117 | MERGED     | no         |
+| readiness-residual-ship       | plan/readiness-residual-ship       | #128 | MERGED     | no         |
+| readiness-debt-burndown       | plan/readiness-debt-burndown       | #121 | SUPERSEDED | no         |
+| readiness-f5-fleet-waves      | plan/readiness-f5-fleet-waves      | #120 | SUPERSEDED | no         |
+| readiness-f5-migrate-callers  | plan/readiness-f5-migrate-callers  | #125 | SUPERSEDED | no         |
+| readiness-f6-fail-on-blocking | plan/readiness-f6-fail-on-blocking | #122 | SUPERSEDED | no         |
+| readiness-f6-release-install  | plan/readiness-f6-release-install  | #123 | SUPERSEDED | no         |
+| readiness-f6-weekly-cron      | plan/readiness-f6-weekly-cron      | #124 | SUPERSEDED | no         |
+| readiness-roadmap-hygiene     | plan/readiness-roadmap-hygiene     | #119 | SUPERSEDED | no         |
+| readiness-f4-roadmap          | plan/readiness-residual-unify      | #126 | SUPERSEDED | **sí (1)** |
 
 ## Worktree principal
 
