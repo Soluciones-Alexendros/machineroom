@@ -53,8 +53,6 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Detectar package manager
         id: pm
         env:
@@ -156,8 +154,6 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Detectar package manager
         id: pm
         env:
@@ -223,8 +219,6 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Detectar package manager
         id: pm
         env:
@@ -284,8 +278,6 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Detectar package manager
         id: pm
         env:
@@ -345,8 +337,6 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Detectar package manager
         id: pm
         env:
@@ -398,7 +388,5 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - name: Dependency review
         uses: actions/dependency-review-action@da24556b548a50705dd671f47852072ea4c105d9 # v4.7.1

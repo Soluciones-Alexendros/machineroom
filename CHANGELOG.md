@@ -13,6 +13,11 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Fixed
+
+- El piloto de mutación de `security.yml` deja de tratar `paths_to_mutate` como un solo fichero: mutmut 3.4.0 solo parte listas por salto de línea, no por coma. `tests_dir` se limita a `test_ci_gate.py` y `test_route.py` para que pytest corra dentro de `mutants/` sin depender de ficheros de la raíz del repo. Esos tests cargan los módulos con el nombre de path que usa mutmut (`tools.validate.ci_gate`, `tools.skill-router.route`) para que el trampolín cuente killed/survived.
+- Los checkouts de `reusable-rust.yml` (y los reusables python/node/static con el mismo patrón) ya no pasan `ref`/`repository` explícitos, que CodeQL marca como `actions/untrusted-checkout`.
+
 ## [10.1.0] - 2026-12-06
 
 ### Added

@@ -1,5 +1,8 @@
 # Python
 __pycache__/
+# mutmut 3 working copy (security.yml mutation-pilot). Never versioned.
+/mutants/
+/setup.cfg
 *.py[cod]
 *.egg-info/
 .eggs/

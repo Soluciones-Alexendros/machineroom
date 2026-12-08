@@ -67,7 +67,7 @@ Three control-plane routers: `workspace-router` selects the phase handoff skill;
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `ci.yml`         | `pipeline-*`, `canon`, `caller-reusable-path`, `gates`, `validate`, `diagrams` (path-filtered), security scanners, **`ci-gate`** | Único workflow de PR/push; check required `ci-gate` (ADR-0013) |
 | `release.yml`    | `publish`, `provenance`                                                                                                          | Tag cut, GitHub Release y atestación on `main`                 |
-| `security.yml`   | `mutation-pilot`                                                                                                                 | Schedule + `workflow_dispatch` only                            |
+| `security.yml`   | `mutation-pilot`                                                                                                                 | Schedule + `workflow_dispatch`; PR when the pilot paths change |
 | `reusable-*.yml` | `quality`, `test`, `build`, `smoke`, `e2e`, `link-check`, `security` (según stack)                                               | Reusables llamados por SHA desde `stacks/<stack>/ci.yml`       |
 
 Local equivalents: `make validate`, `make lint`, `make test`, `make smoke`.

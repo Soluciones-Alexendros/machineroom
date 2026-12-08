@@ -4,6 +4,16 @@ on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+  # Run mutation-pilot on PRs that touch the pilot itself so a config
+  # regression cannot hide until the weekly Monday schedule.
+  pull_request:
+    paths:
+      - ".github/workflows/security.yml"
+      - "tools/validate/mutmut-pilot.cfg"
+      - "tools/validate/ci_gate.py"
+      - "tools/skill-router/route.py"
+      - "tools/validate/tests/test_ci_gate.py"
+      - "tools/skill-router/tests/test_route.py"
 
 permissions: {}
 
@@ -44,13 +54,8 @@ jobs:
       - name: Configure mutmut pilot targets
         run: |
           set -euo pipefail
-          printf '%s\n' \
-            '[mutmut]' \
-            'paths_to_mutate=tools/validate/ci_gate.py,tools/skill-router/route.py' \
-            'also_copy=tools/,skills/,skill-index.json' \
-            'runner=python -m pytest -x -q --tb=no' \
-            'tests_dir=tools/validate/tests:tools/skill-router/tests' \
-            > setup.cfg
+          # mutmut 3.4.0 list options are newline-separated (see mutmut-pilot.cfg).
+          cp tools/validate/mutmut-pilot.cfg setup.cfg
           cat setup.cfg
       - name: Run mutation pilot
         env:
