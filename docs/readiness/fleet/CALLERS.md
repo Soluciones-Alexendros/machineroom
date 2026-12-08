@@ -61,11 +61,11 @@ Template: [`stacks/readiness/ci.yml`](../../../stacks/readiness/ci.yml).
 
 ## Tracking
 
-| Repo                | `reusable-readiness` SHA                   | PR                                                                          | Notes                                                                                                      |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `machineroom`       | self `./reusable-readiness.yml`            | F6.1 (#118)                                                                 | Required via path filter + `ci-gate`                                                                       |
-| `loghub`            | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#19](https://github.com/Soluciones-Alexendros/loghub/pull/19)              | informational; bump SHA after [#125](https://github.com/Soluciones-Alexendros/machineroom/pull/125) merges |
-| `protonsuite-tools` | `67dd230f13f0551953393dd6ca36d9bab2ff08f0` | [#144](https://github.com/Soluciones-Alexendros/protonsuite-tools/pull/144) | same pin; not in `ci-gate`                                                                                 |
+| Repo                | `reusable-readiness` SHA                   | PR                                                                          | Notes                                                              |
+| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `machineroom`       | self `./reusable-readiness.yml`            | F6.1 (#118)                                                                 | Required via path filter + `ci-gate`                               |
+| `loghub`            | `8f80cc1e467996cf0e3dbc69831bcdefba148910` | [#23](https://github.com/Soluciones-Alexendros/loghub/pull/23)              | `skip-pytest: true`; green on PR (no `ci-gate`)                    |
+| `protonsuite-tools` | informational stub (no reusable call)      | [#144](https://github.com/Soluciones-Alexendros/protonsuite-tools/pull/144) | `readiness.yml` echoes pending; re-enable with `skip-pytest: true` |
 
 ## Pilot checklist (per product)
 
