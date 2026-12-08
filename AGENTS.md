@@ -97,6 +97,7 @@ SKILL.md body should stay focused (repo gate: ≤500 lines / token budget in `to
 - No crear skills de lenguajes de programación ni nuevas familias de skills; para dudas o fallos de lenguaje usar Context7 / documentación oficial vigente.
 - No invocar `role-front` sin una superficie UI real que lo requiera; el diseño visual es externo (Impeccable).
 - En puertas y aceptación: no convertir dependencia ausente, skip u omisión en PASS; usar `blocked` / `not_applicable` / `not_run` con motivo. Un `not_applicable` obligatorio debe justificarse con regla verificable.
+- En cohortes multi-repo: un writer por producto; sin force-push; no editar el fichero del plan; clasificar dirty files y no descartar desconocidos con `git checkout --` (dejarlos y reportar). No ampliar el alcance fuera de la cohorte asignada sin petición explícita del operador.
 
 ## Learned Workspace Facts
 
@@ -106,3 +107,5 @@ SKILL.md body should stay focused (repo gate: ≤500 lines / token budget in `to
 - Actualización de dependencias: Renovate (no Dependabot).
 - Copia desechable, venv o HOME temporal no es sandbox de seguridad para scripts `local-*` (pueden tocar rutas absolutas, credenciales del proceso o red); inspeccionar antes de ejecutar y preferir deny-by-default en entrypoints mutadores.
 - La ejecución controlada de operaciones de skill pasa por `tools/execution/registry.yaml` y la capa `tools/execution/` (approval/ops/registry/evidence), no por invocación libre de scripts ni por `skills/*/execution.yaml` (prohibido).
+- El workspace Cursor de flota es `/home/alexendros/Work` (taller multi-producto); no tratar `machineroom/` u otro checkout suelto como root del workspace.
+- Checkout canónico de afiladocs SaaS: `/home/alexendros/Work/afiladocs` (`Soluciones-Alexendros/afiladocs`). El antiguo remoto `saas-afiladocs` (hoy redirigido) y `web/afiladocs` apuntan ya a `Soluciones-Alexendros/afiladocs`: ambos checkouts son el mismo repo canónico.
