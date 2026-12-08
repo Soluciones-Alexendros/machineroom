@@ -40,6 +40,11 @@ on:
         type: string
         required: false
         default: ""
+      skip-pytest:
+        description: "Skip the machineroom-only readiness/validate pytest during staging (required for product repos)."
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
@@ -97,13 +102,18 @@ jobs:
         env:
           REPO_PATH: ${{ inputs.repo-path }}
           UV_PROJECT: ${{ inputs.uv-project }}
+          SKIP_PYTEST: ${{ inputs.skip-pytest }}
           ENGINE_ROOT: ${{ github.repository == 'Soluciones-Alexendros/machineroom' && '.' || '.readiness-engine' }}
         run: |
           set -euo pipefail
           repo="$(pwd)/${REPO_PATH}"
           repo="$(cd "$repo" && pwd)"
+          staging_args=()
+          if [ "${SKIP_PYTEST}" = "true" ]; then
+            staging_args+=(--skip-pytest)
+          fi
           PYTHONPATH="${ENGINE_ROOT}/tools" uv run --project "${ENGINE_ROOT}/${UV_PROJECT}" \
-            python -m readiness.staging.offline --repo "$repo"
+            python -m readiness.staging.offline --repo "$repo" ${staging_args[@]+"${staging_args[@]}"}
 
       - name: Offline audit + readiness
         id: audit

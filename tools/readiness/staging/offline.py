@@ -76,11 +76,14 @@ def stage(root: Path, *, skip_pytest: bool = False) -> None:
             shutil.copy(FIXTURES / "sarif" / "pass.sarif", sarif_path)
     gate_path = reports / "ci-gate.json"
     if not gate_path.is_file():
-        subprocess.run(
-            [sys.executable, "-m", "pytest", "tools/validate/tests/test_ci_gate.py", "-q"],
-            cwd=root,
-            check=True,
-        )
+        # Neither readiness nor validate tests live in product repos; only
+        # self-audit (machineroom) runs them. Cross-repo callers pass --skip-pytest.
+        if not skip_pytest:
+            subprocess.run(
+                [sys.executable, "-m", "pytest", "tools/validate/tests/test_ci_gate.py", "-q"],
+                cwd=root,
+                check=True,
+            )
         needs = {name: {"result": "success"} for name in _REQUIRED_JOBS}
         for skip in _ALLOWED_SKIPS:
             needs[skip] = {"result": "skipped"}
