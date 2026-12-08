@@ -1,6 +1,6 @@
 # Inventario de consolidación — worktrees de readiness (Oleada 2b)
 
-> Estado 2026-12-08. `origin/main` = `323e509` (tag `v10.1.5`). Este documento clasifica los 18 worktrees auxiliares `machineroom-readiness-*` y el worktree principal, con evidencia del historial de PRs. **No se ha borrado ni fusionado nada**: la ejecución requiere confirmación del operador (regla: borrar ramas con trabajo exige aprobación).
+> Estado 2026-12-08. `origin/main` = `323e509` (tag `v10.1.5`). Este documento clasifica los 19 worktrees auxiliares `machineroom-readiness-*` y el worktree principal, con evidencia del historial de PRs. **No se ha borrado ni fusionado nada**: la ejecución requiere confirmación del operador (regla: borrar ramas con trabajo exige aprobación).
 
 ## Backup (sin pérdida)
 
@@ -14,7 +14,7 @@
 - **DIRTY**: tiene cambios sin commitear (backup de parches ya guardado).
 - **DETACHED**: HEAD sin rama.
 
-## Worktrees auxiliares (18)
+## Worktrees auxiliares (19)
 
 | Worktree | Rama / HEAD | PR | Estado | Dirty |
 |---|---|---|---|---|
