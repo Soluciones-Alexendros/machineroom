@@ -14,7 +14,6 @@ entradas, salidas y criterios de decisión.
 lockfile presente o ausente.
 
 **Criterios de decisión**:
-
 - Más de un ecosistema presente → ejecutar las etapas correspondientes a cada uno y fusionar en la Etapa 7.
 - Lockfile ausente → marcar como riesgo de build no reproducible y recomendar generarlo antes de auditar.
 - Dependencias directas con rangos amplios (`^`, `>=`, `latest`) → fijar versiones exactas en la recomendación.
@@ -28,7 +27,6 @@ lockfile presente o ausente.
 **Salidas**: JSON con vulnerabilidades clasificadas por severidad (critical, high, moderate, low).
 
 **Criterios de decisión**:
-
 - Critical/high → fix prioritario antes de cualquier otra labor.
 - Fix con breaking changes → revisar changelog primero; nunca `npm audit fix --force` a ciegas.
 - Vulnerabilidad solo en dependencia transitiva → evaluar actualización del paquete padre.
@@ -43,7 +41,6 @@ instalación sospechosos, telemetría no declarada, mantenimiento abandonado.
 **Salidas**: flags de riesgo por paquete (typosquat, postinstall peligroso, telemetría, etc.).
 
 **Criterios de decisión**:
-
 - Typosquatting confirmado → sustituir el paquete por el legítimo y purgar de lockfile + CI.
 - Script de instalación sospechoso → no instalar; buscar alternativa o vendorizar con revisión.
 - Paquete sin mantenimiento (sin releases > 12 meses) con flags → plan de migración.
@@ -57,7 +54,6 @@ instalación sospechosos, telemetría no declarada, mantenimiento abandonado.
 **Salidas**: dos listas — dependencias declaradas no usadas y dependencias usadas no declaradas.
 
 **Criterios de decisión**:
-
 - Declarada y no usada → candidata a eliminación (regla de oro: menos es más).
 - Usada y no declarada → declarar con versión fijada; si es transitiva directa, añadir a directas.
 - Falsos positivos en ficheros de test/build → verificar uso en runtime antes de eliminar.
@@ -71,7 +67,6 @@ instalación sospechosos, telemetría no declarada, mantenimiento abandonado.
 **Salidas**: vulnerabilidades por CVE con severidad, y dependencias huérfanas (deptry).
 
 **Criterios de decisión**:
-
 - CVE con fix disponible → actualizar a la versión mínima que resuelve el CVE.
 - Paquete solo en entornos de desarrollo → mover a grupo de dev para reducir superficie.
 - Dependencias huérfanas → eliminar o justificar con comentario en `pyproject.toml`.
@@ -86,7 +81,6 @@ instalación sospechosos, telemetría no declarada, mantenimiento abandonado.
 **Salidas**: CVEs conocidas, dependencias desactualizadas, dependencias no usadas (udeps).
 
 **Criterios de decisión**:
-
 - CVE crítica en crate → actualizar de inmediato; evaluar `cargo update -p <crate>`.
 - Major version disponible → revisar changelog y planificar ventana de actualización.
 - Crate sin uso (udeps) → eliminar de `[dependencies]` o mover a `[dev-dependencies]` si aplica.
@@ -101,7 +95,6 @@ instalación sospechosos, telemetría no declarada, mantenimiento abandonado.
 socket, dependencias no usadas y recomendaciones ordenadas por prioridad.
 
 **Criterios de decisión**:
-
 - Cada hallazgo debe tener: severidad, evidencia (CVE o salida de herramienta), acción concreta y esfuerzo estimado.
 - Ordenar primero critical/high, después limpieza (no usadas, outdated).
 - Si un ecosistema no aplica, declararlo explícitamente en el informe en lugar de omitirlo.

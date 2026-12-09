@@ -213,7 +213,7 @@ Hacer que registry, runtime, evidencia y cierre hablen de las mismas operaciones
 
 - `tools/execution/registry.yaml`: único catálogo declarativo de `operation_id`, skill, efecto, aprobación, recuperación, timeout y distribución.
 - `tools/execution/registry.py`: carga y valida especificaciones; el mapa mutable solo registrará handlers, sin redefinir políticas ni IDs.
-- `tools/contracts/schemas/result.schema.json`: sobre común con `run_id`, `operation_id`, `plan_id`, `task_id`, `skill`, `target`, `input_digest`, `output_digest`, `outcome`, artefactos y verificaciones.
+- `tools/contracts/schemas/verified-execution.schema.json`: sobre común con `run_id`, `operation_id`, `plan_id`, `task_id`, `skill`, `target`, `input_digest`, `output_digest`, `outcome`, artefactos y verificaciones.
 - API pública `run_verified(...)`: captura entrada, ejecuta mediante `run_registered`, invoca el verificador declarado, registra el resultado y devuelve el sobre. No avanza planes por sí misma.
 - `tools/execution/evidence.py`: acepta únicamente operaciones canónicas del registry y exige los bindings y verificadores de la fase/tarea correspondiente.
 - Los IDs históricos que solo aparecen en allowlists de evidencia se migran a IDs reales del registry. Evidencia legacy incompatible se rechaza con diagnóstico o se migra explícitamente; no se acepta mediante alias silenciosos.
@@ -1040,7 +1040,7 @@ tasks:
       [
         tools/execution/ops.py,
         tools/execution/evidence.py,
-        tools/contracts/schemas/result.schema.json,
+        tools/contracts/schemas/verified-execution.schema.json,
         tools/contracts/tests/,
         tools/execution/tests/,
       ]

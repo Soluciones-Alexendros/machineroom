@@ -45,8 +45,28 @@ harnesses. `cursor` is an alias of `grok-build`; `pi` is rejected.
 | Harness    | Project target     | User target                                  | Components                   |
 | ---------- | ------------------ | -------------------------------------------- | ---------------------------- |
 | Grok Build | `<repo>/.cursor`   | `~/.cursor`                                  | skills, agents, hooks, rules |
-| Codex CLI  | `<repo>/.codex`    | `~/.codex`                                   | skills                       |
+| Codex CLI  | `<repo>/.agents`   | `~/.agents`                                  | skills                       |
 | OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills                       |
+
+### Committed vs generated
+
+`skills/` is the **only committed catalog**. Everything a harness consumes is either
+committed shared source or materialized by the installer:
+
+| Path                                 | Committed in repo    | Generated on install                                  |
+| ------------------------------------ | -------------------- | ----------------------------------------------------- |
+| `skills/`                            | Yes (single source)  | Copied into `~/.machineroom/skills` (release payload) |
+| `.cursor/agents/`                    | Yes                  | Linked into `<repo>/.cursor/agents` or `~/.cursor`    |
+| `.cursor/hooks/`, `.cursor/rules/`   | Yes                  | Linked; hook commands point at the runtime            |
+| `.cursor/skills/`                    | No (only `.gitkeep`) | Linked per skill                                      |
+| `.agents/skills/` (Codex)            | No                   | Linked per skill (project or user)                    |
+| `.opencode/skills/` (OpenCode)       | No                   | Linked per skill (project or user)                    |
+| `.machineroom-install-manifest.json` | No (`.gitignore`)    | Written per install for repair/uninstall              |
+
+There is no Codex/OpenCode manifest equivalent to `.cursor-plugin/`; those clients
+discover skills from their conventional directory, so the manifest would add no
+information. Grok Build keeps the Cursor-compatible plugin manifest because that is
+what `grok inspect` reads.
 
 Grok Build uses the Cursor-compatible layout that `grok inspect` discovers:
 `.cursor/skills`, `.cursor/agents`, `.cursor/hooks` and `.cursor/rules`. Hook

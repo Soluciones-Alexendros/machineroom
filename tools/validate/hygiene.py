@@ -7,10 +7,12 @@ Exit 0 si limpio; 1 si hay fallos o la inspección no pudo completarse.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
 import sys
+from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -163,6 +165,10 @@ def check_tracked(tracked: list[str]) -> Outcome:
     worst: Outcome = "clear"
     for rel in tracked:
         path = Path(rel)
+        if path.as_posix() == ".machineroom/status.yaml":
+            ERRORS.append("estado local versionado: .machineroom/status.yaml (usa templates/harness/status.yaml)")
+            worst = "match"
+            continue
         if path.name in RESIDUE_NAMES or path.suffix in RESIDUE_SUFFIXES:
             ERRORS.append(f"residuo rastreado: {rel}")
             worst = "match"
@@ -217,6 +223,157 @@ def check_trailing(root: Path) -> Outcome:
     return worst
 
 
+def check_duplicate_schemas(root: Path, tracked: list[str]) -> Outcome:
+    """Prohíbe esquemas con el mismo basename y distinto ``$id``/contenido.
+
+    Dos ficheros ``*.schema.json`` con el mismo nombre deben describir el mismo
+    contrato: mismo ``$id`` y mismo contenido. Así se evita el caso histórico
+    ``config/readiness/schemas/result.schema.json`` vs
+    ``tools/contracts/schemas/result.schema.json``.
+    """
+    worst: Outcome = "clear"
+    groups: dict[str, list[str]] = defaultdict(list)
+    for rel in tracked:
+        if rel.replace("\\", "/").endswith(".schema.json"):
+            groups[Path(rel).name].append(rel)
+    for _name, rels in groups.items():
+        if len(rels) < 2:
+            continue
+        digests: dict[str, str] = {}
+        ids: dict[str, str] = {}
+        for rel in rels:
+            path = root / rel
+            try:
+                raw = path.read_bytes()
+            except OSError as exc:
+                ERRORS.append(f"ERROR esquema ilegible {rel}: {type(exc).__name__}")
+                worst = "error"
+                continue
+            digests[rel] = hashlib.sha256(raw).hexdigest()
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                data = None
+            ids[rel] = str(data.get("$id", "")) if isinstance(data, dict) else ""
+        distinct_ids = set(ids.values())
+        distinct_digests = set(digests.values())
+        if len(distinct_ids) > 1 or len(distinct_digests) > 1:
+            ERRORS.append(
+                "esquema duplicado con contrato distinto: "
+                + ", ".join(f"{rel} ($id={ids[rel] or '?'})" for rel in rels)
+            )
+            worst = "match"
+    return worst
+
+
+CANONICAL_MARKER = re.compile(r"(?i)\bcanonical\s*:\s*\S+")
+
+
+def check_duplicate_references(root: Path, tracked: list[str]) -> Outcome:
+    """Prohíbe referencias de skills duplicadas por nombre con contenido distinto.
+
+    Dos ``skills/*/references/<basename>.md`` pueden coexistir solo si son
+    idénticas o si una declara un puntero canónico (``canonical: <ruta>``) para
+    los stubs con una fuente única distinta por diseño.
+    """
+    worst: Outcome = "clear"
+    groups: dict[str, list[str]] = defaultdict(list)
+    for rel in tracked:
+        norm = rel.replace("\\", "/")
+        parts = norm.split("/")
+        if len(parts) >= 4 and parts[0] == "skills" and parts[2] == "references" and norm.endswith(".md"):
+            groups[parts[-1]].append(rel)
+    for _name, rels in groups.items():
+        if len(rels) < 2:
+            continue
+        digests: dict[str, str] = {}
+        canonical: dict[str, bool] = {}
+        for rel in rels:
+            path = root / rel
+            try:
+                raw = path.read_bytes()
+                text = raw.decode("utf-8", errors="replace")
+            except OSError as exc:
+                ERRORS.append(f"ERROR referencia ilegible {rel}: {type(exc).__name__}")
+                worst = "error"
+                continue
+            digests[rel] = hashlib.sha256(raw).hexdigest()
+            canonical[rel] = bool(CANONICAL_MARKER.search(text))
+        if len(set(digests.values())) == 1:
+            continue
+        if any(canonical.values()):
+            continue
+        ERRORS.append(
+            "referencia duplicada con contenido distinto: "
+            + ", ".join(rels)
+            + " (unifícalas o declara 'canonical: <ruta>')"
+        )
+        worst = "match"
+    return worst
+
+
+MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+RELATIVE_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:")
+
+
+def check_relative_links(root: Path, tracked: list[str]) -> Outcome:
+    """Falla si un enlace relativo de un Markdown rastreado no resuelve.
+
+    Ignora esquemas absolutos, anclas y enlaces dentro de fixtures/testdata
+    (donde pueden ser ejemplos deliberados).
+    """
+    worst: Outcome = "clear"
+    for rel in tracked:
+        norm = rel.replace("\\", "/")
+        if not norm.endswith(".md") or _is_fixture_path(norm):
+            continue
+        path = root / rel
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            ERRORS.append(f"ERROR enlace ilegible {rel}: {type(exc).__name__}")
+            worst = "error"
+            continue
+        for match in MARKDOWN_LINK.finditer(text):
+            target = match.group(1).strip()
+            if not target or target.startswith("#") or target.startswith(RELATIVE_SCHEMES):
+                continue
+            clean = target.split("#", 1)[0].split("?", 1)[0]
+            if not clean:
+                continue
+            resolved = (path.parent / clean).resolve()
+            if not resolved.exists():
+                line = text[: match.start()].count("\n") + 1
+                ERRORS.append(f"enlace relativo roto {rel}:{line}: {target}")
+                worst = "match"
+    return worst
+
+
+DOCUMENTED_BASH = re.compile(r"\bbash\s+([A-Za-z0-9_./-]+\.sh)")
+
+
+def check_documented_commands(root: Path) -> Outcome:
+    """Los comandos ``bash <ruta>.sh`` del README deben existir en el repo."""
+    readme = root / "README.md"
+    if not readme.is_file():
+        return "clear"
+    worst: Outcome = "clear"
+    try:
+        text = readme.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        ERRORS.append(f"ERROR lectura README: {type(exc).__name__}")
+        return "error"
+    for match in DOCUMENTED_BASH.finditer(text):
+        target = match.group(1)
+        if target.startswith("/") or "://" in target:
+            continue
+        if not (root / target).exists():
+            line = text[: match.start()].count("\n") + 1
+            ERRORS.append(f"comando documentado inexistente README.md:{line}: bash {target}")
+            worst = "match"
+    return worst
+
+
 def run_hygiene(root: Path) -> int:
     """Ejecuta controles; limpia estado entre invocaciones (H19)."""
     ERRORS.clear()
@@ -231,6 +388,10 @@ def run_hygiene(root: Path) -> int:
     tracked = enumerated.files
     check_tracked(tracked)
     check_host_reports(root, tracked)
+    check_duplicate_schemas(root, tracked)
+    check_duplicate_references(root, tracked)
+    check_relative_links(root, tracked)
+    check_documented_commands(root)
     check_trailing(root)
     print(f"errores: {len(ERRORS)}")
     for e in ERRORS:

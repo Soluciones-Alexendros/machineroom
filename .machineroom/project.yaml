@@ -3,8 +3,8 @@ name: machineroom
 profile: P1
 forge: github.com
 stack:
-  languages: [python, markdown]
-  package_managers: [npm, pip]
+  languages: [python, rust, markdown]
+  package_managers: [npm, pip, cargo]
 paths:
   tests: tools/
   ci: .github/workflows

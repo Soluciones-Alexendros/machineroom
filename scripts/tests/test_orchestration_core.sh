@@ -13,14 +13,14 @@ uv run --project tools --frozen pytest \
   -q
 
 # --plan dry-run must validate the aw-plan block without writing status or bytes.
-STATUS_BEFORE=$(sha256sum .machineroom/status.yaml | awk '{print $1}')
+STATUS_BEFORE=$(git -C "$ROOT" status --porcelain -- .machineroom | sha256sum)
 uv run --project tools --frozen python tools/orchestrator/run.py \
   --repo "$ROOT" \
   --plan tasks/plan-autoworkspace-remediation.md \
   --adapter grok-build \
   --dry-run \
   --json >/tmp/mr-orch-dry-run.json
-STATUS_AFTER=$(sha256sum .machineroom/status.yaml | awk '{print $1}')
+STATUS_AFTER=$(git -C "$ROOT" status --porcelain -- .machineroom | sha256sum)
 test "$STATUS_BEFORE" = "$STATUS_AFTER"
 python3 - <<'PY'
 import json

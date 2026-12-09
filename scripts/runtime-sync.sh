@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# DEPRECATED (retirada v11.0): usa ./machineroom-install runtime-update.
 # Materialize the machine runtime at $HOME/.machineroom from a verified release.
 # `sync` refuses that path: the development checkout stays in the working tree.
 # Migrates a legacy $HOME/.autoworkspace once (D2/H2: no two runtimes).

@@ -1,5 +1,5 @@
 {
-  "version": "9.0.0",
+  "version": "10.1.6",
   "skills": [
     {
       "name": "local-maintenance",
@@ -62,6 +62,56 @@
         "seguridad host"
       ],
       "entry": "skills/local-security/SKILL.md",
+      "compatibility": "grok-build, codex, opencode"
+    },
+    {
+      "name": "plan-agentic-loop",
+      "description": "Run an industrial autonomous pipeline on a local repository: take context, auto-generate a professional roadmap and specifications, then execute a ReAct loop until external Definition of Done checks pass or a hard limit is reached. Use when the user wants continuous autonomous analyze / specify / build / debug cycles on a repo until DoD. Not for human-gated specification only (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done).",
+      "domain": "plan",
+      "type": "orchestrator",
+      "language": "en",
+      "keywords": [
+        "['plan-agentic-loop'",
+        "'plan'",
+        "'autonomous'",
+        "'react-loop'",
+        "'dod'",
+        "'industrial-pipeline']"
+      ],
+      "triggers": [
+        "agentic loop",
+        "continuous autonomous build",
+        "continuous autonomous build until DoD",
+        "industrial pipeline until DoD",
+        "loop autónomo",
+        "loop hasta DoD"
+      ],
+      "entry": "skills/plan-agentic-loop/SKILL.md",
+      "compatibility": "grok-build, codex, opencode"
+    },
+    {
+      "name": "plan-spec-driven",
+      "description": "Squeeze a vague idea into the best approved specification, not the first draft. Interview with short forms, research current references, contrast options, and stop before any implementation. Use when the user asks for a spec, SDD, specification, technical design, feature plan, ADR or acceptance criteria. Not for autonomous industrial execution (→ plan-agentic-loop) or direct implementation (→ plan-testing).",
+      "domain": "plan",
+      "type": "orchestrator",
+      "language": "en",
+      "keywords": [
+        "['plan-spec-driven'",
+        "'plan'",
+        "'sdd'",
+        "'specification'",
+        "'options'",
+        "'approval']"
+      ],
+      "triggers": [
+        "SDD",
+        "contraste de opciones de spec",
+        "especificación aprobada",
+        "exprime esta idea",
+        "plan-spec-driven",
+        "spec-driven"
+      ],
+      "entry": "skills/plan-spec-driven/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
     },
     {
@@ -139,6 +189,32 @@
         "revisa la arquitectura"
       ],
       "entry": "skills/project-architecture/SKILL.md",
+      "compatibility": "grok-build, codex, opencode"
+    },
+    {
+      "name": "project-definition-of-done",
+      "description": "Inspect and probe a repository against Definition of Done criteria, produce a scored readiness report and prioritized next plans. Use when assessing project readiness, DoD status, gaps, or next steps to reach Done. Not for writing specifications (→ plan-specification) or running the autonomous pipeline (→ plan-agentic-loop).",
+      "domain": "project",
+      "type": "audit",
+      "language": "en",
+      "keywords": [
+        "['project-definition-of-done'",
+        "'project'",
+        "'dod'",
+        "'readiness'",
+        "'quality-gates'",
+        "'tech-debt']"
+      ],
+      "triggers": [
+        "DoD status",
+        "assess repository readiness",
+        "definition of done",
+        "definition-of-done",
+        "gaps to Done",
+        "how close to Done",
+        "readiness check"
+      ],
+      "entry": "skills/project-definition-of-done/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
     },
     {
@@ -372,6 +448,31 @@
         "wcag"
       ],
       "entry": "skills/web-compliance/SKILL.md",
+      "compatibility": "grok-build, codex, opencode"
+    },
+    {
+      "name": "web-design-system-audit",
+      "description": "Read-only audit of the design system and style implementation quality of a single GitHub repository (and optional deployed website). Produce evidence-backed findings, executive summary, recommended action mode and a handoff ready for later specification work. Use when auditing design systems, style consistency or UI implementation quality. Not for accessibility/SEO/legal compliance (→ web-compliance), performance (→ web-performance) or writing a full specification (→ plan-specification).",
+      "domain": "web",
+      "type": "audit",
+      "language": "en",
+      "keywords": [
+        "['web-design-system-audit'",
+        "'web'",
+        "'design-system'",
+        "'tokens'",
+        "'components'",
+        "'style-audit']"
+      ],
+      "triggers": [
+        "auditoría de design system",
+        "auditoría de diseño",
+        "design audit",
+        "design system audit",
+        "design-system-audit",
+        "style audit"
+      ],
+      "entry": "skills/web-design-system-audit/SKILL.md",
       "compatibility": "grok-build, codex, opencode"
     },
     {

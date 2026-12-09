@@ -39,6 +39,29 @@ cd "$ROOT"
 
 echo "=== Machineroom validation (canonical) ==="
 
+# Preflight (E10): falla rápido y con remediación si falta toolchain.
+if [ "${MR_PREFLIGHT_SKIP:-0}" != "1" ]; then
+  missing_tools=()
+  check_tool() {
+    local cmd="$1" hint="$2"
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+      missing_tools+=("$cmd — $hint")
+    fi
+  }
+  check_tool uv "instala uv: https://docs.astral.sh/uv/getting-started/installation/"
+  check_tool cargo "instala Rust: https://rustup.rs"
+  check_tool node "instala Node 22+ (nvm o el paquete de tu distro)"
+  check_tool gh "instala GitHub CLI: https://cli.github.com"
+  if [ "${#missing_tools[@]}" -gt 0 ]; then
+    echo "ERROR: preflight de toolchain incompleto:" >&2
+    for item in "${missing_tools[@]}"; do
+      echo "  - $item" >&2
+    done
+    echo "Instálalos o ejecuta con MR_PREFLIGHT_SKIP=1 si sabes lo que haces." >&2
+    exit 2
+  fi
+fi
+
 INDEX_MODE=--check
 if [ "$CHECK_INDEX" = 1 ]; then INDEX_MODE=--check-existing; fi
 
@@ -57,6 +80,12 @@ if [ "$FULL" = 1 ]; then
 
   echo "[3b] contract_parity.py (rule SSOT vs sessionStart pointer)"
   uv run --project tools python3 tools/validate/contract_parity.py
+
+  echo "[3c] adr_index.py (ADR sequence and index)"
+  uv run --project tools python3 tools/validate/adr_index.py --root "$ROOT"
+
+  echo "[3d] project_stack.py (declared stack vs code)"
+  uv run --project tools python3 tools/validate/project_stack.py --root "$ROOT"
 
   echo "[4] hygiene.py"
   uv run --project tools python3 tools/validate/hygiene.py --root "$ROOT"

@@ -71,3 +71,18 @@ Use the `.github/ISSUE_TEMPLATE/` templates (bug or skill proposal/improvement).
 ## Task planning
 
 For multi-step projects or research tasks, keep `task_plan.md`, `findings.md`, and `progress.md` on disk.
+
+## Product template sync
+
+`templates/product/` mirrors the canon skeleton for new repos. Not every file is a
+literal copy: the template uses product placeholders (title, copyright, commands), so
+it diverges on purpose.
+
+- The list of files shared by the root and the template lives in
+  [`templates/product/.template-sync.json`](templates/product/.template-sync.json):
+  `literal` must be byte-identical, `divergent` differs by design.
+- Adding a file to both trees without declaring it makes
+  `tools/validate/release_coherence.py` fail in CI.
+- When you update a shared file: update the root first, then either copy it to the
+  template (and keep it in `literal`) or adapt the placeholder version (and keep it
+  in `divergent`). Update the manifest in the same commit.

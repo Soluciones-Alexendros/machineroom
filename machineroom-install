@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+case "${MR_CORE:-}" in
+  ""|py|rs) ;;
+  *) echo "ERROR: MR_CORE must be py or rs (got '${MR_CORE}')" >&2; exit 2 ;;
+esac
 if [[ "${MR_CORE:-}" == rs ]]; then
   case "${1:-}" in
     runtime-install|runtime-update|runtime-rollback)
