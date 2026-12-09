@@ -56,7 +56,7 @@ Keep a Changelog 1.1.0 format for all versioned components.
 
 - **Imperative mood**: "Add X", "Fix Y", not "Added X", "Fixed Y"
 - **User-facing**: Describe impact, not implementation
-- **Reference**: Link PR/issue: `(#123)`, `[@user](url)`
+- **Reference**: Link PR/issue: `(#123)` or `(@user)`, e.g. `(#123) thanks @user`
 - **Scope**: Prefix with component: `skills:`, `tools:`, `docs:`, `ci:`
 
 ### Good Examples

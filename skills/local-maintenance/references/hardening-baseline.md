@@ -1,5 +1,7 @@
 # hardening-baseline.md — STUB (legado)
 
+<!-- canonical: skills/local-security/references/hardening-baseline.md -->
+
 > Baseline canónico: ../local-security/references/hardening-baseline.md
 
 Este fichero es un stub. El baseline activo de hardening (servidor completo

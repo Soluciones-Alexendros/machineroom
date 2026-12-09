@@ -28,7 +28,7 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0012](./ADR-0012-solo-dev-automerge-sin-revision.md)      | Solo-dev con IA: auto-merge sin revisión        | Accepted                       | P0        |
 | [ADR-0013](./ADR-0013-check-unico-ci-gate.md)                  | Check único `ci-gate`                           | Accepted                       | P0        |
 | [ADR-0014](./ADR-0014-release-please-y-packaging-por-stack.md) | Versionado release-please + packaging por stack | Accepted                       | P1        |
-| ADR-0015                                                       | Flujo plan/* en dos fases                       | pendiente (P10)                | P0        |
+| ADR-0015                                                       | _Reservado: flujo plan/\* en dos fases_         | Reservado (sin fichero)        | P0        |
 | [ADR-0016](./ADR-0016-autoworkspace-host-del-canon.md)         | autoworkspace es el host del canon              | Accepted                       | P0        |
 | [ADR-0017](./ADR-0017-centralizacion-execution-min-priv.md)    | Centralización de execution y mínimo privilegio | Accepted                       | P1        |
 | [ADR-0018](./ADR-0018-rename-a-machineroom.md)                 | Rename a machineroom y compatibilidad legacy    | Accepted                       | P1        |
@@ -36,6 +36,14 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0020](./ADR-0020-plugin-herdr-opcional.md)                | Plugin de Herdr como superficie opcional        | Proposed                       | P1        |
 | [ADR-0021](./ADR-0021-catalogo-v10.1-18-skills.md)             | Catálogo v10.1: expansión aditiva a 18 skills   | Accepted                       | P0        |
 | [ADR-0022](./ADR-0022-machineroom-runtime-rust.md)             | Núcleo Rust para Machineroom en Linux           | Accepted                       | P0        |
+| [ADR-0023](./ADR-0023-readiness-contracts-pr-release.md)       | Readiness, contratos y PR de release            | Accepted                       | P0        |
+| [ADR-0024](./ADR-0024-equivalencia-p1-host.md)                 | Equivalencia P1 host                            | Accepted                       | P1        |
+| [ADR-0025](./ADR-0025-mr-core-py-vigente-hasta-paridad.md)     | `MR_CORE=py` vigente hasta paridad              | Accepted                       | P0        |
+
+> **Hueco ADR-0015:** el número quedó reservado para «flujo plan/* en dos fases» y
+> nunca se escribió el fichero. No se perdió ni se renumeró: el flujo sigue vivo en
+> `docs/GLOSARIO.md` y en las reglas de `project-status`. Se mantiene el hueco para no
+> invalidar referencias históricas. `tools/validate/adr_index.py` valida la secuencia.
 
 ## Cómo añadir una
 

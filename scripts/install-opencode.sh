@@ -1,4 +1,5 @@
 #!/bin/bash
+# DEPRECATED (retirada v11.0): usa scripts/install.sh --harness opencode.
 # Symlink skills/ into OpenCode's project (.opencode/skills) or user
 # (${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills) skills directory.
 # User installs read the catalog from $HOME/.machineroom, like the other harnesses.

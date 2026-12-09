@@ -112,14 +112,15 @@ def test_release_gate_rejects_prerelease(tmp_path: Path) -> None:
     assert any("versión estable" in e for e in coh.ERRORS), coh.ERRORS
 
 
-def test_release_gate_missing_stable_section(tmp_path: Path) -> None:
+def test_missing_stable_section_fails_always(tmp_path: Path) -> None:
+    """La versión de los manifiestos debe tener sección de changelog siempre."""
     coh = load(COH, "release_coherence_gate_missing")
     root = fixture_root(tmp_path, "7.0.0", "7.0.0")
     (root / "CHANGELOG.md").write_text(
         "# Changelog\n\n## [Unreleased]\n\n- pending\n",
         encoding="utf-8",
     )
-    assert coh.run_coherence(root, release_gate=False) == 0
+    assert coh.run_coherence(root, release_gate=False) == 1
     assert coh.run_coherence(root, release_gate=True) == 1
     assert any("no tiene sección [7.0.0]" in e for e in coh.ERRORS), coh.ERRORS
 
@@ -293,3 +294,34 @@ def test_cmd_cut_apply_skips_when_notes_missing(tmp_path: Path, monkeypatch: pyt
         strict_readiness=False,
     )
     assert cut.cmd_cut(args) == 0
+
+
+def _template(root: Path, literal: list[str], divergent: list[str]) -> Path:
+    tpl = root / "templates" / "product"
+    tpl.mkdir(parents=True, exist_ok=True)
+    (tpl / "README.md").write_text("# plantilla\n", encoding="utf-8")
+    (tpl / ".template-sync.json").write_text(json.dumps({"literal": literal, "divergent": divergent}), encoding="utf-8")
+    return tpl
+
+
+def test_template_sync_declared_divergent_passes(tmp_path: Path) -> None:
+    coh = load(COH, "release_coherence_tpl_ok")
+    root = fixture_root(tmp_path, "7.0.0", "7.0.0")
+    _template(root, [], ["README.md"])
+    assert coh.run_coherence(root) == 0, coh.ERRORS
+
+
+def test_template_sync_undeclared_shared_fails(tmp_path: Path) -> None:
+    coh = load(COH, "release_coherence_tpl_undeclared")
+    root = fixture_root(tmp_path, "7.0.0", "7.0.0")
+    _template(root, [], [])
+    assert coh.run_coherence(root) == 1
+    assert any("fichero compartido sin declarar" in e for e in coh.ERRORS), coh.ERRORS
+
+
+def test_template_sync_literal_divergence_fails(tmp_path: Path) -> None:
+    coh = load(COH, "release_coherence_tpl_literal")
+    root = fixture_root(tmp_path, "7.0.0", "7.0.0")
+    _template(root, ["README.md"], [])
+    assert coh.run_coherence(root) == 1
+    assert any("literal diverge" in e for e in coh.ERRORS), coh.ERRORS

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -262,11 +263,9 @@ def check_changelog(root: Path, version: str | None, release_gate: bool) -> None
         if not info["body"]:
             err(f"notas vacías para {version}")
         return
-    if release_gate:
-        err(f"CHANGELOG.md no tiene sección [{version}]")
-        return
     if "Unreleased" not in sections:
         err("CHANGELOG.md sin [Unreleased] ni sección de la versión del manifiesto")
+    err(f"CHANGELOG.md no tiene sección [{version}] para la versión de los manifiestos")
 
 
 def _load_workflow(path: Path, rel: str, yaml: Any) -> dict[str, Any] | None:
@@ -491,6 +490,65 @@ def check_installer_contract(root: Path) -> None:
             err(f"{relative} must not offer --harness pi")
 
 
+def _tracked_files(root: Path) -> set[str]:
+    """Ficheros rastreados si hay git; si no, todos menos residuos habituales."""
+    try:
+        r = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=root,
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        r = None
+    if r is not None and r.returncode == 0:
+        return {p for p in r.stdout.decode("utf-8", errors="replace").split("\0") if p}
+    skip = {".git", "node_modules", ".venv", "venv", "__pycache__", "target"}
+    files: set[str] = set()
+    for path in root.rglob("*"):
+        if path.is_file() and not any(part in skip for part in path.relative_to(root).parts):
+            files.add(path.relative_to(root).as_posix())
+    return files
+
+
+def check_template_sync(root: Path) -> None:
+    """La plantilla declara qué ficheros comparte con la raíz y cómo.
+
+    Evita la deriva silenciosa de ``templates/product/``: todo fichero con el
+    mismo path en ambos árboles debe estar en ``literal`` (idéntico) o
+    ``divergent`` (distinto a propósito).
+    """
+    template = root / "templates" / "product"
+    manifest = template / ".template-sync.json"
+    if not template.is_dir() or not manifest.is_file():
+        return
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        err(f"templates/product/.template-sync.json inválido: {exc}")
+        return
+    literal = {str(p) for p in data.get("literal", [])}
+    divergent = {str(p) for p in data.get("divergent", [])}
+    overlap = literal & divergent
+    if overlap:
+        err(f"template-sync: ficheros en literal y divergent a la vez: {sorted(overlap)}")
+
+    tracked = _tracked_files(root)
+    template_files = {path.relative_to(template).as_posix() for path in template.rglob("*") if path.is_file()}
+    shared = (tracked & template_files) - {".template-sync.json"}
+    declared = literal | divergent
+    for rel in sorted(shared - declared):
+        err(f"template-sync: fichero compartido sin declarar en .template-sync.json: {rel}")
+    for rel in sorted(declared - shared):
+        err(f"template-sync: declarado pero no compartido (revisa el manifiesto): {rel}")
+    for rel in sorted(literal & shared):
+        left = root / rel
+        right = template / rel
+        if left.read_bytes() != right.read_bytes():
+            err(f"template-sync: literal diverge de templates/product: {rel}")
+
+
 def run_coherence(root: Path, *, release_gate: bool = False) -> int:
     """API de prueba: no modifica archivos; limpia estado entre invocaciones."""
     ERRORS.clear()
@@ -503,6 +561,7 @@ def run_coherence(root: Path, *, release_gate: bool = False) -> int:
     check_uv_lock_version(root, version)
     check_changelog(root, version, release_gate)
     check_workflows(root)
+    check_template_sync(root)
     check_installer_contract(root)
     print(f"errores: {len(ERRORS)}")
     for e in ERRORS:

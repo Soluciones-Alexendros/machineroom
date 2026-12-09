@@ -4,19 +4,36 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [Unreleased]
+
+### Fixed
+
+- v10.2 coherencia: MR_CORE vigente y documentado (ADR-0025 + matriz de paridad); `MR_CORE` inválido falla con error claro en wrappers y binario.
+- `CHANGELOG` con sección `[10.1.6]`; el gate de release exige sección para la versión de los manifiestos.
+- Renombrado `tools/contracts/schemas/result.schema.json` a `verified-execution.schema.json` (coincide con su `$id`).
+- Referencias de skills deduplicadas (`supply-chain`, `modern-threats`, `dependency-audit-*`); stub de hardening con puntero canónico.
+- `.machineroom/status.yaml` pasa a estado local no versionado; plantilla vacía en `templates/harness/`.
+- `project.yaml` declara `rust`/`cargo`; check de stack contra el código real.
+- `run-validation.sh` con preflight de toolchain (uv, cargo, node, gh) y sin fallos a mitad del gate.
+- Checks nuevos en CI/higiene: ADR, stack, esquemas duplicados, referencias duplicadas, enlaces relativos y sincronía de plantilla.
+- README/docs: tabla de puntos de entrada con deprecaciones y matriz de carpetas de arnés versionadas vs generadas.
+- README: corrige `bash machineroom/scripts/install.sh` a `bash scripts/install.sh`; check de comandos `bash` documentados en higiene.
+- Índice de skills: el generador toma `version` de `package.json`; snapshots 10.0/10.1 regenerados con 10.1.6.
+- Skills bumped: `local-maintenance` 9.0.1, `project-status` 10.0.1, `role-linux` 9.0.1 (patch).
+
+## [10.1.6] - 2026-12-09
+
+### Fixed
+
+- El piloto de mutación de `security.yml` deja de tratar `paths_to_mutate` como un solo fichero: mutmut 3.4.0 solo parte listas por salto de línea, no por coma. `tests_dir` se limita a `test_ci_gate.py` y `test_route.py` para que pytest corra dentro de `mutants/` sin depender de ficheros de la raíz del repo. Esos tests cargan los módulos con el nombre de path que usa mutmut (`tools.validate.ci_gate`, `tools.skill-router.route`) para que el trampolín cuente killed/survived.
+- Los checkouts de `reusable-rust.yml` (y los reusables python/node/static con el mismo patrón) ya no pasan `ref`/`repository` explícitos, que CodeQL marca como `actions/untrusted-checkout`.
+
 ## [10.1.5] - 2026-12-07
 
 ### Fixed
 
 - Restaura `mr promote` tras el rebase (tests de promote y CLI).
 - Sincroniza catálogo README (18 skills) y package.json por delante del tag.
-
-## [Unreleased]
-
-### Fixed
-
-- El piloto de mutación de `security.yml` deja de tratar `paths_to_mutate` como un solo fichero: mutmut 3.4.0 solo parte listas por salto de línea, no por coma. `tests_dir` se limita a `test_ci_gate.py` y `test_route.py` para que pytest corra dentro de `mutants/` sin depender de ficheros de la raíz del repo. Esos tests cargan los módulos con el nombre de path que usa mutmut (`tools.validate.ci_gate`, `tools.skill-router.route`) para que el trampolín cuente killed/survived.
-- Los checkouts de `reusable-rust.yml` (y los reusables python/node/static con el mismo patrón) ya no pasan `ref`/`repository` explícitos, que CodeQL marca como `actions/untrusted-checkout`.
 
 ## [10.1.0] - 2026-12-06
 

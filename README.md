@@ -62,6 +62,10 @@ rápido y la verificación de inventario por stdio o por socket local con `--uni
 
 Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
 actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
+`MR_CORE=py` **sigue vigente** hasta que la matriz por subcomando esté verde
+([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md),
+[matriz de paridad](docs/architecture/mr-core-parity.md)); un valor distinto de
+`py`/`rs` falla con error explícito.
 
 Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
 revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
@@ -87,9 +91,9 @@ Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenC
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git
-bash machineroom/scripts/install.sh --harness grok-build --user
-# o: bash machineroom/scripts/install.sh --harness codex --user
-# o: bash machineroom/scripts/install.sh --harness opencode --user
+bash scripts/install.sh --harness grok-build --user
+# o: bash scripts/install.sh --harness codex --user
+# o: bash scripts/install.sh --harness opencode --user
 ```
 
 [Informe de auditoría por subsistema](docs/auditoria-operacion.md)
@@ -118,6 +122,34 @@ El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → 
 ```
 
 `repair --source DIR` reinstala desde un árbol release-shaped local (útil sin red o antes de publicar), y `repair` sin `--harness` repara runtime y los tres harnesses. `runtime-update --latest` no degrada un runtime local más nuevo; usa `--version` o `--allow-downgrade` si es intencional.
+
+### Puntos de entrada (tabla de equivalencias)
+
+Durante la coexistencia hay varios entry points. Esta tabla es la referencia única;
+los marcados **deprecated** se retiran en la v11.0 (ver [plan del monolito](tasks/plan-machineroom-dod-rust.md)).
+
+| Necesidad                                 | Comando canónico                              | Estado                          |
+| ----------------------------------------- | --------------------------------------------- | ------------------------------- |
+| Planificar / ejecutar / status / validate | `./machineroom …` (Python) o `mr …` (release) | Vigente                         |
+| Instalar/actualizar el runtime            | `./machineroom-install runtime-install`       | Vigente                         |
+| Instalar skills en un arnés               | `bash scripts/install.sh --harness …`         | Vigente (dispatcher)            |
+| Bootstrap desde una release               | `bash scripts/bootstrap.sh …`                 | Vigente                         |
+| `scripts/install-cursor.sh`               | → `scripts/install.sh --harness cursor`       | **Deprecated (retirada v11.0)** |
+| `scripts/install-opencode.sh`             | → `scripts/install.sh --harness opencode`     | **Deprecated (retirada v11.0)** |
+| `scripts/runtime-sync.sh`                 | → `./machineroom-install runtime-update`      | **Deprecated (retirada v11.0)** |
+| `mr`, `mr-mcp`                            | Solo existen tras instalar una release        | Vigente (release)               |
+
+### Carpetas de arnés: versionadas vs generadas
+
+`skills/` es el **único catálogo versionado**. Lo demás se materializa al instalar:
+
+| Arnés      | En repo (versionado)                                                                | Generado al instalar                                       |
+| ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Grok Build | `skills/`, `.cursor/agents/`, `.cursor/hooks/`, `.cursor/rules/`, `.cursor-plugin/` | `.cursor/skills/`, enlaces por arnés y manifiesto          |
+| Codex CLI  | `skills/`                                                                           | `.agents/skills/` (proyecto) o `~/.agents/skills/`         |
+| OpenCode   | `skills/`                                                                           | `.opencode/skills/` o `${XDG_CONFIG_HOME}/opencode/skills` |
+
+Detalle completo en [docs/harness-setup.md](docs/harness-setup.md#committed-vs-generated).
 
 Comprueba el enrutado con:
 

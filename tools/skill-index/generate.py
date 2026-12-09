@@ -19,8 +19,21 @@ import yaml
 
 START = "<!-- SKILL-INDEX:START -->"
 END = "<!-- SKILL-INDEX:END -->"
-INDEX_VERSION = "9.0.0"
+# Fallback only when a root has no package.json (tests/fixtures). The real index
+# always takes the product version so it can never lag behind the manifests.
+FALLBACK_INDEX_VERSION = "0.0.0"
 DOC_PATHS = ("README.md", "docs/TAXONOMY.md")
+
+
+def product_version(root: pathlib.Path) -> str:
+    """Versión del producto según package.json (source of truth for the index)."""
+    path = root / "package.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return FALLBACK_INDEX_VERSION
+    version = str(data.get("version", "")).strip()
+    return version or FALLBACK_INDEX_VERSION
 
 
 def build_index(root: pathlib.Path | None = None) -> dict:
@@ -66,7 +79,7 @@ def build_index(root: pathlib.Path | None = None) -> dict:
                     "compatibility": fm.get("compatibility", "cursor, pi"),
                 }
             )
-    return {"version": INDEX_VERSION, "skills": skills}
+    return {"version": product_version(root), "skills": skills}
 
 
 def catalog_markdown(root: pathlib.Path) -> str:

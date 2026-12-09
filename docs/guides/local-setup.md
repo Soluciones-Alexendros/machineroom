@@ -20,6 +20,24 @@ make smoke
 
 Dependencias: `git`, `bash`, `make`, `uv`, Python 3.12, Node y `npm`.
 
+### Checkout vs release instalada
+
+Este checkout **no incluye** el binario `mr`: la ruta Rust se construye o se instala
+desde una release. `python3 tools/validate/*` y `run-validation.sh` funcionan con
+`uv`; `mr` solo existe tras instalar una release (§ [harness-setup](../harness-setup.md))
+o compilarlo con `cargo build --release -p machineroom-runtime` en `runtime/`.
+
+`run-validation.sh` ejecuta un **preflight** al inicio y falla en menos de 5 s si
+falta `uv`, `cargo`, `node` o `gh`, indicando qué instalar. Para saltarlo en
+entornos controlados: `MR_PREFLIGHT_SKIP=1`.
+
+### Estado local vs plantilla
+
+- `.machineroom/project.yaml` describe el producto y **se versiona**.
+- `.machineroom/status.yaml` es **estado local generado** por `mr status` y las
+  skills de pipeline; no se commitea en la raíz del canon. La plantilla vacía vive
+  en [`templates/harness/status.yaml`](../../templates/harness/status.yaml).
+
 ## Repo de producto (cuando copies el estándar)
 
 1. Clona el repo de producto, no este.

@@ -1,0 +1,25 @@
+{
+  "$comment": "Archivos con el mismo path en la raíz del canon y en templates/product. 'literal' debe ser idéntico byte a byte (copia directa); 'divergent' difiere a propósito porque la plantilla usa placeholders de producto. Un fichero compartido que no esté en ninguna lista hace fallar tools/validate/release_coherence.py. Actualizar este manifiesto al añadir/retirar ficheros compartidos.",
+  "literal": [],
+  "divergent": [
+    ".env.example",
+    ".github/CODEOWNERS",
+    ".github/ISSUE_TEMPLATE/bug.yml",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/ISSUE_TEMPLATE/feature.yml",
+    ".github/renovate.json",
+    ".gitignore",
+    ".machineroom/project.yaml",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "Makefile",
+    "README.md",
+    "SECURITY.md",
+    "docs/README.md",
+    "run-validation.sh"
+  ]
+}

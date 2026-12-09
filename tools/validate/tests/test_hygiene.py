@@ -343,3 +343,140 @@ def test_private_marker_absent_from_outputs(tmp_path: Path) -> None:
     assert r.returncode == 1
     assert marker not in r.stdout
     assert marker not in r.stderr
+
+
+# --- Duplicados por nombre (esquemas y referencias) ---
+
+
+def test_duplicate_schemas_same_id_ok(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    for base in (tmp_path / "a" / "schemas", tmp_path / "b" / "schemas"):
+        base.mkdir(parents=True)
+        (base / "result.schema.json").write_text(
+            '{"$id": "https://x/result.schema.json", "type": "object"}\n',
+            encoding="utf-8",
+        )
+    _add(tmp_path, "a/schemas/result.schema.json")
+    _add(tmp_path, "b/schemas/result.schema.json")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_duplicate_schemas_different_id_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    for base, ident in (
+        (tmp_path / "a" / "schemas", "https://x/readiness/result.schema.json"),
+        (tmp_path / "b" / "schemas", "https://x/verified-execution.schema.json"),
+    ):
+        base.mkdir(parents=True)
+        (base / "result.schema.json").write_text(
+            '{"$id": "' + ident + '", "type": "object"}\n',
+            encoding="utf-8",
+        )
+    _add(tmp_path, "a/schemas/result.schema.json")
+    _add(tmp_path, "b/schemas/result.schema.json")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "esquema duplicado" in r.stdout
+
+
+def test_duplicate_references_identical_ok(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    for skill in ("a", "b"):
+        base = tmp_path / "skills" / skill / "references"
+        base.mkdir(parents=True)
+        (base / "shared.md").write_text("# Shared\n", encoding="utf-8")
+    _add(tmp_path, "skills/a/references/shared.md")
+    _add(tmp_path, "skills/b/references/shared.md")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_duplicate_references_divergent_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "skills" / "a" / "references").mkdir(parents=True)
+    (tmp_path / "skills" / "b" / "references").mkdir(parents=True)
+    (tmp_path / "skills" / "a" / "references" / "shared.md").write_text("# A\n", encoding="utf-8")
+    (tmp_path / "skills" / "b" / "references" / "shared.md").write_text("# B\n", encoding="utf-8")
+    _add(tmp_path, "skills/a/references/shared.md")
+    _add(tmp_path, "skills/b/references/shared.md")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "referencia duplicada" in r.stdout
+
+
+def test_duplicate_references_canonical_marker_ok(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "skills" / "a" / "references").mkdir(parents=True)
+    (tmp_path / "skills" / "b" / "references").mkdir(parents=True)
+    (tmp_path / "skills" / "a" / "references" / "shared.md").write_text(
+        "<!-- canonical: skills/b/references/shared.md -->\n# Stub\n", encoding="utf-8"
+    )
+    (tmp_path / "skills" / "b" / "references" / "shared.md").write_text("# Canon\n", encoding="utf-8")
+    _add(tmp_path, "skills/a/references/shared.md")
+    _add(tmp_path, "skills/b/references/shared.md")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+# --- Enlaces relativos en Markdown ---
+
+
+def test_relative_link_ok(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "target.md").write_text("# t\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# r\n\n[x](docs/target.md)\n", encoding="utf-8")
+    _add(tmp_path, "docs/target.md")
+    _add(tmp_path, "README.md")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_broken_relative_link_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "README.md").write_text("# r\n\n[x](docs/missing.md)\n", encoding="utf-8")
+    _add(tmp_path, "README.md")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "enlace relativo roto" in r.stdout
+
+
+def test_absolute_and_anchor_links_ignored(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "README.md").write_text(
+        "# r\n\n[a](https://example.com) [b](#section) [c](mailto:x@y.z)\n", encoding="utf-8"
+    )
+    _add(tmp_path, "README.md")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_root_status_yaml_tracked_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / ".machineroom").mkdir()
+    (tmp_path / ".machineroom" / "status.yaml").write_text("phase: STATUS\n", encoding="utf-8")
+    _add(tmp_path, ".machineroom/status.yaml")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "estado local versionado" in r.stdout
+
+
+def test_documented_bash_command_exists_ok(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "install.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# r\n\n```bash\nbash scripts/install.sh --user\n```\n", encoding="utf-8")
+    _add(tmp_path, "scripts/install.sh")
+    _add(tmp_path, "README.md")
+    r = _run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_documented_bash_command_missing_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    (tmp_path / "README.md").write_text("# r\n\nbash machineroom/scripts/install.sh\n", encoding="utf-8")
+    _add(tmp_path, "README.md")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "comando documentado inexistente" in r.stdout
