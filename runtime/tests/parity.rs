@@ -58,7 +58,6 @@ fn native(args: &[&str], home: &Path) -> Output {
         )
         .env("XDG_CACHE_HOME", home.join(".cache"))
         .env("XDG_DATA_HOME", home.join(".local/share"))
-        .env("MR_CORE", "rs")
         .output()
         .unwrap()
 }

@@ -285,7 +285,7 @@ fn unsupported_operation_blocks_with_reason_and_without_effects() {
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(stderr.starts_with("blocked: "), "{stderr}");
     assert!(stderr.contains("pytest-orchestrator"), "{stderr}");
-    assert!(stderr.contains("MR_CORE=py"), "{stderr}");
+    assert!(stderr.contains("retirado en 11.0.0"), "{stderr}");
     assert!(!project.repo.join(".machineroom").exists());
     assert_eq!(project.worktrees(), 1);
 }
@@ -302,7 +302,7 @@ fn routine_plans_that_still_need_the_interpreter_are_blocked_not_delegated() {
     let run = project.run(&plan);
     assert_eq!(run.status.code(), Some(3), "{run:?}");
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(stderr.contains("MR_CORE=py mr run PLAN"), "{stderr}");
+    assert!(stderr.contains("no tiene ejecutor nativo"), "{stderr}");
     assert!(!project.repo.join(".machineroom").exists());
 }
 
@@ -396,7 +396,7 @@ fn digest_and_base_revision_tampering_is_rejected_before_any_write() {
 }
 
 #[test]
-fn reviewed_preparar_plan_keeps_its_reconstruction_check_and_the_python_escape() {
+fn reviewed_preparar_plan_keeps_its_reconstruction_check_and_mr_core_is_rejected() {
     let project = Project::new(false);
     let plan = project.temp.path().join("reviewed.json");
     let generated = Command::new(env!("CARGO_BIN_EXE_mr"))
@@ -423,11 +423,14 @@ fn reviewed_preparar_plan_keeps_its_reconstruction_check_and_the_python_escape()
     );
     assert!(!project.repo.join(".machineroom").exists());
 
-    // The compatibility escape stays wired: without a verified operator bundle it
-    // blocks explicitly instead of pretending to run.
+    // `MR_CORE` is retired in 11.0.0: defining it is a usage error, never a Python fallback.
     let mut command = project.command(&plan);
     command.env("MR_CORE", "py");
-    let blocked = command.output().unwrap();
-    assert_eq!(blocked.status.code(), Some(3), "{blocked:?}");
-    assert!(String::from_utf8_lossy(&blocked.stderr).contains("plan executor unavailable"));
+    let retired = command.output().unwrap();
+    assert_eq!(retired.status.code(), Some(2), "{retired:?}");
+    assert!(
+        String::from_utf8_lossy(&retired.stderr).contains("MR_CORE was retired in 11.0.0"),
+        "{}",
+        String::from_utf8_lossy(&retired.stderr)
+    );
 }

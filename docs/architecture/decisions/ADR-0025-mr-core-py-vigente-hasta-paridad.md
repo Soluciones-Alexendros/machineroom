@@ -1,7 +1,7 @@
 ---
 version: "1.0.0"
 date: "2026-12-09"
-status: "Accepted"
+status: "Superseded"
 adr_id: "ADR-0025"
 priority: "P0"
 ---
@@ -9,7 +9,7 @@ priority: "P0"
 # ADR-0025: `MR_CORE=py` vigente hasta paridad por subcomando
 
 **Fecha:** 2026-12-09
-**Estado:** Accepted
+**Estado:** Superseded (2026-12-10, release 11.0.0)
 **Prioridad:** P0
 
 ### Propósito de este documento
@@ -69,11 +69,36 @@ La retirada se ejecutó **solo** para los subcomandos con fila verde y test en
 `Ok("py") => python(...)`; `MR_CORE=py` falla con mensaje de retirada y exit 2. Los
 wrappers raíz y `packaging/arch/doctor.sh` ya no consultan `MR_CORE`.
 
-`MR_CORE=py` **sigue vigente únicamente** para `mr run PLAN`, que selecciona el ejecutor
-Python de compatibilidad del plan (`runtime/src/plan_run.rs`). Mientras ese consumidor
-exista, este ADR permanece **Accepted**: no se marca Superseded y #171 no se cierra en
-este PR. El cierre absoluto exige una release completa con la matriz sin filas bloqueadas
-y autorización explícita del operador.
+`MR_CORE=py` **seguía vigente únicamente** para `mr run PLAN`, que seleccionaba el
+ejecutor Python de compatibilidad del plan (`runtime/src/plan_run.rs`). Mientras ese
+consumidor existió, este ADR permaneció **Accepted**: no se marcó Superseded y #171 no
+se cerró en ese PR. El cierre absoluto exigía una release completa con la matriz sin
+filas bloqueadas y autorización explícita del operador.
+
+## Cierre en 11.0.0 (2026-12-10)
+
+La condición de la decisión 5 se cumplió: `MR_CORE` deja de leerse en el producto y
+este ADR pasa a **Superseded**, sin ADR sucesor (el contrato vigente del binario único
+es [ADR-0026](./ADR-0026-contrato-binario-unico-mr.md); la retirada ya no necesita
+gobierno propio).
+
+- `mr run PLAN` ejecuta solo el núcleo Rust: se eliminó la rama Python de
+  `runtime/src/plan_run.rs` y la resolución de bundle/`MR_SOURCE` que solo usaba el
+  ejecutor Python.
+- `runtime/src/bin/mr.rs` rechaza cualquier `MR_CORE` definido con un mensaje de retirada
+  y exit 2; no queda ningún otro lector en `runtime/src/**`, `scripts/**`, wrappers raíz,
+  `packaging/**` ni en el lane Python (`tools/execution/ops.py`,
+  `tools/plan_runtime.py`).
+- La matriz [mr-core-parity.md](../mr-core-parity.md) no tiene filas `py`: `run` pasa a
+  Retirado y las rutinas `diagnosticar`/`auditar` quedan `blocked` con exit 3, sin
+  escape a intérprete.
+- Evidencia: `runtime/tests/cli.rs::retired_mr_core_fails_without_running_python`,
+  `runtime/tests/plan_exec.rs::reviewed_preparar_plan_keeps_its_reconstruction_check_and_mr_core_is_rejected`,
+  `runtime/tests/install.rs::installed_run_records_the_bundle_and_rejects_mr_core_after_retirement`,
+  `tools/orchestrator/tests/test_plan_runtime.py` y
+  `tools/execution/tests/test_ops_approval.py::test_operator_profiles_require_approval`.
+- Issue [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) se cierra
+  con la release 11.0.0; el checklist de cierre vive en la matriz de paridad.
 
 ## Checklist de implementación
 
@@ -89,8 +114,8 @@ y autorización explícita del operador.
       [`mr-core-parity.md`](../mr-core-parity.md): retirada parcial hecha (seis
       subcomandos) y cierre pendiente de una release completa con la matriz sin filas
       bloqueadas de referencia y autorización del operador.
-- [ ] Cerrar la fila de `mr run PLAN` y retirar su `MR_CORE=py` en una release completa.
-- [ ] Cerrar #171 y marcar este ADR como Superseded (requiere autorización del operador).
+- [x] Cerrar la fila de `mr run PLAN` y retirar su `MR_CORE=py` en la release 11.0.0.
+- [x] Cerrar #171 y marcar este ADR como Superseded.
 
 ## Alternativas
 

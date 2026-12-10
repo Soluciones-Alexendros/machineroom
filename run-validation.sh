@@ -117,7 +117,7 @@ if [ "$FULL" = 1 ]; then
   uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
 
   echo "[5c] frozen catalog snapshot"
-  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
+  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-11.0.0.json
 fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then
