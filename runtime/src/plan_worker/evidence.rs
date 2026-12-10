@@ -5,24 +5,33 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-pub(crate) fn validate_completion(request: &Value) -> Result<Value> {
-    let phase = string(request, "phase")?;
-    let operation = string(request, "operation_id")?;
+/// Resolve an operation and its owning tool from the execution registry.
+pub(crate) fn resolve_operation(operation: &str) -> Result<(Value, Value)> {
     let registry: Value = yaml_serde::from_str(REGISTRY)?;
-    let tools = registry["tools"]
+    registry["tools"]
         .as_array()
-        .ok_or("invalid execution registry")?;
-    let (tool, spec) = tools
+        .ok_or("invalid execution registry")?
         .iter()
         .filter_map(|tool| Some((tool, tool["operations"].as_array()?)))
         .flat_map(|(tool, operations)| operations.iter().map(move |spec| (tool, spec)))
-        .find(|(_, spec)| {
-            spec["id"] == operation
-                && spec["completion_phases"]
-                    .as_array()
-                    .is_some_and(|phases| phases.iter().any(|entry| entry == phase))
-        })
-        .ok_or_else(|| format!("evidence operation {operation:?} cannot complete phase {phase}"))?;
+        .find(|(_, spec)| spec["id"] == operation)
+        .map(|(tool, spec)| (tool.clone(), spec.clone()))
+        .ok_or_else(|| format!("unknown execution operation: {operation}").into())
+}
+
+pub(crate) fn validate_completion(request: &Value) -> Result<Value> {
+    let phase = string(request, "phase")?;
+    let operation = string(request, "operation_id")?;
+    let (tool, spec) = resolve_operation(operation)
+        .map_err(|_| format!("evidence operation {operation:?} cannot complete phase {phase}"))?;
+    if !spec["completion_phases"]
+        .as_array()
+        .is_some_and(|phases| phases.iter().any(|entry| entry == phase))
+    {
+        return Err(
+            format!("evidence operation {operation:?} cannot complete phase {phase}").into(),
+        );
+    }
 
     if request["skill"] != tool["skill"] {
         return Err(format!(

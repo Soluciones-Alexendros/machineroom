@@ -133,8 +133,14 @@ pub fn execute(path: &Path) -> Result<u8> {
     let plan = load_plan(path)?;
     let document: Value = serde_json::from_slice(&plan)?;
     let core = std::env::var("MR_CORE").ok();
-    if core.as_deref() != Some("py") && document["routine"] == "preparar" {
-        return crate::native_plan::execute(&document);
+    if core.as_deref() != Some("py") {
+        // The reviewed `preparar` plan keeps its reconstruction check; every other saved
+        // plan is executed natively or refused, never silently handed to the interpreter.
+        return if document["routine"] == "preparar" {
+            crate::native_plan::execute(&document)
+        } else {
+            crate::native_plan::execute_explicit(&document)
+        };
     }
     let source = std::env::var_os("MR_SOURCE").map(PathBuf::from);
     let executable = std::env::current_exe()?;

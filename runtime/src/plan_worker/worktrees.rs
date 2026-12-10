@@ -121,12 +121,12 @@ fn changes(root: &Path) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
     Ok((files, untracked))
 }
 
-pub(super) fn changed_files(request: &Value) -> Result<Value> {
+pub(crate) fn changed_files(request: &Value) -> Result<Value> {
     let root = Path::new(string(request, "root")?);
     Ok(json!(changes(root)?.0))
 }
 
-pub(super) fn replay_accepted(request: &Value) -> Result<Value> {
+pub(crate) fn replay_accepted(request: &Value) -> Result<Value> {
     let root = owned_path(request, "name")?;
     let revision = string(request, "base_revision")?;
     if !root.symlink_metadata()?.is_dir() || !root.join(".git").symlink_metadata()?.is_file() {
@@ -175,7 +175,7 @@ pub(super) fn replay_accepted(request: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-pub(super) fn capture(request: &Value) -> Result<Value> {
+pub(crate) fn capture(request: &Value) -> Result<Value> {
     let root = Path::new(string(request, "root")?);
     let pinned = OpenOptions::new()
         .read(true)
