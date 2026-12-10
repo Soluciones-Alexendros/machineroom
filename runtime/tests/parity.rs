@@ -293,7 +293,7 @@ fn parity_matrix_compares_available_python_references_and_reports_blocked_rows()
         ),
         (
             "host-ops",
-            "native subset (create_snapshot, validate_snapshot, clean_userspace_caches, clean_temp, hygiene, publish); remaining handlers tracked in #171",
+            "native subset (create_snapshot, validate_snapshot, clean_userspace_caches, clean_temp, clean_package_cache, clean_journal, clean_orphans, clean_needrestart, hygiene, publish); update_firmware, apply_hardening, restore_snapshot, install and the clean_routine composite stay blocked with a reason",
         ),
     ] {
         rows.push(json!({"subcommand": subcommand, "outcome": "blocked", "reason": reason}));

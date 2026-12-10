@@ -140,7 +140,11 @@ pub(super) fn preflight(operation: &str, profile: &str, spec: &Value) -> Result<
         checks.push("Verify the recovery plan against the approved target before execution.");
     }
     if !handlers::available(operation) {
-        checks.push("No native handler is registered for this operation; run stays blocked.");
+        checks.push(
+            handlers::unavailable_reason(operation).unwrap_or(
+                "No native handler is registered for this operation; run stays blocked.",
+            ),
+        );
     }
     report["required_checks"] = json!(checks);
     let digest = Sha256::digest(serde_json::to_vec(&report)?);
@@ -313,7 +317,8 @@ pub(super) fn run(operation: &str, repo: &Path, params: &Value) -> Result<Value>
             effect,
             scope,
             &digest,
-            "no native host handler is registered for this operation",
+            handlers::unavailable_reason(operation)
+                .unwrap_or("no native host handler is registered for this operation"),
         ));
     }
     if spec["snapshot_required"] == true && operation != "create_snapshot" {
