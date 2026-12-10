@@ -29,7 +29,7 @@ Desde el checkout puedes preparar un plan para otro proyecto. `--out` crea un ar
 
 Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona. El valor predeterminado es Grok Build. Ante dos rutinas posibles se muestran las alternativas. Una petición fuera de catálogo termina con código 3.
 
-**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación, materializa el runtime único en `~/.machineroom` y enlaza el harness solicitado.
+**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación, materializa el runtime único en `~/.machineroom` y **materializa los paquetes de skill** (M10) con su manifiesto y digests; no crea symlinks ni necesita Python/`uv` (#179 cerrado).
 
 ```bash
 tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
@@ -46,10 +46,11 @@ Equivalente canónico en el CLI único: `mr update` (alias de `mr runtime-sync -
 `mr update --check` solo compara y no escribe; `--apply` es el valor por defecto y
 `--channel` acepta únicamente `stable` hasta M7. `mr install` sin `--harness` instala
 solo el runtime; con `--harness all|grok-build|codex|opencode` instala el runtime y
-enlaza el arnés. `--components skills|full` se valida (`full` solo para grok-build);
-hasta M11 el adaptador transitorio aplica el layout propio de cada arnés. `mr uninstall
-[--harness …] [--runtime DIR]` elimina solo lo registrado en los manifiestos y nunca la
-configuración del usuario.
+materializa el arnés con el adaptador nativo. `--components skills|full` se valida
+(`full` solo para grok-build). Cada instalación escribe `.machineroom-install.json` y
+un `.machineroom-skill.json` por skill; `mr uninstall [--harness …] [--runtime DIR]`
+elimina solo lo registrado cuyo digest sigue coincidiendo y nunca la configuración del
+usuario.
 
 Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
 `./machineroom-install runtime-rollback`. El runtime activo está en
@@ -63,7 +64,7 @@ Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`.
 `mr runtime-sync --latest` actualiza la instalación y `mr rollback` restaura la versión anterior.
 Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lock`.
 
-`mr doctor --harness all --json` inspecciona los enlaces y la configuración de los clientes.
+`mr doctor --harness all --json` valida el manifiesto y los digests de cada paquete instalado (las instalaciones antiguas de symlinks siguen diagnosticándose) y la configuración de los clientes.
 `mr validate --check-index` comprueba el índice y los marcadores del catálogo.
 `mr validate --release DIR` verifica el inventario de un payload. MCP ofrece el estado, el diagnóstico
 rápido y la verificación de inventario por stdio o por socket local con `--unix`.
@@ -71,6 +72,8 @@ rápido y la verificación de inventario por stdio o por socket local con `--uni
 
 Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
 actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
+La ruta de arneses ya no invoca Python: `mr install/uninstall --harness` y `mr doctor` usan
+`runtime/src/harness/` directamente.
 `MR_CORE=py` **sigue vigente** hasta que la matriz por subcomando esté verde
 ([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md),
 [matriz de paridad](docs/architecture/mr-core-parity.md)); un valor distinto de
@@ -109,28 +112,28 @@ bash scripts/install.sh --harness grok-build --user
 
 ## Configuración en Grok Build, Codex CLI y OpenCode CLI
 
-Los tres harnesses usan el catálogo del runtime activo, accesible también desde `~/.machineroom`. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. Los enlaces de proyecto son absolutos; los de usuario, relativos.
+Los tres harnesses usan el catálogo del runtime activo, accesible también desde `~/.machineroom`. Grok Build usa el layout compatible con Cursor (`.cursor/`) y recibe skills, agents, hooks y rules; Codex y OpenCode reciben solo skills. La instalación materializa directorios reales con manifiesto y digests por archivo; no hay symlinks al checkout.
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git
 cd machineroom
-bash scripts/install.sh --harness grok-build --target .cursor/skills
-bash scripts/install.sh --harness grok-build --user
-bash scripts/install.sh --harness codex --user
-bash scripts/install.sh --harness opencode --user
-bash scripts/install.sh --harness opencode --target /tmp/ai-opencode --yes --json
+mr install --harness grok-build --repo .
+mr install --harness grok-build --user
+mr install --harness codex --user
+mr install --harness opencode --user
+mr doctor --harness all --json
 bash run-validation.sh
 ```
 
-El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → `repair` → `verify`. `diagnose` compara el runtime local con la última release de GitHub, revisa digest y enlaces, y enumera desviaciones; `repair` reinstala runtime o harness; `verify` es la postvalidación (exit 0 solo si todo pasa).
+El ciclo completo es `mr install` → `mr doctor` → `mr repair` → `mr verify`. `diagnose` compara el runtime local con la última release de GitHub, revisa digests y manifiestos, y enumera desviaciones; `repair` restaura el runtime y re-materializa un arnés nativo desviado; `verify` es la postvalidación (exit 0 solo si todo pasa).
 
 ```bash
-./machineroom-install diagnose --repo ~/Work/mi-proyecto --json
-./machineroom-install repair --harness grok-build --repo ~/Work/mi-proyecto
-./machineroom-install verify --repo ~/Work/mi-proyecto
+mr doctor --harness all --target ~/Work/mi-proyecto --json
+mr repair --harness grok-build --repo ~/Work/mi-proyecto
+mr verify --repo ~/Work/mi-proyecto
 ```
 
-`repair --source DIR` reinstala desde un árbol release-shaped local (útil sin red o antes de publicar), y `repair` sin `--harness` repara runtime y los tres harnesses. `runtime-update --latest` no degrada un runtime local más nuevo; usa `--version` o `--allow-downgrade` si es intencional.
+`repair --source DIR` reinstala el runtime desde un árbol release-shaped local (útil sin red o antes de publicar), y `repair` sin `--harness` re-materializa los tres harnesses. `runtime-sync --latest` no degrada un runtime local más nuevo; usa `--version` o `--allow-downgrade` si es intencional.
 
 ### Puntos de entrada (tabla de equivalencias)
 
@@ -146,7 +149,7 @@ los marcados **shim deprecated** avisan en stderr y se retiran en la siguiente m
 | Desinstalar lo registrado                 | `mr uninstall --harness … \| --runtime DIR`             | Vigente                   |
 | `./machineroom …`                         | → `mr …`                                                | **Shim deprecated (v11)** |
 | `./machineroom-install …`                 | → `mr install` / `mr update` / `mr uninstall`           | **Shim deprecated (v11)** |
-| `bash scripts/install.sh …`               | → `mr install --harness …`                              | **Shim deprecated (v11)** |
+| `bash scripts/install.sh …`               | → `mr install --harness …` (adaptador nativo)           | **Shim deprecated (v11)** |
 | `bash scripts/bootstrap.sh …`             | → `mr install --version … --harness … --repo …`         | **Shim deprecated (v11)** |
 | `scripts/install-cursor.sh`               | → `mr install --harness grok-build`                     | **Shim deprecated (v11)** |
 | `scripts/install-opencode.sh`             | → `mr install --harness opencode`                       | **Shim deprecated (v11)** |

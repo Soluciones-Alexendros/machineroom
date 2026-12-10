@@ -1,65 +1,103 @@
 #!/bin/bash
-# V31–V33: write-ahead journal + real rollback (shared installer path, no mirror algo)
+# V31–V33 ported to the native adapter: a failed materialization leaves no
+# partial tree and the write-ahead journal is consumed, foreign files survive,
+# and dry-run writes nothing.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+if [ -z "${MR_BIN:-}" ]; then
+  export MR_BIN="$ROOT/runtime/target/debug/mr"
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "not_run: native mr binary missing and cargo unavailable" >&2
+    exit 3
+  fi
+  cargo build --manifest-path "$ROOT/runtime/Cargo.toml" >/dev/null
+fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-
-# --- V31: fail after first applied link; journal rollback removes it ---
-RB="$TMP/rb"
-mkdir -p "$RB"
-
-INSTALL="$TMP/link-skills.sh"
-sed "s|^ROOT=.*|ROOT=\"$ROOT\"|" "$ROOT/scripts/lib/link-skills.sh" > "$INSTALL"
-python3 - "$INSTALL" <<'PY'
+export HOME="$TMP/home"
+export XDG_CONFIG_HOME="$TMP/home/.config"
+mkdir -p "$HOME" "$XDG_CONFIG_HOME"
+RUNTIME="$HOME/.machineroom"
+VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/package.json")
+python3 - "$ROOT" "$RUNTIME" "$VERSION" <<'PY'
+import hashlib, json, shutil, sys
 from pathlib import Path
-import sys
-p = Path(sys.argv[1])
-text = p.read_text()
-needle = '    entry["applied"] = True\n    persist(doc)\n'
-inject = (
-    '    entry["applied"] = True\n'
-    '    persist(doc)\n'
-    '    applied_n = sum(1 for e in doc["entries"] if e.get("applied"))\n'
-    '    if __import__("os").environ.get("MR_INSTALL_FAIL_AFTER") == "1" and applied_n >= 1:\n'
-    '        raise SystemExit("injected apply failure")\n'
+sys.path.insert(0, str(Path(sys.argv[1]) / "tools"))
+from harness.installer import RUNTIME_PAYLOAD_DIRS, RUNTIME_PAYLOAD_FILES
+root, runtime, version = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+runtime.mkdir(parents=True)
+for relative in RUNTIME_PAYLOAD_DIRS:
+    shutil.copytree(root / relative, runtime / relative, symlinks=False)
+for relative in RUNTIME_PAYLOAD_FILES:
+    target = runtime / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / relative, target)
+digest = hashlib.sha256()
+paths = [p for p in runtime.rglob("*") if p.is_file() and p.name != ".runtime-manifest.json"]
+for path in sorted(paths, key=lambda item: tuple(item.relative_to(runtime).parts)):
+    digest.update(str(path.relative_to(runtime)).encode())
+    digest.update(b"\0")
+    digest.update(path.read_bytes())
+    digest.update(b"\0")
+files = {
+    str(path.relative_to(runtime)): {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "mode": path.stat().st_mode & 0o7777}
+    for path in paths
+}
+(runtime / ".runtime-manifest.json").write_text(
+    json.dumps({
+        "schema_version": 1, "version": version, "digest": digest.hexdigest(),
+        "origin": "fixture", "files": files,
+    }) + "\n"
 )
-if needle not in text:
-    raise SystemExit("inject point missing")
-p.write_text(text.replace(needle, inject, 1))
 PY
-chmod +x "$INSTALL"
 
+# --- V31: failure before the swap leaves no partial tree ---
+BROKEN="$TMP/broken"
+mkdir -p "$BROKEN/.agents"
+: >"$BROKEN/.agents/skills"
 set +e
-MR_INSTALL_FAIL_AFTER=1 bash "$INSTALL" --target "$RB" 2>"$TMP/err.txt"
+"$MR_BIN" install --harness codex --repo "$BROKEN" --runtime "$RUNTIME" --json >"$TMP/broken.json" 2>"$TMP/broken.err"
 rc=$?
 set -e
 if [ "$rc" -eq 0 ]; then
-  echo "FAIL: expected non-zero after injected failure"; cat "$TMP/err.txt"; exit 1
+  echo "FAIL: expected non-zero when the skills path is a file"
+  exit 1
 fi
-grep -q "injected apply failure\|ROLLBACK" "$TMP/err.txt" || true
-# First skill link must not remain (rollback undoes created)
-FIRST=$(find "$ROOT/skills" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | head -1)
-if [ -e "$RB/$FIRST" ] || [ -L "$RB/$FIRST" ]; then
-  echo "FAIL: $FIRST still present after rollback"; ls -la "$RB"; exit 1
+test ! -f "$BROKEN/.agents/.machineroom-install.json"
+test ! -f "$BROKEN/.agents/.machineroom-install-journal.json"
+if find "$BROKEN/.agents" -maxdepth 1 -name '.machineroom-stage-*' | grep -q .; then
+  echo "FAIL: staging leftovers after failed install"; ls -la "$BROKEN/.agents"; exit 1
 fi
-# Journal should be cleaned by rollback
-test ! -f "$RB/.machineroom-install-journal.json"
-echo "V31 OK: created link rolled back after injected failure (rc=$rc)"
+if find "$BROKEN/.agents" -maxdepth 2 -name '.machineroom-skill.json' | grep -q .; then
+  echo "FAIL: partial skill installed"; exit 1
+fi
+echo "V31 OK: no partial tree after a failed materialization (rc=$rc)"
 
 # --- V32: successful install then foreign preserved ---
 OK="$TMP/ok"
-mkdir -p "$OK/foreign"
-echo keep > "$OK/foreign/x"
-bash "$ROOT/scripts/install-cursor.sh" --target "$OK"
-test -L "$OK/local-maintenance"
-test "$(cat "$OK/foreign/x")" = "keep"
+mkdir -p "$OK/.agents/skills/foreign"
+echo keep >"$OK/.agents/skills/foreign/x"
+"$MR_BIN" install --harness codex --repo "$OK" --runtime "$RUNTIME" --json >/dev/null
+test -f "$OK/.agents/skills/project-status/SKILL.md"
+test "$(cat "$OK/.agents/skills/foreign/x")" = "keep"
+"$MR_BIN" uninstall --harness codex --repo "$OK" --json >/dev/null
+test "$(cat "$OK/.agents/skills/foreign/x")" = "keep"
 echo "V32 OK: foreign preserved"
 
-# --- dry-run ---
+# --- V33: dry-run writes nothing ---
 MISS="$TMP/miss"
-bash "$ROOT/scripts/install-cursor.sh" --target "$MISS" --dry-run
+"$MR_BIN" install --harness grok-build --repo "$MISS" --runtime "$RUNTIME" --dry-run --json >/dev/null
 test ! -e "$MISS"
 echo "V33 dry-run OK"
+
+# --- Journal replay: a leftover journal is consumed by the next install ---
+REPLAY="$TMP/replay"
+mkdir -p "$REPLAY/.agents/skills/project-status"
+printf '%s\n' '{"schema_version": 1, "entries": [{"dest": "skills/project-status"}]}' \
+  >"$REPLAY/.agents/.machineroom-install-journal.json"
+"$MR_BIN" install --harness codex --repo "$REPLAY" --runtime "$RUNTIME" --json >/dev/null
+test ! -f "$REPLAY/.agents/.machineroom-install-journal.json"
+test -f "$REPLAY/.agents/skills/project-status/.machineroom-skill.json"
+echo "Journal replay OK"
 
 echo "install journal WA tests PASS"

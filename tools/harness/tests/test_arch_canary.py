@@ -45,6 +45,11 @@ def test_canary_requires_native_discovery_from_each_client(
         "_call",
         lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, json.dumps({"capabilities": {"A": "pass"}}), ""),
     )
+    monkeypatch.setattr(
+        arch_canary,
+        "_mr",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, "{}", ""),
+    )
     targets = {}
 
     def native(harness: Harness, project: Path, source: Path, env: dict[str, str]) -> dict[str, str]:
@@ -84,6 +89,11 @@ def test_optional_benchmark_does_not_change_client_promotion_verdict(
         return subprocess.CompletedProcess(args, 0, '{"capabilities":{"A":"pass"}}', "")
 
     monkeypatch.setattr(arch_canary, "_call", call)
+    monkeypatch.setattr(
+        arch_canary,
+        "_mr",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, "{}", ""),
+    )
     report = arch_canary.run_canary(tmp_path, "local-test", {}, benchmark_hooks=True)
     assert report["hook_benchmark"]["outcome"] == "fail"
     assert report["outcome"] == "pass"

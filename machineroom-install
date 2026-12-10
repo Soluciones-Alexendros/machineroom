@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Deprecated compatibility shim: delegates on the native `mr` binary.
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 shim_deprecated() {
@@ -11,7 +12,7 @@ shim_deprecated() {
 }
 case "${1:-}" in
   runtime-install) REPLACEMENT="mr install" ;;
-  runtime-update) REPLACEMENT="mr update" ;;
+  runtime-update) REPLACEMENT="mr runtime-sync" ;;
   runtime-rollback) REPLACEMENT="mr rollback" ;;
   harness-install) REPLACEMENT="mr install --harness ${3:-HARNESS}" ;;
   harness-uninstall) REPLACEMENT="mr uninstall --harness ${3:-HARNESS}" ;;
@@ -26,28 +27,36 @@ case "${MR_CORE:-}" in
   ""|py|rs) ;;
   *) echo "ERROR: MR_CORE must be py or rs (got '${MR_CORE}')" >&2; exit 2 ;;
 esac
-if [[ "${MR_CORE:-}" == rs ]]; then
-  case "${1:-}" in
-    runtime-install|runtime-update|runtime-rollback)
-      native=$ROOT/bin/mr
-      if [[ ! -x "$native" ]]; then
-        native=$HOME/.machineroom/bin/mr
-      fi
-      if [[ ! -x "$native" ]]; then
-        echo "not_run: install or select a release containing the Rust runtime" >&2
-        exit 3
-      fi
+
+find_mr() {
+  if [[ -n "${MR_BIN:-}" ]]; then printf '%s' "$MR_BIN"; return 0; fi
+  if [[ -x "$ROOT/bin/mr" ]]; then printf '%s' "$ROOT/bin/mr"; return 0; fi
+  if [[ -x "${HOME}/.machineroom/bin/mr" ]]; then printf '%s' "${HOME}/.machineroom/bin/mr"; return 0; fi
+  if command -v mr >/dev/null 2>&1; then command -v mr; return 0; fi
+  return 1
+}
+MR=$(find_mr) || { echo "not_run: native mr binary not found" >&2; exit 3; }
+
+command="${1:-}"
+shift || true
+case "$command" in
+  runtime-install) exec "$MR" install "$@" ;;
+  runtime-update) exec "$MR" runtime-sync "$@" ;;
+  runtime-rollback) exec "$MR" rollback "$@" ;;
+  harness-install) exec "$MR" install "$@" ;;
+  harness-uninstall) exec "$MR" uninstall "$@" ;;
+  diagnose)
+    # The legacy diagnose used --repo; mr doctor uses --target.
+    args=()
+    while [[ $# -gt 0 ]]; do
       case "$1" in
-        runtime-install) command=install ;;
-        runtime-update) command=runtime-sync ;;
-        runtime-rollback) command=rollback ;;
+        --repo) args+=(--target "${2:-$PWD}"); shift 2 ;;
+        *) args+=("$1"); shift ;;
       esac
-      shift
-      exec "$native" "$command" "$@"
-      ;;
-  esac
-fi
-# Reuse a version-specific operator environment and keep the tree immutable.
-export PYTHONDONTWRITEBYTECODE=1
-export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/machineroom/envs/$(basename "$ROOT")"
-exec uv run --project "$ROOT/tools" --frozen --no-dev python "$ROOT/tools/harness/installer_cli.py" "$@"
+    done
+    exec "$MR" doctor "${args[@]}" ;;
+  verify) exec "$MR" verify "$@" ;;
+  repair) exec "$MR" repair "$@" ;;
+  status) exec "$MR" status "$@" ;;
+  *) exec "$MR" "$command" "$@" ;;
+esac

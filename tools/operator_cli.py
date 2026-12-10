@@ -38,7 +38,8 @@ def diagnose(repo: Path, harness: str, *, native: bool = False) -> int:
     if native_binary() is not None:
         args = ["--target", str(repo), "--source", str(ROOT), "--harness", harness, "--json"]
         return call("tools/harness/doctor.py", *args, *(["--native"] if native else []))
-    return call("tools/harness/installer_cli.py", "verify", "--harness", harness, "--repo", str(repo), "--json")
+    print("not_run: native mr binary not found for harness diagnostics", file=sys.stderr)
+    return 3
 
 
 def plan(text: str, harness: str, routine: str, repo: Path) -> dict[str, Any]:

@@ -21,8 +21,12 @@ if grep -q 'release verify' "$ROOT/scripts/bootstrap.sh"; then
   echo "FAIL: bootstrap still calls the nonexistent 'mr release verify'" >&2
   exit 1
 fi
-if grep -Eq 'mr" install .*--harness' "$ROOT/scripts/bootstrap.sh"; then
-  echo "FAIL: bootstrap still passes --harness to 'mr install'" >&2
+if grep -q 'installer_cli.py\|harness/installer.py' "$ROOT/scripts/bootstrap.sh"; then
+  echo "FAIL: bootstrap still invokes the Python installer" >&2
+  exit 1
+fi
+if ! grep -q 'bin/mr" install --harness "$HARNESS"' "$ROOT/scripts/bootstrap.sh"; then
+  echo "FAIL: bootstrap does not materialize the harness through mr install --harness" >&2
   exit 1
 fi
 
@@ -46,21 +50,24 @@ gzip -n "$TMP/machineroom-${VERSION}.tar"
 mv "$TMP/machineroom-${VERSION}.tar.gz" "$TMP/release/"
 (cd "$TMP/release" && sha256sum "machineroom-${VERSION}.tar.gz" > SHA256SUMS)
 
-cat >"$TMP/bin/gh" <<'PY'
-#!/usr/bin/env python3
-import os, shutil, sys
-from pathlib import Path
-args = sys.argv[1:]
-if args[:2] == ["release", "download"]:
-    destination = Path(args[args.index("--dir") + 1])
-    for source in Path(os.environ["MR_FIXTURE_RELEASE_DIR"]).iterdir():
-        if source.is_file():
-            shutil.copyfile(source, destination / source.name)
-    raise SystemExit(0)
-if args[:2] == ["attestation", "verify"]:
-    raise SystemExit(0)
-raise SystemExit(2)
-PY
+cat >"$TMP/bin/gh" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "release download")
+    shift 2
+    dir=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --dir) dir="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    cp "$MR_FIXTURE_RELEASE_DIR"/* "$dir"/
+    ;;
+  "attestation verify") ;;
+  *) exit 2 ;;
+esac
+SH
 chmod +x "$TMP/bin/gh"
 
 export MR_FIXTURE_RELEASE_DIR="$TMP/release"
@@ -80,27 +87,31 @@ assert result["status"] == "installed", result
 assert result.get("doctor") == "pass", result
 print("native bootstrap + verify: PASS")
 PY
-test -L "$TMP/project/.agents/skills/project-status"
+test -d "$TMP/project/.agents/skills/project-status"
 test -r "$TMP/project/.agents/skills/project-status/SKILL.md"
+test -f "$TMP/project/.agents/skills/project-status/.machineroom-skill.json"
+test -f "$TMP/project/.agents/.machineroom-install.json"
 
-# 2. Negative: no uv on PATH => not_run (exit 3), never exit 2 for a missing contract.
+# 2. No python3/uv on PATH still installs the harness natively (closes #179).
 NOPATH="$TMP/nopath"
 mkdir -p "$NOPATH" "$TMP/home2"
-for tool in bash realpath mktemp chmod rm mkdir dirname cat awk grep sed tar sha256sum python3 gzip ln; do
+for tool in bash realpath mktemp chmod rm mkdir dirname cat awk grep sed tar sha256sum gzip ln cp; do
   resolved=$(command -v "$tool") && ln -s "$resolved" "$NOPATH/$tool"
 done
 cp "$TMP/bin/gh" "$NOPATH/gh"
-rc=0
 HOME="$TMP/home2" XDG_DATA_HOME="$TMP/data2" PATH="$NOPATH" \
   bash "$ROOT/scripts/bootstrap.sh" --version "$VERSION" --harness codex \
-  --target "$TMP/project2" --json >"$TMP/notrun.json" 2>"$TMP/notrun.err" || rc=$?
-test "$rc" = 3 || { echo "FAIL: expected exit 3 without uv, got $rc" >&2; cat "$TMP/notrun.err" >&2; exit 1; }
-grep -q 'not_run' "$TMP/notrun.err"
-python3 - "$TMP/notrun.json" <<'PY'
+  --target "$TMP/project2" --json >"$TMP/no-python.json" 2>"$TMP/no-python.err"
+if PATH="$NOPATH" command -v python3 >/dev/null 2>&1; then
+  echo "FAIL: python3 leaked into the restricted PATH" >&2; exit 1
+fi
+python3 - "$TMP/no-python.json" <<'PY'
 import json, sys
 result = json.load(open(sys.argv[1]))
-assert result["status"] == "not_run", result
-print("native bootstrap without uv: not_run (exit 3)")
+assert result["status"] == "installed" and result["doctor"] == "pass", result
+print("native bootstrap without python3/uv: PASS")
 PY
+test -f "$TMP/project2/.agents/skills/project-status/SKILL.md"
+test -f "$TMP/project2/.agents/.machineroom-install.json"
 
 echo "bootstrap native tests OK"

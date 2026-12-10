@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn jsonc(text: &str) -> serde_json::Result<Value> {
+pub(crate) fn jsonc(text: &str) -> serde_json::Result<Value> {
     let mut out = String::new();
     let mut chars = text.chars().peekable();
     let mut quoted = false;

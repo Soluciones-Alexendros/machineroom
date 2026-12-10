@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Compatibility dispatcher for the unified Machineroom installer.
-# Canonical entrypoint: ./machineroom-install (tools/harness/installer_cli.py).
-# Supported harnesses: grok-build | codex | opencode. Pi is no longer supported.
+# Deprecated compatibility shim: delegates to the native `mr` binary.
+# Canonical entrypoint: mr install --harness grok-build|codex|opencode.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -15,15 +14,11 @@ COMPONENTS="skills"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --harness)
-      HARNESS="${2:-}"; shift 2 ;;
-    --target)
-      TARGET="${2:-}"; shift 2 ;;
-    --repo)
-      TARGET="${2:-}"; shift 2 ;;
+    --harness) HARNESS="${2:-}"; shift 2 ;;
+    --target) TARGET="${2:-}"; shift 2 ;;
+    --repo) TARGET="${2:-}"; shift 2 ;;
     --user) USER_MODE=true; shift ;;
-    --components)
-      COMPONENTS="${2:-}"; shift 2 ;;
+    --components) COMPONENTS="${2:-}"; shift 2 ;;
     --yes|-y) shift ;;
     --json) JSON_OUT=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
@@ -49,29 +44,6 @@ case "$HARNESS" in
   cursor) HARNESS="grok-build" ;;
   pi) echo "ERROR: Pi is no longer supported; use grok-build, codex or opencode" >&2; exit 2 ;;
 esac
-
-NEW=(mr install)
-if [[ "$UNINSTALL" == true ]]; then NEW=(mr uninstall); fi
-NEW+=(--harness "${HARNESS:-all}")
-if [[ "$USER_MODE" == true ]]; then
-  NEW+=(--user)
-else
-  NEW+=(--repo "${TARGET:-$PWD}")
-fi
-if [[ -n "$COMPONENTS" && "$COMPONENTS" != "skills" ]]; then NEW+=(--components "$COMPONENTS"); fi
-if [[ "$DRY_RUN" == true ]]; then NEW+=(--dry-run); fi
-if [[ "$JSON_OUT" == true ]]; then NEW+=(--json); fi
-REPLACEMENT="${NEW[*]}"
-shim_deprecated() {
-  local replacement="$1"
-  printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$replacement" >&2
-  if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
-    printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$replacement" >&2
-    exit 2
-  fi
-}
-shim_deprecated "$REPLACEMENT"
-
 case "$HARNESS" in
   grok-build|codex|opencode) ;;
   *) echo "ERROR: --harness grok-build|codex|opencode required" >&2; exit 2 ;;
@@ -86,12 +58,39 @@ case "$COMPONENTS" in
   *) echo "ERROR: --components must be skills|full" >&2; exit 2 ;;
 esac
 
-ARGS=()
-if [[ "$UNINSTALL" == true ]]; then
-  ARGS+=(harness-uninstall)
-else
-  ARGS+=(harness-install)
+REPLACEMENT="mr install --harness $HARNESS"
+if [[ "$UNINSTALL" == true ]]; then REPLACEMENT="mr uninstall --harness $HARNESS"; fi
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$REPLACEMENT" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$REPLACEMENT" >&2
+  exit 2
 fi
+
+find_mr() {
+  if [[ -n "${MR_BIN:-}" ]]; then printf '%s' "$MR_BIN"; return 0; fi
+  if [[ -x "$ROOT/bin/mr" ]]; then printf '%s' "$ROOT/bin/mr"; return 0; fi
+  if [[ -x "${HOME}/.machineroom/bin/mr" ]]; then printf '%s' "${HOME}/.machineroom/bin/mr"; return 0; fi
+  if command -v mr >/dev/null 2>&1; then command -v mr; return 0; fi
+  return 1
+}
+MR=$(find_mr) || {
+  if [[ "$DRY_RUN" == true ]]; then
+    # Source checkouts without a built mr can still prove that --dry-run writes nothing.
+    if [[ "$JSON_OUT" == true ]]; then
+      printf '{"status":"simulated","harness":"%s","target":"%s","dry_run":true,"detail":"native mr binary not found; nothing was written"}\n' \
+        "$HARNESS" "${TARGET:-$PWD}"
+    else
+      printf 'dry-run: native mr binary not found; nothing was written for %s at %s\n' \
+        "$HARNESS" "${TARGET:-$PWD}"
+    fi
+    exit 0
+  fi
+  echo "not_run: native mr binary not found" >&2
+  exit 3
+}
+
+ARGS=(install)
+if [[ "$UNINSTALL" == true ]]; then ARGS=(uninstall); fi
 ARGS+=(--harness "$HARNESS")
 if [[ "$USER_MODE" == true ]]; then
   ARGS+=(--user)
@@ -104,7 +103,8 @@ else
   esac
   ARGS+=(--repo "${TARGET:-$PWD}")
 fi
-if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
+if [[ "$COMPONENTS" != "skills" ]]; then ARGS+=(--components "$COMPONENTS"); fi
 if [[ "$DRY_RUN" == true ]]; then ARGS+=(--dry-run); fi
+if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
 
-PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+exec "$MR" "${ARGS[@]}"
