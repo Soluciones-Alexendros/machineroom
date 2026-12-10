@@ -101,11 +101,13 @@ ejecuta recetas fijas de Make en una copia de archivos versionados, con red desa
 `mr review` verifica la evidencia de cambios preparados y la evidencia de operaciones de
 host. `mr plan-operation` describe los requisitos de las operaciones de host y publicación
 externa. `mr run` ejecuta las operaciones de host nativas (`create_snapshot`,
-`validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `publish`) cuando
-el operador aprueba el `plan_digest` con `MR_OPERATOR_APPROVAL`; el resto de operaciones de
-host sigue bloqueada con motivo (`snapshot_id`, aprobación o handler nativo ausente) y se
-cierra en [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171).
-`mr promote --apply` solo integra un parche verificado: no publica ni fusiona.
+`validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `clean_package_cache`,
+`clean_journal`, `clean_orphans`, `clean_needrestart`, `publish`) cuando el operador aprueba
+el `plan_digest` con `MR_OPERATOR_APPROVAL`; las que reescriben el host físico
+(`update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) y la rutina compuesta
+`clean_routine` siguen bloqueadas con motivo (`requires_real_host`, aprobación o handler
+nativo ausente). `mr promote --apply` solo integra un parche verificado: no publica ni
+fusiona.
 
 Instalación de solo skills en modo usuario (Grok Build, Codex u OpenCode). `mr` procede de
 una release instalada o de `cargo build --release --manifest-path runtime/Cargo.toml`; los

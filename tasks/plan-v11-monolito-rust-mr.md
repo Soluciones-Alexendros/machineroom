@@ -319,21 +319,25 @@ Fases M1–M12 integradas en `plan/v11-monolito-rust-mr` con PR de tarea, squash
 | M12  | [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) | [#192](https://github.com/Soluciones-Alexendros/machineroom/pull/192) | mergeada  | Retirada parcial de `MR_CORE` y host-ops nativas; el cierre de #171 queda pendiente de release. |
 
 **Desviación respecto al objetivo.** `MR_CORE` no desaparece en M12: sigue vigente solo en
-`mr run PLAN` y los host-ops restantes siguen bloqueados con motivo. La condición de cierre
-y el estado fila a fila están en
+`mr run PLAN` y las host-ops que exigen host físico siguen bloqueadas con motivo. La
+condición de cierre y el estado fila a fila están en
 [`mr-core-parity.md`](../docs/architecture/mr-core-parity.md) y
 [ADR-0025](../docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).
+
+Fuera de la secuencia M1–M12, la rama de plan recibió **M14 (#193)**: clasificó las
+host-ops restantes y ejecutó nativamente `clean_package_cache`, `clean_journal`,
+`clean_orphans` y `clean_needrestart` sobre entornos inyectados y confinados a
+`MR_HOST_ROOT`.
 
 ### Deuda residual
 
 - **#171 — cierre de la retirada del núcleo Python.** Falta retirar `MR_CORE=py` de
   `mr run PLAN`, dar generador nativo a las rutinas `diagnosticar`/`auditar` (existe
-  `runtime/src/native_audit.rs`, aún sin enlazar en `lib.rs`) y ejecutar el resto de
-  operaciones de host (`clean_package_cache`, `clean_journal`, `clean_orphans`,
-  `clean_needrestart`, `update_firmware`, `restore_snapshot`, `apply_hardening`,
-  `install`). El shim `tools/harness/installer_cli.py` sigue vivo porque `distro-smoke`
-  lo invoca desde un checkout sin binario Rust y `.github/**` queda fuera de este
-  incremento.
+  `runtime/src/native_audit.rs`, aún sin enlazar en `lib.rs`) y resolver las operaciones
+  que reescriben el host físico (`update_firmware`, `restore_snapshot`, `apply_hardening`,
+  `install`) más la rutina compuesta `clean_routine`. El shim
+  `tools/harness/installer_cli.py` sigue vivo porque `distro-smoke` lo invoca desde un
+  checkout sin binario Rust y `.github/**` queda fuera de este incremento.
 - **#175 — matriz e2e de instalación (SO × arnés)** con rollback, repair y update.
 - **#172 — instalación en un solo comando documentada en un único lugar.**
 - **#173 — SemVer, changelog automatizado y circuito único de release** (prerrequisito

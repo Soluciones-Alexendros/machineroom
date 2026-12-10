@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use tempfile::TempDir;
 
@@ -31,9 +31,14 @@ impl Fixture {
         self.temp.path().join("snapshots")
     }
 
+    fn host_root(&self) -> PathBuf {
+        self.temp.path().join("host")
+    }
+
     fn prepare(&self) -> &Self {
         fs::create_dir_all(self.repo()).unwrap();
         fs::create_dir_all(self.home()).unwrap();
+        fs::create_dir_all(self.host_root()).unwrap();
         self
     }
 
@@ -43,11 +48,72 @@ impl Fixture {
             .env_clear()
             .env("HOME", self.home())
             .env("SNAPSHOT_DIR", self.snapshots())
+            .env("MR_HOST_ROOT", self.host_root())
             .env(
                 "PATH",
                 std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
             );
         command
+    }
+
+    fn digest(&self, operation: &str, params: &Value) -> String {
+        let (_, blocked) = self.run(operation, params);
+        assert_eq!(blocked["outcome"], "blocked", "{blocked}");
+        blocked["plan_digest"].as_str().unwrap().to_owned()
+    }
+
+    fn run_command(&self, mut command: Command, operation: &str, params: &Value) -> (i32, Value) {
+        command
+            .args(["run", operation, "--repo"])
+            .arg(self.repo())
+            .args(["--params", "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(params.to_string().as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        let value: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+            panic!(
+                "invalid JSON ({error}): stdout={} stderr={}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
+        (output.status.code().unwrap_or(-1), value)
+    }
+
+    fn approved_env(
+        &self,
+        operation: &str,
+        params: &Value,
+        digest: &str,
+        env: &[(&str, String)],
+    ) -> (i32, Value) {
+        let mut command = self.command();
+        command
+            .env("MR_OPERATOR_APPROVAL", digest)
+            .envs(env.iter().cloned());
+        self.run_command(command, operation, params)
+    }
+
+    fn approved_unfenced(&self, operation: &str, params: &Value, digest: &str) -> (i32, Value) {
+        let mut command = self.command();
+        command
+            .env("MR_OPERATOR_APPROVAL", digest)
+            .env_remove("MR_HOST_ROOT");
+        self.run_command(command, operation, params)
+    }
+
+    fn snapshot(&self, id: &str, sources: &[PathBuf]) {
+        let params = json!({"snapshot_id": id, "sources": sources});
+        let (code, report) = self.run_approved("create_snapshot", &params);
+        assert_eq!(code, 0, "{report}");
     }
 
     fn run(&self, operation: &str, params: &Value) -> (i32, Value) {
@@ -78,34 +144,8 @@ impl Fixture {
     }
 
     fn run_approved(&self, operation: &str, params: &Value) -> (i32, Value) {
-        let (_, blocked) = self.run(operation, params);
-        assert_eq!(blocked["outcome"], "blocked", "{blocked}");
-        let digest = blocked["plan_digest"].as_str().unwrap().to_owned();
-        let mut command = self.command();
-        command
-            .env("MR_OPERATOR_APPROVAL", digest)
-            .args(["run", operation, "--repo"])
-            .arg(self.repo())
-            .args(["--params", "-"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let mut child = command.spawn().unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(params.to_string().as_bytes())
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        let value: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
-            panic!(
-                "invalid JSON ({error}): stdout={} stderr={}",
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            )
-        });
-        (output.status.code().unwrap_or(-1), value)
+        let digest = self.digest(operation, params);
+        self.approved_env(operation, params, &digest, &[])
     }
 
     fn review(&self, operation: &str, params: &Value) -> (i32, Value) {
@@ -315,4 +355,286 @@ fn publication_binds_files_and_destination_to_the_approved_plan() {
     let invocation = fs::read_to_string(log).unwrap();
     assert!(invocation.contains("release create v99.0.0"));
     assert!(invocation.contains("Soluciones-Alexendros/machineroom"));
+}
+
+fn touch_at(path: &Path, seconds_ago: u64) {
+    let modified = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds_ago);
+    let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_times(fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+}
+
+#[test]
+fn package_cache_cleanup_requires_approval_snapshot_and_stays_in_scope() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let cache = fixture.host_root().join("var/cache/pacman/pkg");
+    fs::create_dir_all(&cache).unwrap();
+    let stale = cache.join("old.pkg.tar.zst");
+    fs::write(&stale, b"old").unwrap();
+    let params = json!({"directory": cache, "max_age_days": 0});
+
+    let (code, blocked) = fixture.run("clean_package_cache", &params);
+    assert_eq!(code, 3, "{blocked}");
+    assert!(blocked["detail"].as_str().unwrap().contains("approval"));
+    assert_eq!(blocked["executor_available"], true);
+    assert!(stale.is_file());
+
+    let digest = fixture.digest("clean_package_cache", &params);
+    let (code, no_snapshot) = fixture.approved_env("clean_package_cache", &params, &digest, &[]);
+    assert_eq!(code, 3, "{no_snapshot}");
+    assert!(
+        no_snapshot["detail"]
+            .as_str()
+            .unwrap()
+            .contains("snapshot_id")
+    );
+    assert!(stale.is_file());
+
+    fixture.snapshot("snap-cache", std::slice::from_ref(&cache));
+    let dry = json!({
+        "directory": cache,
+        "max_age_days": 0,
+        "snapshot_id": "snap-cache",
+        "dry_run": true
+    });
+    let (code, report) = fixture.run_approved("clean_package_cache", &dry);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["result"]["removed_files"], 1);
+    assert_eq!(report["result"]["dry_run"], true);
+    assert!(stale.is_file());
+
+    let params = json!({"directory": cache, "max_age_days": 0, "snapshot_id": "snap-cache"});
+    let (code, cleaned) = fixture.run_approved("clean_package_cache", &params);
+    assert_eq!(code, 0, "{cleaned}");
+    assert_eq!(cleaned["result"]["removed_files"], 1);
+    assert!(!stale.exists());
+    assert_eq!(cleaned["snapshot_id"], "snap-cache");
+
+    let (code, review) =
+        fixture.review("clean_package_cache", &json!({"run_id": cleaned["run_id"]}));
+    assert_eq!(code, 0, "{review}");
+    assert_eq!(review["outcome"], "verified");
+    assert_eq!(review["authorized"], false);
+
+    let outside = fixture.temp.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    let params = json!({
+        "directory": outside,
+        "max_age_days": 0,
+        "snapshot_id": "snap-cache"
+    });
+    let (code, rejected) = fixture.run_approved("clean_package_cache", &params);
+    assert_eq!(code, 3, "{rejected}");
+    assert!(
+        rejected["detail"]
+            .as_str()
+            .unwrap()
+            .contains("escapes the approved host scope")
+    );
+}
+
+#[test]
+fn journal_cleanup_keeps_the_newest_file_and_ignores_unrelated_entries() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let journal = fixture.host_root().join("var/log/journal");
+    fs::create_dir_all(&journal).unwrap();
+    let older = journal.join("system@older.journal");
+    let newest = journal.join("system@newest.journal");
+    let unrelated = journal.join("notes.txt");
+    fs::write(&older, b"older").unwrap();
+    fs::write(&newest, b"newest").unwrap();
+    fs::write(&unrelated, b"keep").unwrap();
+    touch_at(&older, 200);
+    touch_at(&newest, 100);
+    touch_at(&unrelated, 200);
+
+    fixture.snapshot("snap-journal", std::slice::from_ref(&journal));
+    let params = json!({"directory": journal, "max_age_days": 0, "snapshot_id": "snap-journal"});
+    let (code, cleaned) = fixture.run_approved("clean_journal", &params);
+    assert_eq!(code, 0, "{cleaned}");
+    assert_eq!(cleaned["result"]["removed_files"], 1);
+    assert_eq!(cleaned["result"]["kept_files"], 1);
+    assert!(!older.exists());
+    assert!(newest.is_file());
+    assert!(unrelated.is_file());
+
+    let (code, review) = fixture.review("clean_journal", &json!({"run_id": cleaned["run_id"]}));
+    assert_eq!(code, 0, "{review}");
+    assert_eq!(review["outcome"], "verified");
+
+    let params = json!({
+        "directory": fixture.host_root(),
+        "max_age_days": 0,
+        "snapshot_id": "snap-journal"
+    });
+    let (code, rejected) = fixture.run_approved("clean_journal", &params);
+    assert_eq!(code, 3, "{rejected}");
+    assert!(
+        rejected["detail"]
+            .as_str()
+            .unwrap()
+            .contains("escapes the approved host scope")
+    );
+}
+
+#[test]
+fn orphan_cleanup_only_removes_declared_packages_inside_the_fixture_database() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let database = fixture.host_root().join("var/lib/package-fixture");
+    fs::create_dir_all(database.join("alpha")).unwrap();
+    fs::create_dir_all(database.join("zeta-1.2.3")).unwrap();
+    fs::write(database.join("README"), b"keep").unwrap();
+
+    fixture.snapshot("snap-orphans", std::slice::from_ref(&database));
+    let params = json!({
+        "database": database,
+        "orphans": ["alpha", "zeta-1.2.3", "gone"],
+        "snapshot_id": "snap-orphans"
+    });
+    let (code, cleaned) = fixture.run_approved("clean_orphans", &params);
+    assert_eq!(code, 0, "{cleaned}");
+    assert_eq!(cleaned["result"]["removed"], json!(["alpha", "zeta-1.2.3"]));
+    assert_eq!(cleaned["result"]["missing"], json!(["gone"]));
+    assert!(!database.join("alpha").exists());
+    assert!(!database.join("zeta-1.2.3").exists());
+    assert!(database.join("README").is_file());
+
+    let (code, review) = fixture.review("clean_orphans", &json!({"run_id": cleaned["run_id"]}));
+    assert_eq!(code, 0, "{review}");
+    assert_eq!(review["outcome"], "verified");
+
+    let params = json!({
+        "database": database,
+        "orphans": ["../escape"],
+        "snapshot_id": "snap-orphans"
+    });
+    let (code, rejected) = fixture.run_approved("clean_orphans", &params);
+    assert_eq!(code, 3, "{rejected}");
+    assert!(
+        rejected["detail"]
+            .as_str()
+            .unwrap()
+            .contains("invalid package name")
+    );
+
+    let params = json!({
+        "database": "/var/lib/pacman/local",
+        "orphans": ["fixture-package"],
+        "snapshot_id": "snap-orphans"
+    });
+    let digest = fixture.digest("clean_orphans", &params);
+    let (code, blocked) = fixture.approved_unfenced("clean_orphans", &params, &digest);
+    assert_eq!(code, 3, "{blocked}");
+    assert!(
+        blocked["detail"]
+            .as_str()
+            .unwrap()
+            .contains("requires_real_host")
+    );
+}
+
+#[test]
+fn needrestart_restarts_only_the_services_in_the_fixture_report() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let report = fixture.host_root().join("needrestart.txt");
+    fs::write(
+        &report,
+        b"NEEDRESTART-KCUR: 6.0.0-fixture\nNEEDRESTART-SVC: nginx.service\nNEEDRESTART-SVC: dbus.service\nNEEDRESTART-SVC: nginx.service\n",
+    )
+    .unwrap();
+    let bin = fixture.temp.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let systemctl = bin.join("systemctl");
+    fs::write(
+        &systemctl,
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$HOME/systemctl.log\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&systemctl, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let log = fixture.home().join("systemctl.log");
+
+    fixture.snapshot("snap-services", std::slice::from_ref(&report));
+    let dry = json!({"report": report, "snapshot_id": "snap-services", "dry_run": true});
+    let (code, report_only) = fixture.approved_env(
+        "clean_needrestart",
+        &dry,
+        &fixture.digest("clean_needrestart", &dry),
+        &[("PATH", path.clone())],
+    );
+    assert_eq!(code, 0, "{report_only}");
+    assert_eq!(
+        report_only["result"]["pending"],
+        json!(["nginx.service", "dbus.service"])
+    );
+    assert_eq!(report_only["result"]["restarted"], json!([]));
+    assert!(!log.exists());
+
+    let params = json!({"report": report, "snapshot_id": "snap-services"});
+    let (code, restarted) = fixture.approved_env(
+        "clean_needrestart",
+        &params,
+        &fixture.digest("clean_needrestart", &params),
+        &[("PATH", path)],
+    );
+    assert_eq!(code, 0, "{restarted}");
+    assert_eq!(
+        restarted["result"]["restarted"],
+        json!(["nginx.service", "dbus.service"])
+    );
+    let invocation = fs::read_to_string(log).unwrap();
+    assert_eq!(
+        invocation.lines().collect::<Vec<_>>(),
+        ["restart nginx.service", "restart dbus.service"]
+    );
+
+    let (code, review) =
+        fixture.review("clean_needrestart", &json!({"run_id": restarted["run_id"]}));
+    assert_eq!(code, 0, "{review}");
+    assert_eq!(review["outcome"], "verified");
+
+    let outside = fixture.temp.path().join("outside-report.txt");
+    fs::write(&outside, b"NEEDRESTART-SVC: nginx.service\n").unwrap();
+    let params = json!({"report": outside, "snapshot_id": "snap-services"});
+    let (code, rejected) = fixture.run_approved("clean_needrestart", &params);
+    assert_eq!(code, 3, "{rejected}");
+    assert!(
+        rejected["detail"]
+            .as_str()
+            .unwrap()
+            .contains("escapes the approved host scope")
+    );
+}
+
+#[test]
+fn real_host_operations_stay_blocked_with_a_verifiable_reason() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    for (operation, reason) in [
+        ("update_firmware", "requires_real_host"),
+        ("apply_hardening", "requires_real_host"),
+        ("restore_snapshot", "requires_real_host"),
+        ("install", "requires_real_host"),
+        ("clean_routine", "composite routine"),
+    ] {
+        let params = json!({});
+        let (code, blocked) = fixture.run(operation, &params);
+        assert_eq!(code, 3, "{operation}: {blocked}");
+        assert_eq!(blocked["executor_available"], false, "{operation}");
+        assert!(blocked["detail"].as_str().unwrap().contains("approval"));
+
+        let digest = fixture.digest(operation, &params);
+        let (code, blocked) = fixture.approved_env(operation, &params, &digest, &[]);
+        assert_eq!(code, 3, "{operation}: {blocked}");
+        assert_eq!(blocked["outcome"], "blocked", "{operation}");
+        assert_eq!(blocked["executor_available"], false, "{operation}");
+        assert!(
+            blocked["detail"].as_str().unwrap().contains(reason),
+            "{operation}: {blocked}"
+        );
+    }
 }
