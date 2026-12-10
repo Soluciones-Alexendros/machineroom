@@ -1,4 +1,22 @@
-//! Roll back a runtime managed by the Python or Rust activation journal.
+//! Atomic runtime activation: write-ahead journal, two retained releases, one swap.
+//!
+//! Every path that changes `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`
+//! goes through this module, so an interrupted activation can always be undone:
+//!
+//! - `release::install_at` (`mr install`, `mr runtime-sync`, remote and `--source`)
+//!   and `release::import_legacy` take the store lock, replay the journal and hand the
+//!   staged tree to [`activate`].
+//! - [`rollback`] does the same with the first retained release as the candidate.
+//! - `release::publish_alias` only re-points the `~/.machineroom` symlink at the stable
+//!   `current` path (its target never names a slot), so killing it leaves either the
+//!   old or the new link, both valid.
+//! - `release::cache_operator_bundle` writes a content-addressed bundle outside `current`
+//!   through a temporary directory plus `rename`, and validates the inventory before use.
+//!
+//! Recovery never deletes a runtime tree: it only restores the journaled position of
+//! `current` and drops the `pending` entry. A killed activation can therefore leave an
+//! extra verified slot (a full payload that no longer participates in the journal), but
+//! never a truncated `current`.
 use crate::{Result, doctor_fast, read_json};
 use serde_json::{Value, json};
 use std::ffi::{CString, OsString};
@@ -93,6 +111,29 @@ pub(crate) fn lock(store: &Path) -> Result<File> {
             return Err(error.into());
         }
     }
+}
+
+/// Test-only activation barrier (M4, `#163`).
+///
+/// With `MR_TEST_ACTIVATION_BARRIER=<path>` set, activation writes `point` into
+/// `<path>` and stops itself with `SIGSTOP`. The harness observes the phase, then
+/// sends `SIGKILL` (to kill exactly inside the window) or `SIGCONT` (to advance to the
+/// next phase). `runtime/tests/install.rs` uses it to interrupt between the `pending`
+/// journal write and the swap, and between the swap and its confirmation, without
+/// racing the process with sleeps. Unset, the hook costs one environment lookup.
+fn barrier(point: &str) {
+    let Some(path) = std::env::var_os("MR_TEST_ACTIVATION_BARRIER") else {
+        return;
+    };
+    if fs::write(&path, point).is_err() {
+        return;
+    }
+    if let Ok(file) = File::open(&path) {
+        let _ = file.sync_all();
+    }
+    // A stopped process keeps its journal and locks exactly as the kill point requires:
+    // the harness reads the phase, then sends SIGKILL or SIGCONT to this pid.
+    unsafe { libc::raise(libc::SIGSTOP) };
 }
 
 fn write_state(store: &Path, state: &Value) -> Result<()> {
@@ -226,6 +267,7 @@ pub(crate) fn activate(
         "pending": {"slot": previous_name, "inode": metadata.ino(), "had_runtime": had_runtime}
     });
     write_state(store, &pending)?;
+    barrier("pending");
     let activate = || -> Result<Value> {
         if had_runtime {
             exchange(previous, current)?;
@@ -233,6 +275,7 @@ pub(crate) fn activate(
             fs::rename(previous, current)?;
         }
         sync_dirs(current, store)?;
+        barrier("exchanged");
         verify(current)
     };
     let report = match activate() {
