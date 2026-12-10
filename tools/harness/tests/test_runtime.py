@@ -20,7 +20,7 @@ from harness.cursor_install import (
 )
 from harness.runtime import make_relative_symlink, sync_payload  # noqa: E402
 
-USER_SCOPE_COMPONENTS = 25  # 18 skills + 3 agents + hooks.json + 3 hook scripts
+USER_SCOPE_COMPONENTS = 28  # 18 skills + 6 agents + hooks.json + 3 hook scripts
 
 
 def _assert_full_components(home: Path) -> None:

@@ -22,7 +22,14 @@ def test_brand_and_prefix_are_machineroom() -> None:
     assert naming.REPO == "Soluciones-Alexendros/machineroom"
     assert naming.SKILL_SELF == "project-machineroom"
     assert naming.EXTENSION_DIR == "machineroom"
-    assert naming.AGENTS == ("mr-planner", "mr-verifier", "mr-worker")
+    assert naming.AGENTS == (
+        "mr-orchestrator",
+        "mr-programmer",
+        "mr-planner",
+        "mr-reviewer",
+        "mr-verifier",
+        "mr-worker",
+    )
     assert naming.SUBAGENT == "mr_subagent"
     assert naming.STATUS_CMD == "/mr-status"
 
