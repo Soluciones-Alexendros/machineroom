@@ -26,9 +26,38 @@ pub(super) fn available(operation: &str) -> bool {
             | "validate_snapshot"
             | "clean_userspace_caches"
             | "clean_temp"
+            | "clean_package_cache"
+            | "clean_journal"
+            | "clean_orphans"
+            | "clean_needrestart"
             | "hygiene"
             | "publish"
     )
+}
+
+/// Operations that stay blocked because they cannot run inside a confined
+/// fixture: they either rewrite host policy or delegate to a distro tool that
+/// is only meaningful on the physical machine. The reason is part of the
+/// public contract (`mr plan-operation` and `mr run` report it verbatim).
+pub(super) fn unavailable_reason(operation: &str) -> Option<&'static str> {
+    Some(match operation {
+        "update_firmware" => {
+            "requires_real_host: firmware updates are applied by fwupd to the physical host; no confined fixture can exercise them"
+        }
+        "apply_hardening" => {
+            "requires_real_host: security hardening writes host policy and service configuration; no confined fixture can exercise it"
+        }
+        "restore_snapshot" => {
+            "requires_real_host: restoring a system snapshot rewrites host filesystems; no confined fixture can exercise it"
+        }
+        "install" => {
+            "requires_real_host: package installation needs a distro package-manager transaction on the host"
+        }
+        "clean_routine" => {
+            "composite routine: run each native step with its own approval, snapshot and evidence"
+        }
+        _ => return None,
+    })
 }
 
 fn sha_file(path: &Path) -> Result<String> {
@@ -697,6 +726,294 @@ fn publish(repo: &Path, params: &Value, timeout: u64) -> Result<Output> {
     })
 }
 
+/// Root that fences every host path. Production leaves it unset (`/`); tests
+/// and operators inject `MR_HOST_ROOT` to confine the operation to a fixture.
+fn host_root() -> Result<PathBuf> {
+    match std::env::var_os("MR_HOST_ROOT").filter(|value| !value.is_empty()) {
+        Some(root) => {
+            let root = PathBuf::from(root).canonicalize()?;
+            if !root.is_dir() {
+                return Err("MR_HOST_ROOT must be a directory".into());
+            }
+            Ok(root)
+        }
+        None => Ok(PathBuf::from("/")),
+    }
+}
+
+fn requested_host_path(params: &Value, key: &str) -> Result<PathBuf> {
+    let value = params[key]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("{key} is required for this host operation"))?;
+    let path = PathBuf::from(value);
+    if !path.is_absolute() {
+        return Err(format!("{key} must be an absolute path").into());
+    }
+    Ok(path)
+}
+
+fn confined_host_directory(params: &Value, key: &str) -> Result<PathBuf> {
+    let root = host_root()?;
+    let path = requested_host_path(params, key)?;
+    let path = path
+        .canonicalize()
+        .map_err(|error| format!("{key} cannot be resolved: {error}"))?;
+    if !path.is_dir() || !within(&root, &path) || path == root {
+        return Err(format!("{key} escapes the approved host scope: {}", path.display()).into());
+    }
+    Ok(path)
+}
+
+fn confined_host_file(params: &Value, key: &str) -> Result<PathBuf> {
+    let root = host_root()?;
+    let path = requested_host_path(params, key)?;
+    let path = path
+        .canonicalize()
+        .map_err(|error| format!("{key} cannot be resolved: {error}"))?;
+    if !path.is_file() || !within(&root, &path) {
+        return Err(format!("{key} escapes the approved host scope: {}", path.display()).into());
+    }
+    Ok(path)
+}
+
+fn clean_package_cache(params: &Value) -> Result<Output> {
+    let directory = confined_host_directory(params, "directory")?;
+    let dry_run = params["dry_run"] == true;
+    let days = params["max_age_days"].as_u64().unwrap_or(7).min(3650);
+    let mut removed = 0u64;
+    let mut bytes = 0u64;
+    let mut error = None;
+    walk_files(&directory, &mut |path, metadata| {
+        if error.is_some() {
+            return Ok(());
+        }
+        if age_seconds(metadata) < days.saturating_mul(86_400) {
+            return Ok(());
+        }
+        if !dry_run && let Err(failure) = fs::remove_file(path) {
+            error = Some(failure);
+            return Ok(());
+        }
+        removed += 1;
+        bytes = bytes.saturating_add(metadata.len());
+        Ok(())
+    })?;
+    if let Some(error) = error {
+        return Err(error.into());
+    }
+    Ok(Output {
+        result: json!({
+            "directory": directory,
+            "removed_files": removed,
+            "removed_bytes": bytes,
+            "max_age_days": days,
+            "dry_run": dry_run,
+        }),
+        artifacts: Vec::new(),
+        snapshot_id: params["snapshot_id"].as_str().map(str::to_owned),
+    })
+}
+
+fn clean_journal(params: &Value) -> Result<Output> {
+    let directory = confined_host_directory(params, "directory")?;
+    let dry_run = params["dry_run"] == true;
+    let days = params["max_age_days"].as_u64().unwrap_or(30).min(3650);
+    let mut candidates: Vec<(PathBuf, u64, u64)> = Vec::new();
+    walk_files(&directory, &mut |path, metadata| {
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "journal")
+        {
+            candidates.push((
+                path.to_path_buf(),
+                u64::try_from(metadata.mtime()).unwrap_or(0),
+                metadata.len(),
+            ));
+        }
+        Ok(())
+    })?;
+    // The active journal file is always the newest one: vacuum semantics keep
+    // it even when every file is older than the threshold.
+    candidates.sort_by_key(|(_, mtime, _)| std::cmp::Reverse(*mtime));
+    let now = super::timestamp();
+    let mut removed = 0u64;
+    let mut bytes = 0u64;
+    for (index, (path, mtime, size)) in candidates.iter().enumerate() {
+        if index == 0 || now.saturating_sub(*mtime) < days.saturating_mul(86_400) {
+            continue;
+        }
+        if !dry_run {
+            fs::remove_file(path)?;
+        }
+        removed += 1;
+        bytes = bytes.saturating_add(*size);
+    }
+    Ok(Output {
+        result: json!({
+            "directory": directory,
+            "removed_files": removed,
+            "removed_bytes": bytes,
+            "kept_files": candidates.len().saturating_sub(removed as usize),
+            "max_age_days": days,
+            "dry_run": dry_run,
+        }),
+        artifacts: Vec::new(),
+        snapshot_id: params["snapshot_id"].as_str().map(str::to_owned),
+    })
+}
+
+fn valid_package_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && !name.starts_with('.')
+        && name.bytes().all(|byte| {
+            byte.is_ascii_lowercase()
+                || byte.is_ascii_digit()
+                || matches!(byte, b'@' | b'.' | b'_' | b'+' | b'-')
+        })
+}
+
+fn real_package_database(path: &Path) -> bool {
+    ["/var/lib/pacman/local", "/var/lib/dpkg", "/var/lib/rpm"]
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
+        && host_root()
+            .map(|root| root == Path::new("/"))
+            .unwrap_or(false)
+}
+
+fn clean_orphans(params: &Value) -> Result<Output> {
+    let requested = requested_host_path(params, "database")?;
+    if real_package_database(&requested) {
+        return Err(
+            "requires_real_host: the native handler does not run a distro package-manager transaction"
+                .into(),
+        );
+    }
+    let database = confined_host_directory(params, "database")?;
+    let orphans = params["orphans"]
+        .as_array()
+        .filter(|orphans| !orphans.is_empty() && orphans.len() <= 256)
+        .ok_or("orphans must be a nonempty list of package names")?;
+    let mut names = Vec::new();
+    for orphan in orphans {
+        let name = orphan
+            .as_str()
+            .filter(|name| valid_package_name(name))
+            .ok_or("orphans contains an invalid package name")?;
+        if !names.iter().any(|existing| existing == name) {
+            names.push(name.to_owned());
+        }
+    }
+    let dry_run = params["dry_run"] == true;
+    let mut removed = Vec::new();
+    let mut missing = Vec::new();
+    for name in &names {
+        let entry = database.join(name);
+        let metadata = match fs::symlink_metadata(&entry) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.push(name.clone());
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
+        if metadata.file_type().is_symlink() {
+            return Err(format!("refusing to remove a symbolic link: {}", entry.display()).into());
+        }
+        if !dry_run {
+            if metadata.is_dir() {
+                fs::remove_dir_all(&entry)?;
+            } else {
+                fs::remove_file(&entry)?;
+            }
+        }
+        removed.push(name.clone());
+    }
+    Ok(Output {
+        result: json!({
+            "database": database,
+            "requested": names,
+            "removed": removed,
+            "missing": missing,
+            "dry_run": dry_run,
+        }),
+        artifacts: Vec::new(),
+        snapshot_id: params["snapshot_id"].as_str().map(str::to_owned),
+    })
+}
+
+fn restart_units(text: &str) -> Vec<String> {
+    let mut units: Vec<String> = Vec::new();
+    for token in text.split(|character: char| {
+        character.is_whitespace() || matches!(character, ',' | ';' | '"' | '\'')
+    }) {
+        let unit = token.trim();
+        if unit.len() > 128
+            || !unit.ends_with(".service")
+            || !unit.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'.' | b'_' | b'@' | b'-')
+            })
+        {
+            continue;
+        }
+        if !units.iter().any(|existing| existing == unit) {
+            units.push(unit.to_owned());
+        }
+    }
+    units
+}
+
+fn clean_needrestart(params: &Value, timeout: u64) -> Result<Output> {
+    let report = confined_host_file(params, "report")?;
+    let bytes = crate::read_bounded(File::open(&report)?, MAX_METADATA)?;
+    let units = restart_units(&String::from_utf8(bytes)?);
+    if units.len() > 128 {
+        return Err("needrestart report lists more than 128 services".into());
+    }
+    let dry_run = params["dry_run"] == true;
+    let restart = params["restart"] != false && !dry_run;
+    let mut restarted = Vec::new();
+    if restart {
+        for unit in &units {
+            let output = Command::new("/usr/bin/timeout")
+                .arg("--kill-after=1s")
+                .arg(format!("{timeout}s"))
+                .arg("systemctl")
+                .args(["restart", unit])
+                .env_clear()
+                .env(
+                    "PATH",
+                    std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+                )
+                .env("HOME", home()?)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .output()?;
+            if !output.status.success() {
+                return Err(format!(
+                    "systemctl restart {unit} failed: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                )
+                .into());
+            }
+            restarted.push(unit.clone());
+        }
+    }
+    Ok(Output {
+        result: json!({
+            "report": report,
+            "pending": units,
+            "restarted": restarted,
+            "dry_run": dry_run,
+        }),
+        artifacts: Vec::new(),
+        snapshot_id: params["snapshot_id"].as_str().map(str::to_owned),
+    })
+}
+
 pub(super) fn execute(
     operation: &str,
     repo: &Path,
@@ -713,6 +1030,10 @@ pub(super) fn execute(
             clean_userspace_caches(params)
         }
         "clean_temp" if scope == super::Scope::System => clean_temp(params),
+        "clean_package_cache" if scope == super::Scope::System => clean_package_cache(params),
+        "clean_journal" if scope == super::Scope::System => clean_journal(params),
+        "clean_orphans" if scope == super::Scope::System => clean_orphans(params),
+        "clean_needrestart" if scope == super::Scope::System => clean_needrestart(params, timeout),
         "hygiene" if scope == super::Scope::GitRepository => hygiene(repo, params, timeout),
         "publish" if scope == super::Scope::PublicationDestination => {
             publish(repo, params, timeout)
