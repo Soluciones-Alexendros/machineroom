@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
-import os
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +49,7 @@ def seed(root: Path) -> None:
     script = root / "skills" / "role-a" / "scripts" / "run.sh"
     script.parent.mkdir(parents=True)
     script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    script.chmod(0o755)
+    script.chmod(0o700)
 
 
 def test_generator_is_idempotent(tmp_path: Path) -> None:
@@ -133,6 +132,6 @@ def test_mode_follows_the_executable_bit(tmp_path: Path) -> None:
     mod = load()
     seed(tmp_path)
     script = tmp_path / "skills" / "role-a" / "scripts" / "run.sh"
-    os.chmod(script, 0o644)
+    script.chmod(0o600)
     files = {item["path"]: item for item in mod.build_registry(tmp_path)["skills"][0]["files"]}
     assert files["scripts/run.sh"]["mode"] == "100644"
