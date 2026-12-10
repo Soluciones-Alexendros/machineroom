@@ -110,15 +110,13 @@ fi
 # install/update are implemented once in the native runtime (`mr`).
 # Delegate instead of keeping a second download/verify/sync path.
 if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
-  for dependency in gh; do
-    if ! command -v "$dependency" >/dev/null 2>&1; then
-      echo "not_run: required dependency not found: $dependency" >&2
-      if [[ "$JSON_OUT" == true ]]; then
-        printf '{"status":"not_run","action":"%s","detail":"required dependency not found: %s"}\n' "$CMD" "$dependency"
-      fi
-      exit 3
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "not_run: required dependency not found: gh" >&2
+    if [[ "$JSON_OUT" == true ]]; then
+      printf '{"status":"not_run","action":"%s","detail":"required dependency not found: gh"}\n' "$CMD"
     fi
-  done
+    exit 3
+  fi
   MR=$(command -v mr || true)
   [[ -n "$MR" ]] || { echo "not_run: native mr binary not found" >&2; exit 3; }
   if [[ "$CMD" == "update" ]]; then

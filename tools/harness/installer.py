@@ -100,7 +100,5 @@ def catalog_skills(runtime: Path) -> dict[str, Path]:
     if not root.is_dir():
         return {}
     return {
-        path.name: path.resolve()
-        for path in sorted(root.iterdir())
-        if path.is_dir() and (path / "SKILL.md").is_file()
+        path.name: path.resolve() for path in sorted(root.iterdir()) if path.is_dir() and (path / "SKILL.md").is_file()
     }

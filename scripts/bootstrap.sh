@@ -2,7 +2,6 @@
 # Download, authenticate, install and verify an immutable machineroom release.
 # Supported harnesses: grok-build | codex | opencode (Pi removed).
 set -euo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 VERSION=""
 HARNESS=""
 TARGET_INPUT=""

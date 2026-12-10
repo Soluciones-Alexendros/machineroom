@@ -200,9 +200,7 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
         Path(env["CODEX_HOME"]).mkdir(parents=True)
         Path(env["XDG_RUNTIME_DIR"]).mkdir(mode=0o700)
         version = json.loads((source / "package.json").read_text(encoding="utf-8"))["version"]
-        installed = _mr(
-            source, "install", "--version", version, "--source", str(source), "--json", env=env
-        )
+        installed = _mr(source, "install", "--version", version, "--source", str(source), "--json", env=env)
         report: dict[str, Any] = {
             "schema_version": 1,
             "image": image,
@@ -230,9 +228,7 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
                 continue
             project = temp / harness.value
             project.mkdir()
-            linked = _mr(
-                source, "install", "--harness", harness.value, "--repo", str(project), "--json", env=env
-            )
+            linked = _mr(source, "install", "--harness", harness.value, "--repo", str(project), "--json", env=env)
             if linked.returncode:
                 entry["level_a"] = {"outcome": "fail", "detail": linked.stderr.strip()}
                 continue
