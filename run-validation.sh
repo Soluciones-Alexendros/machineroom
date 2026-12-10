@@ -137,6 +137,13 @@ if [ "$FULL" = 1 ]; then
   echo "[8d] Bootstrap fixture (git archive)"
   bash scripts/tests/test_bootstrap.sh
 
+  echo "[8e] Native bootstrap lane (real mr, fixture release)"
+  if command -v cargo >/dev/null 2>&1; then
+    bash scripts/tests/test_bootstrap_native.sh
+  else
+    echo "[8e] not_run: cargo not found (preflight should have caught this)"
+  fi
+
   echo "[9] Bash syntax (scripts/ + root wrappers)"
   while IFS= read -r -d '' f; do
     bash -n "$f"
