@@ -394,6 +394,10 @@ fn apply_records_added_changed_removed_and_unchanged_files_in_the_manifest() {
         removed.contains(&"skills/unchanged/SKILL.md".into()),
         "{removed:?}"
     );
+    assert!(
+        !removed.contains(&"machineroom.lock".into()),
+        "the lock is not a payload entry: {removed:?}"
+    );
     let unchanged = names(&report, "unchanged_files");
     assert!(
         unchanged.contains(&"tools/execution/__init__.py".into()),

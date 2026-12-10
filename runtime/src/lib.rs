@@ -16,11 +16,13 @@ pub mod mcp;
 pub mod migrations;
 pub(crate) mod native_adapter;
 pub(crate) mod native_plan;
+pub mod packages;
 pub mod plan_run;
 pub mod plan_worker;
 pub mod promote;
 pub mod registered;
 pub mod release;
+pub mod repair;
 pub mod sandbox;
 pub mod update;
 

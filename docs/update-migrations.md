@@ -51,7 +51,7 @@ El manifiesto final registra el bloque `update`:
   "to": "11.0.0",
   "downloaded_archive": true,
   "available": true,
-  "installed_inventory": "lock",
+  "installed_inventory": "manifest",
   "release_inventory": "lock",
   "added_files": ["skills/nueva/SKILL.md"],
   "changed_files": ["bin/mr"],

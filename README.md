@@ -177,7 +177,7 @@ python tools/workspace-router/run.py --init --repo .   # scaffold once
 python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route
 ```
 
-La ejecución mutadora se declara en `tools/execution/registry.yaml` (schema validado). Las skills enlazan con `metadata.execution: <tool_id>` cuando aplica; las de tipo `audit` no tienen entrada. Mutación solo vía `run_registered` + aprobación. Migraciones del cierre verificable: `docs/verifiable-closure-migrations.md`. Harnesses: `docs/harness-integration.md` (Grok Build, Codex y OpenCode, nivel A). [ADR-0017](docs/architecture/decisions/ADR-0017-centralizacion-execution-min-priv.md).
+La ejecución mutadora se declara en `tools/execution/registry.yaml` (schema validado). Las skills enlazan con `metadata.execution: <tool_id>` cuando aplica; las de tipo `audit` no tienen entrada. Mutación solo vía `run_registered` + aprobación. Migraciones del cierre verificable: `docs/verifiable-closure-migrations.md`. Autorreparación del runtime (`mr diagnose/repair/verify`): `docs/repair-contract.md`. Harnesses: `docs/harness-integration.md` (Grok Build, Codex y OpenCode, nivel A). [ADR-0017](docs/architecture/decisions/ADR-0017-centralizacion-execution-min-priv.md).
 
 Plantillas de proyecto: `templates/harness/` → copiar a `<repo>/.machineroom/`.
 

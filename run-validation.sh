@@ -3,7 +3,7 @@
 #
 # Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index] [--skip-pytest]
 #   default: full gate. --pytest-only: tests only. --smoke-only: router smoke.
-#   --check-index: compare skill-index.json without rewriting it.
+#   --check-index: compare skill-index.json and skills/registry.yaml without rewriting them.
 #   --skip-pytest: full gate without the pytest block (CI: coverage lives in pipeline-python).
 set -euo pipefail
 
@@ -98,10 +98,13 @@ if [ "$FULL" = 1 ]; then
     uv run --project tools python3 -m execution.registry --check --root "$ROOT"
   uv run --project tools python3 tools/contracts/validate_contracts.py --root "$ROOT"
 
-  echo "[5] skill-index.json generate + marker check"
+  echo "[5] skills/registry.yaml drift (read-only, never rewritten)"
+  uv run --project tools python3 tools/skill-index/generate.py --check-registry --root "$ROOT"
+
+  echo "[5b] skill-index.json generate + marker check"
   uv run --project tools python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
 
-  echo "[5b] frozen catalog snapshot"
+  echo "[5c] frozen catalog snapshot"
   uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
 fi
 
