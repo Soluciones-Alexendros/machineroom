@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
 
+mod exec;
 mod state;
 
 const TASK: &str = "preparar-cambio";
@@ -375,6 +376,10 @@ pub(crate) fn execute(plan: &Value) -> Result<u8> {
         Some("pending" | "ready") => execute_task(&reviewed, &store, &binary),
         _ => Err("invalid saved task state".into()),
     }
+}
+
+pub(crate) fn execute_explicit(plan: &Value) -> Result<u8> {
+    exec::execute(plan)
 }
 
 fn execute_task(plan: &Reviewed, store: &state::Store, binary: &Path) -> Result<u8> {
