@@ -5,14 +5,14 @@ per profile; nothing about a profile lives only in a harness file.
 
 ## Profiles
 
-| Profile        | Role         | Write scope | Can delegate to                   |
-| -------------- | ------------ | ----------- | --------------------------------- |
-| `orchestrator` | orchestrator | none        | planner, programmer, worker, reviewer, verifier |
-| `reviewer`     | reviewer     | none        | programmer, worker, verifier      |
-| `programmer`   | programmer   | `src/**`, `tests/**`, `docs/**` | reviewer, verifier |
-| `planner`      | planner      | none        | programmer, worker, verifier      |
-| `verifier`     | verifier     | none        | planner, programmer               |
-| `worker`       | worker       | product paths | reviewer, verifier              |
+| Profile        | Role         | Write scope                     | Can delegate to                                 |
+| -------------- | ------------ | ------------------------------- | ----------------------------------------------- |
+| `orchestrator` | orchestrator | none                            | planner, programmer, worker, reviewer, verifier |
+| `reviewer`     | reviewer     | none                            | programmer, worker, verifier                    |
+| `programmer`   | programmer   | `src/**`, `tests/**`, `docs/**` | reviewer, verifier                              |
+| `planner`      | planner      | none                            | programmer, worker, verifier                    |
+| `verifier`     | verifier     | none                            | planner, programmer                             |
+| `worker`       | worker       | product paths                   | reviewer, verifier                              |
 
 Mandatory fields per profile: `name`, `role`, `description`, `read_scope`,
 `write_scope`, `allowed_skills`, `handoffs`, `forbidden`. The generator also

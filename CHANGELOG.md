@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+- `project-machineroom` 4.0.0 -> 4.0.1 (patch)
+
 ## [10.1.7] - 2026-12-10
 
 ### Fixed

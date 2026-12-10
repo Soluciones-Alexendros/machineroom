@@ -60,7 +60,9 @@ def root(tmp_path: Path) -> Path:
 
 
 def _profile(root: Path, name: str) -> dict[str, Any]:
-    return yaml.safe_load((root / "agents" / f"{name}.yaml").read_text(encoding="utf-8"))
+    data = yaml.safe_load((root / "agents" / f"{name}.yaml").read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
 
 
 def _write_profile(root: Path, name: str, data: dict[str, Any]) -> None:
