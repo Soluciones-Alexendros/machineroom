@@ -15,6 +15,7 @@ pub mod lifecycle;
 pub mod mcp;
 pub(crate) mod native_adapter;
 pub(crate) mod native_plan;
+pub mod packages;
 pub mod plan_run;
 pub mod plan_worker;
 pub mod promote;

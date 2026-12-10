@@ -103,7 +103,7 @@ pub(super) fn catalog(root: &Path) -> Catalog {
     }
 }
 
-fn version_of(path: &Path) -> Option<String> {
+pub(crate) fn version_of(path: &Path) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     let mut lines = text.lines();
     if lines.next()?.trim() != "---" {
