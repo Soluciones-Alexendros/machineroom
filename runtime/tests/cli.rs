@@ -411,6 +411,30 @@ fn repo_root() -> std::path::PathBuf {
 }
 
 #[test]
+fn retired_mr_core_py_fails_without_running_python() {
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    for (value, expected) in [
+        ("py", "MR_CORE=py is retired"),
+        ("bogus", "MR_CORE must be rs"),
+    ] {
+        let output = mr(home)
+            .args(["status", "--repo"])
+            .arg(home)
+            .env("MR_CORE", value)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(expected),
+            "unexpected stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[test]
 fn deprecated_shims_strict_mode_exits_two_with_the_new_command() {
     let temp = tempdir().unwrap();
     let home = temp.path();

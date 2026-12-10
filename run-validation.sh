@@ -150,6 +150,13 @@ if [ "$FULL" = 1 ]; then
     echo "[8e] not_run: cargo not found (preflight should have caught this)"
   fi
 
+  echo "[8f] Parity matrix (Rust vs available Python references)"
+  if command -v cargo >/dev/null 2>&1; then
+    cargo test --locked --quiet --manifest-path runtime/Cargo.toml --test parity
+  else
+    echo "[8f] not_run: cargo not found (preflight should have caught this)"
+  fi
+
   echo "[9] Bash syntax (scripts/ + root wrappers)"
   while IFS= read -r -d '' f; do
     bash -n "$f"

@@ -23,10 +23,6 @@ case "${1:-}" in
   *) REPLACEMENT="mr ${1:-}" ;;
 esac
 shim_deprecated "$REPLACEMENT"
-case "${MR_CORE:-}" in
-  ""|py|rs) ;;
-  *) echo "ERROR: MR_CORE must be py or rs (got '${MR_CORE}')" >&2; exit 2 ;;
-esac
 
 find_mr() {
   if [[ -n "${MR_BIN:-}" ]]; then printf '%s' "$MR_BIN"; return 0; fi

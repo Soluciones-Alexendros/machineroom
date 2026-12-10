@@ -584,7 +584,7 @@ fn restrict_files(root: &File) -> Result<()> {
     Ok(())
 }
 
-fn deny_network() -> Result<()> {
+pub(super) fn deny_network() -> Result<()> {
     #[cfg(target_arch = "x86_64")]
     const AUDIT_ARCH: u32 = 0xc000003e;
     #[cfg(target_arch = "aarch64")]

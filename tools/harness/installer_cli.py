@@ -5,10 +5,12 @@ The canonical path is ``mr install`` and the native adapters in
 ``runtime/src/harness/``. The ``distro-smoke`` workflow still invokes
 ``installer_cli.py runtime-install`` from a source checkout with no Rust
 binary; this shim keeps that lane alive by delegating the runtime materialization
-to ``harness.runtime.sync_payload`` (retained until M12). It contains no harness
-installation logic.
+to ``harness.runtime.sync_payload``. It contains no harness installation logic.
 
-Removal is tracked for M12 (#171) together with the workflow migration.
+M12 status (#171): the shim is **blocked**, not retired. `.github/workflows/ci.yml`
+lines around the distro-smoke job call this path directly, and `.github/**` is
+outside the M12 write scope. Removing the file would break that lane. The shim
+disappears when the workflow builds or downloads ``mr`` before the smoke step.
 """
 
 from __future__ import annotations

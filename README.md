@@ -70,34 +70,40 @@ Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lo
 rápido y la verificación de inventario por stdio o por socket local con `--unix`.
 `mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
 
-Durante la coexistencia, `MR_CORE=rs machineroom-install` selecciona el núcleo nativo para instalación,
-actualización y rollback. `MR_CORE=py MR_SOURCE=/ruta/al/payload` selecciona los comandos Python de referencia de `mr`.
-La ruta de arneses ya no invoca Python: `mr install/uninstall --harness` y `mr doctor` usan
-`runtime/src/harness/` directamente.
-`MR_CORE=py` **sigue vigente** hasta que la matriz por subcomando esté verde
+La ruta nativa es la única que se ejecuta: `mr install`, `mr update`, `mr doctor`,
+`mr validate`, `mr status`, `mr runtime-sync` y `mr rollback` ya no bifurcan a Python.
+`MR_CORE=py` está retirado para esos subcomandos y falla con un mensaje explícito; cualquier
+valor distinto de `rs` también falla con error claro. La única ruta que aún lee
+`MR_CORE=py` es `mr run PLAN`, que selecciona el ejecutor de compatibilidad del plan; su
+retirada requiere una release completa y la autorización de cierre de
+[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171)
 ([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md),
-[matriz de paridad](docs/architecture/mr-core-parity.md)); un valor distinto de
-`py`/`rs` falla con error explícito.
+[matriz de paridad](docs/architecture/mr-core-parity.md)).
 
 Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
 revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
 Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
 inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
 en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
-sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad. Las rutinas
-`diagnosticar` y `auditar` siguen disponibles en el CLI de compatibilidad.
+sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad; el resto de
+subcomandos rechaza `MR_CORE=py`. Las rutinas `diagnosticar` y `auditar` siguen disponibles en
+el CLI de compatibilidad.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
-`mr-mcp --repo DIR --allow-init`. En el ejecutor Python, `MR_CORE=rs` dirige `init` al
-runner nativo. El mismo sandbox publica archivos nuevos para `schema_write`,
+`mr-mcp --repo DIR --allow-init`. El wrapper legacy ya no bifurca por `MR_CORE`; delega
+siempre en `mr`. El mismo sandbox publica archivos nuevos para `schema_write`,
 `status_board`, `specify`, `plan`, `tasks` y `plan_self_change`. El comando acepta un
 objeto JSON con `name` y `content` por stdin con `--params -`. MCP habilita esos seis
 perfiles con `--allow-workspace`. `mr run local_gates|red_green|sbom_generate|package`
 ejecuta recetas fijas de Make en una copia de archivos versionados, con red desactivada.
-`mr review` verifica la evidencia de cambios preparados. `mr plan-operation` describe los
-requisitos de las operaciones de host y publicación externa. La promoción de cambios y las
-operaciones de host y publicación siguen bloqueadas en el núcleo nativo.
+`mr review` verifica la evidencia de cambios preparados y la evidencia de operaciones de
+host. `mr plan-operation` describe los requisitos de las operaciones de host y publicación
+externa. `mr run` ejecuta las operaciones de host nativas (`create_snapshot`,
+`validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `publish`) cuando
+el operador aprueba el `plan_digest` con `MR_OPERATOR_APPROVAL`; el resto de operaciones de
+host sigue bloqueada con motivo (`snapshot_id`, aprobación o handler nativo ausente). La
+promoción de cambios sigue bloqueada en el núcleo nativo.
 
 Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
 
