@@ -113,10 +113,24 @@ To exercise the four recipes and MCP on a host with a working sandbox, run
 `bash scripts/tests/test_toolchain_scope.sh /path/to/bin/mr` with `mr-mcp` next to `mr`.
 
 `mr review OPERATION --repo DIR --params -` accepts a JSON request with `task_id` and
-`run_id`. It verifies the active plan, Git base, completion receipt and confined patch
-bytes and reports `authorized: false`. Use `mr plan-operation OPERATION` to inspect host
-or publication requirements without accessing project files or requesting credentials.
-It returns exit code 3 while no native executor can enforce the reported policy.
+`run_id` for reviewed workspace changes, or only `run_id` for native operator evidence.
+It verifies the active plan, Git base, completion receipt and confined patch bytes and
+reports `authorized: false`. Use `mr plan-operation OPERATION` to inspect host or
+publication requirements without accessing project files or requesting credentials. It
+returns exit code 3 because execution still needs an approval bound to the reported
+`plan_digest`; `mr run OPERATION --repo DIR` executes the approved native host handler
+(`create_snapshot`, `validate_snapshot`, `clean_userspace_caches`, `clean_temp`,
+`hygiene`, `publish`) when `MR_OPERATOR_APPROVAL` matches that digest. Operations without
+a native handler stay blocked with an explicit reason.
+
+## M12 shim pendiente (`installer_cli.py`)
+
+`tools/harness/installer_cli.py` is **blocked**, not retired. The `distro-smoke`
+job in `.github/workflows/ci.yml` invokes `python3 tools/harness/installer_cli.py
+runtime-install ...` from a checkout with no Rust binary. `.github/**` is outside
+the M12 write scope, so deleting the shim would break that lane. It can disappear
+once the workflow builds or downloads `mr` before the smoke step; until then it
+keeps delegating to `harness.runtime.sync_payload` and contains no harness logic.
 
 ## MCP servers (canonical list)
 

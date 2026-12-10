@@ -28,7 +28,7 @@ fn host_operations_expose_snapshot_requirements_without_attempting_execution() {
     assert_eq!(install["outcome"], "blocked");
     assert_eq!(install["profile"], "operator-host");
     assert_eq!(install["scope"], "local-system");
-    assert_eq!(install["requirements"]["approval"], "unverified");
+    assert_eq!(install["requirements"]["approval"], "explicit-plan-digest");
     assert_eq!(install["requirements"]["snapshot"], "verified-existing");
     assert_eq!(install["requirements"]["recovery"], "verified-plan");
     assert_eq!(install["executor_available"], false);
@@ -40,6 +40,7 @@ fn host_operations_expose_snapshot_requirements_without_attempting_execution() {
     let snapshot = inspect("create_snapshot");
     assert_eq!(snapshot["scope"], "snapshot-store");
     assert_eq!(snapshot["requirements"]["snapshot"], "create-verified");
+    assert_eq!(snapshot["executor_available"], true);
     assert_ne!(install["policy_digest"], snapshot["policy_digest"]);
 }
 
@@ -48,14 +49,14 @@ fn publishing_requires_a_verified_destination_and_artifact_while_staying_blocked
     let publish = inspect("publish");
     assert_eq!(publish["profile"], "operator-external");
     assert_eq!(publish["scope"], "publication-destination");
-    assert_eq!(publish["requirements"]["approval"], "unverified");
+    assert_eq!(publish["requirements"]["approval"], "explicit-plan-digest");
     assert_eq!(publish["requirements"]["artifact"], "verified-digest");
     assert_eq!(
         publish["requirements"]["destination"],
         "explicit-and-verified"
     );
     assert_eq!(publish["requirements"]["snapshot"], "not-required");
-    assert_eq!(publish["executor_available"], false);
+    assert_eq!(publish["executor_available"], true);
 }
 
 #[test]

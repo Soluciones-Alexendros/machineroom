@@ -29,6 +29,8 @@ pub enum Profile {
     Init,
     Artifact,
     Toolchain,
+    Operator,
+    OperatorRead,
     Blocked(&'static str),
 }
 
@@ -70,6 +72,10 @@ pub fn verify_review(operation: &str, repo: &Path, params: &Value) -> Result<Val
     review::verify(operation, repo, params)
 }
 
+pub fn verify_operator(operation: &str, repo: &Path, params: &Value) -> Result<Value> {
+    operator::verify(operation, repo, params)
+}
+
 pub fn profile(operation: &str) -> Result<Option<Profile>> {
     let Some(spec) = specification(operation)? else {
         return Ok(None);
@@ -87,6 +93,7 @@ pub fn profile(operation: &str) -> Result<Option<Profile>> {
         && spec["approval_required"] == false
         && spec["snapshot_required"] != true;
     let executable = workspace_permitted && *sandbox == expected;
+    let effect = spec["effect"].as_str().unwrap_or_default();
     Ok(Some(match profile {
         "workspace-init" if executable && operation == "init" => Profile::Init,
         "workspace-artifact" if executable && destination.is_some() => Profile::Artifact,
@@ -95,7 +102,19 @@ pub fn profile(operation: &str) -> Result<Option<Profile>> {
         {
             Profile::Toolchain
         }
-        "operator-host" => Profile::Blocked("operation requires an approved host-side executor"),
+        "operator-host"
+            if spec["approval_required"] == true
+                && matches!(effect, "write-workspace" | "mutate-host") =>
+        {
+            Profile::Operator
+        }
+        "operator-external"
+            if spec["approval_required"] == true && effect == "communicate-external" =>
+        {
+            Profile::Operator
+        }
+        _ if effect == "read" && operation == "validate_snapshot" => Profile::OperatorRead,
+        "operator-host" => Profile::Blocked("operation requires explicit operator approval"),
         "operator-external" => {
             Profile::Blocked("operation requires an approved external publisher")
         }
@@ -160,6 +179,9 @@ pub fn run(operation: &str, repo: &Path, params: &Value) -> Result<Value> {
 }
 
 fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -> Result<Value> {
+    if matches!(profile, Profile::Operator | Profile::OperatorRead) {
+        return operator::run(operation, repo, params);
+    }
     let limits = match profile {
         Profile::Toolchain => TOOLCHAIN_LIMITS,
         _ => sandbox::WORKSPACE_LIMITS,
@@ -174,6 +196,9 @@ fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -
             return Err("this operation takes no parameters".into());
         }
         Profile::Artifact => Some(artifacts::Request::validate(operation, params)?.relative_path()),
+        Profile::Operator | Profile::OperatorRead => {
+            return Err("operator execution does not use the workspace sandbox".into());
+        }
         Profile::Blocked(detail) => return Err(detail.into()),
     };
     let repo = repo.canonicalize()?;

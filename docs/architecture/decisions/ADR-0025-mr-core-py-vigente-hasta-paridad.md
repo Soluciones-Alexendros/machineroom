@@ -61,13 +61,32 @@ subcomando. Por tanto, en v10.2 la retirada es un objetivo, no un hecho consumad
 **P0**: la contradicción afectaba a la salud del repo y a la planificación del
 monolito Rust. Mantenerla bloqueaba decisiones de instalación y release.
 
+## Estado en M12 (2026-12-10)
+
+La retirada se ejecutó **solo** para los subcomandos con fila verde y test en
+[`mr-core-parity.md`](../mr-core-parity.md): `status`, `doctor`, `validate`, `install`,
+`runtime-sync` y `rollback`. En `runtime/src/bin/mr.rs` ya no existe `python()` ni la rama
+`Ok("py") => python(...)`; `MR_CORE=py` falla con mensaje de retirada y exit 2. Los
+wrappers raíz y `packaging/arch/doctor.sh` ya no consultan `MR_CORE`.
+
+`MR_CORE=py` **sigue vigente únicamente** para `mr run PLAN`, que selecciona el ejecutor
+Python de compatibilidad del plan (`runtime/src/plan_run.rs`). Mientras ese consumidor
+exista, este ADR permanece **Accepted**: no se marca Superseded y #171 no se cierra en
+este PR. El cierre absoluto exige una release completa con la matriz sin filas bloqueadas
+y autorización explícita del operador.
+
 ## Checklist de implementación
 
 - [x] Corregir T4.4 a Pendiente con enlace a #171.
 - [x] Publicar `docs/architecture/mr-core-parity.md` con la matriz inicial.
 - [x] Verificar que `MR_CORE=valor-inválido` falla con mensaje claro.
-- [ ] Cerrar filas de paridad y retirar `MR_CORE=py` subcomando a subcomando (#171).
-- [ ] Marcar este ADR como Superseded al cerrar #171.
+- [x] Cerrar las filas `status`, `doctor`, `validate`, `install`, `runtime-sync` y
+      `rollback` y retirar su rama Python (M12, evidencia en `runtime/tests/parity.rs` y
+      tests nativos).
+- [x] Publicar host-ops nativas con aprobación, snapshot, alcance y evidencia
+      (`runtime/tests/operator_host.rs`).
+- [ ] Cerrar la fila de `mr run PLAN` y retirar su `MR_CORE=py` en una release completa.
+- [ ] Cerrar #171 y marcar este ADR como Superseded (requiere autorización del operador).
 
 ## Alternativas
 

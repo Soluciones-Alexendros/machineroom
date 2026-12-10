@@ -1,29 +1,68 @@
-# Matriz de paridad `MR_CORE` (v10.2)
+# Matriz de paridad `MR_CORE` (v11.0 / M12)
 
 Estado de la coexistencia entre el núcleo Python de referencia y el núcleo Rust
 `mr`. La retirada de `MR_CORE=py` ([#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171))
-solo avanza cuando la fila correspondiente es verde en CI durante una release
-completa. Decisión: [ADR-0025](decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).
+solo avanza con evidencia automatizada. Decisión:
+[ADR-0025](decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).
 
-Leyenda: **Sí** = implementado y verificado · **Parcial** = implementado con
-restricciones documentadas · **No** = no disponible · **?** = sin evidencia
-automatizada en este momento (no se asume paridad).
+Leyenda: **Verde** = implementación nativa con test automatizado · **Parcial** =
+implementación nativa con límites documentados · **Blocked** = sin paridad o sin
+referencia independiente, con motivo · **Retirado** = el camino Python ya no existe.
 
-| Subcomando / ruta                      | Python (`MR_CORE=py`) | Rust (`mr`) | Paridad   | Notas                                                                                                    |
-| -------------------------------------- | --------------------- | ----------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `plan` (preparar)                      | Sí                    | Sí          | Parcial   | Rust sin Python ni `uv`; rutas de compatibilidad pendientes.                                             |
-| `run` (ejecutar plan)                  | Sí                    | Sí          | Parcial   | Requiere Git y Grok Build.                                                                               |
-| `diagnosticar` / `auditar`             | Sí                    | Sí          | Parcial   | README: disponibles en el CLI de compatibilidad.                                                         |
-| `init` (sandbox)                       | Sí                    | Sí          | Parcial   | Bubblewrap + Landlock + cgroup.                                                                          |
-| `schema_write`, `status_board`         | Sí                    | Sí          | ?         | Perfiles de sandbox con `--allow-workspace`.                                                             |
-| `specify`, `tasks`, `plan_self_change` | Sí                    | Sí          | ?         | Ídem.                                                                                                    |
-| `install` (runtime)                    | Sí                    | Sí          | Parcial   | Rust verifica checksum/atestación; M3.                                                                   |
-| `runtime-update` / `rollback`          | Sí                    | Sí          | Parcial   | Rollback nativo con journal (M4).                                                                        |
-| `doctor`                               | Sí                    | Sí          | Parcial   | Salida JSON por arnés.                                                                                   |
-| `validate`                             | Sí                    | Sí          | Parcial   | `--check-index`, `--release`, `--development`.                                                           |
-| `promote`                              | No aplica             | Parcial     | Pendiente | README: promoción bloqueada en el núcleo nativo; plan T4.3 la declara hecha. Verificar antes de retirar. |
-| Operaciones de host / publicación      | Sí                    | No          | Pendiente | README: bloqueadas en el núcleo nativo.                                                                  |
-| `status`                               | Sí                    | Sí          | ?         | Lee `.machineroom/status.yaml` (estado local).                                                           |
+| Subcomando / ruta                                                                                                                                                                | Referencia Python                     | Rust (`mr`) | Estado  | Evidencia                                                                                    | Notas                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------- | ------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`                                                                                                                                                                         | Sí (`workspace-router/run.py`)        | Sí          | Verde   | `runtime/tests/parity.rs` (fila status), `runtime/tests/runtime.rs` (`status_*`)             | Compara versión, fase, avance y revisión contra la referencia Python cuando `uv` está disponible. `MR_CORE=py` retirado.                                                                                      |
+| `doctor`                                                                                                                                                                         | Retirado (`doctor.py` delega en `mr`) | Sí          | Verde   | `runtime/tests/doctor.rs`, `runtime/tests/verify.rs`                                         | Sin referencia Python independiente desde M5; el wrapper histórico solo ejecuta `mr doctor`. `MR_CORE=py` retirado.                                                                                           |
+| `validate`                                                                                                                                                                       | No equivalente (`run-validation.sh`)  | Sí          | Verde   | `runtime/tests/install.rs` (`validate_catalog_*`), `runtime/tests/verify.rs`                 | Inventario, catálogo e índice con tests propios. La comparación Python se reporta `blocked` en `parity.rs`. `MR_CORE=py` retirado.                                                                            |
+| `install`                                                                                                                                                                        | Sí (`installer_cli.py`)               | Sí          | Verde   | `runtime/tests/parity.rs` (fila install), `runtime/tests/cli.rs`, `runtime/tests/install.rs` | Compara versión y materialización de skill contra `sync_payload`. `MR_CORE=py` retirado.                                                                                                                      |
+| `runtime-sync` / `update`                                                                                                                                                        | Retirado (`installer_cli.py`)         | Sí          | Verde   | `runtime/tests/update.rs`, `runtime/tests/install.rs`                                        | Delta por digest, migraciones y guard de downgrade. `MR_CORE=py` retirado.                                                                                                                                    |
+| `rollback`                                                                                                                                                                       | Retirado (`installer_cli.py`)         | Sí          | Verde   | `runtime/tests/install.rs`, `runtime/tests/runtime.rs` (`rollback_*`)                        | Journal y doble versión. `MR_CORE=py` retirado.                                                                                                                                                               |
+| `plan` (generar)                                                                                                                                                                 | Sí (`operator_cli.py`)                | Sí          | Parcial | `runtime/src/native_plan.rs`, `runtime/tests/grok_adapter.rs`                                | La rutina `preparar` es nativa; otras rutinas conservan el ejecutor Python de compatibilidad.                                                                                                                 |
+| `run` (ejecutar plan)                                                                                                                                                            | Sí (`operator_cli.py`)                | Sí          | Parcial | `runtime/src/plan_run.rs`, `runtime/src/native_plan.rs`                                      | Nativo para planes `preparar` con Grok Build; `MR_CORE=py mr run PLAN` sigue siendo el único consumidor documentado de `MR_CORE`.                                                                             |
+| `diagnosticar` / `auditar`                                                                                                                                                       | Sí (`operator_cli.py`)                | Sí          | Parcial | `runtime/src/plan_run.rs`, `README.md`                                                       | Disponibles por el CLI de compatibilidad; no hay adaptador nativo completo.                                                                                                                                   |
+| `init` (sandbox)                                                                                                                                                                 | Sí (`operator_cli.py`)                | Sí          | Parcial | `runtime/tests/runtime.rs` (`registered_init_*`)                                             | Bubblewrap + Landlock + cgroup; el test completo está `ignored` en hosts sin scope de usuario (`not_run`, no PASS).                                                                                           |
+| `schema_write`, `status_board`, `specify`, `plan`, `tasks`, `plan_self_change`                                                                                                   | Sí (`operator_cli.py`)                | Sí          | Parcial | `runtime/tests/runtime.rs` (`registered_init_stays_in_workspace_across_cli_and_mcp`)         | Materializan un archivo nuevo bajo `.machineroom`; requieren el sandbox de host (`not_run` sin bwrap/Landlock).                                                                                               |
+| `promote`                                                                                                                                                                        | No aplica                             | Sí          | Parcial | `runtime/tests/promote.rs`                                                                   | `--apply` solo integra un parche verificado; no publica ni hace merge.                                                                                                                                        |
+| `create_snapshot`, `validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`                                                                                        | Sí (`clean_routine.py`)               | Sí          | Verde   | `runtime/tests/operator_host.rs`, `runtime/tests/operator_preflight.rs`                      | Aprobación por `MR_OPERATOR_APPROVAL`, snapshot obligatorio cuando el registro lo exige, alcance validado y evidencia revisable con `mr review`.                                                              |
+| `publish`                                                                                                                                                                        | Sí (`operator_cli.py`)                | Sí          | Verde   | `runtime/tests/operator_host.rs` (`publication_*`)                                           | Destino `owner/repo` y ficheros con digest quedan ligados al `plan_digest`; sin aprobación no ejecuta `gh`.                                                                                                   |
+| Resto de operaciones de host (`clean_package_cache`, `clean_journal`, `clean_orphans`, `clean_needrestart`, `update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) | Sí (scripts de skill)                 | No          | Blocked | `runtime/tests/operator_preflight.rs`, `runtime/tests/parity.rs`                             | Requieren gestor de paquetes, journal, firmware o cambios de seguridad sobre el host; `mr run` devuelve bloqueo con motivo y `executor_available=false`. Pendiente de #171 (riesgo de escisión del plan M12). |
+
+No quedan filas «?»: cada fila tiene evidencia o un motivo de bloqueo verificable.
+
+## Evidencia de la matriz
+
+- `runtime/tests/parity.rs` compara `status` e `install` contra la referencia Python
+  cuando `uv` está disponible; las filas sin referencia independiente se agregan como
+  `blocked`/`not_run` y el agregado nunca devuelve `pass`.
+- `runtime/tests/operator_host.rs` prueba aprobación, snapshot obligatorio, rechazo de
+  alcance y evidencia verificable con `mr review` para operaciones nativas de host.
+- `runtime/tests/operator_preflight.rs` fija el contrato de `mr plan-operation` (exit 3,
+  requisitos y `executor_available`).
+- `runtime/tests/cli.rs` cubre la retirada de `MR_CORE=py` en el dispatcher y los shims.
+- El pipeline `runtime-rust` ejecuta `cargo test --locked --all-targets`; por tanto
+  `parity.rs` y `operator_host.rs` forman parte del gate.
+
+## Estado de retirada de `MR_CORE`
+
+| Consumidor                                                            | Estado   | Detalle                                                                                                                                                              |
+| --------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`, `doctor`, `validate`, `install`, `runtime-sync`, `rollback` | Retirado | `runtime/src/bin/mr.rs` ya no tiene `python()` ni la rama `Ok("py") => python(...)`. `MR_CORE=py` falla con mensaje de retirada y exit 2.                            |
+| `mr run PLAN`                                                         | Vigente  | `runtime/src/plan_run.rs` usa `MR_CORE=py` para seleccionar el ejecutor de compatibilidad del plan. Se retira al cerrar la paridad de `run` en una release completa. |
+| Wrappers `machineroom` / `machineroom-install`                        | Retirado | Delegación directa al binario `mr`; no consultan `MR_CORE`.                                                                                                          |
+| `packaging/arch/doctor.sh`                                            | Retirado | Ya no exporta `MR_CORE=rs`.                                                                                                                                          |
+
+## Checklist de cierre #171 (pendiente de release y autorización)
+
+- [x] Retirar `MR_CORE=py` de `status`, `doctor`, `validate`, `install`, `runtime-sync` y
+      `rollback` con evidencia en `runtime/tests/parity.rs` y los tests nativos.
+- [x] Eliminar `python()` y el fallback `MR_SOURCE` asociado del dispatcher.
+- [x] Actualizar `README.md`, `machineroom`, `machineroom-install` y
+      `packaging/arch/doctor.sh`.
+- [x] Publicar operaciones de host nativas con aprobación, snapshot, alcance y evidencia.
+- [ ] Verde en una release completa con la matriz sin filas `blocked` de referencia.
+- [ ] Retirar `MR_CORE=py` de `mr run PLAN`.
+- [ ] Cerrar #171 y marcar ADR-0025 como **Superseded** (requiere autorización del
+      operador; no se ejecuta en este PR).
 
 ## Regla de retirada
 
@@ -33,5 +72,5 @@ automatizada en este momento (no se asume paridad).
 4. Repetir hasta que no quede ninguna fila `py`; entonces cerrar #171 y marcar
    ADR-0025 como Superseded.
 
-No se admite retirar `MR_CORE` de golpe: los wrappers `machineroom` y
-`machineroom-install` lo consultan antes de despachar.
+Las filas sin referencia independiente se marcan `blocked`/`not_run` con motivo; nunca
+se promocionan a verde.
