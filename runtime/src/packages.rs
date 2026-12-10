@@ -53,8 +53,23 @@ fn valid_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\')
 }
 
-fn residue(name: &str) -> bool {
-    matches!(name, "__pycache__" | ".pytest_cache" | ".DS_Store") || name.ends_with(".pyc")
+fn residue(relative: &Path) -> bool {
+    // Mirrors tools/skill-index/generate.py::is_residue so the package scope and the
+    // committed registry agree on what a run-time artifact is.
+    let parts: Vec<&str> = relative
+        .components()
+        .filter_map(|part| part.as_os_str().to_str())
+        .collect();
+    let name = parts.last().copied().unwrap_or_default();
+    parts.iter().any(|part| {
+        matches!(*part, "__pycache__" | ".pytest_cache") || part.starts_with(".archivado")
+    }) || name.ends_with(".pyc")
+        || name.ends_with(".log")
+        || name.ends_with(".tmp")
+        || name.ends_with(".bak")
+        || (name.starts_with("clean-routine-") && name.ends_with(".json"))
+        || (name.starts_with("audit-quick-") && name.ends_with(".json"))
+        || (name.starts_with("proteccion-") && (name.ends_with(".json") || name.ends_with(".zip")))
 }
 
 fn hash(bytes: &[u8]) -> String {
@@ -80,7 +95,7 @@ fn collect(
             return Err(format!("skill package rejects symlink: {}", child.display()).into());
         }
         if metadata.is_dir() {
-            if !residue(&name) {
+            if !residue(&child) {
                 collect(skill, &child, files, total)?;
             }
             continue;
@@ -88,7 +103,7 @@ fn collect(
         if !metadata.is_file() {
             return Err(format!("skill package rejects special file: {}", child.display()).into());
         }
-        if residue(&name) {
+        if residue(&child) {
             continue;
         }
         if files.len() >= release::MAX_ENTRIES {

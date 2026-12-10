@@ -84,10 +84,19 @@ incorrecto.
 ## Alcance del paquete
 
 Se empaqueta `SKILL.md` más los subárboles existentes de `references/`, `scripts/` y
-`evals/`. No se empaquetan `vendor/`, `tests/`, ni residuos (`__pycache__`,
-`.pytest_cache`, `*.pyc`, `.DS_Store`) en ningún nivel. El descubrimiento de skills reutiliza
-la misma regla del catálogo (`doctor::skills`): solo cuenta un directorio de `skills/` que
+`evals/`. No se empaquetan `vendor/` ni `tests/` (no son payload de instalación). En ningún
+nivel se empaquetan residuos: la regla `residue` de `runtime/src/packages.rs` replica
+`tools/skill-index/generate.py::is_residue` — `__pycache__`, `.pytest_cache`, `.archivado*`,
+`*.pyc`, `*.log`, `*.tmp`, `*.bak`, `clean-routine-*.json`, `audit-quick-*.json` y
+`proteccion-*.{json,zip}` — para que un artefacto generado por `run-validation.sh` no cambie
+el paquete ni el `skills/registry.yaml` commiteado. El descubrimiento de skills reutiliza la
+misma regla del catálogo (`doctor::skills`): solo cuenta un directorio de `skills/` que
 contenga `SKILL.md`; cualquier otra entrada de `skills/` es residuo y se ignora.
+
+El registro commiteado `skills/registry.yaml` (M8) inventaría el árbol completo con el modo
+en forma git (`100644`/`100755`) y sirve a la deriva de catálogo de `mr doctor`; el paquete
+usa el subconjunto instalable y el modo unix decimal. Ambos derivan de `SKILL.md` como única
+fuente de nombre y versión.
 
 ## Garantías
 

@@ -37,6 +37,15 @@ fn fixture(root: &Path) {
         &root.join("skills/demo/scripts/__pycache__/run.pyc"),
         "stale",
     );
+    file(
+        &root.join("skills/demo/scripts/clean-routine-20260101-000000.json"),
+        "{}",
+    );
+    file(&root.join("skills/demo/scripts/run.log"), "noise\n");
+    file(
+        &root.join("skills/demo/references/.archivado/old.md"),
+        "archived\n",
+    );
     file(&root.join("skills/demo/vendor/execution.py"), "vendored");
     file(&root.join("skills/README.md"), "not a skill\n");
 }

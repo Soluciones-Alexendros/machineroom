@@ -1,0 +1,973 @@
+schema_version: 1
+skills:
+  - name: local-maintenance
+    version: 9.0.1
+    description: Systematic Linux system maintenance with hygiene, updates, optimization and health KPIs. Use when auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR, boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL. Not for defensive security hardening or forensics (→ local-security).
+    domain: local
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - local-maintenance
+      - local
+      - maintenance
+      - linux
+      - health
+      - cleanup
+      - optimization
+    entry: skills/local-maintenance/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 2a1582ee39cad85e74a7313c806e7968ed62f5b98410c10120903c42dd132cb1
+        mode: '100644'
+      - path: references/arch-maintenance.md
+        sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
+        mode: '100644'
+      - path: references/audit-checklist.md
+        sha256: 06a0eceee52280eaf0010eb5a0a204f415e702fc5b65108e9a34ad042c62ea1f
+        mode: '100644'
+      - path: references/cribado-source.md
+        sha256: 2931c3fa0710a4d13236cd11dfa107afa96d203b890164179388fd8fd181e1ab
+        mode: '100644'
+      - path: references/debian-rhel-adapters.md
+        sha256: 50b33951f9ff2cf77973beb2896551fd47c38673f5ddadb27aba30146a9c8beb
+        mode: '100644'
+      - path: references/guided-interaction.md
+        sha256: ff10b39f40864f7e553a53459ab5350cc6dd64cfa88568d7698816176e6eac77
+        mode: '100644'
+      - path: references/hardening-baseline.md
+        sha256: 5f9f4727972d1df3d0b08d8e8a207550d07a1620b0554f237221c17ea9fa64dc
+        mode: '100644'
+      - path: references/metrics-scoring.md
+        sha256: ed086d751720090a966f19f14df1802763a8c1fd92e3e11803cc242fe559dc28
+        mode: '100644'
+      - path: references/pitfalls.md
+        sha256: 13fa886a87f47e5c1e513ce42b402420b92b2afcd1647a954fbf940ac2be1aa9
+        mode: '100644'
+      - path: references/safety-policy.md
+        sha256: 6e3c9a1626a73f7ab56938a90b62ffa023e6aebb8b1f7985bb6223980a14ebc4
+        mode: '100644'
+      - path: scripts/audit_full.py
+        sha256: f5fa640dd7941c866cf6ea9e2e748ebf041ed0f9b1c7f4e8515666e9a11ba86d
+        mode: '100755'
+      - path: scripts/audit_quick.py
+        sha256: 783da50911a112d8e5371988d80860d05eadfcfaf1f8cf331dba2fdd257abce7
+        mode: '100755'
+      - path: scripts/check_deps.py
+        sha256: 3edb77ef0d215579dd501b0bc40f37e81b4595d2a5599fc738b5173b94e543a7
+        mode: '100755'
+      - path: scripts/clean_routine.py
+        sha256: fd9d5c25c63316541ff1907e5e89a481071a6c356ece3a679f3f62f067b6903b
+        mode: '100755'
+      - path: scripts/common.py
+        sha256: bfe791f7cbd92386fea78aba0e3551206369bd7bc5521ba94f914bccc6f089c0
+        mode: '100755'
+      - path: scripts/probe_system.py
+        sha256: 939afb7964550f0163ef0e1d784dd6fc60b30498fee962a06fdf4ad5edfd937c
+        mode: '100755'
+      - path: scripts/report_render.py
+        sha256: 46cdf408c0769743983e372cb7f9d73ab3e5cf4f25cdeb3d933cb5d6fe545bd9
+        mode: '100755'
+      - path: scripts/risk_gate.py
+        sha256: 57c965abd650633905bb3309ae7d5def2fe0d81fab0a348ee32c16c3b5c0b30f
+        mode: '100755'
+      - path: scripts/session_logger.py
+        sha256: a0651288abfac64d00c6d2afe769042115fb823c61ecc4ea188669f4f0558e23
+        mode: '100755'
+      - path: scripts/snapshot_state.py
+        sha256: 63a02ecda64503e67d4e28b5b7093d1cd1172432209bac93fc661b14fd3ab46f
+        mode: '100755'
+      - path: scripts/tests/conftest.py
+        sha256: 47576bac4d3ace5dfe7c8900ec1135e5e3d28ed81218761628c7eb61d5a691da
+        mode: '100644'
+      - path: scripts/tests/smoke_sh.sh
+        sha256: 768575177ff61ce7618dbff3397c0e6c00d74ce7ea85c93a23a47053620fca38
+        mode: '100644'
+      - path: scripts/tests/test_audit_full.py
+        sha256: f7914d4e928d7104976695cdd7f541cd521cd731755423bac2969f45b48e407c
+        mode: '100644'
+      - path: scripts/tests/test_audit_quick.py
+        sha256: efb9d2b52e07a4bcc7da288197a38b08835be7c779f116c8ef24f2fc70fe6e09
+        mode: '100644'
+      - path: scripts/tests/test_check_deps.py
+        sha256: a26d69a64c7a8c12fed27992b37d6248e245c0992ce80ec66b8ba43cd770d655
+        mode: '100644'
+      - path: scripts/tests/test_clean_routine.py
+        sha256: 3ff91c327ca0979dc839cee00c3db6db5bbc0ebd8f798a4a9f1f3600cccd3586
+        mode: '100644'
+      - path: scripts/tests/test_common.py
+        sha256: ff411a5b5c4694887666e32482aa456ca62298a13967ccabfda432931d50e30c
+        mode: '100644'
+      - path: scripts/tests/test_p0_containment.py
+        sha256: 2e979f1567744c9af6ec5af437596b410d4b38fc5cc775c57bfa470bc319bef1
+        mode: '100644'
+      - path: scripts/tests/test_probe_system.py
+        sha256: dd1ec83f4d7db33f057d00f3edb3a52ff66ad16830793c2e182a344ec5b02a32
+        mode: '100644'
+      - path: scripts/tests/test_report_render.py
+        sha256: eaab90471d7640359c7c2ab0b7e06fd2d36f70d56a55b550c5824d209f183d9f
+        mode: '100644'
+      - path: scripts/tests/test_risk_gate.py
+        sha256: edd2b9247ea7bbac4814969833bdaecab71649e0ba40a3ea8e0c4aa0d465cde6
+        mode: '100644'
+      - path: scripts/tests/test_session_logger.py
+        sha256: aa755e41804c4469419fdb34bb4d2163b9180627b4bec4977f2ebc8de842f6b1
+        mode: '100644'
+      - path: scripts/tests/test_snapshot_state.py
+        sha256: 68750210c12f3525fbccbdc94de0c3e62a0f609dd8083b73d90a0994cd3181c0
+        mode: '100644'
+  - name: local-security
+    version: 8.0.0
+    description: 'Defensive Linux host security: posture, forensic record management, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd and fail2ban. Use when the operator requests system security audit, host hardening or auth log review. Not for application code vulnerabilities (→ web-owasp) nor disk cleanup (→ local-maintenance).'
+    domain: local
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - local-security
+      - local
+      - security
+      - hardening
+      - apparmor
+      - forensics
+      - cve
+    entry: skills/local-security/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 093e1ce46feb70b8c4d74d8d45832cfbc6b3f6aeeb511373e49cd23f6b2a420a
+        mode: '100644'
+      - path: references/apparmor-playbook.md
+        sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
+        mode: '100644'
+      - path: references/cve-tracking.md
+        sha256: cdc6c338deab0f30facc1af82612d406d677ed6d0fa998041b2f5a635fb3119e
+        mode: '100644'
+      - path: references/escaneos.md
+        sha256: c26cfa0c7569b340940bce471630c3b9839ed98a77f37966cc7b0e3625befebc
+        mode: '100644'
+      - path: references/forense-logs.md
+        sha256: 3f5a51db15c2928833dafa47a1d9b40e88fbb6d543a06566db0e670ac90b4e2c
+        mode: '100644'
+      - path: references/forensics-guide.md
+        sha256: f84fb30edaec004a32c5e8d4b25f9be3a5bdf5cc456907770036301072b75839
+        mode: '100644'
+      - path: references/hardening-baseline.md
+        sha256: c45221e39ab1dcb49ce28a74388d15158fa2d6532e89d365e07b76506ef5e39a
+        mode: '100644'
+      - path: references/hardening-checklist.md
+        sha256: 91a37c6166612351c787eaee58540312bd2d25a35f41d2854245953b92b421eb
+        mode: '100644'
+      - path: references/linux-security-source.md
+        sha256: 130ae57eda88170057c40aaf2eaafa81196249adfc2cc27f4f3ac6b4d3026d79
+        mode: '100644'
+      - path: references/postura-defensiva.md
+        sha256: 90af1969a76871cc6eeab4ebf72bc8ea7ee6f215c7dcb2291cfb7e61e4e82d30
+        mode: '100644'
+      - path: scripts/apparmor_lifecycle.py
+        sha256: 1fdf0ee0e4a3e238d4ee00d21e58001bcaec8a3e74cdc333e79d477dfe32e6a3
+        mode: '100644'
+      - path: scripts/forense_collector.py
+        sha256: 2e14aa1a483973620e5f1fe7cd470018836d82995b15d0eb2575e50fac08efbc
+        mode: '100644'
+      - path: scripts/harden_plan.py
+        sha256: fc174e2d0a37b310d0340c5fe0d22d73ca357a6957760117cf277ee737cabded
+        mode: '100644'
+      - path: scripts/postura_seguridad.sh
+        sha256: 5152e07935ea20d1b737d3aacb9b428a305d460f336a5ca011140ffefbac105e
+        mode: '100755'
+      - path: scripts/scan_orchestrator.py
+        sha256: 588a758a54901c052359c2c18cef848083973596e045655a022d1dd8ea5d91e5
+        mode: '100644'
+      - path: scripts/test_postura.py
+        sha256: c3593969de0599af8e13a47e5c9745bd7ee7292247855192907186ba1e9bb337
+        mode: '100644'
+      - path: scripts/tests/smoke_sh.sh
+        sha256: 481ea96cad79eeae4a8bfa1c4d8eb58c9efce31f40c6419c8f16872238472f38
+        mode: '100755'
+      - path: scripts/tests/test_nuevos_scripts.py
+        sha256: 43c809c4723954397e4659b993af2f777ead0a69bb67454537b2c0c463342585
+        mode: '100644'
+      - path: scripts/vulns_check.py
+        sha256: 55be0885b27142307fad1ed5b0446617e54096066911008af04088af1821e736
+        mode: '100644'
+  - name: plan-agentic-loop
+    version: 1.0.0
+    description: 'Run an industrial autonomous pipeline on a local repository: take context, auto-generate a professional roadmap and specifications, then execute a ReAct loop until external Definition of Done checks pass or a hard limit is reached. Use when the user wants continuous autonomous analyze / specify / build / debug cycles on a repo until DoD. Not for human-gated specification only (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done).'
+    domain: plan
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - plan-agentic-loop
+      - plan
+      - autonomous
+      - react-loop
+      - dod
+      - industrial-pipeline
+    entry: skills/plan-agentic-loop/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: d6eef11a789780208a114062bd37d64527fce45ecd4e428c998a4d9e847fe2ae
+        mode: '100644'
+      - path: evals/evals.json
+        sha256: 3f53a032c57985d1bb597472e1e44433419f258771b522c386144bdda8792052
+        mode: '100644'
+      - path: evals/triggers.json
+        sha256: b8a9f67df92107141b952223cbe9d77ac6cfc1e6055526bddf8da230b2af7b44
+        mode: '100644'
+      - path: references/dod-format.md
+        sha256: e728578d462be1378097628266e5c0cd13d69868f5612b027e3fe051679097d5
+        mode: '100644'
+      - path: references/industrial-pipeline.md
+        sha256: e9bf8cb0791c2e5d20dc217f293f3d53299516193e7633a6425374373c39bd37
+        mode: '100644'
+      - path: references/verification.md
+        sha256: 888c9774344518761fadc6091a9c999e25f7cc9b36b43cc62b015486805944f2
+        mode: '100644'
+  - name: plan-spec-driven
+    version: 1.0.0
+    description: Squeeze a vague idea into the best approved specification, not the first draft. Interview with short forms, research current references, contrast options, and stop before any implementation. Use when the user asks for a spec, SDD, specification, technical design, feature plan, ADR or acceptance criteria. Not for autonomous industrial execution (→ plan-agentic-loop) or direct implementation (→ plan-testing).
+    domain: plan
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - plan-spec-driven
+      - plan
+      - sdd
+      - specification
+      - options
+      - approval
+    entry: skills/plan-spec-driven/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 644507690345ff17642bc08dd160d819a028b48bb12f17eb735adb200080fc2b
+        mode: '100644'
+      - path: evals/evals.json
+        sha256: 16dc8e6897b7a001a7706429465199b21a9bdab9748b2c327da998951843900f
+        mode: '100644'
+      - path: evals/triggers.json
+        sha256: bf4a95c57060286a995afd0129dd3aa9cfb420591a9192cd3ae721093be5f91c
+        mode: '100644'
+      - path: references/artifact-templates.md
+        sha256: 6262cc1c20687155987c592ad220ea8a4e004be57a814ae2d925141bf33f60c8
+        mode: '100644'
+      - path: references/intake-form.md
+        sha256: f50804cf70994480ad828246e038395e8c7b59b45c2836271891cbf83f9adb2d
+        mode: '100644'
+      - path: references/quality-gates.md
+        sha256: fe07a47501f113fa958799b7e9f33d14962233eeba6499b74860895e9e464d32
+        mode: '100644'
+      - path: references/source-map.md
+        sha256: c1c7b75872d0ec0243d8b00376043904129e4c70380583687fa0da001ca888a4
+        mode: '100644'
+  - name: plan-specification
+    version: 8.0.0
+    description: Write a structured specification before writing any code, then decompose it into small verifiable tasks with explicit acceptance criteria. Use when starting a project or feature, when requirements are ambiguous, or when the change touches multiple modules. Not for single-line fixes or typo corrections (→ plan-testing for implementation).
+    domain: plan
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - plan-specification
+      - plan
+      - spec
+      - tasks
+      - acceptance-criteria
+      - capability-map
+    entry: skills/plan-specification/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 2284769f7b8fe15a174039ebf31aa243b1eee700a94408046b4e7168738fcf9a
+        mode: '100644'
+      - path: references/anti-patterns.md
+        sha256: 9b94ee6a5c5c78576dda950d17e2943fd6c14a9c9c2e74204a7a2ecd2e22ef52
+        mode: '100644'
+      - path: references/plan-templates.md
+        sha256: 94c4bc9d7e27dd3d8075f903dd0f16d0d9381a332e711503039bd39d32e80e40
+        mode: '100644'
+      - path: references/spec-quality.md
+        sha256: 481531615aa2b5f97630d5b3d3ccb24d60d7e5ab10304b2b6b503f5ade160c1b
+        mode: '100644'
+      - path: references/spec-templates.md
+        sha256: 4fa46bf5d931ae6341646a15b5bfb6109b3001dbb4319f91aa300a05e53fc45f
+        mode: '100644'
+      - path: references/task-patterns.md
+        sha256: b4b351f564560352d3a13c65593ba60336b54e88beacf2da56193b2fc22919d5
+        mode: '100644'
+  - name: plan-testing
+    version: 9.0.0
+    description: 'Read the project as it stands, then produce and execute a complete integrated-test plan: every route, function, job, component and end-to-end flow covered by real, non-trivial tests with explicit expected behaviour. Use when planning or implementing test coverage, when a feature or bug fix needs proof, or when the suite must be brought to a professional standard. Not for writing the product spec (→ plan-specification), closing and releasing an increment (→ project-status) or production host debugging (→ local-maintenance).'
+    domain: plan
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - plan-testing
+      - plan
+      - test-plan
+      - integration-tests
+      - coverage
+      - red-green
+      - quality-gates
+    entry: skills/plan-testing/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: be9382346f10ce26223752e64a9cf28e46c06966a12379499e869f25b4eb915a
+        mode: '100644'
+      - path: references/cookbook.md
+        sha256: 04046ee43ab4536ee3b04958c0a2fef964990b7fb5d598dcaa3cc01d2d21a68d
+        mode: '100644'
+      - path: references/rationalizations-and-flags.md
+        sha256: e280414873603566e9acd49e2f84d5eb6cab1cd1185a124ca3c845edb91efe25
+        mode: '100644'
+      - path: references/test-patterns.md
+        sha256: e8ab632b5b07d06793cd788965f21fee7b035e4b81d0d9ee9f6641ff3d28502b
+        mode: '100644'
+      - path: references/test-pyramid-and-sizes.md
+        sha256: 1d67a2e44993f2d09d472a41d498d451a0efa616cb81dbd47d22906f55981cc1
+        mode: '100644'
+      - path: references/writing-good-tests.md
+        sha256: 302944e27e297baccaaf4fe38b083f4359e6574d6a767a4d0f4f5ac7472459bd
+        mode: '100644'
+  - name: project-architecture
+    version: 8.0.0
+    description: Code architecture verification and analysis. Use when analyzing code structure, dependencies, architectural drift, or refactoring opportunities. Not for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux); minor implementation without architecture analysis uses role-* skills.
+    domain: project
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - project-architecture
+      - project
+      - architecture
+      - dependency-mapping
+      - drift
+      - metrics
+    entry: skills/project-architecture/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 093d9bddb9622d312f219accffc2907b329a96f064dc05e19a6145ab1c788ded
+        mode: '100644'
+      - path: references/dependency-mapping.md
+        sha256: 0c8ba63776acb050eb413789deadcaccb920cb113fa2a1bddbf07576087ec69f
+        mode: '100644'
+      - path: references/drift-detection.md
+        sha256: b2449fbe7aaaa8bb5304506b45bd71d2218e656433781f3e8227e22289bd9b80
+        mode: '100644'
+      - path: references/metrics-guide.md
+        sha256: ac7051cee56d38d717362cf68ef80a8bba923d97f2aee13b6829b45ea22e2cd8
+        mode: '100644'
+  - name: project-definition-of-done
+    version: 1.0.0
+    description: Inspect and probe a repository against Definition of Done criteria, produce a scored readiness report and prioritized next plans. Use when assessing project readiness, DoD status, gaps, or next steps to reach Done. Not for writing specifications (→ plan-specification) or running the autonomous pipeline (→ plan-agentic-loop).
+    domain: project
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - project-definition-of-done
+      - project
+      - dod
+      - readiness
+      - quality-gates
+      - tech-debt
+    entry: skills/project-definition-of-done/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: bc366c6c29713f90f4845b6d3464e8a0c9d450e570d680d5ff4984efea193b8d
+        mode: '100644'
+      - path: evals/evals.json
+        sha256: ed5d36e7a2d0801a9adee6eb6c37c8a21b8e985f76678bf52ea3c622cd7f262c
+        mode: '100644'
+      - path: evals/triggers.json
+        sha256: f62d1d0a3d0ab3aa0cce7175dd9b7152ead62e85937318ef115f4b32b8f581f3
+        mode: '100644'
+      - path: references/dod-criteria.md
+        sha256: 73a1e83a2dc2fb8fa569c98b6cf07a6609667bb92442fcb3b50e7602a202daba
+        mode: '100644'
+      - path: references/output-template.md
+        sha256: 37f35777a440963fb8ac25e5b7d7270cee5352e2a9b681377319a1ad4082db45
+        mode: '100644'
+      - path: references/professional-standards.md
+        sha256: af89282f03b74afdaf316461a1984ddbca9e9065f363d33281d402eb6e0f9bd5
+        mode: '100644'
+      - path: references/tech-debt-metrics.md
+        sha256: 8fe59931e81648c78f5a11107dd204dbac37164fb22d41075376b4748db31a15
+        mode: '100644'
+      - path: scripts/complexity-and-dup.sh
+        sha256: 25417280c462d5b70d5e7ee599191197d27b23cdab518a8595bd509cda07e993
+        mode: '100755'
+      - path: scripts/dep-health.sh
+        sha256: 6ce1d4cd7884fb1824c851fe7c7a733544b90eb87a3d8a66201d1befe4076800
+        mode: '100755'
+      - path: scripts/estimate-tdr.py
+        sha256: 2bf163b2da5ced1c1d2db2d745c3fa70871e27ba84de52f29a8e361663f4f423
+        mode: '100755'
+      - path: scripts/scan-tech-debt.py
+        sha256: c11efebd439e644a9f0cd7b2b6da65a44d02716657c8e5c9d2204a723a1d4f5c
+        mode: '100755'
+      - path: scripts/tests/smoke_sh.sh
+        sha256: eeda3dff49ca75f5ef166ed1f4c9688fc2f320adf1f138df144f26097188f040
+        mode: '100755'
+  - name: project-machineroom
+    version: 4.0.0
+    description: 'Audit and improve the machineroom system itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom, checking harness A/B/C drift, or planning an approved change to the pipeline. Not for generic architecture reviews (→ project-architecture); not for product status, hygiene or release closure (→ project-status).'
+    domain: project
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - project-machineroom
+      - project
+      - self-audit
+      - canon
+      - harness
+      - control-plane
+      - doctor
+    entry: skills/project-machineroom/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 436d75ca70d1b61fc26b4a56365b2b3a2396867390cd70df6d777399066577af
+        mode: '100644'
+      - path: references/canon-map.md
+        sha256: 74f60fdd988c7b544c48dc2bc60fb79464551ebeda3a1edf0db05f8ba34f894c
+        mode: '100644'
+      - path: references/control-plane.md
+        sha256: 91dd17369db7117002a6b3cebdd3c98f76971e1e7c68346b68c5ac93d4d92c50
+        mode: '100644'
+      - path: references/harnesses.md
+        sha256: c08c8bfe940b517783448a52fddaa2e60c9e5e847f287c36421ac3fe10d0c2c6
+        mode: '100644'
+      - path: references/self-change-protocol.md
+        sha256: 01cc709075ee6ee688417e95ef733f3395d02b6dd743fdc75c85d85d12f13360
+        mode: '100644'
+      - path: references/upgrade-and-migration.md
+        sha256: 839bf0b5503b2a53bddc2710de654ba43696a05a2c7c0153017e0ade8397c3b2
+        mode: '100644'
+  - name: project-status
+    version: 10.0.1
+    description: 'Product status orchestrator: read development state (branch, plans, uncommitted work, CI), report health and pending work, hygienise branches and uncommitted changes, then close the increment with local gates, versioning, packaging and publication. Use when asking about repo status, where work stands, cleaning up branches before continuing, or closing and releasing an increment. Not for spec authorship (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).'
+    domain: project
+    type: orchestrator
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - project-status
+      - project
+      - status-board
+      - hygiene
+      - release
+      - branch-cleanup
+    entry: skills/project-status/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 5789bb4897b9cc083648d9ee123597f1454a1e11bb6881208a7fb16b5114bb19
+        mode: '100644'
+      - path: actions/actionlint/action.yml
+        sha256: b10e886217968e3f5d23d29a1ccb87e91f2e36e0935135c0675e43e32af726c4
+        mode: '100644'
+      - path: actions/secret-scan/action.yml
+        sha256: 080ef596359432c384cf59be1fc09abf538f1f94f68e0f46930aa38c628102aa
+        mode: '100644'
+      - path: actions/setup-node/action.yml
+        sha256: 35925d8d42ae84c8f07e6928ca3d0ddb397ea108a8b10953e77455c0c0d2ae6f
+        mode: '100644'
+      - path: references/actions-security.md
+        sha256: 6cfb3018b4190308324c5479a98f06d3712c42189b5e0053edac36021ae5cd7b
+        mode: '100644'
+      - path: references/adrs-indice.md
+        sha256: 581c454c695d217db472c84c9be635344fd4d536a7ddf17991451388f63233bf
+        mode: '100644'
+      - path: references/agents-openai.yaml
+        sha256: acf41db398c5c43afe504008bb7d615a97b6498b0f1f6c5b2395254c0bfb57d1
+        mode: '100644'
+      - path: references/architecture-resumen.md
+        sha256: c5c45d23a768e8ae1a853f8513ce25e073a14d2eeb354526382025b0c4cc0298
+        mode: '100644'
+      - path: references/canon.md
+        sha256: dd57dcb7d80c787e3f7272e659813adeb4f956c9718710ea37f5c3da9b1eb8b5
+        mode: '100644'
+      - path: references/changelog-guide.md
+        sha256: 12afc7c3d3f8ec2bff6333a45c418a19790ba3015679acc85cfdca18b7cb6347
+        mode: '100644'
+      - path: references/ci-cd-patterns.md
+        sha256: 7f9bb0e3a0b2c51b9e6b5e5ba200553bfa80e81e7f80383d49674f2f64e2ec7b
+        mode: '100644'
+      - path: references/cierre-trabajo.md
+        sha256: 33bbc097d1ec6e1eec056f2776ef30eeacb309e09f9be472009bb68898030b46
+        mode: '100644'
+      - path: references/citation-guide.md
+        sha256: 31b4885e0858c81a471042f93fcbabf6d18b09300ae9045d6b34c373d7dfdd4d
+        mode: '100644'
+      - path: references/coding-standards.md
+        sha256: 3c594bde38e9195ee6c25f5c125dace6cb01746187ec815ec03642833f08e47f
+        mode: '100644'
+      - path: references/convenciones-y-canon.md
+        sha256: abeb5bf670e99edc7f63f2bdd8a8a4dba0de16d3cb22893734d754118272997c
+        mode: '100644'
+      - path: references/frontend-ui-ux.md
+        sha256: 2954c93e49fe736abe2bf0ad38cf3f52162533a8846e119026ccf9d659a2bbae
+        mode: '100644'
+      - path: references/higiene-community.md
+        sha256: 86872ea73f110de150d1393b6df34ab5310b4ec1162050feae6bf59ca0063934
+        mode: '100644'
+      - path: references/inicio-plan.md
+        sha256: 518ed48395e736d5e1208a36127b44e7276d76c4946903275d7372c13fadcd08
+        mode: '100644'
+      - path: references/merge-watch.md
+        sha256: 0565ccab24a8efbcdb466e39d3639eb82d7cbe6b43aeed7c44fec181eb62374c
+        mode: '100644'
+      - path: references/overview.md
+        sha256: 9ab03c6f00e431845b4e363a2b4c7478282044cd49fc1f7aab941b72fea9db0b
+        mode: '100644'
+      - path: references/plantilla-informe.md
+        sha256: 64be6432599cdaa47480c3745ca1058a17d8c252e853fe1f6927c5534b0f30aa
+        mode: '100644'
+      - path: references/readiness-checklist.md
+        sha256: 09cfd3e1106f6abb9936976b4329441e8bb9d6aef7d0a6148d2f454f0c7d93c9
+        mode: '100644'
+      - path: references/renovate-grouped.md
+        sha256: f22345accdd18815f54a9da3d0f695485563217260e21085032a1a2bd7eeda60
+        mode: '100644'
+      - path: references/reutilizacion.md
+        sha256: d8b212efef50f7e7131bc2d4e1ac19494ad0ae4ab6fe14391af1652c1491a6ac
+        mode: '100644'
+      - path: references/source-guide.md
+        sha256: fb5c8c1dfcd0129a8a77b11719b320925ddc0784eb2d20f5aa5b7b4c738a18c8
+        mode: '100644'
+      - path: references/testing.md
+        sha256: fd6485cfb90c2564e52ddf2810e572776af6bdaa817fe1218d9a85174f62d420
+        mode: '100644'
+      - path: references/verificacion-y-tests.md
+        sha256: abe5cb9a6d67ba717a50a791d7577661a3473725e727a041e68ed3f51ce1feeb
+        mode: '100644'
+      - path: references/verification-guide.md
+        sha256: 681663ce484f28b14e929e6e9c88b62f20a380e16d0bc7040c129c926c9b12db
+        mode: '100644'
+      - path: references/versioning-guide.md
+        sha256: 9c5f575972789437ebfc6dcb983b03b2cbabfc70c0ec4fa6a36e264e715b08f3
+        mode: '100644'
+      - path: scripts/audit-repo.sh
+        sha256: cba8613a5ab85a90b1a3f91224bcf54e8d7662a7cded5add2d969a9e22f8fd44
+        mode: '100644'
+      - path: scripts/check-product-structure.sh
+        sha256: a1236ef014a513716f7d136dd0f388bce2e0b18247e70995bb7b4de5ee778f00
+        mode: '100755'
+      - path: scripts/gate-husky.sh
+        sha256: ab803bd18f570df951fb3c46c42aab8a769930ba9ee3b4b9a858ea681223e5c1
+        mode: '100755'
+      - path: scripts/inicio_plan.py
+        sha256: 6fe0b5a0aba5500812bda9a8475659e944278fb66815a26ff43aea043c29c6f3
+        mode: '100644'
+      - path: scripts/review-vs-plan.py
+        sha256: 8af11a65f20e2e64c18271206c235ac7bf68976dc9aa6ed653a90f8695b9ae20
+        mode: '100755'
+      - path: scripts/scan_repo.py
+        sha256: 9118f99746c0aaa6ac484697ba8a65543044507bc4ef9c15b9b8e418b19296bc
+        mode: '100644'
+      - path: scripts/test_inicio_plan.py
+        sha256: 84cd10b45ee77d9c725e4384f13827a0081a0ef2a56cb428f88e33c08b3f5e79
+        mode: '100644'
+      - path: scripts/test_scan_repo.py
+        sha256: 57bdf09cca12aa63b7e5b9455fa932ec1f62bb83ec78666487560776050a683b
+        mode: '100644'
+      - path: scripts/tests/smoke_hooks.sh
+        sha256: c809a9608b484bd06b1fa51355924f52b9a1301c2e32b4796b824ab8d2f603c1
+        mode: '100755'
+      - path: scripts/tests/smoke_sh.sh
+        sha256: aa2a587179cd1ff34bcbf383be10cc33703964a2ff08f4e56b21a34d96e0a4b2
+        mode: '100755'
+  - name: role-back
+    version: 8.0.0
+    description: 'Specialist role for backend application work: data at rest and in motion, routes, deployments, robustness and application security. Includes patterns for cache/KV, queues, rate limiting, object storage and search. Use when implementing APIs, persistence, jobs or server-side integrations. Not for host hardening (→ local-security), OWASP code audit (→ web-owasp), or dependency SCA (→ role-linux).'
+    domain: role
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - role-back
+      - role
+      - backend
+      - api
+      - persistence
+      - jobs
+      - patterns
+    entry: skills/role-back/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 0af6b48db07ed1ec56a8ee93cbcc522f677ffaa2f298eb0d0e2a8355c167b10f
+        mode: '100644'
+      - path: references/cache-patterns.md
+        sha256: 8725eea8d086287e0e4b28436d6e1c6d3f4b55895c545792c8e539fd29c987b2
+        mode: '100644'
+      - path: references/queue-patterns.md
+        sha256: 86cd46a0a473ff328250bb37e65ab2c4cae0b96e7cfce3f5dfdb1068be6bf5ed
+        mode: '100644'
+      - path: references/rate-limit-patterns.md
+        sha256: 0c655c2ab3ca82e971ab8e017b28a9e63e3397dbfa61dca11e001d272bc0748c
+        mode: '100644'
+      - path: references/search-patterns.md
+        sha256: 4376fc46c7cd642eac2bf1d4c2a7be27212592410a87884dd6c48c8f3019ad72
+        mode: '100644'
+      - path: references/storage-patterns.md
+        sha256: 4af96642923b6285e9d35b857fbf8e1cd436fba0dcd9cdfced60895646974836
+        mode: '100644'
+      - path: references/vector-patterns.md
+        sha256: 7f023851098abb8cad6718ca6202e3ee3234ec1ed09de1fee524eb7c00648cc3
+        mode: '100644'
+  - name: role-clean-code
+    version: 8.0.0
+    description: Implements Clean Code principles to write expressive, maintainable software and refactor existing code safely in any language. Use when the operator asks for clean code, refactoring, meaningful names, smaller functions, fewer code smells, or cleanup of duplicated logic. Not for architecture-only assessments (→ project-architecture), test-suite audits (→ plan-testing), or security reviews (→ web-owasp).
+    domain: role
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - role-clean-code
+      - role
+      - clean-code
+      - refactor
+      - naming
+      - smells
+      - protocols
+    entry: skills/role-clean-code/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: a398f67fb1c5ebb30fdcf763c5174c08f315a1c1a98bf9992280c9808b294787
+        mode: '100644'
+      - path: references/core-principles.md
+        sha256: 86dbc66903c490d2e77f22e0f09efaa91228f27a510f03c3e3e881ae85efdb57
+        mode: '100644'
+      - path: references/refactoring-protocol.md
+        sha256: 99409dff0148817357307a7930e35212c9034ea1d0772551c86a8420a85ee8bf
+        mode: '100644'
+      - path: references/smells-and-heuristics.md
+        sha256: aef708b520209abad2ce78ddd2e359a942bbb74fc022a1af4ec4e72b7145c6b6
+        mode: '100644'
+      - path: references/systems-emergence-concurrency.md
+        sha256: a73982a225bcf27da15f04b3277171a5e14dee5183872c59c3753900c1882c9e
+        mode: '100644'
+  - name: role-front
+    version: 8.0.0
+    description: 'Specialist role for frontend application work: UI stability, browser compatibility, state coherence across routes, and clear communication contracts between client and server. Use when implementing or fixing frontend features, client state, routing surfaces or interaction flows. Not for visual direction or design tokens (external Impeccable skill), a11y/SEO audits (→ web-compliance), or performance audits (→ web-performance).'
+    domain: role
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - role-front
+      - role
+      - frontend
+      - state
+      - routing
+      - forms
+      - contracts
+    entry: skills/role-front/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: ac0fba208cc162f8564da2ba2940d1763642633d19ffaf05e788375a0d5ec5ae
+        mode: '100644'
+      - path: references/api-contracts.md
+        sha256: 9c003c2a61d221c415c71c7681ead63b7cd15d76f1564d94d139830a28c0cf1b
+        mode: '100644'
+      - path: references/form-patterns.md
+        sha256: 054bd94b47f01915007d473c3bf5bc7b252aa087a37faecc392c874af18a2872
+        mode: '100644'
+      - path: references/routing-patterns.md
+        sha256: ce38feb0485ff65bd77b1b0048f2ce2856de78ad3739447f3e529983a056aced
+        mode: '100644'
+      - path: references/state-management.md
+        sha256: 1d750497128b7eeeb8f35f1b33e2fbd6c5e39d46be5cd08dcb9b06c47b6788b2
+        mode: '100644'
+  - name: role-linux
+    version: 9.0.1
+    description: 'Linux application engineering role: app architecture, ABI/glibc compatibility, dependency and supply-chain audits, Debian/Ubuntu and Arch/Omarchy packaging, build, deployment and installation. Use when building, packaging, shipping or auditing a Linux application or its dependencies. Not for host maintenance (→ local-maintenance), host hardening (→ local-security), release closure (→ project-status) or generic architecture review (→ project-architecture).'
+    domain: role
+    type: atomic
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - role-linux
+      - role
+      - packaging
+      - debian
+      - arch
+      - dependencies
+      - compatibility
+    entry: skills/role-linux/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 602cead80f011d980267ef5a3289ab6f3cb8a67693a2fef9bd000e1fc7cd43fa
+        mode: '100644'
+      - path: references/app-compatibility.md
+        sha256: e170fe489ffa94834e4eda9f6e96908bf8d6a233c9b1a997d42748a17529e0b8
+        mode: '100644'
+      - path: references/arch-packaging.md
+        sha256: 070f1361c8583ffe6a9742c585000fa46e019234d623f8cfcb3361baf718990f
+        mode: '100644'
+      - path: references/debian-packaging.md
+        sha256: bfceccac3f37aacdcdea8e09f1e7d4f6075079647a4d0e9800f00fabdba969b4
+        mode: '100644'
+      - path: references/dependency-audit-ecosystems.md
+        sha256: 2b2c5125d4e83db32a9cba5e23fa520db913cc527c81b8babacbb6e3005416a2
+        mode: '100644'
+      - path: references/dependency-audit-pipeline.md
+        sha256: f56343408c346cc4cf97f7a4fd05bea7dd5ba4ad0177355427550fae1565e272
+        mode: '100644'
+      - path: references/deployment-and-install.md
+        sha256: 7911165fe32196730d38aa06e99e70f0d1dff5807b26b56cd7bff31cf0948fd9
+        mode: '100644'
+      - path: references/modern-threats.md
+        sha256: 398858dc639c1fc5455be1989c5aab3917f7af46312a096e70dc08d3a23699e2
+        mode: '100644'
+      - path: references/remediation-playbook.md
+        sha256: 92944ddf84ce3b14880a5a754e7d648853500cf26f270d8ab15bdd3309b8a9b0
+        mode: '100644'
+      - path: references/supply-chain.md
+        sha256: 99be0ba7c4cfbe8b2f8194488a2905304eeafc69f79696d6e12109c4ec96b15b
+        mode: '100644'
+  - name: web-compliance
+    version: 8.1.0
+    description: 'Web compliance audit: accessibility (WCAG 2.2 AA / EN 301 549), legal (GDPR, Consent Mode v2, privacy policy, cookies), SEO on-page/off-page/SEM/analytics. PASS/FAIL/N/A matrix, weighted scoring, web compliance verdict POSITIVE/NEGATIVE/PARTIAL and remediation plan RICE. Use when auditing web compliance, dictating web compliance or remediation plan for SEO/accessibility/legal. Not for performance audits (→ web-performance) nor dependency scanning (→ role-linux).'
+    domain: web
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - web-compliance
+      - web
+      - compliance
+      - wcag
+      - gdpr
+      - seo
+      - remediation
+    entry: skills/web-compliance/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 038aa4e5fef9f148fa757bcfa8488d15eb96bcd86de827fbbcb03e022f2ea2ff
+        mode: '100644'
+      - path: configs/checks.json
+        sha256: 46d7fdaddd16daeb476d4f3b15d08acad208992f77d526830a8f412ebeb65f1e
+        mode: '100644'
+      - path: configs/thresholds.json
+        sha256: 3a275a85c28201e9e8957bce12f24380ed335e1e99732576bbe70c398637f77b
+        mode: '100644'
+      - path: references/a11y-source.md
+        sha256: 2595b6f7e8cb7ad3bbcba0f95dc85fc2ebad724dce36bd5bc1563b0a0f9a2de0
+        mode: '100644'
+      - path: references/caso-alexendros.md
+        sha256: dec3dfa35338920bde6d48009450650b14e05d28ccc1df2c3a59450edd1cd443
+        mode: '100644'
+      - path: references/checklist.md
+        sha256: 2d5a9c541fef2cdd9cc2a0e695ac86e7dc06f833720086e7edfcac20139ced1f
+        mode: '100644'
+      - path: references/glossary.md
+        sha256: c1b734f3d8311234e5091655b69301d9347bd7ba8023fd42a48899b01e19fdd8
+        mode: '100644'
+      - path: references/playbook.md
+        sha256: 1810f72b0c655eb047081e158b19e9147ab40e9144a42684e835c2265ff806ab
+        mode: '100644'
+      - path: references/remediation.md
+        sha256: 5e20b411a96cb63a33e72073294add1ca7d4e1b6f717178abd4e5e8aa47fc826
+        mode: '100644'
+      - path: references/sem.md
+        sha256: fb4081586ba435c9205edf44a022302be598ce3cf68b46e4ca9e2e7baba06630
+        mode: '100644'
+      - path: references/seo-source.md
+        sha256: bf217908b62cb33c0e646fcb02dc7cf29a7a546cb67b27f551534f8c2b194cf5
+        mode: '100644'
+      - path: references/troubleshooting.md
+        sha256: fed2e21f9c7e97f7cfcfbba9d7458b1adb16d81981bc7938519b9bab7ff3049a
+        mode: '100644'
+      - path: references/wcag22.md
+        sha256: 42e6c17fa42c9a543e907b0a7202ea6e202c7df7787f3d91d44cce73f76410cc
+        mode: '100644'
+      - path: scripts/audit_page.py
+        sha256: 20866bd75ba5c71a3a5b33a1e231b10315b236126ed4c0096f34657f3fa6f9bf
+        mode: '100644'
+      - path: scripts/contrast.py
+        sha256: 49b31d628a2311c123886bff20d49a2e21e3e7ad54161212073d11c772f3f2d9
+        mode: '100644'
+      - path: scripts/report.py
+        sha256: bd5d55f4a6c877af3bd91aa1e2fc9c6ceabaf17816509d1c17452e65f2cd3cc5
+        mode: '100644'
+      - path: scripts/score.py
+        sha256: 748be34bdeb696c2f263f444363738cc871e48532c376bf0d483e47710b6c7fd
+        mode: '100644'
+      - path: scripts/selftest.py
+        sha256: a35cccad278bbbf81992f8a4b512eba6ecd7c9a2271b644a2d55f3d371da0d6f
+        mode: '100644'
+      - path: scripts/tests/smoke_sh.sh
+        sha256: ac5009ddfa9fe9704605dd139104422741b775b90366f414385810f8bbabf3bf
+        mode: '100644'
+      - path: tests/conftest.py
+        sha256: 6c90ea4d300444c671e7b90dc4c947f8b46ea227a920c752accbf0cd74bb8fa9
+        mode: '100644'
+      - path: tests/fixtures/invalid.json
+        sha256: b52f363f908e94aa697ca93bfb8667853c9f92fd9d0f4d89efe7481315a5bc3b
+        mode: '100644'
+      - path: tests/fixtures/page_corrupt.html
+        sha256: f28807235c4b5be87b1b9c092be4be2c44a5522d2aa0144011036ca0341f7e76
+        mode: '100644'
+      - path: tests/fixtures/page_fail.html
+        sha256: 14ae2f0852a473eef2d5595ed23a1e25ad86bdb8f9cf58618d1ece01e556c8cb
+        mode: '100644'
+      - path: tests/fixtures/page_pass.html
+        sha256: b867f53a85ac0139d739c7a392cf583a43e2b31eb4e1779b1afabd3887eff62a
+        mode: '100644'
+      - path: tests/test_cli.py
+        sha256: 2499d9cedb69c603ecf60c3957c65e0522fe6b5163f4caad59ae73fe2a2451d3
+        mode: '100644'
+      - path: tests/test_golden_errors.py
+        sha256: d53dd5231f91786d5e5f9e6551f20b731d46632cdbd06685f253fdfd6f437cee
+        mode: '100644'
+      - path: tests/test_report_pilares.py
+        sha256: 011c6e9ae08e2a02fcc9299d32a03619c79bda3ab5b109c0495ea6c5e30b93fc
+        mode: '100644'
+      - path: tests/test_score_dictamen.py
+        sha256: 90d97ac3ad1814450beee447535748b2034b87bc1702c1d403e6e5dda4dbf117
+        mode: '100644'
+  - name: web-design-system-audit
+    version: 1.0.0
+    description: Read-only audit of the design system and style implementation quality of a single GitHub repository (and optional deployed website). Produce evidence-backed findings, executive summary, recommended action mode and a handoff ready for later specification work. Use when auditing design systems, style consistency or UI implementation quality. Not for accessibility/SEO/legal compliance (→ web-compliance), performance (→ web-performance) or writing a full specification (→ plan-specification).
+    domain: web
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - web-design-system-audit
+      - web
+      - design-system
+      - tokens
+      - components
+      - style-audit
+    entry: skills/web-design-system-audit/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 2c8aeb24a958edce5f16e70f17b1019e3bd2db1edc2e92738bff73fa7c37155f
+        mode: '100644'
+      - path: evals/evals.json
+        sha256: 366cf0ca1067e8e6e421d3aff73b3fe78b119f732436fc07b73fa2d1b6339417
+        mode: '100644'
+      - path: evals/triggers.json
+        sha256: 0a925fbebc37b2968049306928a83386baff8036b48e14b47a1e3baceca1fce8
+        mode: '100644'
+      - path: references/examples.md
+        sha256: 2a2bbf22b69609545fcc983838dfbaa3dc4f85561927c18bdf45c10c7f797c8c
+        mode: '100644'
+  - name: web-owasp
+    version: 8.0.0
+    description: 'Code security review (OWASP): injection, XSS, authn/authz, cryptography, SSRF, secrets and misconfiguration. Use when performing security review, OWASP or searching for vulnerabilities in this code. Not for dependency CVEs (→ role-linux) nor web compliance (→ web-compliance).'
+    domain: web
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - web-owasp
+      - web
+      - owasp
+      - injection
+      - xss
+      - authz
+      - crypto
+    entry: skills/web-owasp/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: f6703814ec21ebc7712071a9048a21be51709fd5403aa5c0271cde690b7d6752
+        mode: '100644'
+      - path: references/api-security.md
+        sha256: 7d38e0fffaba351cf67e4ef186921d477335f8d462d04dcffe7b7910ae2bc481
+        mode: '100644'
+      - path: references/authentication.md
+        sha256: 69c31ff9fdb134af8d90fcd91fe9688f26bc3664ac0c3baf0aa8a07eccc7b3fd
+        mode: '100644'
+      - path: references/authorization.md
+        sha256: 2e4fa1f1b570f5bd13181b5ab3cf82b9b3dc66941e60bddf0e0006863729a44e
+        mode: '100644'
+      - path: references/business-logic.md
+        sha256: b676f1a031c32edc2acee0ba0ab1a9c0f1e80560ffbc89679f293a5b4aa16bbf
+        mode: '100644'
+      - path: references/cryptography.md
+        sha256: b1b88f4c69fd00293831d6abdff56b40bcfd2a792760b516e886b988477d4764
+        mode: '100644'
+      - path: references/csrf.md
+        sha256: 5c14c048bce8948e87ac3c758eb6956ae6fb9483f04f6539f64d6e65c227bbf6
+        mode: '100644'
+      - path: references/data-protection.md
+        sha256: fc3869070334c8c598b50861fcf6f6cc9f6c953b640bf1535b43be68877d8be4
+        mode: '100644'
+      - path: references/dependency-audit-ecosystems.md
+        sha256: 2b2c5125d4e83db32a9cba5e23fa520db913cc527c81b8babacbb6e3005416a2
+        mode: '100644'
+      - path: references/dependency-audit-pipeline.md
+        sha256: f56343408c346cc4cf97f7a4fd05bea7dd5ba4ad0177355427550fae1565e272
+        mode: '100644'
+      - path: references/deserialization.md
+        sha256: 870df0afd01d0b339e31fd093d402ee31e18392b8709c3f612651d963aef8baa
+        mode: '100644'
+      - path: references/error-handling.md
+        sha256: 03aebd35246669b043beee713a214ae214d7064cc4ae9f149b68a94e1e2a02da
+        mode: '100644'
+      - path: references/file-security.md
+        sha256: ad8bcb81bbc756d56c017cb3814d6294210bee297205145e8ef303fcfbfe42d4
+        mode: '100644'
+      - path: references/hardening-source.md
+        sha256: 39942751c10af2bbc3e2fa081772cb766d224bd95eab4fbe384186d78c8eceef
+        mode: '100644'
+      - path: references/infrastructure-docker.md
+        sha256: 84bd49469c5a0cbd42fecdcce752de98cf6821b601dfef6a1920df61f030ae62
+        mode: '100644'
+      - path: references/injection.md
+        sha256: 78931692a7cc04fea59cd4cc7e11d91bff1309f806491893832e899d298724b9
+        mode: '100644'
+      - path: references/languages-javascript.md
+        sha256: f4226c82de13da9dec9be7b509932d74a4ade2c8d46b98a078a5b38bf8aa3319
+        mode: '100644'
+      - path: references/languages-python.md
+        sha256: 364fa09747e1d28cb337531bd7ffcda334a2728303e7da59f151366fc9852565
+        mode: '100644'
+      - path: references/logging.md
+        sha256: 2dc2fdfeb1de72939539cc5d49670d8441f08f4805d7e989e82fa0bf214440c0
+        mode: '100644'
+      - path: references/misconfiguration.md
+        sha256: e8d78e53f2dbdfbf1e4765dc266f1007a1e3dde3363596880c22fb9db050b0d2
+        mode: '100644'
+      - path: references/modern-threats.md
+        sha256: 398858dc639c1fc5455be1989c5aab3917f7af46312a096e70dc08d3a23699e2
+        mode: '100644'
+      - path: references/quick-patterns.md
+        sha256: 058d3dc3d2406b11304c4e5e3cd31b221eda06c97fb02cbce453089b3d9146c6
+        mode: '100644'
+      - path: references/security-checklist.md
+        sha256: c96bd696147358645999f90c4355ad5e8fbd48764c7c90438308e90f039a173a
+        mode: '100644'
+      - path: references/ssrf.md
+        sha256: d6375048b5197e467e7909f638eaba1aa47cd057ac640b1fbbbf738d5dd975ec
+        mode: '100644'
+      - path: references/supply-chain.md
+        sha256: 99be0ba7c4cfbe8b2f8194488a2905304eeafc69f79696d6e12109c4ec96b15b
+        mode: '100644'
+      - path: references/xss.md
+        sha256: 4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c
+        mode: '100644'
+  - name: web-performance
+    version: 8.0.0
+    description: 'Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12, TTFB/FCP, rendering (SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and technical frontend diagnosis. Use when performing performance audit, Lighthouse/CWV, load optimization, stability visual, caching or technical frontend diagnosis. Not for compliance audits (→ web-compliance) nor backend load testing.'
+    domain: web
+    type: audit
+    compatibility: grok-build, codex, opencode
+    keywords:
+      - web-performance
+      - web
+      - performance
+      - cwv
+      - lighthouse
+      - caching
+      - rendering
+    entry: skills/web-performance/SKILL.md
+    files:
+      - path: SKILL.md
+        sha256: 776f65725af06e9ba732a5fe68d024500ec45c6172f7d7468df4854ba51949dd
+        mode: '100644'
+      - path: references/caching-strategies.md
+        sha256: 6b4609c6fa0724eb78289b7bb216e2e0337a5a06bda1967c4a0c133771cbc2c1
+        mode: '100644'
+      - path: references/cwv-deep-dive.md
+        sha256: af5d0be36870a933de094754a7d8a952040ba588d1e1fe0f59b25da4880affec
+        mode: '100644'
+      - path: references/lighthouse-guide.md
+        sha256: 6f7cbefc6b231f724786bb445f3062cc042567a65e964b7d347e1d05770064cc
+        mode: '100644'
+      - path: references/performance.md
+        sha256: 7d8b141a67f09336325bc3e1bfa25250771f50bb3630632781e047bca0d46d40
+        mode: '100644'
+      - path: references/rendering-modes.md
+        sha256: 0f12fe2c4ca32c672ddec834cccc49905cbb56250ad3f85d742394a15f8309a2
+        mode: '100644'
+      - path: references/seo-tecnico.md
+        sha256: 33223cf4dc83c09da02dc5da7e9294170e24c8f0f9671f237c820ac068663849
+        mode: '100644'

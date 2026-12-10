@@ -10,13 +10,13 @@
 use crate::{Result, activation, files, plan_run, read_bounded, read_json, runtime_digest};
 use flate2::read::GzDecoder;
 use semver::Version;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt, symlink};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -457,7 +457,7 @@ fn new_slot(store: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn open_store(destination: &Path) -> Result<(PathBuf, File)> {
+pub(crate) fn open_store(destination: &Path) -> Result<(PathBuf, File)> {
     let store = activation::store_path(destination)?;
     DirBuilder::new()
         .recursive(true)
@@ -468,7 +468,7 @@ fn open_store(destination: &Path) -> Result<(PathBuf, File)> {
     Ok((store, lock))
 }
 
-fn absolute_hooks(stage: &Path, current: &Path) -> Result<()> {
+pub(crate) fn absolute_hooks(stage: &Path, current: &Path) -> Result<()> {
     let path = stage.join(".cursor/hooks.json");
     let mut data = read_json(&path)?;
     let hooks = data["hooks"]
@@ -586,6 +586,41 @@ fn cache_operator_bundle(source: &Path, current: &Path) -> Result<Option<String>
     Ok(Some(fingerprint))
 }
 
+fn manifest_files(root: &Path, relative: &Path, files: &mut BTreeMap<String, Value>) -> Result<()> {
+    for entry in fs::read_dir(root.join(relative))? {
+        let entry = entry?;
+        let name = relative.join(entry.file_name());
+        let metadata = entry.path().symlink_metadata()?;
+        if metadata.is_dir() {
+            manifest_files(root, &name, files)?;
+            continue;
+        }
+        if !metadata.is_file() {
+            return Err(format!("unexpected payload entry: {}", name.display()).into());
+        }
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        if path == ".runtime-manifest.json" {
+            continue;
+        }
+        let mut digest = Sha256::new();
+        io::copy(&mut File::open(root.join(&name))?, &mut digest)?;
+        files.insert(
+            path.to_owned(),
+            json!({"sha256": format!("{:x}", digest.finalize()), "mode": metadata.mode() & 0o7777}),
+        );
+    }
+    Ok(())
+}
+
+/// Per-file `{path: {sha256, mode}}` inventory of a materialized payload.
+/// The runtime manifest itself is never listed, so the recorded digest stays
+/// stable when the manifest is rewritten.
+pub(crate) fn file_manifest(root: &Path) -> Result<Value> {
+    let mut files = BTreeMap::new();
+    manifest_files(root, Path::new(""), &mut files)?;
+    Ok(Value::Object(files.into_iter().collect::<Map<_, _>>()))
+}
+
 /// Record the inventory of the installed payload so `doctor --fast` can revalidate it.
 fn write_installed_inventory(stage: &Path) -> Result<String> {
     let mut inventory = BTreeMap::new();
@@ -640,7 +675,8 @@ fn materialize(
     let origin = format!("release:{version}");
     let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
-        "origin": origin, "source": origin, "verified": manifest_verified(&verification)
+        "origin": origin, "source": origin, "verified": manifest_verified(&verification),
+        "files": file_manifest(stage)?
     });
     if let Some(bundle) = cache_operator_bundle(source, current)? {
         manifest["operator_bundle"] = json!(bundle);

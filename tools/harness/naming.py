@@ -24,6 +24,6 @@ LEGACY_STATUS_CMD = "/aw-status"
 
 SKILL_SELF = "project-machineroom"
 EXTENSION_DIR = "machineroom"
-AGENTS = ("mr-planner", "mr-verifier", "mr-worker")
+AGENTS = ("mr-orchestrator", "mr-programmer", "mr-planner", "mr-reviewer", "mr-verifier", "mr-worker")
 SUBAGENT = "mr_subagent"
 STATUS_CMD = "/mr-status"
