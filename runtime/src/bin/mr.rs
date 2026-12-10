@@ -1,6 +1,6 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, lifecycle, plan_run, plan_worker, promote,
-    registered, release, sandbox, status, validate_release,
+    registered, release, repair, sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -19,6 +19,9 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
                   [--components skills|full] [--verify] [--uninstall]
        mr update [--check|--apply] [--channel stable] [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
        mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
+       mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
+       mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr verify [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
@@ -287,6 +290,68 @@ fn uninstall_command(args: Vec<OsString>) -> Result<u8> {
                 .as_object()
                 .map_or(0, serde_json::Map::len)
         );
+    }
+    Ok(code)
+}
+
+fn repair_command(command: &str, args: Vec<OsString>) -> Result<u8> {
+    let mut options = repair::Options::default();
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--dry-run") if command == "repair" && !options.dry_run => options.dry_run = true,
+            Some("--repo") if options.repo.is_none() => {
+                options.repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--harness") if options.harness.is_none() => {
+                options.harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--source") if options.source.is_none() => {
+                options.source = Some(PathBuf::from(argument(&mut args, "--source")?));
+            }
+            Some("--runtime") if options.runtime.is_none() => {
+                options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if !matches!(
+        options.harness.as_deref(),
+        None | Some("all" | "grok-build" | "codex" | "opencode")
+    ) {
+        return Err("unsupported harness: use all|grok-build|codex|opencode".into());
+    }
+    let (report, code) = match command {
+        "diagnose" => repair::diagnose(&options)?,
+        "repair" => repair::repair(&options)?,
+        "verify" => repair::verify(&options)?,
+        _ => return Err(USAGE.into()),
+    };
+    if json_output {
+        println!("{report}");
+    } else {
+        let summary = &report["summary"];
+        println!(
+            "{}: {} (ok={}, missing={}, corrupt={}, mode_drift={}, untracked={})",
+            command,
+            report["outcome"].as_str().unwrap_or_default(),
+            summary["ok"],
+            summary["missing"],
+            summary["corrupt"],
+            summary["mode_drift"],
+            summary["untracked"]
+        );
+        for item in report["files"].as_array().into_iter().flatten() {
+            let status = item["status"].as_str().unwrap_or_default();
+            if status != "ok" {
+                println!("{status} {}", item["path"].as_str().unwrap_or_default());
+            }
+        }
+        if let Some(reason) = report["reason"].as_str() {
+            println!("{reason}");
+        }
     }
     Ok(code)
 }
@@ -638,6 +703,9 @@ fn run() -> Result<u8> {
     }
     if command == "uninstall" {
         return uninstall_command(args);
+    }
+    if matches!(command, "diagnose" | "repair" | "verify") {
+        return repair_command(command, args);
     }
     if command == "install" && has_harness_flags(&args) {
         return install_command(args);

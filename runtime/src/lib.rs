@@ -20,6 +20,7 @@ pub mod plan_worker;
 pub mod promote;
 pub mod registered;
 pub mod release;
+pub mod repair;
 pub mod sandbox;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
