@@ -10,10 +10,7 @@ export PYTHONPATH="$ROOT/tools${PYTHONPATH:+:$PYTHONPATH}"
 
 GATE_A=pass
 
-echo "[E2E] install dry-run no writes"
-MISS="$TMP/missing-target"
-bash scripts/install-cursor.sh --target "$MISS" --dry-run
-test ! -e "$MISS"
+echo "[E2E] install dry-run and native gate moved to scripts/tests/test_install.sh"
 
 echo "[E2E] mutator blocked without ApprovalProvider (deny path)"
 uv run --project tools python3 - <<'PY'

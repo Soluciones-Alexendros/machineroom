@@ -1,22 +1,20 @@
-//! Transitional M2 lifecycle for `mr install/update/uninstall`.
+//! Native `mr install/update/uninstall` lifecycle.
 //!
-//! The runtime install itself is native (`release::install`). Harness linking
-//! is delegated to the bundled Python installer while the native adapters land
-//! in M11 (#170). Uninstall only removes resources recorded in a manifest, so a
-//! user file or an unregistered directory is never deleted.
-
-use crate::{Result, read_json, release};
+//! The runtime install is native (`release::install`). Harness installation is
+//! also native now: [`crate::harness`] materializes versioned skill packages and
+//! records a manifest, so no `python3` or shell helper is invoked. Uninstall
+//! only removes resources recorded in a manifest, so user files and
+//! unregistered directories are never deleted.
+use crate::harness;
+use crate::{Result, release};
 use serde_json::{Map, Value, json};
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 pub const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
-pub const INSTALL_MANIFEST: &str = ".machineroom-install-manifest.json";
-pub const FULL_MANIFEST: &str = ".machineroom-full-manifest.json";
+pub const INSTALL_MANIFEST: &str = harness::install::MANIFEST;
+pub const FULL_MANIFEST: &str = harness::install::MANIFEST;
 const RUNTIME_MANIFEST: &str = ".runtime-manifest.json";
-const ADAPTER: &str = "tools/harness/installer_cli.py";
 
 #[derive(Default)]
 pub struct InstallRequest {
@@ -53,114 +51,20 @@ fn home() -> Result<PathBuf> {
     ))
 }
 
-fn harness_target(harness: &str, repo: &Path, user: bool) -> Result<PathBuf> {
-    let (project, user_root) = match harness {
-        "grok-build" => (".cursor", ".cursor"),
-        "codex" => (".agents", ".agents"),
-        "opencode" => (".opencode", "opencode"),
-        _ => return Err(format!("unsupported harness '{harness}'").into()),
-    };
-    if !user {
-        return Ok(std::path::absolute(repo)?.join(project));
-    }
-    if harness == "opencode" {
-        let base = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .unwrap_or(home()?.join(".config"));
-        Ok(base.join(user_root))
-    } else {
-        Ok(home()?.join(user_root))
-    }
+fn runtime_source(report: &Value) -> Result<PathBuf> {
+    report["destination"]
+        .as_str()
+        .map(PathBuf::from)
+        .ok_or_else(|| "runtime install report has no destination".into())
 }
 
-fn push_scope(args: &mut Vec<OsString>, repo: &Path, user: bool) {
-    if user {
-        args.push("--user".into());
-    } else {
-        args.push("--repo".into());
-        args.push(repo.as_os_str().to_owned());
-    }
+fn reused_runtime(path: &Path, version: &str) -> Value {
+    json!({
+        "status": "ok", "version": version, "destination": path, "reused": true
+    })
 }
 
-fn push_runtime(args: &mut Vec<OsString>, runtime: Option<&Path>) {
-    if let Some(path) = runtime {
-        args.push("--runtime".into());
-        args.push(path.as_os_str().to_owned());
-    }
-}
-
-fn python_available() -> bool {
-    Command::new("python3")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
-}
-
-/// Locate the transitional harness adapter: an explicit release source, the
-/// `MR_SOURCE` checkout, the release payload around this binary, or the
-/// installed runtime.
-fn find_adapter(source: Option<&Path>, runtime: Option<&Path>) -> Option<PathBuf> {
-    let mut candidates = Vec::new();
-    if let Some(path) = source {
-        candidates.push(path.join(ADAPTER));
-    }
-    if let Some(value) = std::env::var_os("MR_SOURCE") {
-        candidates.push(PathBuf::from(value).join(ADAPTER));
-    }
-    if let Ok(executable) = std::env::current_exe() {
-        let mut cursor = executable.parent();
-        for _ in 0..4 {
-            let Some(directory) = cursor else { break };
-            candidates.push(directory.join(ADAPTER));
-            cursor = directory.parent();
-        }
-    }
-    if let Some(path) = runtime {
-        candidates.push(path.join(ADAPTER));
-    }
-    candidates.into_iter().find(|path| path.is_file())
-}
-
-fn run_adapter(script: &Path, args: &[OsString]) -> Result<Value> {
-    let output = Command::new("python3").arg(script).args(args).output()?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr);
-        let detail = detail.trim();
-        return Err(format!(
-            "harness adapter {} exited {}: {}",
-            args.first()
-                .map(|arg| arg.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            output.status.code().unwrap_or(-1),
-            if detail.is_empty() {
-                "no stderr"
-            } else {
-                detail
-            }
-        )
-        .into());
-    }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("harness adapter returned invalid JSON: {error}").into())
-}
-
-fn adapter_args(
-    command: &str,
-    harness: &str,
-    repo: &Path,
-    user: bool,
-    runtime: Option<&Path>,
-) -> Vec<OsString> {
-    let mut args: Vec<OsString> = vec![command.into(), "--harness".into(), harness.into()];
-    push_scope(&mut args, repo, user);
-    push_runtime(&mut args, runtime);
-    args.push("--json".into());
-    args
-}
-
+/// Install or reuse the runtime, then materialize every selected harness.
 pub fn install(request: &InstallRequest) -> Result<(Value, u8)> {
     let harness = request
         .harness
@@ -176,68 +80,76 @@ pub fn install(request: &InstallRequest) -> Result<(Value, u8)> {
             dry_run: request.release.dry_run,
         });
     }
-    let runtime = release::install(&request.release)?;
+    let explicit = request.release.version.is_some()
+        || request.release.source.is_some()
+        || request.release.latest;
+    let installed = if explicit {
+        None
+    } else {
+        release::installed(request.release.runtime.as_deref())?
+    };
+    let runtime = match &installed {
+        Some((path, version)) => reused_runtime(path, &version.to_string()),
+        None => release::install(&request.release)?,
+    };
     if request.release.dry_run {
         return Ok((
             json!({
                 "status": "simulated", "command": "install", "runtime": runtime,
                 "harnesses": harnesses, "components": request.components,
-                "detail": "dry-run: runtime and harness links were not written"
+                "detail": "dry-run: runtime and harness packages were not written"
             }),
             0,
         ));
     }
-    let script = find_adapter(
-        request.release.source.as_deref(),
-        request.release.runtime.as_deref(),
-    )
-    .filter(|_| python_available());
-    let Some(script) = script else {
-        return Ok((
-            json!({
-                "status": "not_run", "command": "install", "runtime": runtime,
-                "harnesses": harnesses, "components": request.components,
-                "reason": "python3 plus tools/harness/installer_cli.py is unavailable; \
-                           the runtime is installed and harness linking becomes native in M11 (#170)"
-            }),
-            3,
-        ));
-    };
+    let source = runtime_source(&runtime)?;
     let repo = request.repo.clone().unwrap_or(std::env::current_dir()?);
-    let mut linked = Map::new();
-    for harness in &harnesses {
-        let target = harness_target(harness, &repo, request.user)?;
-        let manifest = manifest_path(harness, &target);
+    let mut installed_harnesses = Map::new();
+    for harness_name in &harnesses {
+        let spec = harness::layout::spec(harness_name)?;
+        let components = match request.components.as_deref() {
+            None if spec.full_components => harness::install::Components::Full,
+            value => harness::install::Components::parse(value)?,
+        };
+        let target = harness::layout::target(harness_name, &repo, request.user, None)?;
+        let manifest = target.join(harness::install::MANIFEST);
         let previous = fs::read(&manifest).ok();
-        let args = adapter_args(
-            "harness-install",
-            harness,
-            &repo,
-            request.user,
-            request.release.runtime.as_deref(),
-        );
-        match run_adapter(&script, &args) {
+        let result = harness::install::install(&harness::install::Request {
+            harness: harness_name.clone(),
+            source: source.clone(),
+            repo: repo.clone(),
+            user: request.user,
+            home: None,
+            components,
+            dry_run: false,
+        });
+        match result {
             Ok(report) => {
-                linked.insert(harness.clone(), report);
+                installed_harnesses.insert(harness_name.clone(), report);
             }
             Err(error) => {
-                let rollback = match rollback_harness(
-                    &script,
-                    harness,
-                    &repo,
-                    request.user,
-                    request.release.runtime.as_deref(),
-                    &manifest,
-                    previous,
-                ) {
-                    Ok(value) => value.to_owned(),
-                    Err(error) => format!("failed: {error}"),
+                let rollback = if fs::read(&manifest).ok() != previous {
+                    match harness::install::uninstall(
+                        harness_name,
+                        &repo,
+                        request.user,
+                        None,
+                        false,
+                    ) {
+                        Ok(_) => "uninstalled",
+                        Err(_) => "failed",
+                    }
+                } else {
+                    "none"
                 };
                 return Ok((
                     json!({
                         "status": "failed", "command": "install", "runtime": runtime,
-                        "harnesses": linked,
-                        "failure": {"harness": harness, "detail": error.to_string(), "rollback": rollback}
+                        "harnesses": installed_harnesses,
+                        "failure": {
+                            "harness": harness_name, "detail": error.to_string(),
+                            "rollback": rollback
+                        }
                     }),
                     1,
                 ));
@@ -246,244 +158,33 @@ pub fn install(request: &InstallRequest) -> Result<(Value, u8)> {
     }
     let mut report = json!({
         "status": "ok", "command": "install", "runtime": runtime,
-        "harnesses": linked, "components": request.components
+        "harnesses": installed_harnesses, "components": request.components
     });
     if request.verify {
-        let selection = if harnesses.len() == 3 {
-            "all".to_owned()
-        } else {
-            harnesses[0].clone()
-        };
-        let args = adapter_args(
-            "verify",
-            &selection,
-            &repo,
-            request.user,
-            request.release.runtime.as_deref(),
-        );
-        match run_adapter(&script, &args) {
-            Ok(verification) => {
-                let passed = verification["outcome"] == "pass";
-                report["verify"] = verification;
-                if !passed {
-                    report["status"] = json!("failed");
-                    return Ok((report, 1));
-                }
+        let mut outcome = "pass";
+        let mut verification = Map::new();
+        for harness_name in &harnesses {
+            let target = harness::layout::target(harness_name, &repo, request.user, None)?;
+            let verified = harness::verify::report(&source, &target, harness_name)?;
+            if verified.outcome() != "pass" {
+                outcome = "fail";
             }
-            Err(error) => {
-                report["status"] = json!("failed");
-                report["verify"] = json!({"outcome": "failed", "detail": error.to_string()});
-                return Ok((report, 1));
-            }
+            verification.insert(
+                harness_name.clone(),
+                json!({
+                    "outcome": verified.outcome(),
+                    "detail": verified.detail(harness_name),
+                    "manifest": verified.manifest,
+                }),
+            );
+        }
+        report["verify"] = json!({"outcome": outcome, "harnesses": verification});
+        if outcome != "pass" {
+            report["status"] = json!("failed");
+            return Ok((report, 1));
         }
     }
     Ok((report, 0))
-}
-
-/// Roll back a failed harness link only when this invocation changed the
-/// manifest, so a previously healthy install is never removed by mistake.
-fn rollback_harness(
-    script: &Path,
-    harness: &str,
-    repo: &Path,
-    user: bool,
-    runtime: Option<&Path>,
-    manifest: &Path,
-    previous: Option<Vec<u8>>,
-) -> Result<&'static str> {
-    if fs::read(manifest).ok() == previous {
-        return Ok("none");
-    }
-    let args = adapter_args("harness-uninstall", harness, repo, user, runtime);
-    match run_adapter(script, &args) {
-        Ok(_) => Ok("uninstalled"),
-        Err(error) => Err(format!("harness rollback failed: {error}").into()),
-    }
-}
-
-fn manifest_path(harness: &str, target: &Path) -> PathBuf {
-    if harness == "grok-build" && target.join(FULL_MANIFEST).is_file() {
-        target.join(FULL_MANIFEST)
-    } else {
-        target.join(INSTALL_MANIFEST)
-    }
-}
-
-struct Scan {
-    harness: String,
-    user: bool,
-    target: PathBuf,
-    manifest: PathBuf,
-    removals: Vec<PathBuf>,
-    retained: Vec<PathBuf>,
-}
-
-fn owned_symlink(destination: &Path, source_root: &Path) -> bool {
-    let Ok(metadata) = fs::symlink_metadata(destination) else {
-        return false;
-    };
-    if !metadata.file_type().is_symlink() {
-        return false;
-    }
-    fs::canonicalize(destination).is_ok_and(|resolved| resolved.starts_with(source_root))
-}
-
-fn source_root(manifest: &Value) -> Option<PathBuf> {
-    let raw = PathBuf::from(manifest["source_root"].as_str()?);
-    Some(raw.canonicalize().unwrap_or(raw))
-}
-
-fn scan_harness(harness: &str, repo: &Path, user: bool) -> Result<Option<Scan>> {
-    let mut target = harness_target(harness, repo, user)?;
-    if !target.join(INSTALL_MANIFEST).is_file()
-        && !target.join(FULL_MANIFEST).is_file()
-        && harness == "codex"
-        && !user
-    {
-        let legacy = std::path::absolute(repo)?.join(".codex");
-        if legacy.join(INSTALL_MANIFEST).is_file() {
-            target = legacy;
-        }
-    }
-    let full = target.join(FULL_MANIFEST);
-    if full.is_file() {
-        return scan_full(harness, user, target, full).map(Some);
-    }
-    let skills = target.join(INSTALL_MANIFEST);
-    if !skills.is_file() {
-        return Ok(None);
-    }
-    scan_skills(harness, user, target, skills).map(Some)
-}
-
-fn scan_skills(harness: &str, user: bool, target: PathBuf, manifest_path: PathBuf) -> Result<Scan> {
-    let manifest = read_json(&manifest_path)?;
-    let root = source_root(&manifest);
-    let mut scan = Scan {
-        harness: harness.to_owned(),
-        user,
-        target,
-        manifest: manifest_path,
-        removals: Vec::new(),
-        retained: Vec::new(),
-    };
-    for item in manifest["resources"].as_array().into_iter().flatten() {
-        let name = match item {
-            Value::String(name) => name.as_str(),
-            Value::Object(entry) => entry["path"].as_str().unwrap_or_default(),
-            _ => continue,
-        };
-        if name.is_empty() || name.contains('/') || name == "." || name == ".." {
-            continue;
-        }
-        let destination = scan.target.join("skills").join(name);
-        let owned = root
-            .as_deref()
-            .is_some_and(|root| owned_symlink(&destination, root));
-        if owned {
-            scan.removals.push(destination);
-        } else if destination.exists() || destination.is_symlink() {
-            scan.retained.push(destination);
-        }
-    }
-    Ok(scan)
-}
-
-fn scan_full(harness: &str, user: bool, target: PathBuf, manifest_path: PathBuf) -> Result<Scan> {
-    let manifest = read_json(&manifest_path)?;
-    let root = source_root(&manifest);
-    let mut scan = Scan {
-        harness: harness.to_owned(),
-        user,
-        target,
-        manifest: manifest_path,
-        removals: Vec::new(),
-        retained: Vec::new(),
-    };
-    for item in manifest["resources"].as_array().into_iter().flatten() {
-        let (relative, kind) = match item {
-            Value::String(path) => (path.as_str(), "symlink"),
-            Value::Object(entry) => (
-                entry["path"].as_str().unwrap_or_default(),
-                entry["kind"].as_str().unwrap_or("symlink"),
-            ),
-            _ => continue,
-        };
-        if relative.is_empty() || relative.contains("..") {
-            continue;
-        }
-        let destination = scan.target.join(relative);
-        if !destination.exists() && !destination.is_symlink() {
-            continue;
-        }
-        // Generated files (legacy user hooks.json) are never deleted: they may
-        // carry operator edits, and config belongs to the user.
-        if kind == "generated" {
-            scan.retained.push(destination);
-            continue;
-        }
-        let owned = root
-            .as_deref()
-            .is_some_and(|root| owned_symlink(&destination, root));
-        if owned {
-            scan.removals.push(destination);
-        } else {
-            scan.retained.push(destination);
-        }
-    }
-    Ok(scan)
-}
-
-fn relative_names(scan: &Scan, paths: &[PathBuf]) -> Vec<String> {
-    paths
-        .iter()
-        .map(|path| {
-            path.strip_prefix(&scan.target)
-                .unwrap_or(path)
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect()
-}
-
-fn scan_report(scan: &Scan, dry_run: bool) -> Value {
-    json!({
-        "status": "ok", "harness": scan.harness,
-        "scope": if scan.user { "user" } else { "project" },
-        "target": scan.target, "manifest": scan.manifest,
-        "removed": relative_names(scan, &scan.removals),
-        "retained": relative_names(scan, &scan.retained),
-        "dry_run": dry_run
-    })
-}
-
-fn apply_scan(scan: &Scan) -> Result<Value> {
-    for path in &scan.removals {
-        match fs::remove_file(path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
-    }
-    match fs::remove_file(&scan.manifest) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error.into()),
-    }
-    Ok(scan_report(scan, false))
-}
-
-fn apply_harness(
-    scan: &Scan,
-    script: Option<&Path>,
-    repo: &Path,
-    runtime: Option<&Path>,
-) -> Result<Value> {
-    if let Some(script) = script {
-        let args = adapter_args("harness-uninstall", &scan.harness, repo, scan.user, runtime);
-        return run_adapter(script, &args);
-    }
-    apply_scan(scan)
 }
 
 fn runtime_paths(explicit: Option<&Path>) -> Result<(Option<PathBuf>, PathBuf)> {
@@ -582,28 +283,21 @@ pub fn uninstall(request: &UninstallRequest) -> Result<(Value, u8)> {
     let runtime_requested = request.harness.is_none() || request.runtime.is_some();
     let mut harnesses = Map::new();
     let mut code = 0u8;
-    let script = find_adapter(None, None).filter(|_| python_available());
     if let Some(selection) = request.harness.as_deref() {
-        for harness in expand_harness(selection)? {
-            let Some(scan) = scan_harness(&harness, &repo, request.user)? else {
-                harnesses.insert(
-                    harness.clone(),
-                    json!({"status": "absent", "harness": harness,
-                           "detail": "no harness manifest found; nothing is registered to remove"}),
-                );
-                continue;
-            };
-            if request.dry_run {
-                harnesses.insert(harness, scan_report(&scan, true));
-                continue;
-            }
-            match apply_harness(&scan, script.as_deref(), &repo, request.runtime.as_deref()) {
+        for harness_name in expand_harness(selection)? {
+            match harness::install::uninstall(
+                &harness_name,
+                &repo,
+                request.user,
+                None,
+                request.dry_run,
+            ) {
                 Ok(report) => {
-                    harnesses.insert(harness, report);
+                    harnesses.insert(harness_name, report);
                 }
                 Err(error) => {
                     harnesses.insert(
-                        harness,
+                        harness_name,
                         json!({"status": "failed", "detail": error.to_string()}),
                     );
                     code = 1;

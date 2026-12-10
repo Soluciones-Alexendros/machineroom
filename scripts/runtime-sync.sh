@@ -100,15 +100,17 @@ if [[ "$CMD" == "rollback" ]]; then
     usage >&2
     exit 2
   fi
-  ARGS=(runtime-rollback)
+  ARGS=(rollback)
   if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
-  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+  MR=$(command -v mr || true)
+  [[ -n "$MR" ]] || { echo "not_run: native mr binary not found" >&2; exit 3; }
+  exec "$MR" "${ARGS[@]}"
 fi
 
-# install/update are implemented once in Python (tools/harness/installer_cli.py).
+# install/update are implemented once in the native runtime (`mr`).
 # Delegate instead of keeping a second download/verify/sync path.
 if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
-  for dependency in gh python3; do
+  for dependency in gh; do
     if ! command -v "$dependency" >/dev/null 2>&1; then
       echo "not_run: required dependency not found: $dependency" >&2
       if [[ "$JSON_OUT" == true ]]; then
@@ -117,6 +119,8 @@ if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
       exit 3
     fi
   done
+  MR=$(command -v mr || true)
+  [[ -n "$MR" ]] || { echo "not_run: native mr binary not found" >&2; exit 3; }
   if [[ "$CMD" == "update" ]]; then
     if [[ "$LATEST" == true && -n "$VERSION" ]]; then
       echo "ERROR: use either --latest or --version, not both" >&2
@@ -127,14 +131,14 @@ if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
       usage
       exit 2
     fi
-    ARGS=(runtime-update)
+    ARGS=(runtime-sync)
     if [[ "$LATEST" == true ]]; then ARGS+=(--latest); else ARGS+=(--version "$VERSION"); fi
   else
-    ARGS=(runtime-install --version "$VERSION")
+    ARGS=(install --version "$VERSION")
   fi
   if [[ "$DRY_RUN" == true ]]; then ARGS+=(--dry-run); fi
   if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
-  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+  exec "$MR" "${ARGS[@]}"
 fi
 
 if [[ "$CMD" == "sync" ]]; then

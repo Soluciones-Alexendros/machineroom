@@ -259,6 +259,52 @@ fn opencode_checks_are_registered_including_native_discovery() {
 }
 
 #[test]
+fn native_package_manifest_is_the_doctor_gate_and_tampering_fails() {
+    let scratch = Scratch::new();
+    checkout(&scratch.source(), "1.2.3");
+    fs::create_dir_all(scratch.target()).unwrap();
+    let report = machineroom_runtime::harness::install::install(
+        &machineroom_runtime::harness::install::Request {
+            harness: "codex".into(),
+            source: scratch.source(),
+            repo: scratch.target(),
+            user: false,
+            home: Some(scratch.home()),
+            components: machineroom_runtime::harness::install::Components::Skills,
+            dry_run: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(report["status"], "ok");
+    assert!(
+        scratch
+            .target()
+            .join(".agents/.machineroom-install.json")
+            .is_file()
+    );
+    let mut options = scratch.options();
+    options.harness = "codex".into();
+    let (report, code) = doctor::report(&options).unwrap();
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(by_id(&report, "codex-skill-links")["outcome"], "pass");
+
+    file(
+        &scratch.target().join(".agents/skills/alpha/SKILL.md"),
+        "tampered\n",
+    );
+    let (report, code) = doctor::report(&options).unwrap();
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(by_id(&report, "codex-skill-links")["outcome"], "fail");
+    assert!(
+        report["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason.as_str().unwrap().contains("alpha"))
+    );
+}
+
+#[test]
 fn native_doctor_cli_exit_codes_follow_the_report() {
     let scratch = Scratch::new();
     scratch.healthy();

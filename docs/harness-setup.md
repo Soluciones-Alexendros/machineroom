@@ -1,7 +1,10 @@
 # Harness setup — Grok Build, Codex CLI and OpenCode CLI
 
-`skills/` is the only committed catalog. The installer creates symlinks from a
-single machine runtime at `$HOME/.machineroom`; it never copies skill bodies.
+`skills/` is the only committed catalog. The native adapters in
+`runtime/src/harness/` build **versioned skill packages** (M10) from the active
+runtime and materialize them as real directories in each harness. No symlink
+points at the checkout, and installation no longer needs `python3` or `uv`
+(#179 closed by M11).
 
 Supported harnesses: `grok-build`, `codex`, `opencode`. Pi is not supported.
 
@@ -11,36 +14,39 @@ The home runtime is a verified release downloaded from GitHub. The development
 checkout stays in the working tree and is never copied there.
 
 ```bash
-./machineroom-install runtime-install --version 10.0.0
-./machineroom-install runtime-update --latest
-./machineroom-install status
+mr install --version 10.1.7
+mr update --check
+mr update
+mr status
 ```
 
-`runtime-install` verifies `SHA256SUMS` and the GitHub attestation, extracts with
-zip-slip/size gates, then swaps the runtime atomically with backup and rollback.
-The runtime records `release:<version>`, a payload digest and the absolute hook
-commands used by every harness. It only accepts a release-shaped tree (no
-`.git`) whose `package.json` matches the requested version.
-
-`runtime-update` resolves the latest stable SemVer tag unless `--version` is
-given. `--dry-run` prints the planned version/digest without writing.
+`mr install` verifies `SHA256SUMS`, the GitHub attestation and the
+`machineroom.lock` inventory, extracts with zip-slip/size gates, then swaps the
+runtime atomically with backup and rollback. The runtime records
+`release:<version>`, a payload digest and the absolute hook commands used by
+every harness. It only accepts a release-shaped tree (no `.git`) whose
+`package.json` matches the requested version.
 
 ## Harness install
 
 ```bash
 # Project scope
-./machineroom-install harness-install --harness grok-build --repo ~/Work/app
-./machineroom-install harness-install --harness codex --repo ~/Work/app
-./machineroom-install harness-install --harness opencode --repo ~/Work/app
+mr install --harness grok-build --repo ~/Work/app
+mr install --harness codex --repo ~/Work/app
+mr install --harness opencode --repo ~/Work/app
 
 # User scope
-./machineroom-install harness-install --harness grok-build --user
-./machineroom-install harness-install --harness codex --user
-./machineroom-install harness-install --harness opencode --user
+mr install --harness grok-build --user
+mr install --harness codex --user
+mr install --harness opencode --user
+
+# Dry-run and post-install verification
+mr install --harness codex --repo ~/Work/app --dry-run
+mr install --harness codex --repo ~/Work/app --verify
 ```
 
-`scripts/install.sh` is the compatibility dispatcher and accepts the same
-harnesses. `cursor` is an alias of `grok-build`; `pi` is rejected.
+`--components full` is the default for `grok-build` and is rejected for the
+other harnesses. `--dry-run` performs every preflight and writes nothing.
 
 | Harness    | Project target     | User target                                  | Components                   |
 | ---------- | ------------------ | -------------------------------------------- | ---------------------------- |
@@ -48,70 +54,68 @@ harnesses. `cursor` is an alias of `grok-build`; `pi` is rejected.
 | Codex CLI  | `<repo>/.agents`   | `~/.agents`                                  | skills                       |
 | OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills                       |
 
-### Committed vs generated
+Codex also recognises the legacy `~/.codex/skills` and `<repo>/.codex/skills`
+locations: an install migrates links recorded by a previous Machineroom
+manifest, and a foreign entry aborts before writing.
 
-`skills/` is the **only committed catalog**. Everything a harness consumes is either
-committed shared source or materialized by the installer:
+## Installed format
 
-| Path                                 | Committed in repo    | Generated on install                                  |
-| ------------------------------------ | -------------------- | ----------------------------------------------------- |
-| `skills/`                            | Yes (single source)  | Copied into `~/.machineroom/skills` (release payload) |
-| `.cursor/agents/`                    | Yes                  | Linked into `<repo>/.cursor/agents` or `~/.cursor`    |
-| `.cursor/hooks/`, `.cursor/rules/`   | Yes                  | Linked; hook commands point at the runtime            |
-| `.cursor/skills/`                    | No (only `.gitkeep`) | Linked per skill                                      |
-| `.agents/skills/` (Codex)            | No                   | Linked per skill (project or user)                    |
-| `.opencode/skills/` (OpenCode)       | No                   | Linked per skill (project or user)                    |
-| `.machineroom-install-manifest.json` | No (`.gitignore`)    | Written per install for repair/uninstall              |
+Every install materializes directories and records what it owns:
 
-There is no Codex/OpenCode manifest equivalent to `.cursor-plugin/`; those clients
-discover skills from their conventional directory, so the manifest would add no
-information. Grok Build keeps the Cursor-compatible plugin manifest because that is
-what `grok inspect` reads.
+| Path                                             | Content                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------ |
+| `<target>/skills/<name>/`                        | `SKILL.md`, `references/`, `scripts/`, `evals/`              |
+| `<target>/skills/<name>/.machineroom-skill.json` | name, version, package digest and per-file `sha256`/`mode`   |
+| `<target>/.machineroom-install.json`             | harness, scope, source version, skill digests and full files |
+| `<target>/.machineroom-install-journal.json`     | write-ahead journal; removed after a successful install      |
 
-Grok Build uses the Cursor-compatible layout that `grok inspect` discovers:
-`.cursor/skills`, `.cursor/agents`, `.cursor/hooks` and `.cursor/rules`. Hook
-commands are absolute paths into the runtime, so project and user scope share
-one `hooks.json` and the runtime is never rewritten by a harness install.
+`mr doctor` validates the install manifest and every per-file digest. A
+tampered or missing package file is a level A failure. `mr repair` re-materializes
+a drifted harness from the installed runtime. `mr uninstall` removes only recorded
+resources whose digest still matches; modified skills, foreign skills and user
+configuration are retained.
 
-Project links are absolute into the runtime. User links are relative. Every
-install writes `.machineroom-install-manifest.json` (skills harnesses) or
-`.machineroom-full-manifest.json` (Grok Build) and a write-ahead journal used
-for rollback. Foreign files, directories and symlinks are refused, never
-overwritten.
+Legacy installations based on symlinks have no new manifest. The doctor keeps
+diagnosing them with the historical link check (they still report `pass`) and
+`mr uninstall` removes only links that resolve into the recorded runtime.
+
+## Grok Build full components
+
+Project scope materializes `agents/`, `hooks/`, `rules/machineroom.mdc` and
+`hooks.json` under `<repo>/.cursor`. User scope omits the project rule
+(Cursor-compatible clients keep user rules in Customize → Rules) and rewrites
+hook commands to absolute runtime paths. Both scopes include the same manifest
+and digests, so `mr doctor --full --harness grok-build` verifies the complete
+component set.
 
 ## Lifecycle
 
 ```bash
-./machineroom-install diagnose --repo ~/Work/app --json
-./machineroom-install repair --harness grok-build --repo ~/Work/app
-./machineroom-install verify --repo ~/Work/app
+mr doctor --harness all --target ~/Work/app --json
+mr repair --harness grok-build --repo ~/Work/app
+mr verify --repo ~/Work/app
 ```
 
-- `diagnose` compares the runtime version with the latest GitHub release,
-  recomputes the payload digest, and reports missing/broken/foreign harness
-  links. Exit 0 means no deviations; 1 means degraded.
-- `repair` reinstalls the runtime (latest or `--version`) and relinks the
-  selected harness, or all harnesses when `--harness` is omitted.
-- `verify` is the post-install gate: runtime payload + digest + every installed
-  harness link. Exit 0 only on pass.
+- `doctor` compares the runtime version with the latest GitHub release,
+  recomputes the payload digest and validates every installed manifest and
+  package digest. Exit 0 means no deviations; 1 means failure.
+- `repair` restores missing/corrupt runtime files from a verified `--source`
+  and re-materializes a drifted harness from the installed runtime. `--dry-run`
+  plans without writing.
+- `verify` is the post-install gate.
 
-All commands accept `--json` and return structured failures
-`FAIL <component> <function>: <detail>`, plus a `failures` array in JSON.
+All commands accept `--json`.
 
-## Uninstall
+## Bootstrap
 
-```bash
-./machineroom-install harness-uninstall --harness codex --repo ~/Work/app
-./machineroom-install harness-uninstall --harness grok-build --user
-```
-
-Uninstall removes only resources recorded in the manifest and still resolving
-under the runtime. Foreign or replaced resources are retained.
+`scripts/bootstrap.sh` is a deprecated shim. It downloads and verifies the
+release, installs the runtime with `mr install`, then materializes the harness
+with `mr install --harness … --verify`. Only `gh`, `tar`, `sha256sum` and
+`realpath` are required; Python and `uv` are not (#179).
 
 ## Legacy installers
 
-`scripts/install-cursor.sh` and `scripts/install-opencode.sh` remain for flat
-skill destinations and development checkouts. They share
-`scripts/lib/link-skills.sh` and do not create the runtime. For anything that
-should persist across releases, use `machineroom-install` (project or user
-scope).
+`scripts/install.sh`, `scripts/install-cursor.sh` and
+`scripts/install-opencode.sh` are deprecated shims that delegate on
+`mr install --harness …`. `cursor` is an alias of `grok-build`; `pi` is
+rejected. They warn on stderr and exit 2 with `MR_SHIM_STRICT=1`.

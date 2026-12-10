@@ -56,19 +56,19 @@ OpenCode (V2):
 Install (project or user scope):
 
 ```bash
-bash scripts/install.sh --harness grok-build --target .cursor/skills
-bash scripts/install.sh --harness codex --target .agents/skills
-bash scripts/install.sh --harness opencode --target .opencode/skills
-bash scripts/install.sh --harness grok-build --user
+mr install --harness grok-build --repo .
+mr install --harness codex --repo .
+mr install --harness opencode --repo .
+mr install --harness grok-build --user
 ```
 
-Lifecycle: `./machineroom-install runtime-install|runtime-update`, `harness-install|harness-uninstall`, `diagnose`, `repair`, `verify`. `diagnose` compares the local runtime and harness links with GitHub; `verify` is the post-install gate.
+Lifecycle: `mr install|uninstall|doctor|repair|verify`. Installations materialize skill packages with manifest and digests; the deprecated shell installers delegate on `mr`. `doctor` compares the local runtime and installed packages with GitHub; `verify` is the post-install gate.
 
-An explicit `skills` entry in `opencode.json` takes precedence over `opencode/skills` links. If both register the same catalog ids, `doctor.py --harness opencode` fails with `opencode-source-collision` and the OpenCode user installer refuses to shadow them.
+An explicit `skills` entry in `opencode.json` takes precedence over installed packages. If both register the same catalog ids, `mr doctor --harness opencode` fails with `opencode-source-collision` and the native installer refuses to shadow them.
 
 ## Grok Build
 
-Grok Build discovers project skills from `.cursor/skills/` after `install.sh --harness grok-build` (symlinks into `~/.machineroom`). Invoke by matching `description` or with `/<name>` in the TUI. Grok has no `skill` tool; do not ask for one. OpenCode V2 does have one, and treats `disable-model-invocation: true` as `opencode/autoinvoke: false` (hidden from the model, still loadable by id).
+Grok Build discovers project skills from `.cursor/skills/` after `mr install --harness grok-build` (packages materialized from `~/.machineroom`). Invoke by matching `description` or with `/<name>` in the TUI. Grok has no `skill` tool; do not ask for one. OpenCode V2 does have one, and treats `disable-model-invocation: true` as `opencode/autoinvoke: false` (hidden from the model, still loadable by id).
 
 Product-mutating skill operations go only through `tools/execution` and `run_registered`. Do not invoke skill scripts ad hoc. Frontmatter `allowed-tools` does not authorize anything in Grok Build.
 

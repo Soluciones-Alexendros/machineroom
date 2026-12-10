@@ -42,37 +42,59 @@ if [ "${MR_OPENCODE_NATIVE_OPT_IN:-0}" != "1" ]; then
   exit 3
 fi
 
-# The unified installer reads the catalog from ~/.machineroom, not the checkout.
+# The native adapter materializes the catalog from a runtime fixture.
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "blocked: cargo not on PATH for the native installer" >&2
+  exit 3
+fi
 PKG_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/package.json")
-RELEASE="$TMP/release"
-PYTHONPATH="$ROOT/tools" python3 - "$ROOT" "$RELEASE" <<'PY'
-import shutil, sys
+MR_BIN="$ROOT/runtime/target/debug/mr"
+if [ ! -x "$MR_BIN" ]; then
+  cargo build --manifest-path "$ROOT/runtime/Cargo.toml" >/dev/null
+fi
+RELEASE="$HOME/.machineroom"
+PYTHONPATH="$ROOT/tools" python3 - "$ROOT" "$RELEASE" "$PKG_VERSION" <<'PY'
+import hashlib, json, shutil, sys
 from pathlib import Path
 from harness.installer import RUNTIME_PAYLOAD_DIRS, RUNTIME_PAYLOAD_FILES
-root, stage = Path(sys.argv[1]), Path(sys.argv[2])
+root, runtime, version = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+runtime.mkdir(parents=True)
 for relative in RUNTIME_PAYLOAD_DIRS:
-    shutil.copytree(root / relative, stage / relative, symlinks=False)
+    shutil.copytree(root / relative, runtime / relative, symlinks=False)
 for relative in RUNTIME_PAYLOAD_FILES:
-    target = stage / relative
+    target = runtime / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / relative, target)
+digest = hashlib.sha256()
+paths = [p for p in runtime.rglob("*") if p.is_file() and p.name != ".runtime-manifest.json"]
+for path in sorted(paths, key=lambda item: tuple(item.relative_to(runtime).parts)):
+    digest.update(str(path.relative_to(runtime)).encode())
+    digest.update(b"\0")
+    digest.update(path.read_bytes())
+    digest.update(b"\0")
+files = {
+    str(path.relative_to(runtime)): {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "mode": path.stat().st_mode & 0o7777}
+    for path in paths
+}
+(runtime / ".runtime-manifest.json").write_text(
+    json.dumps({
+        "schema_version": 1, "version": version, "digest": digest.hexdigest(),
+        "origin": "fixture", "files": files,
+    }) + "\n"
+)
 PY
-PYTHONPATH="$ROOT/tools" python3 "$ROOT/tools/harness/installer_cli.py" \
-  runtime-install --version "$PKG_VERSION" --source "$RELEASE" \
-  --runtime "$HOME/.machineroom" --json >"$TMP/runtime.json"
 
-bash "$ROOT/scripts/install.sh" --harness opencode \
-  --target "$TMP/project" --yes --json >"$TMP/install.json"
+"$MR_BIN" install --harness opencode --repo "$TMP/project" --runtime "$RELEASE" --json >"$TMP/install.json"
 python3 - "$TMP/install.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
-assert data["harness"] == "opencode", data
-assert data["installed"] == 18, data
+assert data["harnesses"]["opencode"]["harness"] == "opencode", data
+assert data["harnesses"]["opencode"]["installed"] == 18, data
 assert data["status"] == "ok", data
-print("OpenCode A install:", data["installed"], "skills")
+print("OpenCode A install:", data["harnesses"]["opencode"]["installed"], "skills")
 PY
 
-DOCTOR="uv run --project $ROOT/tools --frozen python $ROOT/tools/harness/doctor.py --source $ROOT"
+DOCTOR="$MR_BIN doctor --source $ROOT"
 
 $DOCTOR --harness opencode --target "$TMP/project" --json >"$TMP/static.json"
 python3 - "$TMP/static.json" <<'PY'

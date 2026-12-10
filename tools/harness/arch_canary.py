@@ -17,8 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from harness.installer import HARNESS_SPECS, Harness
-from harness.opencode import NATIVE_OPT_IN, NATIVE_SERVER
 from harness.subprocess_run import kill_process_group
+
+NATIVE_OPT_IN = "MR_OPENCODE_NATIVE_OPT_IN"
+NATIVE_SERVER = "MR_OPENCODE_NATIVE_SERVER"
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = re.compile(r"\bv?(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)\b")
@@ -27,6 +29,20 @@ VERSION = re.compile(r"\bv?(\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?)\b")
 def _call(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(ROOT / "tools/harness" / script), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=env["HOME"],
+        timeout=120,
+    )
+
+
+def _mr(source: Path, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    binary = source / "bin/mr"
+    command = str(binary) if binary.is_file() else shutil.which("mr", path=env["PATH"]) or "mr"
+    return subprocess.run(
+        [command, *args],
         capture_output=True,
         text=True,
         check=False,
@@ -184,8 +200,8 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
         Path(env["CODEX_HOME"]).mkdir(parents=True)
         Path(env["XDG_RUNTIME_DIR"]).mkdir(mode=0o700)
         version = json.loads((source / "package.json").read_text(encoding="utf-8"))["version"]
-        installed = _call(
-            "installer_cli.py", "runtime-install", "--version", version, "--source", str(source), "--json", env=env
+        installed = _mr(
+            source, "install", "--version", version, "--source", str(source), "--json", env=env
         )
         report: dict[str, Any] = {
             "schema_version": 1,
@@ -214,8 +230,8 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
                 continue
             project = temp / harness.value
             project.mkdir()
-            linked = _call(
-                "installer_cli.py", "harness-install", "--harness", harness.value, "--repo", str(project), env=env
+            linked = _mr(
+                source, "install", "--harness", harness.value, "--repo", str(project), "--json", env=env
             )
             if linked.returncode:
                 entry["level_a"] = {"outcome": "fail", "detail": linked.stderr.strip()}
@@ -238,7 +254,7 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
                 continue
             if harness == Harness.GROK_BUILD:
                 # User links are discovered without granting trust to a project.
-                linked = _call("installer_cli.py", "harness-install", "--harness", harness.value, "--user", env=env)
+                linked = _mr(source, "install", "--harness", harness.value, "--user", "--json", env=env)
                 if linked.returncode:
                     entry["level_b"] = {"outcome": "fail", "detail": linked.stderr.strip()}
                     continue

@@ -99,8 +99,8 @@ on_exit() {
   trap - EXIT
   if [[ "$rc" -ne 0 ]]; then
     set +e
-    if [[ -n "$INSTALLED" && -f "$PACKAGE/machineroom-install" ]]; then
-      bash "$PACKAGE/machineroom-install" harness-uninstall --harness "$INSTALLED" --repo "$TARGET" --json \
+    if [[ -n "$INSTALLED" && -x "$PACKAGE/bin/mr" ]]; then
+      "$PACKAGE/bin/mr" uninstall --harness "$INSTALLED" --repo "$TARGET" --json \
         >>"$WORK/rollback.log" 2>&1
     fi
     if [[ "$JSON_OUT" == true ]]; then
@@ -147,70 +147,17 @@ test -d "$PACKAGE"
 if [[ -x "$PACKAGE/bin/mr" ]]; then
   # Native release path: the shared Rust verifier authenticates the archive digest,
   # the SHA256SUMS entry, the attestation and the whole payload inventory before
-  # `mr install` creates any activation state.
+  # `mr install` creates any activation state. Harness installation is native too,
+  # so bootstrap no longer needs python3 or uv (#179).
   "$PACKAGE/bin/mr" validate --release "$PACKAGE" --json >"$WORK/verify-release.json"
   "$PACKAGE/bin/mr" install --source "$PACKAGE" --version "$VERSION" --json >"$WORK/runtime.json"
   mkdir -p "$TARGET"
-  if ! command -v python3 >/dev/null 2>&1 || ! command -v uv >/dev/null 2>&1; then
-    echo "not_run: mr installs the runtime but harness linking needs python3+uv (#179)" >&2
-    exit 3
-  fi
-  export PYTHONDONTWRITEBYTECODE=1
-  export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
 
-  # 1. Runtime already materialised by mr install (step above).
-  # 2. Link the requested harness to the runtime.
+  # 1. Runtime materialised by mr install above.
+  # 2. Materialize the requested harness from the runtime packages and verify it.
   INSTALLED="$HARNESS"
-  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-    harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
-
-  # 3. Post-install verification (runtime + harness links).
-  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-    verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
-  python3 - "$WORK/verify.json" <<'PY'
-import json, sys
-report = json.load(open(sys.argv[1]))
-if report.get("outcome") != "pass":
-    print(f"verify failed: {report.get('checks')}", file=sys.stderr)
-    raise SystemExit(1)
-PY
+  "$PACKAGE/bin/mr" install --harness "$HARNESS" --repo "$TARGET" --verify --json >"$WORK/install.json"
 else
-  # Development fixtures that predate the Rust binary keep the reference path.
-  # There is no `mr` in the archive, so verification stays in shell for this lane.
-  (
-    cd "$WORK"
-    sha256sum -c SHA256SUMS
-  ) >"$WORK/checksum.log" 2>&1
-  gh attestation verify "$ARCHIVE" -R "$REPOSITORY" >"$WORK/attestation.log" 2>&1
-  mkdir -p "$TARGET"
-  for dependency in python3 uv; do
-    if ! command -v "$dependency" >/dev/null 2>&1; then
-      echo "not_run: required dependency not found: $dependency" >&2
-      exit 3
-    fi
-  done
-  STORE="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/releases"
-  export PYTHONDONTWRITEBYTECODE=1
-  PACKAGE=$(PYTHONPATH="$ROOT/tools" python3 -m harness.bootstrap "$ARCHIVE" "$STORE" --persist-version "$VERSION")
-  export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
-
-  # 1. Materialise the single shared runtime at $HOME/.machineroom.
-  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-    runtime-install --version "$VERSION" --source "$PACKAGE" --json >"$WORK/runtime.json"
-
-  # 2. Link the requested harness to the runtime.
-  INSTALLED="$HARNESS"
-  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-    harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
-
-  # 3. Post-install verification (runtime + harness links).
-  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
-    verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
-  python3 - "$WORK/verify.json" <<'PY'
-import json, sys
-report = json.load(open(sys.argv[1]))
-if report.get("outcome") != "pass":
-    print(f"verify failed: {report.get('checks')}", file=sys.stderr)
-    raise SystemExit(1)
-PY
+  echo "not_run: release has no native mr binary; bootstrap needs a Rust-enabled release" >&2
+  exit 3
 fi

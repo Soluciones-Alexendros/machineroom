@@ -10,7 +10,7 @@
 //! the installed runtime, never deletes untracked files, and never touches
 //! `~/.machineroom` user configuration or a project's `.machineroom/` state.
 
-use crate::{Result, lifecycle, read_json, release, runtime_digest};
+use crate::{Result, harness, read_json, release, runtime_digest};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -365,66 +365,88 @@ fn inspect(options: &Options) -> Result<Inspection> {
     Ok(inspection)
 }
 
-fn harness_report(harness: &str, repo: &Path, runtime: &Path) -> Result<Value> {
-    let base = match harness {
-        "grok-build" => ".cursor",
-        "codex" => ".agents",
-        "opencode" => ".opencode",
-        _ => return Err(format!("unsupported harness '{harness}'").into()),
+fn harness_report(name: &str, repo: &Path, runtime: &Path) -> Result<Value> {
+    let mut target = match name {
+        "grok-build" => repo.join(".cursor"),
+        "codex" => repo.join(".agents"),
+        "opencode" => repo.join(".opencode"),
+        _ => return Err(format!("unsupported harness '{name}'").into()),
     };
-    let mut target = repo.join(base);
-    if harness == "codex"
-        && !target.join(lifecycle::INSTALL_MANIFEST).is_file()
+    if name == "codex"
+        && !target.join(harness::install::MANIFEST).is_file()
         && repo
             .join(".codex")
-            .join(lifecycle::INSTALL_MANIFEST)
+            .join(harness::install::MANIFEST)
             .is_file()
     {
         target = repo.join(".codex");
     }
-    let (manifest_name, full) = if target.join(lifecycle::FULL_MANIFEST).is_file() {
-        (lifecycle::FULL_MANIFEST, true)
-    } else if target.join(lifecycle::INSTALL_MANIFEST).is_file() {
-        (lifecycle::INSTALL_MANIFEST, false)
-    } else {
+    if !target.join(harness::install::MANIFEST).is_file() {
         return Ok(json!({
             "status": "not_run", "target": target,
-            "detail": "no harness install manifest; links are owned by the installer (M11)"
+            "detail": "no native harness install manifest (legacy links are diagnosed by mr doctor)"
         }));
-    };
-    let manifest = read_json(&target.join(manifest_name))?;
-    let root = fs::canonicalize(runtime).unwrap_or_else(|_| runtime.to_owned());
-    let mut checked = 0usize;
-    let mut deviations = Vec::new();
-    for resource in manifest["resources"].as_array().into_iter().flatten() {
-        let name = match resource {
-            Value::String(name) => name.as_str(),
-            Value::Object(entry) => entry["path"].as_str().unwrap_or_default(),
+    }
+    let verified = harness::verify::report(runtime, &target, name)?;
+    Ok(json!({
+        "status": if verified.outcome() == "pass" { "ok" } else { "drift" },
+        "target": target, "manifest": harness::install::MANIFEST,
+        "skills": verified.skills, "files": verified.files,
+        "advisory": true, "deviations": verified.errors,
+    }))
+}
+
+/// Re-materialize a drifted native harness from the installed runtime.
+fn repair_harnesses(options: &Options, runtime: &Path) -> Result<Vec<Value>> {
+    let repo = options.repo.clone().unwrap_or(std::env::current_dir()?);
+    let repo = std::path::absolute(repo)?;
+    let mut repaired = Vec::new();
+    for harness_name in options.harnesses()? {
+        let mut target = match harness_name {
+            "grok-build" => repo.join(".cursor"),
+            "codex" => repo.join(".agents"),
+            "opencode" => repo.join(".opencode"),
             _ => continue,
         };
-        if name.is_empty() {
-            continue;
+        if harness_name == "codex"
+            && !target.join(harness::install::MANIFEST).is_file()
+            && repo
+                .join(".codex")
+                .join(harness::install::MANIFEST)
+                .is_file()
+        {
+            target = repo.join(".codex");
         }
-        checked += 1;
-        let relative = if full || name.contains('/') {
-            name.to_owned()
-        } else {
-            format!("skills/{name}")
-        };
-        let destination = target.join(&relative);
-        let Ok(resolved) = destination.canonicalize() else {
-            deviations.push(json!({"path": relative, "status": "missing"}));
+        let Ok(manifest) = read_json(&target.join(harness::install::MANIFEST)) else {
             continue;
         };
-        if !resolved.starts_with(&root) {
-            deviations.push(json!({"path": relative, "status": "wrong_target"}));
+        let verified = harness::verify::report(runtime, &target, harness_name)?;
+        if verified.errors.is_empty() {
+            continue;
         }
+        if options.dry_run {
+            repaired.push(json!({
+                "harness": harness_name, "status": "simulated",
+                "deviations": verified.errors
+            }));
+            continue;
+        }
+        let components = harness::install::Components::parse(manifest["components"].as_str())?;
+        let report = harness::install::install(&harness::install::Request {
+            harness: harness_name.to_owned(),
+            source: runtime.to_owned(),
+            repo: repo.clone(),
+            user: false,
+            home: None,
+            components,
+            dry_run: false,
+        })?;
+        repaired.push(json!({
+            "harness": harness_name, "status": "repaired",
+            "deviations": verified.errors, "report": report
+        }));
     }
-    Ok(json!({
-        "status": if deviations.is_empty() { "ok" } else { "drift" },
-        "target": target, "manifest": manifest_name, "checked": checked,
-        "advisory": true, "deviations": deviations
-    }))
+    Ok(repaired)
 }
 
 fn report(command: &str, options: &Options, inspection: &Inspection) -> Result<Value> {
@@ -623,6 +645,8 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
         value["status"] = json!("not_run");
         return Ok((value, 3));
     }
+    let harness_repairs = repair_harnesses(options, &inspection.runtime)?;
+    value["harnesses_repaired"] = json!(harness_repairs);
     let deviations = repairable(&inspection);
     if deviations.is_empty() && inspection.mismatched.is_empty() {
         value["status"] = json!("ok");
