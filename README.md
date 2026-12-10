@@ -194,7 +194,7 @@ Consulta `docs/harness-integration.md`, `docs/harness-setup.md` y `docs/routing.
 
 ## Skills por dominio
 
-18 skills en 5 dominios. La tabla la escribe `tools/skill-index/generate.py` entre los marcadores.
+18 skills en 5 dominios. La tabla la escribe el runtime nativo (`mr validate`) entre los marcadores; `tools/skill-index/generate.py` es un shim que lo invoca.
 
 <!-- SKILL-INDEX:START -->
 

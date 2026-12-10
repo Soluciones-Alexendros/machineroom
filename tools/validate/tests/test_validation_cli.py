@@ -1,5 +1,6 @@
 """Contract cases for the public canonical validation entry point."""
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -30,6 +31,21 @@ def test_validate_rejects_bad_usage(tmp_path: Path, flags: list[str], diagnostic
 
 @pytest.mark.parametrize("index_exists", [False, True])
 def test_check_index_reports_drift_without_writing(tmp_path: Path, index_exists: bool) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "skill_index_generate", ROOT / "tools" / "skill-index" / "generate.py"
+    )
+    assert spec is not None and spec.loader is not None
+    generate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generate)
+    if generate.resolve_binary(ROOT) is None:
+        pytest.skip("not_run: no mr binary (compila runtime/ o define MR_BIN)")
+    (tmp_path / "package.json").write_text('{"version": "1.0.0"}', encoding="utf-8")
+    skill = tmp_path / "skills" / "demo"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Fixture skill\nmetadata:\n  domain: role\n---\n# Demo\n",
+        encoding="utf-8",
+    )
     tools = tmp_path / "tools"
     tools.mkdir()
     (tools / "skill-index").symlink_to(ROOT / "tools/skill-index", target_is_directory=True)

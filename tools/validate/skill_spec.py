@@ -260,6 +260,13 @@ def check_catalog(root: Path, names: set[str]) -> None:
     except RuntimeError as exc:
         ERRORS.append(f"[catalog] {exc}")
         return
+    index_path = root / "skill-index.json"
+    try:
+        index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else gen.build_index(root)
+    except Exception as exc:
+        ERRORS.append(f"[catalog] indice no disponible: {exc}; ejecuta mr validate")
+        return
+    expected = gen.normalize_catalog(gen.render_table(index))
     for rel in gen.DOC_PATHS:
         path = root / rel
         if not path.is_file():
@@ -270,7 +277,6 @@ def check_catalog(root: Path, names: set[str]) -> None:
         if region is None:
             ERRORS.append(f"[catalog] {rel} sin {gen.START} / {gen.END}")
             continue
-        expected = gen.normalize_catalog(gen.catalog_markdown(root))
         if gen.normalize_catalog(region) != expected:
             ERRORS.append(f"[catalog] {rel} bloque distinto del generador")
         found = catalog_names(region)

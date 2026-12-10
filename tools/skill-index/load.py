@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -43,10 +44,13 @@ def _resolve_index_path(root: Path) -> Path | None:
 def load_skill_index(repo: Path | str) -> dict[str, Any]:
     """Load ``<repo>/skill-index.json``; generate if missing; fail loud on errors.
 
+    Generation is delegated to the native runtime. Without a binary the router
+    degrades to the name-only scan and reports ``not_run`` on stderr: it never
+    hands the catalog to a second generator that could drift from Rust.
+
     Does not consult ``./skill-index.json`` from CWD: a foreign working directory must
     not shadow the repo catalog used by workspace-router / skill-router. Generator /
-    ``RuntimeError`` failures raise (fail-fast). Falls back to scanning ``skills/`` only when
-    the index is still absent after a successful ensure, or when ensure is not applicable.
+    ``RuntimeError`` failures raise (fail-fast).
     """
     root = Path(repo).resolve()
     index_path = _resolve_index_path(root)
@@ -54,7 +58,11 @@ def load_skill_index(repo: Path | str) -> dict[str, Any]:
         return json.loads(index_path.read_text(encoding="utf-8"))
 
     generate = get_generate_module()
-    generate.ensure_index(root)
+    try:
+        generate.ensure_index(root)
+    except generate.IndexUnavailableError as exc:
+        print(f"not_run: no native runtime for skill-index ({exc}); usando scan de nombres", file=sys.stderr)
+        return _scan_skills_fallback(root)
 
     index_path = _resolve_index_path(root)
     if index_path is None:
