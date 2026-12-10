@@ -39,7 +39,6 @@ def _assert_full_components(home: Path) -> None:
             assert not Path(os.readlink(path)).is_absolute(), relative
 
 
-
 def _runtime(home: Path) -> Path:
     dest = home / ".machineroom"
     sync_payload(ROOT, dest, origin="sync")

@@ -136,5 +136,3 @@ def test_relative_skills_path_resolves_against_root(tmp_path: Path, monkeypatch:
     check = opencode_source_collision_check(tmp_path, tmp_path / "catalog-src", {"role-linux"})
     assert check.outcome == "fail"
     assert "role-linux" in check.detail
-
-
