@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -13,6 +14,34 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from skill_index_load import get_generate_module, load_skill_index  # noqa: E402
+
+ROUTE = ROOT / "tools" / "skill-router" / "route.py"
+LOAD = ROOT / "tools" / "skill-index" / "load.py"
+
+ROUTE_PROMPTS = [
+    ("audita la salud del sistema", "local-maintenance"),
+    ("configura husky y pre-commit", "project-status"),
+    ("define la cobertura de tests con TDD", "plan-testing"),
+    ("implementa una API backend con background jobs", "role-back"),
+    ("implementa una ruta cliente con un formulario frontend", "role-front"),
+    ("empaqueta la app en un paquete deb", "role-linux"),
+]
+ROUTE_INTENTIONS = {
+    "quiero instalar las habilidades en Pi": ["project-machineroom"],
+    "audita el repositorio": ["project-status"],
+    "prepara un cambio con pruebas": ["plan-specification"],
+    "audita el proyecto y prepara un cambio con pruebas": ["project-status", "plan-specification"],
+    "qué tiempo hace mañana": [],
+}
+
+
+def load_module(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def seed_skill(root: Path, name: str = "demo-skill") -> None:
@@ -109,3 +138,29 @@ def test_load_skill_index_ignores_foreign_cwd_index(tmp_path: Path, monkeypatch:
     )
     data = load_skill_index(repo)
     assert data["skills"][0]["name"] == "from-repo-index"
+
+
+def test_fallback_entries_match_native_index() -> None:
+    """Without a divergence: the frontmatter scan equals the Rust index entries."""
+    gen = get_generate_module()
+    if gen.resolve_binary(ROOT) is None:
+        pytest.skip("not_run: no mr binary (compila runtime/ o define MR_BIN)")
+    load_mod = load_module("skill_index_load_impl", LOAD)
+    native = gen.build_index(ROOT)
+    fallback = load_mod._scan_skills_fallback(ROOT)
+    assert fallback["skills"] == native["skills"]
+
+
+def test_fallback_alone_routes_route_prompts(monkeypatch: Any) -> None:
+    """The degraded path must score the real catalog, not name-only entries."""
+    load_mod = load_module("skill_index_load_impl", LOAD)
+    route = load_module("route_fallback_test", ROUTE)
+    fallback = load_mod._scan_skills_fallback(ROOT)
+    monkeypatch.setattr(route, "load_index", lambda: fallback)
+    for prompt, expected in ROUTE_PROMPTS:
+        ranked = route.route(prompt, top=1)
+        assert ranked, prompt
+        assert ranked[0][1]["name"] == expected, prompt
+        assert ranked[0][0] > 0, prompt
+    for text, expected in ROUTE_INTENTIONS.items():
+        assert [skill["name"] for _score, skill in route.route(text)] == expected, text
