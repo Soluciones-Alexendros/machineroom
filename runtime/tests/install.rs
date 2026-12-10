@@ -265,31 +265,90 @@ esac
     assert_eq!(json_success(sync(true))["version"], "1.0.0");
 }
 
+/// Registry matching one fixture skill (`skills/<name>/SKILL.md` only).
+fn registry_fixture(skill_md: &str, name: &str, version: &str, description: &str) -> String {
+    let digest = Sha256::digest(skill_md.as_bytes());
+    format!(
+        "schema_version: 1\nskills:\n  - name: {name}\n    version: {version}\n    description: {description}\n    domain: role\n    type: atomic\n    compatibility: cursor, pi\n    keywords: []\n    entry: skills/{name}/SKILL.md\n    files:\n      - path: SKILL.md\n        sha256: {digest:x}\n        mode: '100644'\n"
+    )
+}
+
+fn catalog_markers() -> &'static str {
+    "<!-- SKILL-INDEX:START -->\n| Skill | Domain | Description |\n| --- | --- | --- |\n| `example` | role | Fixture skill |\n<!-- SKILL-INDEX:END -->\n"
+}
+
+fn validate_catalog(root: &Path, check: bool) -> Output {
+    let mut cmd = mr(root);
+    cmd.args(["validate", "--json", "--root"]).arg(root);
+    if check {
+        cmd.arg("--check-index");
+    }
+    cmd.output().unwrap()
+}
+
 #[test]
 fn validate_catalog_reports_drift_without_rewriting_in_check_mode() {
     let temp = tempdir().unwrap();
     let root = temp.path();
+    let skill = "---\nname: example\ndescription: Fixture skill\nmetadata:\n  domain: role\n---\n# Example\n";
+    file(&root.join("skills/example/SKILL.md"), skill);
+    file(
+        &root.join("skills/registry.yaml"),
+        &registry_fixture(skill, "example", "''", "Fixture skill"),
+    );
+    file(&root.join("README.md"), catalog_markers());
+    file(&root.join("docs/TAXONOMY.md"), catalog_markers());
+    let index = root.join("skill-index.json");
+    assert_eq!(validate_catalog(root, true).status.code(), Some(1));
+    assert!(!index.exists());
+    assert_eq!(json_success(validate_catalog(root, false))["skills"], 1);
+    assert_eq!(validate_catalog(root, true).status.code(), Some(0));
+    file(&index, "stale");
+    assert_eq!(validate_catalog(root, true).status.code(), Some(1));
+    assert_eq!(fs::read_to_string(index).unwrap(), "stale");
+}
+
+#[test]
+fn validate_catalog_reports_registry_drift_without_rewriting_it() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let skill = "---\nname: example\ndescription: Fixture skill\nmetadata:\n  version: 0.1.0\n  domain: role\n---\n# Example\n";
+    file(&root.join("skills/example/SKILL.md"), skill);
+    let registry = registry_fixture(skill, "example", "0.1.0", "Fixture skill");
+    file(&root.join("skills/registry.yaml"), &registry);
+    file(&root.join("README.md"), catalog_markers());
+    file(&root.join("docs/TAXONOMY.md"), catalog_markers());
+    assert_eq!(json_success(validate_catalog(root, false))["skills"], 1);
+    assert_eq!(validate_catalog(root, true).status.code(), Some(0));
+
+    // Frontmatter bumped without regenerating the registry.
     file(
         &root.join("skills/example/SKILL.md"),
-        "---\nname: example\ndescription: Fixture skill\nmetadata:\n  domain: role\n---\n# Example\n",
+        &skill.replace("0.1.0", "0.2.0"),
     );
-    let catalog = "<!-- SKILL-INDEX:START -->\n| Skill | Domain | Description |\n| --- | --- | --- |\n| `example` | role | Fixture skill |\n<!-- SKILL-INDEX:END -->\n";
-    file(&root.join("README.md"), catalog);
-    file(&root.join("docs/TAXONOMY.md"), catalog);
-    let validate = |check| {
-        let mut cmd = mr(root);
-        cmd.args(["validate", "--json", "--root"]).arg(root);
-        if check {
-            cmd.arg("--check-index");
-        }
-        cmd.output().unwrap()
-    };
-    let index = root.join("skill-index.json");
-    assert_eq!(validate(true).status.code(), Some(1));
-    assert!(!index.exists());
-    assert_eq!(json_success(validate(false))["skills"], 1);
-    assert_eq!(validate(true).status.code(), Some(0));
-    file(&index, "stale");
-    assert_eq!(validate(true).status.code(), Some(1));
-    assert_eq!(fs::read_to_string(index).unwrap(), "stale");
+    let output = validate_catalog(root, true);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("[catalog] registry desincronizado"), "{stdout}");
+    assert!(stdout.contains("example: version"), "{stdout}");
+    assert_eq!(
+        fs::read_to_string(root.join("skills/registry.yaml")).unwrap(),
+        registry
+    );
+
+    // Restored registry passes again; a new file in the tree is drift.
+    file(
+        &root.join("skills/example/SKILL.md"),
+        skill,
+    );
+    assert_eq!(validate_catalog(root, true).status.code(), Some(0));
+    file(
+        &root.join("skills/example/references/notes.md"),
+        "extra\n",
+    );
+    let output = validate_catalog(root, true);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("registry desincronizado"), "{stdout}");
+    assert!(stdout.contains("references/notes.md"), "{stdout}");
 }
