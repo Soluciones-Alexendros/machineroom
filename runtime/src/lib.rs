@@ -131,33 +131,9 @@ pub(crate) fn read_json(path: &Path) -> Result<Value> {
     )?)?)
 }
 
+/// Validate a release payload (and its sibling artifact when published) with the shared verifier.
 pub fn validate_release(root: &Path) -> Result<Value> {
-    let lock = read_json(&root.join("machineroom.lock"))?;
-    if lock["schema_version"].as_u64() != Some(1) {
-        return Err("unsupported machineroom.lock schema_version".into());
-    }
-    let expected = lock["files"]
-        .as_object()
-        .ok_or("missing lock file inventory")?;
-    let mut inventory = BTreeMap::new();
-    files(root, Path::new(""), &mut inventory)?;
-    inventory.remove(Path::new("machineroom.lock"));
-    for (name, mode) in &inventory {
-        let path = name.to_str().ok_or("payload path must use UTF-8")?;
-        let entry = expected
-            .get(path)
-            .ok_or_else(|| format!("unlisted payload file: {path}"))?;
-        let mut digest = Sha256::new();
-        io::copy(&mut File::open(root.join(name))?, &mut digest)?;
-        let observed = format!("{:x}", digest.finalize());
-        if entry[0].as_u64() != Some((*mode).into()) || entry[1].as_str() != Some(&observed) {
-            return Err(format!("machineroom.lock differs for {path}").into());
-        }
-    }
-    if inventory.len() != expected.len() {
-        return Err("machineroom.lock lists missing files".into());
-    }
-    Ok(json!({"outcome": "pass", "files": inventory.len()}))
+    release::verify(root)
 }
 
 pub fn doctor_fast(root: &Path) -> Result<Value> {
@@ -168,6 +144,12 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     let observed = runtime_digest(root)?;
     if manifest["digest"].as_str() != Some(&observed) {
         return Err("installed runtime digest mismatch".into());
+    }
+    if manifest
+        .get("verified")
+        .is_some_and(|value| !value.is_null())
+    {
+        release::check_verified(root, &manifest["verified"])?;
     }
     Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
 }

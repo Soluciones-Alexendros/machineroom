@@ -59,6 +59,11 @@ bloque `files` por archivo:
 - `files` **excluye** `.runtime-manifest.json`; así `digest` (calculado sin el
   manifiesto) sigue siendo estable cuando `repair` reescribe el manifiesto.
 - Las rutas son relativas, con `/` y UTF-8.
+- `machineroom.lock` (inventario instalado de M3) se registra como un archivo
+  más, pero es **generado**: `repair` lo reconstruye desde los archivos
+  registrados y actualiza `verified.inventory_sha256`. Se excluye de la
+  comparación manifiesto ↔ payload porque su contenido instalado difiere del
+  lock de la release.
 - `.cursor/hooks.json` se registra con el digest **post-reescritura** (el
   instalador convierte los comandos de hooks en rutas absolutas). Es el único
   archivo exento de la comparación manifiesto ↔ payload; `repair` lo reescribe
@@ -72,9 +77,10 @@ bloque `files` por archivo:
   ni reescribe nada. Reinstalar (`mr install` / `mr update`) habilita la
   reparación.
 - Manifiesto ausente o con `schema_version` distinto de `1`: `not_run` (exit `3`).
-- La verificación del payload usa hoy `validate_release` + `machineroom.lock`.
-  Cuando aterrice el verificador único de M3 (`release::verify`), `repair.rs`
-  debe llamarlo en lugar de esa pareja; el contrato JSON no cambia.
+- La verificación del payload usa el verificador único `release::verify` (M3) y
+  el `machineroom.lock` para obtener el digest esperado de cada archivo. Una
+  release sin inventario verificable bloquea `repair` (exit `3`), porque no hay
+  bytes de confianza que restaurar.
 
 ## 3. Semántica
 
@@ -117,9 +123,10 @@ Además:
 5. Si no es dry-run: toma el `lock` de activación, re-diagnostica, copia solo las
    entradas desviadas desde el payload (padre creado con `create_dir_all`,
    escritura `O_NOFOLLOW`, modo del payload, `fsync` de archivo y directorio),
-   reescribe `hooks.json` si aplica, actualiza sus `sha256`/`mode` en `files`,
-   recalcula `digest` y escribe el manifiesto de forma atómica (temporal +
-   `rename` + `fsync`).
+   reescribe `hooks.json` si aplica, regenera `machineroom.lock` si estaba
+   desviado (manteniendo `verified.inventory_sha256` coherente), actualiza los
+   `sha256`/`mode` en `files`, recalcula `digest` y escribe el manifiesto de
+   forma atómica (temporal + `rename` + `fsync`).
 6. Post-valida y devuelve `0` solo si el estado final es limpio.
 
 ### `mr verify`

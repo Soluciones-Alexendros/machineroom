@@ -10,7 +10,7 @@
 //! the installed runtime, never deletes untracked files, and never touches
 //! `~/.machineroom` user configuration or a project's `.machineroom/` state.
 
-use crate::{Result, lifecycle, read_json, release, runtime_digest, validate_release};
+use crate::{Result, lifecycle, read_json, release, runtime_digest};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,9 +25,12 @@ pub const SCHEMA_VERSION: u64 = 1;
 pub const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
 
 const MAX_FILE: u64 = 64 * 1024 * 1024;
-/// Files the installer rewrites after copying (absolute hook commands), so their
-/// installed digest intentionally differs from the payload digest.
+/// Files the installer regenerates after copying. Their installed content does
+/// not match the payload byte-for-byte, so they are excluded from the
+/// manifest↔payload comparison.
 const REWRITTEN: &[&str] = &[".cursor/hooks.json"];
+/// Installed release inventory (M3); regenerated from the tracked files.
+const INVENTORY: &str = "machineroom.lock";
 const REPAIRABLE: &[&str] = &["missing", "corrupt", "mode_drift"];
 
 #[derive(Default)]
@@ -119,10 +122,11 @@ struct PayloadFile {
 }
 
 fn verified_payload(source: &Path) -> Result<BTreeMap<String, PayloadFile>> {
-    // M3 will expose the single `release::verify` entry point; until it lands,
-    // the release inventory plus `validate_release` is the verified payload.
-    validate_release(source)?;
-    let lock = read_json(&source.join("machineroom.lock"))?;
+    // M3 single verifier: checksums, attestation and `machineroom.lock` in one call.
+    release::verify(source)?;
+    let lock = read_json(&source.join("machineroom.lock")).map_err(|_| {
+        "release payload has no machineroom.lock inventory; per-file repair needs a verifiable release"
+    })?;
     let files = lock["files"]
         .as_object()
         .ok_or("release payload has no machineroom.lock inventory")?;
@@ -209,6 +213,10 @@ fn classify(
     Ok((Status::Ok, Some(observed), None))
 }
 
+fn generated(path: &str) -> bool {
+    REWRITTEN.contains(&path) || path == INVENTORY
+}
+
 fn inspect(options: &Options) -> Result<Inspection> {
     let runtime = runtime_dir(options.runtime.as_deref())?;
     let mut inspection = Inspection {
@@ -284,6 +292,9 @@ fn inspect(options: &Options) -> Result<Inspection> {
 
     if let Some(expected) = &payload {
         for (path, entry) in &inspection.tracked {
+            if generated(path) {
+                continue;
+            }
             let recorded = entry["sha256"].as_str().unwrap_or_default();
             let Some(expected) = expected.get(path) else {
                 inspection
@@ -291,7 +302,7 @@ fn inspect(options: &Options) -> Result<Inspection> {
                     .push(format!("{path} (absent from payload)"));
                 continue;
             };
-            if expected.digest != recorded && !REWRITTEN.contains(&path.as_str()) {
+            if expected.digest != recorded {
                 inspection.mismatched.push(path.clone());
             }
         }
@@ -532,6 +543,54 @@ fn restore(runtime: &Path, source: &Path, relative: &str) -> Result<(String, u32
     digest(&target)
 }
 
+fn regenerate_inventory(root: &Path, tracked: &Map<String, Value>) -> Result<(String, u32)> {
+    let mut entries = Map::new();
+    let mut paths: Vec<&String> = tracked.keys().collect();
+    // Match the install inventory ordering (`BTreeMap<PathBuf>`): `Path` compares
+    // by components, so `hooks/road` sorts before `hooks.json`.
+    paths.sort_by(|left, right| Path::new(left.as_str()).cmp(Path::new(right.as_str())));
+    for path in paths {
+        if path == INVENTORY {
+            continue;
+        }
+        let target = root.join(path);
+        let metadata = fs::symlink_metadata(&target)?;
+        if !metadata.is_file() {
+            return Err(format!("cannot inventory non-regular file: {path}").into());
+        }
+        let (sha256, _) = digest(&target)?;
+        entries.insert(path.clone(), json!([metadata.mode(), sha256]));
+    }
+    let bytes = serde_json::to_vec(&json!({"schema_version": 1, "files": entries}))?;
+    let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let temporary = root.join(format!(
+        ".machineroom.lock.{}.{timestamp}.tmp",
+        std::process::id()
+    ));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(&temporary)?;
+    let result = (|| -> Result<()> {
+        file.write_all(&bytes)?;
+        file.flush()?;
+        file.sync_all()?;
+        fs::rename(&temporary, root.join(INVENTORY))?;
+        File::open(root)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result?;
+    let metadata = fs::symlink_metadata(root.join(INVENTORY))?;
+    Ok((
+        format!("{:x}", Sha256::digest(&bytes)),
+        metadata.mode() & 0o7777,
+    ))
+}
+
 fn write_manifest(root: &Path, manifest: &Value) -> Result<()> {
     let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let temporary = root.join(format!(
@@ -616,7 +675,15 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
         .ok_or("missing runtime manifest")?;
     let mut repaired = Vec::new();
     for path in &deviations {
-        let (sha256, mode) = restore(&inspection.runtime, &source, path)?;
+        let (sha256, mode) = if path == INVENTORY {
+            let (sha256, mode) = regenerate_inventory(&inspection.runtime, &inspection.tracked)?;
+            if manifest["verified"].is_object() {
+                manifest["verified"]["inventory_sha256"] = json!(sha256.clone());
+            }
+            (sha256, mode)
+        } else {
+            restore(&inspection.runtime, &source, path)?
+        };
         manifest["files"][path.as_str()] = json!({"sha256": sha256, "mode": mode});
         repaired.push(json!({"path": path, "action": "restored"}));
     }
