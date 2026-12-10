@@ -170,7 +170,7 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
 }
 
-fn runtime_digest(root: &Path) -> Result<String> {
+pub(crate) fn runtime_digest(root: &Path) -> Result<String> {
     let mut inventory = BTreeMap::new();
     files(root, Path::new(""), &mut inventory)?;
     inventory.remove(Path::new(".runtime-manifest.json"));

@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 mod config;
+mod integrity;
 mod native;
+mod skills;
 
 type Skills = BTreeSet<String>;
 
@@ -18,6 +20,7 @@ pub struct Options {
     pub full: bool,
     pub native: bool,
     pub check_home: bool,
+    pub config_home: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -31,12 +34,24 @@ impl Default for Options {
             full: false,
             native: false,
             check_home: false,
+            config_home: None,
         }
     }
 }
 
+fn severity(outcome: &str, required: bool) -> &'static str {
+    match (outcome, required) {
+        ("pass" | "not_applicable", _) => "info",
+        (_, true) => "error",
+        (_, false) => "warning",
+    }
+}
+
 fn check(id: &str, level: &str, outcome: &str, detail: impl AsRef<str>) -> Value {
-    json!({"id": id, "level": level, "outcome": outcome, "detail": detail.as_ref(), "required": true})
+    json!({
+        "id": id, "level": level, "outcome": outcome, "detail": detail.as_ref(),
+        "required": true, "severity": severity(outcome, true)
+    })
 }
 
 fn verdict(pass: bool) -> &'static str {
@@ -441,6 +456,15 @@ fn overall<'a>(checks: impl Iterator<Item = &'a Value> + Clone) -> &'static str 
         .unwrap_or("pass")
 }
 
+fn finalize(checks: &mut [Value]) {
+    for item in checks.iter_mut() {
+        let outcome = item["outcome"].as_str().unwrap_or_default().to_owned();
+        let required = outcome != "not_applicable" && item["required"].as_bool().unwrap_or(true);
+        item["required"] = json!(required);
+        item["severity"] = json!(severity(&outcome, required));
+    }
+}
+
 pub fn report(options: &Options) -> Result<(Value, u8)> {
     let target = options.target.canonicalize()?;
     let source = options
@@ -455,16 +479,30 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         .unwrap_or_default();
     let home = home.canonicalize().unwrap_or(home);
     let package = package_version(&source.join("package.json"));
+    let config_home = options
+        .config_home
+        .clone()
+        .unwrap_or_else(|| config::default_config_home(&home));
+    let config_before = config::snapshot(&home, &config_home);
     let mut checks = Vec::new();
     versions(options, &source, package.as_deref(), &mut checks);
     home_checks(options, &home, package.as_deref(), &mut checks);
+    let (digest, digest_check) = integrity::digest(&source, &home);
+    checks.push(digest_check);
+    let catalog = skills::catalog(&source);
+    checks.extend(catalog.checks());
     let names = skills(&source.join("skills"));
     for harness in ["grok-build", "opencode", "codex"] {
         if options.harness != "all" && options.harness != harness {
             continue;
         }
         if harness == "opencode" {
-            checks.push(config::opencode_collision(&target, &home, &names));
+            checks.push(config::opencode_collision(
+                &target,
+                &home,
+                &config_home,
+                &names,
+            ));
         }
         checks.push(links(harness, &target, &source, &home, &names));
         if options.full && harness == "grok-build" {
@@ -474,6 +512,9 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             checks.push(native::native_discovery(harness, &target, &names));
         }
     }
+    let (user_config, config_check) = config::user_config(&home, &config_home, &config_before);
+    checks.push(config_check);
+    finalize(&mut checks);
     let outcome = overall(checks.iter());
     let reasons: Vec<_> = checks
         .iter()
@@ -507,6 +548,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             "schema_version": 1, "harness": options.harness, "harness_version": null,
             "package_version": package, "source": source, "ref": "", "target": target,
             "components": components, "checks": checks, "capabilities": capabilities,
+            "digest": digest, "skill_catalog": catalog.report(), "config": user_config,
             "outcome": outcome, "reasons": reasons
         }),
         code,

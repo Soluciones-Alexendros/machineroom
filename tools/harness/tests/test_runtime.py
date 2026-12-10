@@ -18,10 +18,26 @@ from harness.cursor_install import (
     install_full,
     uninstall_full,
 )
-from harness.doctor import cursor_full_check, skill_link_check  # noqa: E402
 from harness.runtime import make_relative_symlink, sync_payload  # noqa: E402
 
 USER_SCOPE_COMPONENTS = 25  # 18 skills + 3 agents + hooks.json + 3 hook scripts
+
+
+def _assert_full_components(home: Path) -> None:
+    """The doctor owns manifest validation; this checks the installed result."""
+    manifest = home / ".cursor" / ".machineroom-full-manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["scope"] == "user"
+    for item in data["resources"]:
+        relative = item if isinstance(item, str) else item["path"]
+        kind = "symlink" if isinstance(item, str) else item.get("kind", "symlink")
+        path = manifest.parent / relative
+        if kind == "generated":
+            assert path.is_file() and not path.is_symlink(), relative
+        else:
+            assert path.is_symlink() and path.exists(), relative
+            assert not Path(os.readlink(path)).is_absolute(), relative
+
 
 
 def _runtime(home: Path) -> Path:
@@ -110,8 +126,7 @@ def test_user_scope_relative_links_from_runtime(tmp_path: Path) -> None:
     second = install_full(ROOT, target, user_scope=True)
     assert second["changed"] == 0
     assert second["skipped"] == USER_SCOPE_COMPONENTS
-    check = cursor_full_check(home)
-    assert check.outcome == "pass", check.detail
+    _assert_full_components(home)
     uninstalled = uninstall_full(runtime, target)
     assert uninstalled["retained"] == []
     assert not hooks.exists()
@@ -172,6 +187,9 @@ def test_relative_skill_links_pass_doctor(tmp_path: Path) -> None:
     for skill in (runtime / "skills").iterdir():
         if skill.is_dir() and (skill / "SKILL.md").is_file():
             make_relative_symlink(skill, skills / skill.name)
-    check = skill_link_check(home, "cursor", source_root=runtime)
-    assert check.outcome == "pass", check.detail
-    assert "relative" in check.detail
+    for skill in (runtime / "skills").iterdir():
+        if skill.is_dir() and (skill / "SKILL.md").is_file():
+            link = skills / skill.name
+            assert link.is_symlink()
+            assert not Path(os.readlink(link)).is_absolute()
+            assert link.resolve() == skill.resolve()
