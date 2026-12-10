@@ -87,6 +87,9 @@ if [ "$FULL" = 1 ]; then
   echo "[3d] project_stack.py (declared stack vs code)"
   uv run --project tools python3 tools/validate/project_stack.py --root "$ROOT"
 
+  echo "[3e] agents.py (single agent profile registry + generated .cursor/agents)"
+  uv run --project tools python3 tools/validate/agents.py --root "$ROOT"
+
   echo "[4] hygiene.py"
   uv run --project tools python3 tools/validate/hygiene.py --root "$ROOT"
 

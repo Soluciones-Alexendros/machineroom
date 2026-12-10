@@ -9,6 +9,7 @@ TARGET_INPUT=""
 DRY_RUN=false
 JSON_OUT=false
 REPOSITORY="${MR_BOOTSTRAP_REPOSITORY:-Soluciones-Alexendros/machineroom}"
+export MR_BOOTSTRAP_REPOSITORY="$REPOSITORY"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -48,6 +49,15 @@ TARGET=$(realpath -m -- "$TARGET_INPUT")
 case "$TARGET" in
   /|/etc|/usr|/var|/root) echo "ERROR: privileged target rejected: $TARGET" >&2; exit 3 ;;
 esac
+
+NEW="mr install --version $VERSION --harness $HARNESS --repo $TARGET"
+if [[ "$DRY_RUN" == true ]]; then NEW+=" --dry-run"; fi
+if [[ "$JSON_OUT" == true ]]; then NEW+=" --json"; fi
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$NEW" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$NEW" >&2
+  exit 2
+fi
 
 report_json() {
   local status=$1
@@ -120,14 +130,8 @@ gh release download "v${VERSION}" --repo "$REPOSITORY" \
   --pattern "machineroom-${VERSION}.tar.gz" --pattern "SHA256SUMS" --dir "$WORK" \
   >"$WORK/download.log" 2>&1
 [[ -f "$ARCHIVE" && -f "$WORK/SHA256SUMS" ]]
-(
-  cd "$WORK"
-  sha256sum -c SHA256SUMS
-) >"$WORK/checksum.log" 2>&1
-gh attestation verify "$ARCHIVE" -R "$REPOSITORY" >"$WORK/attestation.log" 2>&1
-mkdir -p "$TARGET"
-EXTRACT="$WORK/extract"
-mkdir -m 700 "$EXTRACT"
+EXTRACT="$WORK"
+# Structural checks before unpacking; authenticity is verified below or by `mr`.
 if tar -tzf "$ARCHIVE" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
   echo "ERROR: unsafe archive path" >&2
   exit 1
@@ -141,11 +145,12 @@ PACKAGE="$EXTRACT/machineroom-${VERSION}"
 test -d "$PACKAGE"
 
 if [[ -x "$PACKAGE/bin/mr" ]]; then
-  # Native release path: verify the payload and install the runtime with mr.
-  # Native mr does not link harnesses yet (#161/#170); when python3+uv exist,
-  # link the harness with the bundled Python installer, otherwise report not_run.
+  # Native release path: the shared Rust verifier authenticates the archive digest,
+  # the SHA256SUMS entry, the attestation and the whole payload inventory before
+  # `mr install` creates any activation state.
   "$PACKAGE/bin/mr" validate --release "$PACKAGE" --json >"$WORK/verify-release.json"
   "$PACKAGE/bin/mr" install --source "$PACKAGE" --version "$VERSION" --json >"$WORK/runtime.json"
+  mkdir -p "$TARGET"
   if ! command -v python3 >/dev/null 2>&1 || ! command -v uv >/dev/null 2>&1; then
     echo "not_run: mr installs the runtime but harness linking needs python3+uv (#179)" >&2
     exit 3
@@ -171,6 +176,13 @@ if report.get("outcome") != "pass":
 PY
 else
   # Development fixtures that predate the Rust binary keep the reference path.
+  # There is no `mr` in the archive, so verification stays in shell for this lane.
+  (
+    cd "$WORK"
+    sha256sum -c SHA256SUMS
+  ) >"$WORK/checksum.log" 2>&1
+  gh attestation verify "$ARCHIVE" -R "$REPOSITORY" >"$WORK/attestation.log" 2>&1
+  mkdir -p "$TARGET"
   for dependency in python3 uv; do
     if ! command -v "$dependency" >/dev/null 2>&1; then
       echo "not_run: required dependency not found: $dependency" >&2

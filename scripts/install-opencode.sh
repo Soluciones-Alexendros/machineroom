@@ -7,6 +7,12 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 OPCODE_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+REPLACEMENT="mr install --harness opencode --repo <DIR> (or --user)"
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$REPLACEMENT" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$REPLACEMENT" >&2
+  exit 2
+fi
 
 ARGS=()
 for arg in "$@"; do

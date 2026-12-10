@@ -1,21 +1,32 @@
-//! Verified release acquisition and atomic runtime installation.
-use crate::{
-    Result, activation, plan_run, read_bounded, read_json, runtime_digest, validate_release,
-};
+//! Verified release acquisition, authentication and atomic runtime installation.
+//!
+//! `verify` is the single verifier for every installation path: downloaded releases,
+//! `--source` directories and `mr validate --release`. It fails closed on a checksum
+//! mismatch, a missing or duplicated `SHA256SUMS` entry, a rejected attestation or a
+//! payload that differs from `machineroom.lock`.
+//!
+//! The `gh` executable is resolved from `MR_GH_BIN` when set and from `PATH` otherwise,
+//! so tests can inject a fixture without network access or a real GitHub CLI.
+use crate::{Result, activation, files, plan_run, read_bounded, read_json, runtime_digest};
 use flate2::read::GzDecoder;
 use semver::Version;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
 const MAX_ENTRIES: usize = 10_000;
 const BINARIES: &[&str] = &["bin/mr", "bin/mr-mcp"];
+const ATTESTATION: &str = "gh-attestation-verify";
+const MANIFEST: &str = ".runtime-manifest.json";
+const LOCK: &str = "machineroom.lock";
 
 #[derive(Default)]
 pub struct Options {
@@ -27,12 +38,109 @@ pub struct Options {
     pub allow_downgrade: bool,
 }
 
+fn gh_binary() -> PathBuf {
+    std::env::var_os("MR_GH_BIN")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("gh"))
+}
+
 fn gh(args: &[&str]) -> Result<String> {
-    let output = Command::new("gh").args(args).output()?;
+    let output = Command::new(gh_binary()).args(args).output()?;
     if !output.status.success() {
         return Err(format!("gh {} {} failed ({})", args[0], args[1], output.status).into());
     }
     Ok(String::from_utf8(output.stdout)?)
+}
+
+fn is_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn hash_file(path: &Path) -> Result<String> {
+    let mut digest = Sha256::new();
+    io::copy(&mut File::open(path)?, &mut digest)?;
+    Ok(format!("{:x}", digest.finalize()))
+}
+
+fn timestamp() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    let days = (seconds / 86_400) as i64;
+    let remaining = seconds % 86_400;
+    let (year, month, day) = civil_date(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        remaining / 3600,
+        remaining % 3600 / 60,
+        remaining % 60
+    )
+}
+
+// Howard Hinnant's civil_from_days algorithm (proleptic Gregorian calendar).
+fn civil_date(days: i64) -> (i64, u64, u64) {
+    let shifted = days + 719_468;
+    let era = if shifted >= 0 {
+        shifted
+    } else {
+        shifted - 146_096
+    } / 146_097;
+    let day_of_era = (shifted - era * 146_097) as u64;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era as i64 + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let mp = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+fn read_sums(sums: &Path, archive: &str) -> Result<String> {
+    let known = String::from_utf8(read_bounded(File::open(sums)?, 1024 * 1024)?)?;
+    let mut matching = known.lines().filter_map(|line| {
+        let mut fields = line.split_whitespace();
+        let digest = fields.next()?;
+        let name = fields.next()?;
+        (name.trim_start_matches('*') == archive && fields.next().is_none()).then_some(digest)
+    });
+    let expected = matching
+        .next()
+        .ok_or_else(|| format!("release archive missing from SHA256SUMS: {archive}"))?;
+    if matching.next().is_some() {
+        return Err(format!("duplicate release archive in SHA256SUMS: {archive}").into());
+    }
+    if !is_sha256(expected) {
+        return Err(format!("invalid SHA256SUMS digest for {archive}").into());
+    }
+    Ok(expected.to_ascii_lowercase())
+}
+
+/// Authenticate an archive against its SHA256SUMS entry and `gh attestation verify`.
+fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value> {
+    let name = archive
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or("release artifact name must be UTF-8")?;
+    let expected = read_sums(sums, name)?;
+    let metadata = fs::symlink_metadata(archive)?;
+    if !metadata.is_file() {
+        return Err(format!("release artifact is not a regular file: {name}").into());
+    }
+    if metadata.len() > MAX_BYTES {
+        return Err(format!("release artifact size limit exceeded: {name}").into());
+    }
+    let observed = hash_file(archive)?;
+    if observed != expected {
+        return Err(format!("release archive checksum mismatch: {name}").into());
+    }
+    let path = archive.to_str().ok_or("archive path must be UTF-8")?;
+    gh(&["attestation", "verify", path, "-R", repo])?;
+    Ok(json!({
+        "source": "release", "archive_sha256": observed,
+        "attestation": ATTESTATION, "at": timestamp()
+    }))
 }
 
 fn repository() -> String {
@@ -103,7 +211,7 @@ fn extract(archive: File, root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn fetch(version: &Version, repo: &str, work: &Path) -> Result<PathBuf> {
+fn fetch(version: &Version, repo: &str, work: &Path) -> Result<(PathBuf, Value)> {
     let tree = format!("machineroom-{version}");
     let archive_name = format!("{tree}.tar.gz");
     gh(&[
@@ -120,38 +228,187 @@ fn fetch(version: &Version, repo: &str, work: &Path) -> Result<PathBuf> {
         work.to_str().ok_or("download directory must be UTF-8")?,
     ])?;
     let archive = work.join(&archive_name);
-    let known = String::from_utf8(read_bounded(
-        File::open(work.join("SHA256SUMS"))?,
-        1024 * 1024,
-    )?)?;
-    let mut matching = known.lines().filter_map(|line| {
-        let mut fields = line.split_whitespace();
-        let digest = fields.next()?;
-        let name = fields.next()?;
-        (name.trim_start_matches('*') == archive_name && fields.next().is_none()).then_some(digest)
-    });
-    let expected = matching
-        .next()
-        .ok_or("release archive missing from SHA256SUMS")?;
-    if matching.next().is_some() {
-        return Err("duplicate release archive in SHA256SUMS".into());
-    }
-    let mut digest = Sha256::new();
-    io::copy(&mut File::open(&archive)?.take(MAX_BYTES + 1), &mut digest)?;
-    if fs::metadata(&archive)?.len() > MAX_BYTES || format!("{:x}", digest.finalize()) != expected {
-        return Err("release archive checksum mismatch or compressed size limit exceeded".into());
-    }
-    gh(&[
-        "attestation",
-        "verify",
-        archive.to_str().ok_or("archive path must be UTF-8")?,
-        "-R",
-        repo,
-    ])?;
+    let sums = work.join("SHA256SUMS");
+    let authentication = authenticate_archive(&archive, &sums, repo)?;
     let unpack = work.join("extract");
     fs::create_dir(&unpack)?;
     extract(File::open(&archive)?, &unpack)?;
-    Ok(unpack.join(tree))
+    Ok((unpack.join(tree), authentication))
+}
+
+/// Validate a release payload against its `machineroom.lock` inventory.
+fn payload_inventory(root: &Path, ignore: &[&str]) -> Result<Value> {
+    let path = root.join(LOCK);
+    let lock: Value =
+        serde_json::from_slice(&read_bounded(File::open(&path)?, crate::LOCK_LIMIT)?)?;
+    if lock["schema_version"].as_u64() != Some(1) {
+        return Err("unsupported machineroom.lock schema_version".into());
+    }
+    let expected = lock["files"]
+        .as_object()
+        .ok_or("missing lock file inventory")?;
+    let mut inventory = BTreeMap::new();
+    files(root, Path::new(""), &mut inventory)?;
+    inventory.remove(Path::new(LOCK));
+    for name in ignore {
+        inventory.remove(Path::new(name));
+    }
+    for (name, mode) in &inventory {
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        let entry = expected
+            .get(path)
+            .ok_or_else(|| format!("unlisted payload file: {path}"))?;
+        let observed = hash_file(&root.join(name))?;
+        if entry[0].as_u64() != Some((*mode).into()) || entry[1].as_str() != Some(&observed) {
+            return Err(format!("machineroom.lock differs for {path}").into());
+        }
+    }
+    if inventory.len() != expected.len() {
+        return Err("machineroom.lock lists missing files".into());
+    }
+    let digest = Sha256::digest(fs::read(&path)?);
+    Ok(json!({
+        "outcome": "pass", "files": inventory.len(),
+        "inventory_sha256": format!("{digest:x}")
+    }))
+}
+
+fn compose(payload: Option<&Value>, authentication: Option<&Value>) -> Value {
+    let mut report = json!({"outcome": "pass", "source": "local", "at": timestamp()});
+    if let Some(payload) = payload {
+        report["files"] = payload["files"].clone();
+        report["inventory_sha256"] = payload["inventory_sha256"].clone();
+    }
+    if let Some(authentication) = authentication {
+        for key in ["source", "archive_sha256", "attestation", "at"] {
+            report[key] = authentication[key].clone();
+        }
+    }
+    report
+}
+
+/// Locate the artifact and checksums published next to an unpacked release tree.
+fn sibling_artifact(root: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
+    let parent = root
+        .parent()
+        .ok_or("release tree has no parent directory")?;
+    let sums = parent.join("SHA256SUMS");
+    if !path_present(&sums)? {
+        return Ok(None);
+    }
+    let version = read_json(&root.join("package.json"))?["version"]
+        .as_str()
+        .ok_or("missing package version")?
+        .to_owned();
+    let archive = parent.join(format!("machineroom-{version}.tar.gz"));
+    if path_present(&archive)? {
+        return Ok(Some((archive, sums)));
+    }
+    // A checksum file that names this artifact but has no artifact is a broken release.
+    let known = String::from_utf8(read_bounded(File::open(&sums)?, 1024 * 1024)?)?;
+    let name = archive
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or_default();
+    let listed = known.lines().any(|line| {
+        let mut fields = line.split_whitespace();
+        fields.next();
+        fields
+            .next()
+            .is_some_and(|entry| entry.trim_start_matches('*') == name)
+    });
+    if listed {
+        return Err(format!(
+            "SHA256SUMS is present but the release artifact is missing: {}",
+            archive.display()
+        )
+        .into());
+    }
+    Ok(None)
+}
+
+/// Verify an unpacked release tree, authenticating the sibling artifact when published.
+fn verify_tree(root: &Path) -> Result<Value> {
+    let payload = payload_inventory(root, &[])?;
+    match sibling_artifact(root)? {
+        Some((archive, sums)) => {
+            let authentication = authenticate_archive(&archive, &sums, &repository())?;
+            Ok(compose(Some(&payload), Some(&authentication)))
+        }
+        None => Ok(compose(Some(&payload), None)),
+    }
+}
+
+/// Verify a release archive without installing it.
+fn verify_archive(path: &Path) -> Result<Value> {
+    let parent = path
+        .parent()
+        .ok_or("release artifact has no parent directory")?;
+    let sums = parent.join("SHA256SUMS");
+    if !path_present(&sums)? {
+        return Err("release artifact requires a SHA256SUMS file".into());
+    }
+    let authentication = authenticate_archive(path, &sums, &repository())?;
+    let work = tempfile::tempdir()?;
+    let unpack = work.path().join("extract");
+    fs::create_dir(&unpack)?;
+    extract(File::open(path)?, &unpack)?;
+    let roots = fs::read_dir(&unpack)?.collect::<io::Result<Vec<_>>>()?;
+    let root = match roots.as_slice() {
+        [entry] if entry.file_type()?.is_dir() => entry.path(),
+        _ => return Err("release archive must contain a single top-level directory".into()),
+    };
+    let payload = payload_inventory(&root, &[])?;
+    Ok(compose(Some(&payload), Some(&authentication)))
+}
+
+/// The single verifier shared by downloaded releases, local sources and `mr validate`.
+pub fn verify(path: &Path) -> Result<Value> {
+    let metadata = fs::symlink_metadata(path)?;
+    if metadata.is_dir() {
+        verify_tree(path)
+    } else if metadata.is_file() {
+        verify_archive(path)
+    } else {
+        Err(format!(
+            "release source must be a file or directory: {}",
+            path.display()
+        )
+        .into())
+    }
+}
+
+/// Revalidate an installed runtime against its recorded inventory and manifest.
+pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
+    let object = verified
+        .as_object()
+        .ok_or("runtime manifest verified block must be an object")?;
+    if let Some(source) = object.get("source").and_then(Value::as_str)
+        && !matches!(source, "release" | "local")
+    {
+        return Err(format!("unsupported verified source: {source}").into());
+    }
+    let Some(archive) = object.get("archive_sha256").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    if !is_sha256(archive) {
+        return Err("invalid verified.archive_sha256".into());
+    }
+    let lock = root.join(LOCK);
+    if !lock.is_file() {
+        // Historical releases authenticated by gh had no inventory to compare against.
+        return Ok(());
+    }
+    let bytes = read_bounded(File::open(&lock)?, crate::LOCK_LIMIT)?;
+    let inventory = object
+        .get("inventory_sha256")
+        .and_then(Value::as_str)
+        .ok_or("verified archive is not bound to the installed inventory")?;
+    if format!("{:x}", Sha256::digest(&bytes)) != inventory {
+        return Err("runtime inventory digest does not match the verified manifest".into());
+    }
+    payload_inventory(root, &[MANIFEST])?;
+    Ok(())
 }
 
 fn path_present(path: &Path) -> Result<bool> {
@@ -309,7 +566,7 @@ fn cache_operator_bundle(source: &Path, current: &Path) -> Result<Option<String>
     if activation::directory(&bundle)?.is_none() {
         let stage = tempfile::tempdir_in(&store)?;
         copy_tree(source, stage.path())?;
-        validate_release(stage.path())?;
+        payload_inventory(stage.path(), &[])?;
         if let Err(error) = fs::rename(stage.path(), &bundle)
             && !matches!(error.raw_os_error(), Some(libc::EEXIST | libc::ENOTEMPTY))
         {
@@ -325,11 +582,48 @@ fn cache_operator_bundle(source: &Path, current: &Path) -> Result<Option<String>
     if format!("{:x}", Sha256::digest(cached)) != fingerprint {
         return Err("cached plan executor inventory has changed".into());
     }
-    validate_release(&bundle)?;
+    payload_inventory(&bundle, &[])?;
     Ok(Some(fingerprint))
 }
 
-fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -> Result<Value> {
+/// Record the inventory of the installed payload so `doctor --fast` can revalidate it.
+fn write_installed_inventory(stage: &Path) -> Result<String> {
+    let mut inventory = BTreeMap::new();
+    files(stage, Path::new(""), &mut inventory)?;
+    inventory.remove(Path::new(LOCK));
+    inventory.remove(Path::new(MANIFEST));
+    let mut entries = serde_json::Map::new();
+    for (name, mode) in &inventory {
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        entries.insert(
+            path.to_owned(),
+            json!([mode, hash_file(&stage.join(name))?]),
+        );
+    }
+    let bytes = serde_json::to_vec(&json!({"schema_version": 1, "files": entries}))?;
+    let mut file = File::create(stage.join(LOCK))?;
+    file.write_all(&bytes)?;
+    file.sync_all()?;
+    Ok(format!("{:x}", Sha256::digest(&bytes)))
+}
+
+fn manifest_verified(verification: &Value) -> Value {
+    let mut verified = json!({"source": verification["source"], "at": verification["at"]});
+    for key in ["archive_sha256", "attestation", "inventory_sha256"] {
+        if !verification[key].is_null() {
+            verified[key] = verification[key].clone();
+        }
+    }
+    verified
+}
+
+fn materialize(
+    source: &Path,
+    current: &Path,
+    stage: &Path,
+    version: &Version,
+    verification: &Value,
+) -> Result<Value> {
     let binaries = payload(source)?;
     for relative in activation::PATHS {
         copy_tree(&source.join(relative), &stage.join(relative))?;
@@ -338,15 +632,20 @@ fn materialize(source: &Path, current: &Path, stage: &Path, version: &Version) -
         copy_file(&source.join(relative), &stage.join(relative))?;
     }
     absolute_hooks(stage, current)?;
+    let mut verification = verification.clone();
+    if source.join(LOCK).is_file() {
+        let inventory = write_installed_inventory(stage)?;
+        verification["inventory_sha256"] = json!(inventory);
+    }
     let origin = format!("release:{version}");
     let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
-        "origin": origin, "source": origin
+        "origin": origin, "source": origin, "verified": manifest_verified(&verification)
     });
     if let Some(bundle) = cache_operator_bundle(source, current)? {
         manifest["operator_bundle"] = json!(bundle);
     }
-    let mut file = File::create(stage.join(".runtime-manifest.json"))?;
+    let mut file = File::create(stage.join(MANIFEST))?;
     writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
     file.sync_all()?;
     sync_tree(stage)?;
@@ -358,22 +657,27 @@ fn install_at(
     current: &Path,
     version: &Version,
     guard_downgrade: bool,
+    verification: &Value,
 ) -> Result<Value> {
     let (store, _guard) = open_store(current)?;
     let state = activation::read_state(current, &store)?;
-    let active = read_json(&current.join(".runtime-manifest.json")).ok();
+    let active = read_json(&current.join(MANIFEST)).ok();
     if guard_downgrade {
         reject_downgrade(active.as_ref(), version)?;
     }
     let stage = new_slot(&store)?;
-    let manifest = match materialize(source, current, &stage, version) {
+    let manifest = match materialize(source, current, &stage, version, verification) {
         Ok(manifest) => manifest,
         Err(error) => {
             let _ = fs::remove_dir_all(&stage);
             return Err(error);
         }
     };
-    if active.as_ref() == Some(&manifest) && activation::verify(current).is_ok() {
+    if active
+        .as_ref()
+        .is_some_and(|active| same_manifest(active, &manifest))
+        && activation::verify(current).is_ok()
+    {
         fs::remove_dir_all(&stage)?;
     } else {
         activation::activate(current, &store, &stage, &state)?;
@@ -382,6 +686,17 @@ fn install_at(
     report["status"] = json!("ok");
     report["destination"] = json!(current);
     Ok(report)
+}
+
+fn same_manifest(active: &Value, manifest: &Value) -> bool {
+    let normalize = |value: &Value| {
+        let mut value = value.clone();
+        if let Some(verified) = value.get_mut("verified").and_then(Value::as_object_mut) {
+            verified.remove("at");
+        }
+        value
+    };
+    normalize(active) == normalize(manifest)
 }
 
 fn reject_downgrade(active: Option<&Value>, version: &Version) -> Result<()> {
@@ -471,9 +786,9 @@ pub fn install(options: &Options) -> Result<Value> {
         (None, None) => latest(&repo)?,
     };
     let work = local.is_none().then(tempfile::tempdir).transpose()?;
-    let source = match &work {
+    let (source, authentication) = match &work {
         Some(work) => fetch(&version, &repo, work.path())?,
-        None => local.ok_or("missing release source")?,
+        None => (local.ok_or("missing release source")?, Value::Null),
     };
     if read_json(&source.join("package.json"))?["version"] != version.to_string() {
         return Err("release version does not match package.json".into());
@@ -481,10 +796,18 @@ pub fn install(options: &Options) -> Result<Value> {
     if path_present(&source.join(".git"))? {
         return Err("development checkout refused as a release source".into());
     }
+    // Every installation path runs the same verifier before any activation state is touched.
     // A missing inventory is supported only for historical releases authenticated by gh.
-    if work.is_none() || path_present(&source.join("machineroom.lock"))? {
-        validate_release(&source)?;
-    }
+    let verification = if work.is_none() {
+        verify(&source)?
+    } else {
+        let payload = if path_present(&source.join(LOCK))? {
+            Some(payload_inventory(&source, &[])?)
+        } else {
+            None
+        };
+        compose(payload.as_ref(), Some(&authentication))
+    };
     payload(&source)?;
     let (alias, current) = match &options.runtime {
         Some(path) => {
@@ -534,13 +857,13 @@ pub fn install(options: &Options) -> Result<Value> {
         if !alias.is_symlink() && import_legacy(alias, &current)? {
             publish_alias(alias, &current, &store)?;
         }
-        let report = install_at(&source, &current, &version, guard_downgrade)?;
+        let report = install_at(&source, &current, &version, guard_downgrade, &verification)?;
         if !alias.is_symlink() {
             publish_alias(alias, &current, &store)?;
         }
         Ok(report)
     } else {
-        install_at(&source, &current, &version, guard_downgrade)
+        install_at(&source, &current, &version, guard_downgrade, &verification)
     }
 }
 

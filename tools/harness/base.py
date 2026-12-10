@@ -15,12 +15,15 @@ class Check:
     required: bool = True
 
     def as_dict(self) -> dict[str, Any]:
+        required = False if self.outcome == "not_applicable" else self.required
+        severity = "info" if self.outcome in {"pass", "not_applicable"} else "error" if required else "warning"
         return {
             "id": self.check_id,
             "level": self.level,
             "outcome": self.outcome,
             "detail": self.detail,
-            "required": self.required,
+            "required": required,
+            "severity": severity,
         }
 
 

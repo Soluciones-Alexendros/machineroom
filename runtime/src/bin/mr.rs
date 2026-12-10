@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, promote, registered,
-    release, sandbox, status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, lifecycle, plan_run, plan_worker, promote,
+    registered, release, sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -15,6 +15,10 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+                  [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
+                  [--components skills|full] [--verify] [--uninstall]
+       mr update [--check|--apply] [--channel stable] [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
+       mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
@@ -95,6 +99,196 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
         return Err("--version and --latest are mutually exclusive".into());
     }
     Ok(options)
+}
+
+fn argument(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<OsString> {
+    args.next()
+        .ok_or_else(|| format!("{flag} requires a value").into())
+}
+
+fn text_argument(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<String> {
+    argument(args, flag)?
+        .into_string()
+        .map_err(|_| format!("{flag} must be UTF-8").into())
+}
+
+fn has_harness_flags(args: &[OsString]) -> bool {
+    args.iter().any(|arg| {
+        matches!(
+            arg.to_str(),
+            Some("--harness" | "--repo" | "--user" | "--components" | "--verify" | "--uninstall")
+        )
+    })
+}
+
+fn install_command(args: Vec<OsString>) -> Result<u8> {
+    let mut request = lifecycle::InstallRequest::default();
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => {}
+            Some("--dry-run") => request.release.dry_run = true,
+            Some("--allow-downgrade") => request.release.allow_downgrade = true,
+            Some("--verify") => request.verify = true,
+            Some("--uninstall") => request.uninstall = true,
+            Some("--user") => request.user = true,
+            Some("--version") if request.release.version.is_none() => {
+                request.release.version = Some(text_argument(&mut args, "--version")?);
+            }
+            Some("--source") if request.release.source.is_none() => {
+                request.release.source = Some(PathBuf::from(argument(&mut args, "--source")?));
+            }
+            Some("--runtime") if request.release.runtime.is_none() => {
+                request.release.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            Some("--repo") if request.repo.is_none() => {
+                request.repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--harness") if request.harness.is_none() => {
+                request.harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--components") if request.components.is_none() => {
+                request.components = Some(text_argument(&mut args, "--components")?);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if request.repo.is_some() && request.user {
+        return Err("--repo and --user are mutually exclusive".into());
+    }
+    let harness = request.harness.as_deref().ok_or(USAGE)?;
+    lifecycle::expand_harness(harness)?;
+    match request.components.as_deref() {
+        None | Some("skills") => {}
+        Some("full") if harness == "grok-build" => {}
+        Some("full") => return Err("--components full is only supported for grok-build".into()),
+        Some(_) => return Err("--components must be skills|full".into()),
+    }
+    if request.verify && request.uninstall {
+        return Err("--verify and --uninstall are mutually exclusive".into());
+    }
+    let (report, code) = lifecycle::install(&request)?;
+    println!("{report}");
+    Ok(code)
+}
+
+fn update_command(args: Vec<OsString>) -> Result<u8> {
+    let mut options = release::Options::default();
+    let mut channel = None;
+    let mut check = false;
+    let mut apply = false;
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--check") => check = true,
+            Some("--apply") => apply = true,
+            Some("--allow-downgrade") => options.allow_downgrade = true,
+            Some("--version") if options.version.is_none() => {
+                options.version = Some(text_argument(&mut args, "--version")?);
+            }
+            Some("--runtime") if options.runtime.is_none() => {
+                options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            Some("--channel") if channel.is_none() => {
+                channel = Some(text_argument(&mut args, "--channel")?);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if check && apply {
+        return Err("--check and --apply are mutually exclusive".into());
+    }
+    let channel = channel.unwrap_or_else(|| "stable".into());
+    if channel != "stable" {
+        return Err(
+            format!("unsupported update channel '{channel}': only stable is implemented").into(),
+        );
+    }
+    options.dry_run = check;
+    options.latest = options.version.is_none();
+    match release::install(&options) {
+        Ok(report) => {
+            if json_output {
+                println!("{report}");
+            } else {
+                println!(
+                    "update: {} v{}",
+                    report["status"].as_str().unwrap_or("ok"),
+                    report["version"].as_str().unwrap_or("?")
+                );
+            }
+            Ok(0)
+        }
+        Err(error) => {
+            if json_output {
+                println!(
+                    "{}",
+                    json!({"outcome": "fail", "command": "update", "detail": error.to_string()})
+                );
+            } else {
+                eprintln!("update: {error}");
+            }
+            Ok(1)
+        }
+    }
+}
+
+fn uninstall_command(args: Vec<OsString>) -> Result<u8> {
+    let mut harness = None;
+    let mut repo = None;
+    let mut user = false;
+    let mut runtime = None;
+    let mut dry_run = false;
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--dry-run") => dry_run = true,
+            Some("--user") => user = true,
+            Some("--harness") if harness.is_none() => {
+                harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--runtime") if runtime.is_none() => {
+                runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if repo.is_some() && user {
+        return Err("--repo and --user are mutually exclusive".into());
+    }
+    if harness.is_none() && (repo.is_some() || user) {
+        return Err("--repo and --user require --harness".into());
+    }
+    if let Some(selection) = harness.as_deref() {
+        lifecycle::expand_harness(selection)?;
+    }
+    let (report, code) = lifecycle::uninstall(&lifecycle::UninstallRequest {
+        harness,
+        repo,
+        user,
+        runtime,
+        dry_run,
+    })?;
+    if json_output {
+        println!("{report}");
+    } else {
+        println!(
+            "uninstall: {} (runtime={}, harnesses={})",
+            report["status"].as_str().unwrap_or_default(),
+            report["runtime"]["removed"],
+            report["harnesses"]
+                .as_object()
+                .map_or(0, serde_json::Map::len)
+        );
+    }
+    Ok(code)
 }
 
 fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
@@ -438,6 +632,15 @@ fn run() -> Result<u8> {
     }
     if command == "validate" && args.iter().any(|arg| arg == "--development") {
         return development_validate(args);
+    }
+    if command == "update" {
+        return update_command(args);
+    }
+    if command == "uninstall" {
+        return uninstall_command(args);
+    }
+    if command == "install" && has_harness_flags(&args) {
+        return install_command(args);
     }
     match std::env::var("MR_CORE").as_deref() {
         Ok("py") => return python(command, &args),
