@@ -100,9 +100,7 @@ def test_drift_after_frontmatter_change_without_regenerating(tmp_path: Path) -> 
     md = tmp_path / "skills" / "role-a" / "SKILL.md"
     md.write_text(SKILL.format(name="role-a").replace('"1.2.3"', '"1.3.0"'), encoding="utf-8")
     errors = mod.registry_errors(tmp_path)
-    assert errors == [
-        "[catalog] registry desincronizado: skills/registry.yaml distinto del generador"
-    ]
+    assert errors == ["[catalog] registry desincronizado: skills/registry.yaml distinto del generador"]
 
 
 def test_check_registry_flag_does_not_rewrite(tmp_path: Path) -> None:
@@ -125,10 +123,7 @@ def test_registry_skips_local_residue(tmp_path: Path) -> None:
     (skill / "scripts" / "clean-routine-20261210-043738.json").write_text("{}", encoding="utf-8")
     (skill / "scripts" / "audit-quick-20261210-043738.json").write_text("{}", encoding="utf-8")
     paths = [item["path"] for item in mod.build_registry(tmp_path)["skills"][0]["files"]]
-    assert not any(
-        "__pycache__" in path or "clean-routine-" in path or "audit-quick-" in path
-        for path in paths
-    )
+    assert not any("__pycache__" in path or "clean-routine-" in path or "audit-quick-" in path for path in paths)
     # A stable tree keeps the registry byte-identical across runs.
     first = mod.write_registry(tmp_path).read_bytes()
     assert mod.write_registry(tmp_path).read_bytes() == first

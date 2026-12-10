@@ -329,7 +329,10 @@ fn validate_catalog_reports_registry_drift_without_rewriting_it() {
     let output = validate_catalog(root, true);
     assert_eq!(output.status.code(), Some(1));
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("[catalog] registry desincronizado"), "{stdout}");
+    assert!(
+        stdout.contains("[catalog] registry desincronizado"),
+        "{stdout}"
+    );
     assert!(stdout.contains("example: version"), "{stdout}");
     assert_eq!(
         fs::read_to_string(root.join("skills/registry.yaml")).unwrap(),
@@ -337,15 +340,9 @@ fn validate_catalog_reports_registry_drift_without_rewriting_it() {
     );
 
     // Restored registry passes again; a new file in the tree is drift.
-    file(
-        &root.join("skills/example/SKILL.md"),
-        skill,
-    );
+    file(&root.join("skills/example/SKILL.md"), skill);
     assert_eq!(validate_catalog(root, true).status.code(), Some(0));
-    file(
-        &root.join("skills/example/references/notes.md"),
-        "extra\n",
-    );
+    file(&root.join("skills/example/references/notes.md"), "extra\n");
     let output = validate_catalog(root, true);
     assert_eq!(output.status.code(), Some(1));
     let stdout = String::from_utf8_lossy(&output.stdout);

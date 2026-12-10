@@ -154,11 +154,12 @@ fn is_residue(rel: &str) -> bool {
     // Mirrors tools/skill-index/generate.py: run-time residue stays out of the registry.
     let parts: Vec<&str> = rel.split('/').collect();
     let name = parts.last().copied().unwrap_or_default();
-    parts.iter().any(|part| {
-        RESIDUE_PARTS.contains(part) || part.starts_with(".archivado")
-    }) || [".pyc", ".log", ".tmp", ".bak"]
+    parts
         .iter()
-        .any(|suffix| name.ends_with(suffix))
+        .any(|part| RESIDUE_PARTS.contains(part) || part.starts_with(".archivado"))
+        || [".pyc", ".log", ".tmp", ".bak"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
         || (name.starts_with("clean-routine-") && name.ends_with(".json"))
         || (name.starts_with("audit-quick-") && name.ends_with(".json"))
         || (name.starts_with("proteccion-") && (name.ends_with(".json") || name.ends_with(".zip")))

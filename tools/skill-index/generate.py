@@ -31,6 +31,7 @@ REGISTRY_SCHEMA_VERSION = 1
 # Local residue that must never enter a committed registry.
 RESIDUE_PARTS = ("__pycache__", ".pytest_cache")
 
+
 def product_version(root: pathlib.Path) -> str:
     """Versión del producto según package.json (source of truth for the index)."""
     path = root / "package.json"
