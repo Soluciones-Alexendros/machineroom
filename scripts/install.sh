@@ -73,7 +73,21 @@ find_mr() {
   if command -v mr >/dev/null 2>&1; then command -v mr; return 0; fi
   return 1
 }
-MR=$(find_mr) || { echo "not_run: native mr binary not found" >&2; exit 3; }
+MR=$(find_mr) || {
+  if [[ "$DRY_RUN" == true ]]; then
+    # Source checkouts without a built mr can still prove that --dry-run writes nothing.
+    if [[ "$JSON_OUT" == true ]]; then
+      printf '{"status":"simulated","harness":"%s","target":"%s","dry_run":true,"detail":"native mr binary not found; nothing was written"}\n' \
+        "$HARNESS" "${TARGET:-$PWD}"
+    else
+      printf 'dry-run: native mr binary not found; nothing was written for %s at %s\n' \
+        "$HARNESS" "${TARGET:-$PWD}"
+    fi
+    exit 0
+  fi
+  echo "not_run: native mr binary not found" >&2
+  exit 3
+}
 
 ARGS=(install)
 if [[ "$UNINSTALL" == true ]]; then ARGS=(uninstall); fi

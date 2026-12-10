@@ -119,3 +119,8 @@ with `mr install --harness … --verify`. Only `gh`, `tar`, `sha256sum` and
 `scripts/install-opencode.sh` are deprecated shims that delegate on
 `mr install --harness …`. `cursor` is an alias of `grok-build`; `pi` is
 rejected. They warn on stderr and exit 2 with `MR_SHIM_STRICT=1`.
+
+`tools/harness/installer_cli.py` survives only as the `runtime-install` shim
+consumed by `distro-smoke`, which runs from a source checkout without a Rust
+binary and whose workflow cannot be edited in this increment. It has no harness
+installation logic; its removal is tracked for M12 (#171).
