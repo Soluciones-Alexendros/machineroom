@@ -11,7 +11,7 @@
 
 - Distribution: plugin (`.cursor-plugin/`) and `install.sh --components full`
 - Partial skills-only install must be reported as partial
-- Agents: `mr-orchestrator`, `mr-reviewer`, `mr-programmer`, `mr-planner`, `mr-verifier`, `mr-worker` (generated from `agents/` by `tools/agents/generate.py`)
+- Agents: `mr-planner`, `mr-worker`, `mr-verifier`
 - Hooks: `sessionStart`, `beforeShellExecution` (`shell_gate.py`)
 - Headless CLI: `agent` on PATH; version recorded in evidence
 

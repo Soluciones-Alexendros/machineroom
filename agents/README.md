@@ -44,3 +44,7 @@ Markdown.
 Codex CLI and OpenCode receive **skills only** (`.agents/skills/`,
 `.opencode/skills/`). They have no agent-file layer, so for them this registry is
 the authoritative description of the profiles and the generator emits nothing.
+
+The agent list in `skills/project-machineroom/references/harnesses.md` is not
+updated by this change: M11 (#170) rewrites that reference together with the
+native adapters.
