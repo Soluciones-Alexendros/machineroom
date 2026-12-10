@@ -13,7 +13,8 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
-       mr validate [--root DIR] [--check-index] [--json]
+       mr validate [--root DIR] [--check-index] [--sync-docs] [--json]
+       mr validate --root DIR [--print-index|--print-table|--write-index]
        mr package [--root DIR] --out DIR [--check] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
                   [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
@@ -472,6 +473,10 @@ fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
     let mut root = None;
     let mut check_index = false;
     let mut json_output = false;
+    let mut print_index = false;
+    let mut print_table = false;
+    let mut write_index = false;
+    let mut sync_docs = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--root") if root.is_none() => {
@@ -479,11 +484,50 @@ fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
             }
             Some("--check-index") => check_index = true,
             Some("--json") => json_output = true,
+            Some("--print-index") => print_index = true,
+            Some("--print-table") => print_table = true,
+            Some("--write-index") => write_index = true,
+            Some("--sync-docs") => sync_docs = true,
             _ => return Err(USAGE.into()),
         }
     }
+    let exclusive = [
+        print_index,
+        print_table,
+        write_index,
+        sync_docs,
+        check_index,
+    ];
+    if exclusive.iter().filter(|flag| **flag).count() > 1
+        || (print_index || print_table) && json_output
+    {
+        return Err(USAGE.into());
+    }
     let root = root.unwrap_or(std::env::current_dir()?);
-    let (result, code) = match catalog::validate(&root, check_index) {
+    if print_index || print_table {
+        let output = if print_index {
+            catalog::index_json(&root)?
+        } else {
+            catalog::table(&catalog::index(&root)?)
+        };
+        print!("{output}");
+        return Ok(0);
+    }
+    if write_index {
+        catalog::write_index(&root)?;
+        println!(
+            "Index OK: {} skills",
+            catalog::index(&root)?["skills"]
+                .as_array()
+                .map_or(0, Vec::len)
+        );
+        return Ok(0);
+    }
+    let (result, code) = match if sync_docs {
+        catalog::sync(&root)
+    } else {
+        catalog::validate(&root, check_index)
+    } {
         Ok(report) => {
             let code = u8::from(report["outcome"] != "pass");
             (report, code)

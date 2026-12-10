@@ -1,6 +1,7 @@
 """Tests for tools/validate/skill_spec.py."""
 
 import importlib.util
+import json
 from pathlib import Path
 from typing import Any
 
@@ -43,13 +44,24 @@ metadata:
 
 
 def seed_catalog(root: Path, names: list[str]) -> None:
-    del names
     gen_path = Path(__file__).resolve().parents[2] / "skill-index" / "generate.py"
     spec = importlib.util.spec_from_file_location("skill_index_generate", gen_path)
     assert spec is not None and spec.loader is not None
     gen = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gen)
-    wrapped = f"{gen.START}\n{gen.catalog_markdown(root)}{gen.END}\n"
+    index = {
+        "version": "0.0.0",
+        "skills": [
+            {
+                "name": name,
+                "description": f"{name} fixture.",
+                "domain": name.split("-", 1)[0],
+            }
+            for name in names
+        ],
+    }
+    (root / "skill-index.json").write_text(json.dumps(index), encoding="utf-8")
+    wrapped = f"{gen.START}\n{gen.render_table(index)}{gen.END}\n"
     (root / "README.md").write_text(wrapped, encoding="utf-8")
     (root / "docs").mkdir(parents=True)
     (root / "docs" / "TAXONOMY.md").write_text(wrapped, encoding="utf-8")

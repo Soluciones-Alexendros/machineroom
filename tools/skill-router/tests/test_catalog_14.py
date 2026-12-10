@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -60,6 +62,8 @@ def _build_index() -> dict:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if module.resolve_binary(ROOT) is None:
+        pytest.skip("not_run: no mr binary (compila runtime/ o define MR_BIN)")
     return module.build_index(ROOT)
 
 

@@ -120,7 +120,29 @@ fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -
     }))
 }
 
+const VERSION_SOURCE: &str = "package.json";
+
+/// Version del indice: la del producto en `package.json`, nunca un literal.
+///
+/// `package.json` es la fuente unica: el indice no puede quedarse atras respecto
+/// al manifiesto ni declarar una version distinta a la publicada.
+fn product_version(root: &Path) -> Result<String> {
+    let text = fs::read_to_string(root.join(VERSION_SOURCE)).map_err(|error| {
+        format!("{VERSION_SOURCE}: no se puede leer la fuente de version del indice ({error})")
+    })?;
+    let data: Value = serde_json::from_str(&text)
+        .map_err(|error| format!("{VERSION_SOURCE}: JSON invalido ({error})"))?;
+    let version = data["version"]
+        .as_str()
+        .ok_or_else(|| format!("{VERSION_SOURCE}: falta la cadena 'version'"))?
+        .trim();
+    semver::Version::parse(version)
+        .map_err(|error| format!("{VERSION_SOURCE}: '{version}' no es SemVer ({error})"))?;
+    Ok(version.to_owned())
+}
+
 pub fn index(root: &Path) -> Result<Value> {
+    let version = product_version(root)?;
     let names = skills(&root.join("skills"));
     if names.is_empty() {
         return Err("skill catalog is missing or empty".into());
@@ -130,7 +152,20 @@ pub fn index(root: &Path) -> Result<Value> {
         .into_iter()
         .map(|name| entry(root, &name, &triggers))
         .collect::<Result<_>>()?;
-    Ok(json!({"version": "9.0.0", "skills": entries}))
+    Ok(json!({"version": version, "skills": entries}))
+}
+
+/// Bytes canonicos de `skill-index.json` (JSON pretty + salto final).
+pub fn index_json(root: &Path) -> Result<String> {
+    Ok(format!(
+        "{}\n",
+        serde_json::to_string_pretty(&index(root)?)?
+    ))
+}
+
+/// Write only `skill-index.json`; docs and registry are checked elsewhere.
+pub fn write_index(root: &Path) -> Result<()> {
+    atomic_write(&root.join("skill-index.json"), &index_json(root)?)
 }
 
 fn registry_keywords(metadata: &Value) -> Vec<String> {
@@ -328,7 +363,7 @@ fn registry_errors(root: &Path) -> Result<Vec<String>> {
     }
 }
 
-fn table(index: &Value) -> String {
+pub fn table(index: &Value) -> String {
     let mut result = String::from("| Skill | Domain | Description |\n| --- | --- | --- |\n");
     for row in index["skills"].as_array().into_iter().flatten() {
         let name = row["name"].as_str().unwrap_or_default();
@@ -365,7 +400,42 @@ fn normalize_table(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn atomic_write(path: &Path, text: &str) -> Result<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let mut staging = tempfile::NamedTempFile::new_in(parent)?;
+    staging.write_all(text.as_bytes())?;
+    staging.as_file().sync_all()?;
+    staging.persist(path)?;
+    Ok(())
+}
+
+/// Rewrite the marked catalog tables from the canonical index.
+pub fn write_docs(root: &Path) -> Result<()> {
+    let block = format!("{START}\n{}{END}", table(&index(root)?));
+    for name in ["README.md", "docs/TAXONOMY.md"] {
+        let path = root.join(name);
+        let doc = fs::read_to_string(&path).map_err(|error| format!("{name}: {error}"))?;
+        let (pre, rest) = doc
+            .split_once(START)
+            .ok_or_else(|| format!("{name} sin {START} / {END}"))?;
+        let (_, post) = rest
+            .split_once(END)
+            .ok_or_else(|| format!("{name} sin {START} / {END}"))?;
+        atomic_write(&path, &format!("{pre}{block}{post}"))?;
+    }
+    Ok(())
+}
+
 pub fn validate(root: &Path, existing_only: bool) -> Result<Value> {
+    validate_mode(root, existing_only, false)
+}
+
+/// Write the index and the doc tables, then validate the result.
+pub fn sync(root: &Path) -> Result<Value> {
+    validate_mode(root, false, true)
+}
+
+fn validate_mode(root: &Path, existing_only: bool, sync_docs: bool) -> Result<Value> {
     let generated = index(root)?;
     let path = root.join("skill-index.json");
     let text = format!("{}\n", serde_json::to_string_pretty(&generated)?);
@@ -382,10 +452,10 @@ pub fn validate(root: &Path, existing_only: bool) -> Result<Value> {
             Err(error) => return Err(error.into()),
         }
     } else {
-        let mut staging = tempfile::NamedTempFile::new_in(root)?;
-        staging.write_all(text.as_bytes())?;
-        staging.as_file().sync_all()?;
-        staging.persist(path)?;
+        atomic_write(&path, &text)?;
+    }
+    if sync_docs {
+        write_docs(root)?;
     }
     let expected = normalize_table(&table(&generated));
     errors.extend(registry_errors(root)?);

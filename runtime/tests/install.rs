@@ -294,6 +294,7 @@ fn validate_catalog_reports_drift_without_rewriting_in_check_mode() {
     let temp = tempdir().unwrap();
     let root = temp.path();
     let skill = "---\nname: example\ndescription: Fixture skill\nmetadata:\n  domain: role\n---\n# Example\n";
+    file(&root.join("package.json"), "{\"version\": \"1.0.0\"}");
     file(&root.join("skills/example/SKILL.md"), skill);
     file(
         &root.join("skills/registry.yaml"),
@@ -316,6 +317,7 @@ fn validate_catalog_reports_registry_drift_without_rewriting_it() {
     let temp = tempdir().unwrap();
     let root = temp.path();
     let skill = "---\nname: example\ndescription: Fixture skill\nmetadata:\n  version: 0.1.0\n  domain: role\n---\n# Example\n";
+    file(&root.join("package.json"), "{\"version\": \"1.0.0\"}");
     file(&root.join("skills/example/SKILL.md"), skill);
     let registry = registry_fixture(skill, "example", "0.1.0", "Fixture skill");
     file(&root.join("skills/registry.yaml"), &registry);

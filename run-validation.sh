@@ -62,8 +62,20 @@ if [ "${MR_PREFLIGHT_SKIP:-0}" != "1" ]; then
   fi
 fi
 
-INDEX_MODE=--check
-if [ "$CHECK_INDEX" = 1 ]; then INDEX_MODE=--check-existing; fi
+# The Rust runtime is the canonical catalog generator: build it once and let
+# generate.py delegate to it (the shim never reimplements the index).
+echo "[0] native runtime (canonical catalog generator)"
+if [ -z "${MR_BIN:-}" ] && [ -f "$ROOT/runtime/Cargo.toml" ]; then
+  cargo build --locked --quiet --manifest-path "$ROOT/runtime/Cargo.toml" --bin mr
+  export MR_BIN="$ROOT/runtime/target/debug/mr"
+fi
+if [ "$CHECK_INDEX" = 1 ]; then
+  uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
+elif [ -n "${MR_BIN:-}" ]; then
+  "$MR_BIN" validate --root "$ROOT"
+else
+  uv run --project tools python3 tools/skill-index/generate.py --root "$ROOT"
+fi
 
 if [ "$FULL" = 1 ]; then
   echo "[1] skill_spec.py (catalog + frontmatter + domain)"
@@ -101,15 +113,11 @@ if [ "$FULL" = 1 ]; then
   echo "[5] skills/registry.yaml drift (read-only, never rewritten)"
   uv run --project tools python3 tools/skill-index/generate.py --check-registry --root "$ROOT"
 
-  echo "[5b] skill-index.json generate + marker check"
-  uv run --project tools python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
+  echo "[5b] skill-index.json shim check (delegates to mr)"
+  uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
 
   echo "[5c] frozen catalog snapshot"
   uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
-fi
-
-if [ "$CHECK_INDEX" = 1 ] && [ "$FULL" = 0 ]; then
-  python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
 fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then
