@@ -33,7 +33,7 @@ Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en l
 
 ```bash
 tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
-./machineroom install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
+mr install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
 ```
 
 Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness grok-build` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El runtime compartido se actualiza con:
@@ -41,6 +41,15 @@ Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo 
 ```bash
 ./machineroom-install runtime-update --latest
 ```
+
+Equivalente canónico en el CLI único: `mr update` (alias de `mr runtime-sync --latest`).
+`mr update --check` solo compara y no escribe; `--apply` es el valor por defecto y
+`--channel` acepta únicamente `stable` hasta M7. `mr install` sin `--harness` instala
+solo el runtime; con `--harness all|grok-build|codex|opencode` instala el runtime y
+enlaza el arnés. `--components skills|full` se valida (`full` solo para grok-build);
+hasta M11 el adaptador transitorio aplica el layout propio de cada arnés. `mr uninstall
+[--harness …] [--runtime DIR]` elimina solo lo registrado en los manifiestos y nunca la
+configuración del usuario.
 
 Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
 `./machineroom-install runtime-rollback`. El runtime activo está en
@@ -126,18 +135,27 @@ El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → 
 ### Puntos de entrada (tabla de equivalencias)
 
 Durante la coexistencia hay varios entry points. Esta tabla es la referencia única;
-los marcados **deprecated** se retiran en la v11.0 (ver [plan del monolito](tasks/plan-machineroom-dod-rust.md)).
+los marcados **shim deprecated** avisan en stderr y se retiran en la siguiente major
+(ver [plan del monolito](tasks/plan-v11-monolito-rust-mr.md)).
 
-| Necesidad                                 | Comando canónico                              | Estado                          |
-| ----------------------------------------- | --------------------------------------------- | ------------------------------- |
-| Planificar / ejecutar / status / validate | `./machineroom …` (Python) o `mr …` (release) | Vigente                         |
-| Instalar/actualizar el runtime            | `./machineroom-install runtime-install`       | Vigente                         |
-| Instalar skills en un arnés               | `bash scripts/install.sh --harness …`         | Vigente (dispatcher)            |
-| Bootstrap desde una release               | `bash scripts/bootstrap.sh …`                 | Vigente                         |
-| `scripts/install-cursor.sh`               | → `scripts/install.sh --harness cursor`       | **Deprecated (retirada v11.0)** |
-| `scripts/install-opencode.sh`             | → `scripts/install.sh --harness opencode`     | **Deprecated (retirada v11.0)** |
-| `scripts/runtime-sync.sh`                 | → `./machineroom-install runtime-update`      | **Deprecated (retirada v11.0)** |
-| `mr`, `mr-mcp`                            | Solo existen tras instalar una release        | Vigente (release)               |
+| Necesidad                                 | Comando canónico                                        | Estado                    |
+| ----------------------------------------- | ------------------------------------------------------- | ------------------------- |
+| Planificar / ejecutar / status / validate | `mr …`                                                  | Vigente                   |
+| Instalar runtime + arnés                  | `mr install --harness all\|grok-build\|codex\|opencode` | Vigente                   |
+| Actualizar el runtime                     | `mr update` (alias de `mr runtime-sync --latest`)       | Vigente                   |
+| Desinstalar lo registrado                 | `mr uninstall --harness … \| --runtime DIR`             | Vigente                   |
+| `./machineroom …`                         | → `mr …`                                                | **Shim deprecated (v11)** |
+| `./machineroom-install …`                 | → `mr install` / `mr update` / `mr uninstall`           | **Shim deprecated (v11)** |
+| `bash scripts/install.sh …`               | → `mr install --harness …`                              | **Shim deprecated (v11)** |
+| `bash scripts/bootstrap.sh …`             | → `mr install --version … --harness … --repo …`         | **Shim deprecated (v11)** |
+| `scripts/install-cursor.sh`               | → `mr install --harness grok-build`                     | **Shim deprecated (v11)** |
+| `scripts/install-opencode.sh`             | → `mr install --harness opencode`                       | **Shim deprecated (v11)** |
+| `scripts/runtime-sync.sh`                 | → `mr update` (o `mr install` / `mr rollback`)          | **Shim deprecated (v11)** |
+| `mr`, `mr-mcp`                            | Solo existen tras instalar una release                  | Vigente (release)         |
+
+Los shims imprimen `deprecated: use …` en stderr y siguen delegando en la implementación
+actual durante v11. Con `MR_SHIM_STRICT=1` imprimen el comando nuevo y salen con código 2
+sin ejecutar; se retiran en la siguiente major (decisión D3 del plan).
 
 ### Carpetas de arnés: versionadas vs generadas
 

@@ -54,6 +54,21 @@ if [[ "$CMD" != "sync" && "$CMD" != "install" && "$CMD" != "update" && "$CMD" !=
   exit 2
 fi
 
+case "$CMD" in
+  install) NEW="mr install --version ${VERSION:-VERSION}" ;;
+  update)
+    if [[ "$LATEST" == true ]]; then NEW="mr update"; else NEW="mr update --version ${VERSION:-VERSION}"; fi
+    if [[ "$DRY_RUN" == true ]]; then NEW+=" --check"; fi ;;
+  rollback) NEW="mr rollback" ;;
+  sync) NEW="mr install --source ${FROM}" ;;
+esac
+if [[ "$CMD" != "update" && "$DRY_RUN" == true ]]; then NEW+=" --dry-run"; fi
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$NEW" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$NEW" >&2
+  exit 2
+fi
+
 if [[ "$CMD" == "sync" && -L "$RUNTIME" ]]; then
   echo "ERROR: runtime must be a real directory, not a symlink: $RUNTIME" >&2
   exit 1

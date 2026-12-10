@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+shim_deprecated() {
+  local replacement="$1"
+  printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$replacement" >&2
+  if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+    printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$replacement" >&2
+    exit 2
+  fi
+}
+case "${1:-}" in
+  runtime-install) REPLACEMENT="mr install" ;;
+  runtime-update) REPLACEMENT="mr update" ;;
+  runtime-rollback) REPLACEMENT="mr rollback" ;;
+  harness-install) REPLACEMENT="mr install --harness ${3:-HARNESS}" ;;
+  harness-uninstall) REPLACEMENT="mr uninstall --harness ${3:-HARNESS}" ;;
+  diagnose) REPLACEMENT="mr doctor" ;;
+  repair) REPLACEMENT="mr repair" ;;
+  verify) REPLACEMENT="mr verify" ;;
+  status) REPLACEMENT="mr status" ;;
+  *) REPLACEMENT="mr ${1:-}" ;;
+esac
+shim_deprecated "$REPLACEMENT"
 case "${MR_CORE:-}" in
   ""|py|rs) ;;
   *) echo "ERROR: MR_CORE must be py or rs (got '${MR_CORE}')" >&2; exit 2 ;;
