@@ -143,7 +143,10 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     if manifest["digest"].as_str() != Some(&observed) {
         return Err("installed runtime digest mismatch".into());
     }
-    if manifest.get("verified").is_some_and(|value| !value.is_null()) {
+    if manifest
+        .get("verified")
+        .is_some_and(|value| !value.is_null())
+    {
         release::check_verified(root, &manifest["verified"])?;
     }
     Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))

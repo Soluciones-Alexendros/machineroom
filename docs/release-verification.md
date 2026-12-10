@@ -7,13 +7,13 @@ One verifier authenticates every installation path. It lives in
 
 ## Paths
 
-| Path                          | Entry point                                                       |
-| ----------------------------- | ----------------------------------------------------------------- |
-| Downloaded release            | `release::install` → `release::verify` during `fetch`             |
-| `mr install --source DIR`     | `release::verify(&DIR)` before any activation state is created    |
-| `mr validate --release DIR`   | `validate_release` → `release::verify(&DIR)`                      |
-| `mr validate --release FILE`  | `release::verify` authenticates and inspects the archive in a tmp |
-| `scripts/bootstrap.sh`        | `"$PACKAGE/bin/mr" validate --release "$PACKAGE"` (native lane)   |
+| Path                         | Entry point                                                       |
+| ---------------------------- | ----------------------------------------------------------------- |
+| Downloaded release           | `release::install` → `release::verify` during `fetch`             |
+| `mr install --source DIR`    | `release::verify(&DIR)` before any activation state is created    |
+| `mr validate --release DIR`  | `validate_release` → `release::verify(&DIR)`                      |
+| `mr validate --release FILE` | `release::verify` authenticates and inspects the archive in a tmp |
+| `scripts/bootstrap.sh`       | `"$PACKAGE/bin/mr" validate --release "$PACKAGE"` (native lane)   |
 
 `release::verify` dispatches on the path type:
 

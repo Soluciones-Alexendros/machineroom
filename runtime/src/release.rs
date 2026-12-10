@@ -143,7 +143,6 @@ fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value
     }))
 }
 
-
 fn repository() -> String {
     std::env::var("MR_BOOTSTRAP_REPOSITORY")
         .or_else(|_| std::env::var("AW_BOOTSTRAP_REPOSITORY"))
@@ -240,10 +239,8 @@ fn fetch(version: &Version, repo: &str, work: &Path) -> Result<(PathBuf, Value)>
 /// Validate a release payload against its `machineroom.lock` inventory.
 fn payload_inventory(root: &Path, ignore: &[&str]) -> Result<Value> {
     let path = root.join(LOCK);
-    let lock: Value = serde_json::from_slice(&read_bounded(
-        File::open(&path)?,
-        crate::LOCK_LIMIT,
-    )?)?;
+    let lock: Value =
+        serde_json::from_slice(&read_bounded(File::open(&path)?, crate::LOCK_LIMIT)?)?;
     if lock["schema_version"].as_u64() != Some(1) {
         return Err("unsupported machineroom.lock schema_version".into());
     }
@@ -292,7 +289,9 @@ fn compose(payload: Option<&Value>, authentication: Option<&Value>) -> Value {
 
 /// Locate the artifact and checksums published next to an unpacked release tree.
 fn sibling_artifact(root: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
-    let parent = root.parent().ok_or("release tree has no parent directory")?;
+    let parent = root
+        .parent()
+        .ok_or("release tree has no parent directory")?;
     let sums = parent.join("SHA256SUMS");
     if !path_present(&sums)? {
         return Ok(None);
@@ -307,7 +306,10 @@ fn sibling_artifact(root: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
     }
     // A checksum file that names this artifact but has no artifact is a broken release.
     let known = String::from_utf8(read_bounded(File::open(&sums)?, 1024 * 1024)?)?;
-    let name = archive.file_name().and_then(OsStr::to_str).unwrap_or_default();
+    let name = archive
+        .file_name()
+        .and_then(OsStr::to_str)
+        .unwrap_or_default();
     let listed = known.lines().any(|line| {
         let mut fields = line.split_whitespace();
         fields.next();
@@ -339,7 +341,9 @@ fn verify_tree(root: &Path) -> Result<Value> {
 
 /// Verify a release archive without installing it.
 fn verify_archive(path: &Path) -> Result<Value> {
-    let parent = path.parent().ok_or("release artifact has no parent directory")?;
+    let parent = path
+        .parent()
+        .ok_or("release artifact has no parent directory")?;
     let sums = parent.join("SHA256SUMS");
     if !path_present(&sums)? {
         return Err("release artifact requires a SHA256SUMS file".into());
@@ -366,7 +370,11 @@ pub fn verify(path: &Path) -> Result<Value> {
     } else if metadata.is_file() {
         verify_archive(path)
     } else {
-        Err(format!("release source must be a file or directory: {}", path.display()).into())
+        Err(format!(
+            "release source must be a file or directory: {}",
+            path.display()
+        )
+        .into())
     }
 }
 
@@ -402,7 +410,6 @@ pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
     payload_inventory(root, &[MANIFEST])?;
     Ok(())
 }
-
 
 fn path_present(path: &Path) -> Result<bool> {
     match fs::symlink_metadata(path) {

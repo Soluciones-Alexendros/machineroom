@@ -213,7 +213,10 @@ fn failure(output: &Output) -> Value {
 #[test]
 fn tampered_digest_aborts_before_attestation_or_activation() {
     let release = Release::new();
-    sums(release.root.path(), &format!("{}  {ARCHIVE}\n", "0".repeat(64)));
+    sums(
+        release.root.path(),
+        &format!("{}  {ARCHIVE}\n", "0".repeat(64)),
+    );
     let report = failure(&release.install(true));
     assert!(
         report["detail"]
@@ -260,10 +263,7 @@ fn sums_missing_or_duplicate_aborts_without_state() {
 fn rejected_attestation_aborts_without_state() {
     let release = Release::new();
     let digest = archive_digest(&release.archive);
-    sums(
-        release.root.path(),
-        &format!("{digest}  {ARCHIVE}\n"),
-    );
+    sums(release.root.path(), &format!("{digest}  {ARCHIVE}\n"));
     let report = failure(&release.install(false));
     assert!(
         report["detail"].as_str().unwrap().contains("attestation"),
@@ -277,10 +277,7 @@ fn rejected_attestation_aborts_without_state() {
 fn verified_install_records_manifest_and_doctor_revalidates_inventory() {
     let release = Release::new();
     let digest = archive_digest(&release.archive);
-    sums(
-        release.root.path(),
-        &format!("{digest}  {ARCHIVE}\n"),
-    );
+    sums(release.root.path(), &format!("{digest}  {ARCHIVE}\n"));
     let output = release.install(true);
     assert!(
         output.status.success(),
@@ -300,7 +297,10 @@ fn verified_install_records_manifest_and_doctor_revalidates_inventory() {
     assert!(release.current().join("machineroom.lock").is_file());
     assert_eq!(doctor_fast(&release.current()).unwrap()["outcome"], "pass");
 
-    file(&release.current().join("skills/example/SKILL.md"), "tampered");
+    file(
+        &release.current().join("skills/example/SKILL.md"),
+        "tampered",
+    );
     let rejected = doctor_fast(&release.current()).unwrap_err().to_string();
     assert!(rejected.contains("digest mismatch"), "{rejected}");
 }
@@ -309,10 +309,7 @@ fn verified_install_records_manifest_and_doctor_revalidates_inventory() {
 fn validate_release_uses_the_shared_attestation_path() {
     let release = Release::new();
     let digest = archive_digest(&release.archive);
-    sums(
-        release.root.path(),
-        &format!("{digest}  {ARCHIVE}\n"),
-    );
+    sums(release.root.path(), &format!("{digest}  {ARCHIVE}\n"));
     let validate = || {
         release
             .mr()
