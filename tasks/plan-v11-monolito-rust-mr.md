@@ -25,14 +25,14 @@ Node directamente para operar el producto; `MR_CORE` deja de existir.
 
 ## Decisiones cerradas
 
-| #   | Decisión                    | Valor                                                        |
-| --- | --------------------------- | ------------------------------------------------------------ |
-| D1  | Slug y rama                 | `plan-v11-monolito-rust-mr` / `plan/v11-monolito-rust-mr`    |
-| D2  | Delta de auto-update (#166) | Digest por archivo; descargar solo lo cambiado (sin bsdiff)  |
-| D3  | Ciclo de vida de shims      | Una release (v11) con exit 2; retirada en la siguiente major |
-| D4  | Granularidad de PRs         | Una fase = un PR de tarea (M2–M12, 11 PRs)                   |
-| D5  | promote / host-ops (#171)   | Implementar nativas en v11 (no declarar `not_applicable`)    |
-| D6  | Retirada de `MR_CORE`       | Subcomando a subcomando, solo con matriz verde (ADR-0025)    |
+| #   | Decisión                    | Valor                                                                               |
+| --- | --------------------------- | ----------------------------------------------------------------------------------- |
+| D1  | Slug y rama                 | `plan-v11-monolito-rust-mr` / `plan/v11-monolito-rust-mr`                           |
+| D2  | Delta de auto-update (#166) | Digest por archivo; descargar solo lo cambiado (sin bsdiff)                         |
+| D3  | Ciclo de vida de shims      | v11: avisan por stderr y delegan en `mr`; retirada con exit 2 en la siguiente major |
+| D4  | Granularidad de PRs         | Una fase = un PR de tarea (M2–M12, 11 PRs)                                          |
+| D5  | promote / host-ops (#171)   | Implementar nativas en v11 (no declarar `not_applicable`)                           |
+| D6  | Retirada de `MR_CORE`       | Subcomando a subcomando, solo con matriz verde (ADR-0025)                           |
 
 ## Grafo de dependencias
 
