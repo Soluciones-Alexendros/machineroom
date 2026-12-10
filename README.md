@@ -14,37 +14,36 @@ Versión **10.1.7**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`,
 
 ## Inicio rápido
 
-Desde el checkout puedes preparar un plan para otro proyecto. `--out` crea un archivo nuevo que podrás revisar y ejecutar.
+Con un `mr` instalado desde una release o compilado desde el checkout puedes preparar un plan para otro proyecto. `--out` crea un archivo nuevo que podrás revisar y ejecutar.
 
 ```bash
-./machineroom plan "audita el repositorio" --repo ~/Work/mi-proyecto --out /tmp/plan-auditoria.json
-./machineroom run /tmp/plan-auditoria.json
+mr plan "prepara un cambio con pruebas" --repo ~/Work/mi-proyecto --out /tmp/plan-cambio.json
+mr run /tmp/plan-cambio.json
 ```
 
-| Intención                                                | Qué obtienes                                                                                                                               |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| «Audita el repositorio»                                  | Inventario en JSON y Markdown, comprobación estructural P1 y ruta del informe.                                                             |
-| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `run` usa Grok Build para producir un parche y guardar la evidencia. |
-| «Quiero instalar las habilidades en Grok Build»          | Diagnóstico de la instalación y comando para instalar una versión publicada.                                                               |
+| Intención                                                | Qué obtienes                                                                                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `mr run` usa Grok Build para producir un parche y guardar la evidencia.                                                     |
+| «Audita el repositorio» o «instala las skills en Grok»   | Bloqueado (exit 3): el generador nativo solo cubre la rutina `preparar`. `diagnosticar` y `auditar` siguen pendientes de [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171). |
 
-Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona. El valor predeterminado es Grok Build. Ante dos rutinas posibles se muestran las alternativas. Una petición fuera de catálogo termina con código 3.
+Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona; si mencionas dos, pide aclaración. El valor predeterminado es Grok Build. Una intención que no sea de preparación termina con código 3 y un motivo.
 
-**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. El bootstrap comprueba el checksum y la atestación, materializa el runtime único en `~/.machineroom` y **materializa los paquetes de skill** (M10) con su manifiesto y digests; no crea symlinks ni necesita Python/`uv` (#179 cerrado).
+**Instalación desde una release.** Obtén el tag publicado e instala en un proyecto concreto. `mr install` verifica checksum, atestación e inventario, materializa el runtime único (activo en `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con `~/.machineroom` como alias) y **materializa los paquetes de skill** (M10) con su manifiesto y digests; no crea symlinks al checkout ni necesita Python/`uv` (#179 cerrado).
 
 ```bash
 tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
 mr install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
 ```
 
-Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness grok-build` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El runtime compartido se actualiza con:
+Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `mr doctor --harness grok-build` comprueba la instalación y `mr status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El runtime compartido se actualiza con:
 
 ```bash
-./machineroom-install runtime-update --latest
+mr update
 ```
 
-Equivalente canónico en el CLI único: `mr update` (alias de `mr runtime-sync --latest`).
+`mr update` es el alias canónico de `mr runtime-sync --latest`.
 `mr update --check` solo compara y no escribe; `--apply` es el valor por defecto y
-`--channel` acepta únicamente `stable` hasta M7. `mr install` sin `--harness` instala
+`--channel` acepta `stable` (por defecto) o `beta`. `mr install` sin `--harness` instala
 solo el runtime; con `--harness all|grok-build|codex|opencode` instala el runtime y
 materializa el arnés con el adaptador nativo. `--components skills|full` se valida
 (`full` solo para grok-build). Cada instalación escribe `.machineroom-install.json` y
@@ -53,13 +52,14 @@ elimina solo lo registrado cuyo digest sigue coincidiendo y nunca la configuraci
 usuario.
 
 Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
-`./machineroom-install runtime-rollback`. El runtime activo está en
+`mr rollback`. El runtime activo está en
 `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. La instalación migra el runtime anterior,
-conserva su directorio como respaldo y publica `~/.machineroom` como alias para los enlaces existentes.
+conserva su directorio como respaldo y publica `~/.machineroom` como alias (symlink) al runtime
+activo para los enlaces existentes.
 El directorio activo y las dos versiones disponibles para rollback comparten sistema de archivos. Si se
 interrumpe una activación antes de confirmarse, la siguiente instalación o rollback recupera la versión anterior.
 
-Las releases con núcleo Rust instalan `mr` y `mr-mcp` en `~/.machineroom/bin`.
+El payload del runtime instala `mr` y `mr-mcp` en su `bin/`, que `~/.machineroom/bin` alcanza por el alias.
 `mr install --version VERSION` descarga la release y verifica su checksum y atestación con `gh`.
 `mr runtime-sync --latest` actualiza la instalación y `mr rollback` restaura la versión anterior.
 Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lock`.
@@ -70,15 +70,15 @@ Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lo
 rápido y la verificación de inventario por stdio o por socket local con `--unix`.
 `mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
 
-La ruta nativa es la única que se ejecuta: `mr install`, `mr update`, `mr doctor`,
-`mr validate`, `mr status`, `mr runtime-sync` y `mr rollback` ya no bifurcan a Python.
-`MR_CORE=py` está retirado para esos subcomandos y falla con un mensaje explícito; cualquier
-valor distinto de `rs` también falla con error claro. La única ruta que aún lee
-`MR_CORE=py` es `mr run PLAN`, que selecciona el ejecutor de compatibilidad del plan; su
-retirada requiere una release completa y la autorización de cierre de
+La ruta nativa es la única que se ejecuta en `install`, `update`, `doctor`, `diagnose`,
+`repair`, `verify`, `validate`, `status`, `runtime-sync` y `rollback`: `MR_CORE=py` está
+retirado para todos ellos y falla con un mensaje explícito (exit 2). Solo `mr run PLAN`
+sigue leyendo `MR_CORE=py` para seleccionar el ejecutor Python de compatibilidad; su
+retirada exige una release completa con la matriz verde y la autorización de cierre de
 [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171)
 ([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md),
-[matriz de paridad](docs/architecture/mr-core-parity.md)).
+[matriz de paridad](docs/architecture/mr-core-parity.md)). El detalle está en
+[Puntos de entrada](#puntos-de-entrada).
 
 Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
 revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Build y funciona sin
@@ -86,8 +86,9 @@ Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
 inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
 en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
 sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad; el resto de
-subcomandos rechaza `MR_CORE=py`. Las rutinas `diagnosticar` y `auditar` siguen disponibles en
-el CLI de compatibilidad.
+subcomandos rechaza `MR_CORE=py`. El plan nativo solo genera `preparar`: las rutinas
+`diagnosticar` y `auditar` no tienen generador nativo y quedan como deuda de
+[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171).
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
@@ -100,18 +101,23 @@ ejecuta recetas fijas de Make en una copia de archivos versionados, con red desa
 `mr review` verifica la evidencia de cambios preparados y la evidencia de operaciones de
 host. `mr plan-operation` describe los requisitos de las operaciones de host y publicación
 externa. `mr run` ejecuta las operaciones de host nativas (`create_snapshot`,
-`validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `publish`) cuando
-el operador aprueba el `plan_digest` con `MR_OPERATOR_APPROVAL`; el resto de operaciones de
-host sigue bloqueada con motivo (`snapshot_id`, aprobación o handler nativo ausente). La
-promoción de cambios sigue bloqueada en el núcleo nativo.
+`validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `clean_package_cache`,
+`clean_journal`, `clean_orphans`, `clean_needrestart`, `publish`) cuando el operador aprueba
+el `plan_digest` con `MR_OPERATOR_APPROVAL`; las que reescriben el host físico
+(`update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) y la rutina compuesta
+`clean_routine` siguen bloqueadas con motivo (`requires_real_host`, aprobación o handler
+nativo ausente). `mr promote --apply` solo integra un parche verificado: no publica ni
+fusiona.
 
-Desarrollo del checkout o instalación de solo skills (Grok Build, Codex u OpenCode):
+Instalación de solo skills en modo usuario (Grok Build, Codex u OpenCode). `mr` procede de
+una release instalada o de `cargo build --release --manifest-path runtime/Cargo.toml`; los
+antiguos `scripts/install*.sh` son shims que delegan en `mr` y avisan:
 
 ```bash
 git clone https://github.com/Soluciones-Alexendros/machineroom.git
-bash scripts/install.sh --harness grok-build --user
-# o: bash scripts/install.sh --harness codex --user
-# o: bash scripts/install.sh --harness opencode --user
+mr install --harness grok-build --user
+# o: mr install --harness codex --user
+# o: mr install --harness opencode --user
 ```
 
 [Informe de auditoría por subsistema](docs/auditoria-operacion.md)
@@ -141,42 +147,62 @@ mr verify --repo ~/Work/mi-proyecto
 
 `repair --source DIR` reinstala el runtime desde un árbol release-shaped local (útil sin red o antes de publicar), y `repair` sin `--harness` re-materializa los tres harnesses. `runtime-sync --latest` no degrada un runtime local más nuevo; usa `--version` o `--allow-downgrade` si es intencional.
 
-### Puntos de entrada (tabla de equivalencias)
+### Puntos de entrada
 
-Durante la coexistencia hay varios entry points. Esta tabla es la referencia única;
-los marcados **shim deprecated** avisan en stderr y se retiran en la siguiente major
-(ver [plan del monolito](tasks/plan-v11-monolito-rust-mr.md)).
+`mr` es la única entrada operativa; `mr --help` es la fuente de verdad de flags. Los entry
+points legacy son **shims** de la v11: avisan en stderr, delegan en `mr` y propagan su
+código de salida. Se retiran en la siguiente major (decisión D3 del
+[plan del monolito](tasks/plan-v11-monolito-rust-mr.md)).
 
-| Necesidad                                 | Comando canónico                                        | Estado                    |
-| ----------------------------------------- | ------------------------------------------------------- | ------------------------- |
-| Planificar / ejecutar / status / validate | `mr …`                                                  | Vigente                   |
-| Instalar runtime + arnés                  | `mr install --harness all\|grok-build\|codex\|opencode` | Vigente                   |
-| Actualizar el runtime                     | `mr update` (alias de `mr runtime-sync --latest`)       | Vigente                   |
-| Desinstalar lo registrado                 | `mr uninstall --harness … \| --runtime DIR`             | Vigente                   |
-| `./machineroom …`                         | → `mr …`                                                | **Shim deprecated (v11)** |
-| `./machineroom-install …`                 | → `mr install` / `mr update` / `mr uninstall`           | **Shim deprecated (v11)** |
-| `bash scripts/install.sh …`               | → `mr install --harness …` (adaptador nativo)           | **Shim deprecated (v11)** |
-| `bash scripts/bootstrap.sh …`             | → `mr install --version … --harness … --repo …`         | **Shim deprecated (v11)** |
-| `scripts/install-cursor.sh`               | → `mr install --harness grok-build`                     | **Shim deprecated (v11)** |
-| `scripts/install-opencode.sh`             | → `mr install --harness opencode`                       | **Shim deprecated (v11)** |
-| `scripts/runtime-sync.sh`                 | → `mr update` (o `mr install` / `mr rollback`)          | **Shim deprecated (v11)** |
-| `mr`, `mr-mcp`                            | Solo existen tras instalar una release                  | Vigente (release)         |
+| Necesidad                                 | Comando canónico                                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Instalar runtime + arnés                  | `mr install --version VERSION --harness all\|grok-build\|codex\|opencode [--repo DIR\|--user]` |
+| Actualizar el runtime                     | `mr update` (alias de `mr runtime-sync --latest`)                                              |
+| Desinstalar lo registrado                 | `mr uninstall --harness … \| --runtime DIR`                                                    |
+| Diagnóstico, reparación y postvalidación  | `mr doctor` · `mr diagnose` · `mr repair` · `mr verify`                                        |
+| Volver a la versión anterior              | `mr rollback`                                                                                  |
+| Planificar, ejecutar, status y validación | `mr plan` · `mr run` · `mr status` · `mr validate`                                             |
 
-Los shims imprimen `deprecated: use …` en stderr y siguen delegando en la implementación
-actual durante v11. Con `MR_SHIM_STRICT=1` imprimen el comando nuevo y salen con código 2
-sin ejecutar; se retiran en la siguiente major (decisión D3 del plan).
+Shims de la v11 (delegan y avisan; `MR_SHIM_STRICT=1` imprime el comando nuevo y sale con
+código 2 sin ejecutar):
+
+| Entry point legacy            | Delegación                                    |
+| ----------------------------- | --------------------------------------------- |
+| `./machineroom …`             | `mr …`                                        |
+| `./machineroom-install …`     | `mr install` / `mr update` / `mr uninstall`   |
+| `bash scripts/install.sh …`   | `mr install --harness …`                      |
+| `bash scripts/bootstrap.sh …` | `mr install --version … --harness … --repo …` |
+| `scripts/install-cursor.sh`   | `mr install --harness grok-build`             |
+| `scripts/install-opencode.sh` | `mr install --harness opencode`               |
+| `scripts/runtime-sync.sh`     | `mr update` (o `mr install` / `mr rollback`)  |
+
+Los shims buscan `mr` en `MR_BIN`, `bin/mr` del checkout, `~/.machineroom/bin` y `PATH`. Si
+no existe, terminan con `not_run` (exit 3): no bifurcan a Python.
+
+Coexistencia de `MR_CORE` (retirada parcial en M12):
+
+| Consumidor                                                                        | Estado                                                                                          |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `status`, `doctor`, `validate`, `install`, `update`/`runtime-sync` y `rollback`   | **Retirado**: la ruta nativa es la única y `MR_CORE=py` falla con exit 2.                       |
+| `mr run PLAN`                                                                     | **Vigente**: `MR_CORE=py` selecciona el ejecutor Python de compatibilidad del plan.             |
+| Cierre de [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) | **Pendiente**: release completa con la matriz sin filas bloqueadas y autorización del operador. |
+
+Matriz y condición de cierre: [mr-core-parity.md](docs/architecture/mr-core-parity.md) y
+[ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).
 
 ### Carpetas de arnés: versionadas vs generadas
 
 `skills/` es el **único catálogo versionado**. Lo demás se materializa al instalar:
 
-| Arnés      | En repo (versionado)                                                                | Generado al instalar                                       |
-| ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Grok Build | `skills/`, `.cursor/agents/`, `.cursor/hooks/`, `.cursor/rules/`, `.cursor-plugin/` | `.cursor/skills/`, enlaces por arnés y manifiesto          |
-| Codex CLI  | `skills/`                                                                           | `.agents/skills/` (proyecto) o `~/.agents/skills/`         |
-| OpenCode   | `skills/`                                                                           | `.opencode/skills/` o `${XDG_CONFIG_HOME}/opencode/skills` |
+| Arnés      | En repo (versionado)                                                                | Generado al instalar                                            |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Grok Build | `skills/`, `.cursor/agents/`, `.cursor/hooks/`, `.cursor/rules/`, `.cursor-plugin/` | `.cursor/skills/` (paquetes), componentes de arnés y manifiesto |
+| Codex CLI  | `skills/`                                                                           | `.agents/skills/` (proyecto) o `~/.agents/skills/`              |
+| OpenCode   | `skills/`                                                                           | `.opencode/skills/` o `${XDG_CONFIG_HOME}/opencode/skills`      |
 
-Detalle completo en [docs/harness-setup.md](docs/harness-setup.md#committed-vs-generated).
+Los paquetes se materializan como directorios reales con digest por archivo: no hay
+symlinks al checkout. Detalle completo en
+[docs/harness-setup.md](docs/harness-setup.md#installed-format).
 
 Comprueba el enrutado con:
 

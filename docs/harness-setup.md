@@ -48,11 +48,17 @@ mr install --harness codex --repo ~/Work/app --verify
 `--components full` is the default for `grok-build` and is rejected for the
 other harnesses. `--dry-run` performs every preflight and writes nothing.
 
-| Harness    | Project target     | User target                                  | Components                   |
-| ---------- | ------------------ | -------------------------------------------- | ---------------------------- |
-| Grok Build | `<repo>/.cursor`   | `~/.cursor`                                  | skills, agents, hooks, rules |
-| Codex CLI  | `<repo>/.agents`   | `~/.agents`                                  | skills                       |
-| OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills                       |
+| Harness    | Project target     | User target                                  | Components                                                     |
+| ---------- | ------------------ | -------------------------------------------- | -------------------------------------------------------------- |
+| Grok Build | `<repo>/.cursor`   | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` omits the project rule) |
+| Codex CLI  | `<repo>/.agents`   | `~/.agents`                                  | skills                                                         |
+| OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills                                                         |
+
+`--components full` materializes the complete Grok Build surface in both scopes; Codex
+and OpenCode reject it because they only version skills. Every install — project or
+user — writes `<target>/.machineroom-install.json` plus one `.machineroom-skill.json`
+per skill, and `mr doctor --harness all` recomputes every package digest from that
+manifest. No install creates a symlink to the checkout.
 
 Codex also recognises the legacy `~/.codex/skills` and `<repo>/.codex/skills`
 locations: an install migrates links recorded by a previous Machineroom
@@ -122,5 +128,26 @@ rejected. They warn on stderr and exit 2 with `MR_SHIM_STRICT=1`.
 
 `tools/harness/installer_cli.py` survives only as the `runtime-install` shim
 consumed by `distro-smoke`, which runs from a source checkout without a Rust
-binary and whose workflow cannot be edited in this increment. It has no harness
-installation logic; its removal is tracked for M12 (#171).
+binary. It has no harness installation logic, and its removal stays **blocked**
+until that workflow builds or downloads `mr`; it is tracked in
+[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171).
+
+## Verification matrix
+
+| Scope         | Harness    | Command                                                        | Manifest                                                               | Gate                                                     |
+| ------------- | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| Project, full | Grok Build | `mr install --harness grok-build --components full --repo DIR` | `DIR/.cursor/.machineroom-install.json`                                | `mr doctor --harness grok-build --full --target DIR`     |
+| User, full    | Grok Build | `mr install --harness grok-build --components full --user`     | `~/.cursor/.machineroom-install.json`                                  | `mr doctor --harness grok-build --full --target "$HOME"` |
+| Project       | Codex CLI  | `mr install --harness codex --repo DIR`                        | `DIR/.agents/.machineroom-install.json`                                | `mr doctor --harness codex --target DIR`                 |
+| User          | Codex CLI  | `mr install --harness codex --user`                            | `~/.agents/.machineroom-install.json`                                  | `mr doctor --harness codex --target "$HOME"`             |
+| Project       | OpenCode   | `mr install --harness opencode --repo DIR`                     | `DIR/.opencode/.machineroom-install.json`                              | `mr doctor --harness opencode --target DIR`              |
+| User          | OpenCode   | `mr install --harness opencode --user`                         | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/.machineroom-install.json` | `mr install --harness opencode --user --verify`          |
+
+`mr install --verify` fails (exit 1) on any digest mismatch and `mr doctor
+--harness all --json` is the read-only gate over the project target. The
+doctor resolves project layouts (`.cursor`, `.agents`, `.opencode`), so the
+OpenCode user scope is gated by `--verify` at install time; the manifest and
+package digests are the same in both cases. Legacy symlink installations have
+no new manifest: the doctor keeps diagnosing them with the historical link
+check and `mr uninstall` removes only links that resolve into the recorded
+runtime.
