@@ -298,8 +298,47 @@ Shims (una release, exit 2): `machineroom`, `machineroom-install`, `scripts/inst
 - **M11 port de tests:** riesgo de perder cobertura de comportamiento; portar 1:1 y comparar.
 - **Publicación/tag y `.github/**`:** requieren autorización explícita; no se tocan en el plan.
 
-## Pendiente antes de implementar
+## Estado de ejecución
 
-- Escribir este plan en `tasks/plan-v11-monolito-rust-mr.md` (requiere salir de modo Plan).
-- Crear rama `plan/v11-monolito-rust-mr` desde `main`.
-- Confirmar con el operador el arranque de M2 y la apertura del PR de plan.
+Fases M1–M12 integradas en `plan/v11-monolito-rust-mr` con PR de tarea, squash y
+`ci-gate` verde. Fecha de integración: 2026-12-10.
+
+| Fase | Issue                                                                   | PR                                                                    | Resultado | Notas                                                                                           |
+| ---- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------- |
+| M1   | [#160](https://github.com/Soluciones-Alexendros/machineroom/issues/160) | [#181](https://github.com/Soluciones-Alexendros/machineroom/pull/181) | mergeada  | Plan canónico y ADR-0026/0027/0028.                                                             |
+| M2   | [#161](https://github.com/Soluciones-Alexendros/machineroom/issues/161) | [#184](https://github.com/Soluciones-Alexendros/machineroom/pull/184) | mergeada  | CLI `mr install/update/uninstall` y siete shims con aviso + delegación.                         |
+| M3   | [#162](https://github.com/Soluciones-Alexendros/machineroom/issues/162) | [#186](https://github.com/Soluciones-Alexendros/machineroom/pull/186) | mergeada  | Verificador único fail-closed (checksum, atestación, inventario).                               |
+| M4   | [#163](https://github.com/Soluciones-Alexendros/machineroom/issues/163) | [#188](https://github.com/Soluciones-Alexendros/machineroom/pull/188) | mergeada  | Rollback atómico obligatorio y test de interrupción.                                            |
+| M5   | [#164](https://github.com/Soluciones-Alexendros/machineroom/issues/164) | [#185](https://github.com/Soluciones-Alexendros/machineroom/pull/185) | mergeada  | `mr doctor` único con esquema congelado.                                                        |
+| M6   | [#165](https://github.com/Soluciones-Alexendros/machineroom/issues/165) | [#187](https://github.com/Soluciones-Alexendros/machineroom/pull/187) | mergeada  | `diagnose → repair → verify` con manifiesto por archivo.                                        |
+| M7   | [#166](https://github.com/Soluciones-Alexendros/machineroom/issues/166) | [#190](https://github.com/Soluciones-Alexendros/machineroom/pull/190) | mergeada  | `mr update`: delta por digest, migraciones versionadas y canales `stable`/`beta`.               |
+| M8   | [#167](https://github.com/Soluciones-Alexendros/machineroom/issues/167) | [#183](https://github.com/Soluciones-Alexendros/machineroom/pull/183) | mergeada  | `skills/registry.yaml` generado; índice y tablas derivados.                                     |
+| M9   | [#168](https://github.com/Soluciones-Alexendros/machineroom/issues/168) | [#182](https://github.com/Soluciones-Alexendros/machineroom/pull/182) | mergeada  | seis perfiles de agente en `agents/`, generados a los arneses.                                  |
+| M10  | [#169](https://github.com/Soluciones-Alexendros/machineroom/issues/169) | [#189](https://github.com/Soluciones-Alexendros/machineroom/pull/189) | mergeada  | Artefactos de skill reproducibles (`mr package`); sin symlinks al checkout.                     |
+| M11  | [#170](https://github.com/Soluciones-Alexendros/machineroom/issues/170) | [#191](https://github.com/Soluciones-Alexendros/machineroom/pull/191) | mergeada  | Adaptadores nativos (Grok Build, Codex, OpenCode); cierra #179.                                 |
+| M12  | [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) | [#192](https://github.com/Soluciones-Alexendros/machineroom/pull/192) | mergeada  | Retirada parcial de `MR_CORE` y host-ops nativas; el cierre de #171 queda pendiente de release. |
+
+**Desviación respecto al objetivo.** `MR_CORE` no desaparece en M12: sigue vigente solo en
+`mr run PLAN` y los host-ops restantes siguen bloqueados con motivo. La condición de cierre
+y el estado fila a fila están en
+[`mr-core-parity.md`](../docs/architecture/mr-core-parity.md) y
+[ADR-0025](../docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).
+
+### Deuda residual
+
+- **#171 — cierre de la retirada del núcleo Python.** Falta retirar `MR_CORE=py` de
+  `mr run PLAN`, dar generador nativo a las rutinas `diagnosticar`/`auditar` (existe
+  `runtime/src/native_audit.rs`, aún sin enlazar en `lib.rs`) y ejecutar el resto de
+  operaciones de host (`clean_package_cache`, `clean_journal`, `clean_orphans`,
+  `clean_needrestart`, `update_firmware`, `restore_snapshot`, `apply_hardening`,
+  `install`). El shim `tools/harness/installer_cli.py` sigue vivo porque `distro-smoke`
+  lo invoca desde un checkout sin binario Rust y `.github/**` queda fuera de este
+  incremento.
+- **#175 — matriz e2e de instalación (SO × arnés)** con rollback, repair y update.
+- **#172 — instalación en un solo comando documentada en un único lugar.**
+- **#173 — SemVer, changelog automatizado y circuito único de release** (prerrequisito
+  para publicar v11.0.0).
+- **#174 — valorar NPM como canal de distribución** además de GitHub Releases.
+
+**Publicación pendiente de autorización del operador:** PR del plan hacia `main`, tag
+`v11.0.0` y release. Este milestone solo deja integrada la rama de plan.

@@ -1,6 +1,6 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed links (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope links for Grok discovery and a temporary loopback OpenCode server.
+Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed packages and manifests (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope package installs for Grok discovery and a temporary loopback OpenCode server.
 
 Both matrices reuse their verified OpenCode and Grok Build executables to call the bundled `mr-mcp` tool `status` over stdio. The test drives the real clients with a scripted provider in a temporary loopback-only network namespace on the runner. The MCP artifacts record the resulting project phase and revision.
 
@@ -52,7 +52,7 @@ bash scripts/tests/test_arch_sandbox_vm.sh \
 Versioned under `.cursor/` (Cursor-compatible layout; installed skills are **not** committed; run `mr install --harness grok-build`):
 
 - `.cursor/rules/machineroom.mdc` (`alwaysApply: true`)
-- `.cursor/hooks.json`, `.cursor/hooks/session_start.py`, `.cursor/hooks/shell_gate.py`
+- `.cursor/hooks.json`, `.cursor/hooks/session_start.py`, `.cursor/hooks/route_context.py`, `.cursor/hooks/shell_gate.py`
 - `.cursor/agents/mr-verifier.md`
 - `tools/validate/tests/test_shell_gate.py`
 

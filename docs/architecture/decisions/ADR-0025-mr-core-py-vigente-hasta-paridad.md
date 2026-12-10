@@ -85,6 +85,10 @@ y autorización explícita del operador.
       tests nativos).
 - [x] Publicar host-ops nativas con aprobación, snapshot, alcance y evidencia
       (`runtime/tests/operator_host.rs`).
+- [x] Registrar el estado real de M12 en este ADR y en
+      [`mr-core-parity.md`](../mr-core-parity.md): retirada parcial hecha (seis
+      subcomandos) y cierre pendiente de una release completa con la matriz sin filas
+      bloqueadas de referencia y autorización del operador.
 - [ ] Cerrar la fila de `mr run PLAN` y retirar su `MR_CORE=py` en una release completa.
 - [ ] Cerrar #171 y marcar este ADR como Superseded (requiere autorización del operador).
 
