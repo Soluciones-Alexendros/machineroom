@@ -21,8 +21,8 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const MAX_BYTES: u64 = 100 * 1024 * 1024;
-const MAX_ENTRIES: usize = 10_000;
+pub(crate) const MAX_BYTES: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_ENTRIES: usize = 10_000;
 const BINARIES: &[&str] = &["bin/mr", "bin/mr-mcp"];
 const ATTESTATION: &str = "gh-attestation-verify";
 const MANIFEST: &str = ".runtime-manifest.json";

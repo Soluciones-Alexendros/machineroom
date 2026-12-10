@@ -9,6 +9,8 @@ mod integrity;
 mod native;
 mod skills;
 
+pub(crate) use skills::version_of;
+
 type Skills = BTreeSet<String>;
 
 pub struct Options {

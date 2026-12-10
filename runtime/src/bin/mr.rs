@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, lifecycle, plan_run, plan_worker, promote,
-    registered, release, repair, sandbox, status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, lifecycle, packages, plan_run, plan_worker,
+    promote, registered, release, repair, sandbox, status, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -14,6 +14,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr validate --release DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--json]
+       mr package [--root DIR] --out DIR [--check] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
                   [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
                   [--components skills|full] [--verify] [--uninstall]
@@ -290,6 +291,67 @@ fn uninstall_command(args: Vec<OsString>) -> Result<u8> {
                 .as_object()
                 .map_or(0, serde_json::Map::len)
         );
+    }
+    Ok(code)
+}
+
+fn package_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut root = None;
+    let mut out = None;
+    let mut check = false;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--check") => check = true,
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(argument(&mut args, "--root")?));
+            }
+            Some("--out") if out.is_none() => {
+                out = Some(PathBuf::from(argument(&mut args, "--out")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.unwrap_or(std::env::current_dir()?).canonicalize()?;
+    let out = std::path::absolute(out.ok_or(USAGE)?)?;
+    let report = if check {
+        packages::check(&root, &out)?
+    } else {
+        let manifest = packages::write(&root, &out)?;
+        let derived: Vec<Value> = manifest["skills"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|skill| {
+                json!({
+                    "name": skill["name"], "version": skill["version"],
+                    "archive": skill["archive"], "archive_sha256": skill["archive_sha256"],
+                    "digest": skill["digest"]
+                })
+            })
+            .collect();
+        json!({
+            "schema_version": packages::SCHEMA_VERSION, "outcome": "pass",
+            "skills": derived.len(), "out": out.clone(), "generated_from": manifest["generated_from"],
+            "packages": derived
+        })
+    };
+    let code = u8::from(report["outcome"] != "pass");
+    if json_output {
+        println!("{report}");
+    } else if code == 0 {
+        println!("package: {} skills -> {}", report["skills"], out.display());
+    } else {
+        for error in report["errors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            eprintln!("FAIL {error}");
+        }
     }
     Ok(code)
 }
@@ -709,6 +771,9 @@ fn run() -> Result<u8> {
     }
     if command == "install" && has_harness_flags(&args) {
         return install_command(args);
+    }
+    if command == "package" {
+        return package_command(args);
     }
     match std::env::var("MR_CORE").as_deref() {
         Ok("py") => return python(command, &args),
