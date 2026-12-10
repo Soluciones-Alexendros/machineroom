@@ -291,6 +291,8 @@ fn closed_window() -> String {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs();
+    // See `now_minutes`: the alias is the `localtime_r` parameter type.
+    #[allow(deprecated)]
     let time = libc::time_t::try_from(seconds).unwrap();
     let mut local = std::mem::MaybeUninit::<libc::tm>::zeroed();
     // SAFETY: `time` is a valid timestamp and `local` points to writable memory.

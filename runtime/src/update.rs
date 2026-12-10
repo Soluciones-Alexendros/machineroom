@@ -85,6 +85,9 @@ fn clock(value: &str) -> Result<u16> {
 
 fn now_minutes() -> Result<u16> {
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    // `libc` deprecates the `time_t` alias while musl moves to 64-bit, but it is
+    // still the parameter type of `localtime_r`; keep the alias for ABI safety.
+    #[allow(deprecated)]
     let time = libc::time_t::try_from(seconds).map_err(|_| "system clock out of range")?;
     let mut local = std::mem::MaybeUninit::<libc::tm>::zeroed();
     // SAFETY: `time` is a valid timestamp and `local` points to writable memory
