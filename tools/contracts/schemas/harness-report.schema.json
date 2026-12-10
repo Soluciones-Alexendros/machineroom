@@ -35,7 +35,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "level", "outcome", "detail", "required"],
+        "required": [
+          "id",
+          "level",
+          "outcome",
+          "detail",
+          "required",
+          "severity"
+        ],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "level": { "type": "string", "enum": ["A", "B", "C", "contract"] },
@@ -44,13 +51,70 @@
             "enum": ["pass", "fail", "blocked", "not_run", "not_applicable"]
           },
           "detail": { "type": "string" },
-          "required": { "type": "boolean" }
+          "required": { "type": "boolean" },
+          "severity": { "type": "string", "enum": ["error", "warning", "info"] }
         }
       }
     },
     "capabilities": {
       "type": "object",
       "additionalProperties": { "type": "string" }
+    },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified", "scope", "value", "expected", "version"],
+      "properties": {
+        "verified": { "type": "boolean" },
+        "scope": {
+          "type": "string",
+          "enum": ["runtime", "home-runtime", "checkout"]
+        },
+        "value": { "type": ["string", "null"] },
+        "expected": { "type": ["string", "null"] },
+        "version": { "type": ["string", "null"] }
+      }
+    },
+    "skill_catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "skills", "registry"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "version": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "registry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["present", "path", "drift"],
+          "properties": {
+            "present": { "type": "boolean" },
+            "path": { "type": "string" },
+            "drift": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["present", "unchanged", "files", "changed"],
+      "properties": {
+        "present": { "type": "boolean" },
+        "unchanged": { "type": "boolean" },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "changed": { "type": "array", "items": { "type": "string" } }
+      }
     },
     "outcome": {
       "type": "string",

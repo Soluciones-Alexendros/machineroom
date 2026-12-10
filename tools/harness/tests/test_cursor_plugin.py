@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools"))
 
-from harness.doctor import _json_version  # noqa: E402
+
+def _json_version(path: Path) -> str | None:
+    value = json.loads(path.read_text(encoding="utf-8")).get("version")
+    return str(value) if value is not None else None
 
 
 def test_cursor_plugin_declares_all_components_and_matches_repo_version() -> None:

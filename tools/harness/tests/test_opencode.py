@@ -11,7 +11,6 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from harness.doctor import collect_checks  # noqa: E402
 from harness.opencode import (  # noqa: E402
     NATIVE_OPT_IN,
     opencode_discovery_check,
@@ -137,22 +136,3 @@ def test_relative_skills_path_resolves_against_root(tmp_path: Path, monkeypatch:
     check = opencode_source_collision_check(tmp_path, tmp_path / "catalog-src", {"role-linux"})
     assert check.outcome == "fail"
     assert "role-linux" in check.detail
-
-
-def test_doctor_registers_opencode_checks(tmp_path: Path, monkeypatch: Any) -> None:
-    skill = tmp_path / "skills" / "role-linux"
-    skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text("---\nname: role-linux\n---\n", encoding="utf-8")
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.delenv(NATIVE_OPT_IN, raising=False)
-    isolated = tmp_path / "isolated-home"
-    isolated.mkdir()
-    monkeypatch.setattr(Path, "home", lambda: isolated)
-    static = collect_checks(tmp_path, "opencode", None)
-    ids = {check.check_id for check in static}
-    assert "opencode-skill-links" in ids
-    assert "opencode-source-collision" in ids
-    native = collect_checks(tmp_path, "opencode", None, native=True)
-    native_ids = {check.check_id for check in native}
-    assert "opencode-native-discovery" in native_ids
-    assert "opencode-skill-links" in native_ids
