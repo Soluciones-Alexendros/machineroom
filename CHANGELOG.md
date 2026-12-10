@@ -6,8 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [10.1.7] - 2026-12-10
+
 ### Fixed
 
+- `scripts/bootstrap.sh`: la ruta nativa usaba un contrato de `mr` inexistente (`release verify`, `install --harness/--repo/--verify`) y rompía el smoke post-release de v10.1.5/v10.1.6 (#179). Ahora verifica con `mr validate --release`, instala el runtime con `mr install --source` y enlaza el arnés con el instalador Python si hay `python3`+`uv`; sin ellos reporta `not_run` (exit 3), nunca exit 2.
+- Nuevo `scripts/tests/test_bootstrap_native.sh` (fixture release-shaped con `bin/mr` real): cubre ruta nativa, enlace de arnés y el caso sin `uv`; enganchado al gate como paso [8e].
 - v10.2 coherencia: MR_CORE vigente y documentado (ADR-0025 + matriz de paridad); `MR_CORE` inválido falla con error claro en wrappers y binario.
 - `CHANGELOG` con sección `[10.1.6]`; el gate de release exige sección para la versión de los manifiestos.
 - Renombrado `tools/contracts/schemas/result.schema.json` a `verified-execution.schema.json` (coincide con su `$id`).

@@ -94,7 +94,11 @@ on_exit() {
         >>"$WORK/rollback.log" 2>&1
     fi
     if [[ "$JSON_OUT" == true ]]; then
-      report_json failed
+      if [[ "$rc" -eq 3 ]]; then
+        report_json not_run
+      else
+        report_json failed
+      fi
     else
       echo "ERROR: bootstrap failed; owned harness rollback attempted when applicable" >&2
     fi
@@ -137,11 +141,34 @@ PACKAGE="$EXTRACT/machineroom-${VERSION}"
 test -d "$PACKAGE"
 
 if [[ -x "$PACKAGE/bin/mr" ]]; then
-  # Native release path: no Python or uv on the host.
-  "$PACKAGE/bin/mr" release verify "$PACKAGE" --json >"$WORK/verify-release.json"
-  "$PACKAGE/bin/mr" install --source "$PACKAGE" --version "$VERSION" \
-    --harness "$HARNESS" --repo "$TARGET" --verify --json >"$WORK/install.json"
+  # Native release path: verify the payload and install the runtime with mr.
+  # Native mr does not link harnesses yet (#161/#170); when python3+uv exist,
+  # link the harness with the bundled Python installer, otherwise report not_run.
+  "$PACKAGE/bin/mr" validate --release "$PACKAGE" --json >"$WORK/verify-release.json"
+  "$PACKAGE/bin/mr" install --source "$PACKAGE" --version "$VERSION" --json >"$WORK/runtime.json"
+  if ! command -v python3 >/dev/null 2>&1 || ! command -v uv >/dev/null 2>&1; then
+    echo "not_run: mr installs the runtime but harness linking needs python3+uv (#179)" >&2
+    exit 3
+  fi
+  export PYTHONDONTWRITEBYTECODE=1
+  export UV_PROJECT_ENVIRONMENT="$WORK/doctor-env"
+
+  # 1. Runtime already materialised by mr install (step above).
+  # 2. Link the requested harness to the runtime.
   INSTALLED="$HARNESS"
+  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+    harness-install --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/install.json"
+
+  # 3. Post-install verification (runtime + harness links).
+  uv run --project "$PACKAGE/tools" --frozen --no-dev python "$PACKAGE/tools/harness/installer_cli.py" \
+    verify --harness "$HARNESS" --repo "$TARGET" --json >"$WORK/verify.json"
+  python3 - "$WORK/verify.json" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+if report.get("outcome") != "pass":
+    print(f"verify failed: {report.get('checks')}", file=sys.stderr)
+    raise SystemExit(1)
+PY
 else
   # Development fixtures that predate the Rust binary keep the reference path.
   for dependency in python3 uv; do
