@@ -304,17 +304,17 @@ fn preflight(plan: &Plan) -> Result<Option<u8>> {
         let effect = spec["effect"].as_str().unwrap_or_default();
         if !matches!(effect, "read" | "write-workspace") {
             return stop(&format!(
-                "la operación {operation} ({effect}) no se ejecuta en la ruta nativa de planes; usa MR_CORE=py"
+                "la operación {operation} ({effect}) no se ejecuta en la ruta nativa de planes"
             ));
         }
         if spec["approval_required"] != false {
             return stop(&format!(
-                "la operación {operation} requiere aprobación del operador; usa MR_CORE=py"
+                "la operación {operation} requiere aprobación del operador; no está disponible en la ruta nativa de planes"
             ));
         }
         if spec["snapshot_required"] == true {
             return stop(&format!(
-                "la operación {operation} exige snapshot del host; usa MR_CORE=py"
+                "la operación {operation} exige snapshot del host; no está disponible en la ruta nativa de planes"
             ));
         }
         let phase = text(task, "phase")?;
@@ -323,19 +323,19 @@ fn preflight(plan: &Plan) -> Result<Option<u8>> {
             .is_some_and(|phases| phases.iter().any(|entry| entry == phase))
         {
             return stop(&format!(
-                "la operación {operation} no puede completar la fase {phase} en la ruta nativa; usa MR_CORE=py"
+                "la operación {operation} no puede completar la fase {phase} en la ruta nativa de planes"
             ));
         }
         if strings(task, "write_scope")?.is_empty() {
             return stop(&format!(
-                "la tarea {id} no declara write_scope; las tareas de solo lectura requieren MR_CORE=py"
+                "la tarea {id} no declara write_scope; las tareas de solo lectura no tienen ruta nativa"
             ));
         }
         let mut proved = BTreeSet::new();
         for identifier in strings(task, "verification")? {
             if !receipts::supported_verification(&identifier) {
                 return stop(&format!(
-                    "la verificación {identifier} de la tarea {id} requiere el ejecutor Python; usa MR_CORE=py"
+                    "la verificación {identifier} de la tarea {id} requiere el ejecutor Python, retirado en 11.0.0"
                 ));
             }
             let proves: &[&str] = match identifier.as_str() {
@@ -352,7 +352,7 @@ fn preflight(plan: &Plan) -> Result<Option<u8>> {
         {
             if !proved.contains(required) {
                 return stop(&format!(
-                    "la verificación requerida {required} de la operación {operation} no está disponible en la ruta nativa; usa MR_CORE=py"
+                    "la verificación requerida {required} de la operación {operation} no está disponible en la ruta nativa"
                 ));
             }
         }
@@ -563,7 +563,7 @@ fn execute_task(
 pub(crate) fn execute(plan: &Value) -> Result<u8> {
     if plan["tasks"].is_null() || !plan["tasks"].is_object() {
         return blocked(&format!(
-            "la rutina {} aún requiere el ejecutor Python; usa MR_CORE=py mr run PLAN",
+            "la rutina {} no tiene ejecutor nativo; el ejecutor Python se retiró en 11.0.0 (ADR-0025)",
             plan["routine"].as_str().unwrap_or("desconocida")
         ));
     }

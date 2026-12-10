@@ -65,7 +65,7 @@ fn write_inventory(root: &Path) {
 }
 
 #[test]
-fn installed_run_uses_the_bound_bundle_and_rejects_modified_executor_bytes() {
+fn installed_run_records_the_bundle_and_rejects_mr_core_after_retirement() {
     let temp = tempdir().unwrap();
     let home = temp.path();
     let source = home.join("source");
@@ -106,18 +106,19 @@ fn installed_run_uses_the_bound_bundle_and_rejects_modified_executor_bytes() {
         Command::new(home.join(".machineroom/bin/mr"))
             .env_clear()
             .env("HOME", home)
-            .env("EXPECTED_PLAN", &plan)
-            .env("MR_CORE", "py")
             .arg("run")
             .arg(&plan)
+            .env("MR_CORE", "py")
             .output()
             .unwrap()
     };
-    assert!(run().status.success());
-    file(&bundle.join("machineroom"), "#!/bin/sh\nexit 0\n");
-    let rejected = run();
-    assert_eq!(rejected.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&rejected.stderr).contains("machineroom.lock differs"));
+    // The operator bundle is still materialized and recorded by install, but `mr run`
+    // no longer executes it: `MR_CORE` is retired and any value is a usage error.
+    assert!(bundle.is_dir());
+    fs::write(bundle.join("sentinel"), b"tampered").unwrap();
+    let retired = run();
+    assert_eq!(retired.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&retired.stderr).contains("MR_CORE was retired in 11.0.0"));
 }
 
 fn mr(home: &Path) -> Command {

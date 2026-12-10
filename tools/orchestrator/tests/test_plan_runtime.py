@@ -13,11 +13,9 @@ def test_bridge_rejects_an_executable_script_as_the_worker(tmp_path: Path, monke
     worker = tmp_path / "mr"
     worker.write_text("#!/bin/sh\nexit 0\n")
     worker.chmod(0o700)
-    monkeypatch.delenv("MR_CORE", raising=False)
+    monkeypatch.delenv("MR_PLAN_CORE", raising=False)
+    assert plan_runtime.worker() is None
     monkeypatch.setenv("MR_PLAN_CORE", str(worker))
 
     with pytest.raises(ValueError, match="ELF binary"):
         plan_runtime.command("__plan-worker")
-
-    monkeypatch.setenv("MR_CORE", "py")
-    assert plan_runtime.worker() is None

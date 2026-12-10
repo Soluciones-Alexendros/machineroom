@@ -716,20 +716,15 @@ fn run() -> Result<u8> {
         println!("mr {}", env!("CARGO_PKG_VERSION"));
         return Ok(0);
     }
-    let args: Vec<_> = args.collect();
-    let py_plan =
-        command == "run" && args.len() == 1 && !matches!(args[0].to_str(), Some("-h" | "--help"));
-    match std::env::var("MR_CORE") {
-        Ok(value) if value == "rs" => {}
-        Err(std::env::VarError::NotPresent) => {}
-        Ok(value) if value == "py" && py_plan => {}
-        Ok(value) if value == "py" => {
-            return Err(
-                "MR_CORE=py is retired for this command; use the native mr (ADR-0025)".into(),
-            );
-        }
-        _ => return Err("MR_CORE must be rs; MR_CORE=py was retired (ADR-0025)".into()),
+    // `MR_CORE` was retired in 11.0.0: the native core is the only executor. Any
+    // defined value (including the historical `py`/`rs`) is a usage error, so an
+    // old script cannot silently keep driving a core that no longer exists.
+    if std::env::var_os("MR_CORE").is_some() {
+        return Err(
+            "MR_CORE was retired in 11.0.0; unset it and use the native mr (ADR-0025)".into(),
+        );
     }
+    let args: Vec<_> = args.collect();
     if command == "promote" {
         return promote_command(args);
     }

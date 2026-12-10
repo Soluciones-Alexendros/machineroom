@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **10.1.7**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **11.0.0**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -21,10 +21,10 @@ mr plan "prepara un cambio con pruebas" --repo ~/Work/mi-proyecto --out /tmp/pla
 mr run /tmp/plan-cambio.json
 ```
 
-| Intención                                                | Qué obtienes                                                                                                                                                                                      |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `mr run` usa Grok Build para producir un parche y guardar la evidencia.                                                     |
-| «Audita el repositorio» o «instala las skills en Grok»   | Bloqueado (exit 3): el generador nativo solo cubre la rutina `preparar`. `diagnosticar` y `auditar` siguen pendientes de [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171). |
+| Intención                                                | Qué obtienes                                                                                                                                                                                                                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `mr run` usa Grok Build para producir un parche y guardar la evidencia.                                                                                                              |
+| «Audita el repositorio» o «instala las skills en Grok»   | Bloqueado (exit 3): el generador nativo solo cubre la rutina `preparar`. `diagnosticar` y `auditar` no tienen generador nativo y el ejecutor Python se retiró en 11.0.0 ([#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) cerrada). |
 
 Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona; si mencionas dos, pide aclaración. El valor predeterminado es Grok Build. Una intención que no sea de preparación termina con código 3 y un motivo.
 
@@ -70,14 +70,13 @@ Usa `--source DIR` con un payload local de confianza que incluya `machineroom.lo
 rápido y la verificación de inventario por stdio o por socket local con `--unix`.
 `mr validate --development --root DIR` ejecuta el gate de desarrollo del checkout.
 
-La ruta nativa es la única que se ejecuta en `install`, `update`, `doctor`, `diagnose`,
-`repair`, `verify`, `validate`, `status`, `runtime-sync` y `rollback`: `MR_CORE=py` está
-retirado para todos ellos y falla con un mensaje explícito (exit 2). Solo `mr run PLAN`
-sigue leyendo `MR_CORE=py` para seleccionar el ejecutor Python de compatibilidad; su
-retirada exige una release completa con la matriz verde y la autorización de cierre de
-[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171)
-([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md),
-[matriz de paridad](docs/architecture/mr-core-parity.md)). El detalle está en
+El núcleo Rust es el único ejecutor: `install`, `update`, `doctor`, `diagnose`, `repair`,
+`verify`, `validate`, `status`, `runtime-sync`, `rollback` y `mr run PLAN` no leen
+`MR_CORE`. La variable se retiró en 11.0.0: definirla (cualquier valor, también `py` o
+`rs`) es un error de uso con mensaje explícito y exit 2.
+[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) está cerrada
+([ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md) →
+Superseded, [matriz de paridad](docs/architecture/mr-core-parity.md)). El detalle está en
 [Puntos de entrada](#puntos-de-entrada).
 
 Genera un plan de la rutina `preparar` con `mr plan "prepara un cambio con pruebas" --out PLAN`,
@@ -85,10 +84,9 @@ revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Buil
 Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
 inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
 en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
-sus archivos. `MR_CORE=py mr run PLAN` selecciona el ejecutor de compatibilidad; el resto de
-subcomandos rechaza `MR_CORE=py`. El plan nativo solo genera `preparar`: las rutinas
-`diagnosticar` y `auditar` no tienen generador nativo y quedan como deuda de
-[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171).
+sus archivos. El plan nativo solo genera `preparar`: las rutinas `diagnosticar` y `auditar`
+no tienen generador nativo y terminan `blocked` (exit 3) con motivo; el ejecutor Python que
+las cubría también se retiró en 11.0.0.
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
@@ -179,13 +177,12 @@ código 2 sin ejecutar):
 Los shims buscan `mr` en `MR_BIN`, `bin/mr` del checkout, `~/.machineroom/bin` y `PATH`. Si
 no existe, terminan con `not_run` (exit 3): no bifurcan a Python.
 
-Coexistencia de `MR_CORE` (retirada parcial en M12):
+Retirada de `MR_CORE` (completa en 11.0.0):
 
-| Consumidor                                                                        | Estado                                                                                          |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `status`, `doctor`, `validate`, `install`, `update`/`runtime-sync` y `rollback`   | **Retirado**: la ruta nativa es la única y `MR_CORE=py` falla con exit 2.                       |
-| `mr run PLAN`                                                                     | **Vigente**: `MR_CORE=py` selecciona el ejecutor Python de compatibilidad del plan.             |
-| Cierre de [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) | **Pendiente**: release completa con la matriz sin filas bloqueadas y autorización del operador. |
+| Consumidor                                                                        | Estado                                                                                  |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Todos los subcomandos, incluido `mr run PLAN`, y el lane Python de compatibilidad | **Retirado**: el núcleo Rust es el único ejecutor; `MR_CORE` definido falla con exit 2. |
+| Cierre de [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) | **Cerrada**: matriz sin filas `py`; el ADR-0025 pasa a Superseded.                      |
 
 Matriz y condición de cierre: [mr-core-parity.md](docs/architecture/mr-core-parity.md) y
 [ADR-0025](docs/architecture/decisions/ADR-0025-mr-core-py-vigente-hasta-paridad.md).

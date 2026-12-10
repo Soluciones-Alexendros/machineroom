@@ -411,13 +411,10 @@ fn repo_root() -> std::path::PathBuf {
 }
 
 #[test]
-fn retired_mr_core_py_fails_without_running_python() {
+fn retired_mr_core_fails_without_running_python() {
     let temp = tempdir().unwrap();
     let home = temp.path();
-    for (value, expected) in [
-        ("py", "MR_CORE=py is retired"),
-        ("bogus", "MR_CORE must be rs"),
-    ] {
+    for value in ["py", "rs", "bogus"] {
         let output = mr(home)
             .args(["status", "--repo"])
             .arg(home)
@@ -427,7 +424,7 @@ fn retired_mr_core_py_fails_without_running_python() {
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty());
         assert!(
-            String::from_utf8_lossy(&output.stderr).contains(expected),
+            String::from_utf8_lossy(&output.stderr).contains("MR_CORE was retired in 11.0.0"),
             "unexpected stderr: {}",
             String::from_utf8_lossy(&output.stderr)
         );
