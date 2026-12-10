@@ -134,7 +134,7 @@ fn install_and_update_flag_parsing_exits_two_without_writing() {
         &["install", "--harness", "codex", "--repo", "x", "--user"],
         &["uninstall", "--user"],
         &["uninstall", "--repo", "x"],
-        &["update", "--channel", "beta"],
+        &["update", "--channel", "bogus"],
         &["update", "--check", "--apply"],
     ];
     for args in cases {

@@ -1,6 +1,6 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, lifecycle, packages, plan_run, plan_worker,
-    promote, registered, release, repair, sandbox, status, validate_release,
+    promote, registered, release, repair, sandbox, status, update, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -18,7 +18,8 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
                   [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
                   [--components skills|full] [--verify] [--uninstall]
-       mr update [--check|--apply] [--channel stable] [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
+       mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
+                 [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
        mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
        mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
        mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
@@ -181,6 +182,8 @@ fn update_command(args: Vec<OsString>) -> Result<u8> {
     let mut channel = None;
     let mut check = false;
     let mut apply = false;
+    let mut auto = false;
+    let mut window = None;
     let mut json_output = false;
     let mut args = args.into_iter();
     while let Some(flag) = args.next() {
@@ -188,6 +191,7 @@ fn update_command(args: Vec<OsString>) -> Result<u8> {
             Some("--json") => json_output = true,
             Some("--check") => check = true,
             Some("--apply") => apply = true,
+            Some("--auto") => auto = true,
             Some("--allow-downgrade") => options.allow_downgrade = true,
             Some("--version") if options.version.is_none() => {
                 options.version = Some(text_argument(&mut args, "--version")?);
@@ -196,34 +200,55 @@ fn update_command(args: Vec<OsString>) -> Result<u8> {
                 options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
             }
             Some("--channel") if channel.is_none() => {
-                channel = Some(text_argument(&mut args, "--channel")?);
+                channel = Some(release::Channel::parse(&text_argument(
+                    &mut args,
+                    "--channel",
+                )?)?);
+            }
+            Some("--maintenance-window") if window.is_none() => {
+                window = Some(update::Window::parse(&text_argument(
+                    &mut args,
+                    "--maintenance-window",
+                )?)?);
             }
             _ => return Err(USAGE.into()),
         }
     }
-    if check && apply {
-        return Err("--check and --apply are mutually exclusive".into());
+    if check && (apply || auto) || apply && auto {
+        return Err("--check, --apply and --auto are mutually exclusive".into());
     }
-    let channel = channel.unwrap_or_else(|| "stable".into());
-    if channel != "stable" {
-        return Err(
-            format!("unsupported update channel '{channel}': only stable is implemented").into(),
-        );
+    if window.is_some() && !auto {
+        return Err("--maintenance-window requires --auto".into());
     }
-    options.dry_run = check;
-    options.latest = options.version.is_none();
-    match release::install(&options) {
-        Ok(report) => {
+    let channel = channel.unwrap_or_default();
+    let mode = if check {
+        update::Mode::Check
+    } else if auto {
+        update::Mode::Auto
+    } else {
+        update::Mode::Apply
+    };
+    let request = update::Request {
+        release: options,
+        channel,
+        mode,
+        window,
+    };
+    match update::run(request) {
+        Ok((report, code)) => {
             if json_output {
                 println!("{report}");
+            } else if report["outcome"] == "fail" {
+                eprintln!("update: {}", report["detail"].as_str().unwrap_or("failed"));
             } else {
                 println!(
-                    "update: {} v{}",
-                    report["status"].as_str().unwrap_or("ok"),
-                    report["version"].as_str().unwrap_or("?")
+                    "update: {} v{} ({})",
+                    report["outcome"].as_str().unwrap_or("ok"),
+                    report["version"].as_str().unwrap_or("?"),
+                    channel.name()
                 );
             }
-            Ok(0)
+            Ok(code)
         }
         Err(error) => {
             if json_output {

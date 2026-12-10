@@ -13,6 +13,7 @@ pub mod catalog;
 pub mod doctor;
 pub mod lifecycle;
 pub mod mcp;
+pub mod migrations;
 pub(crate) mod native_adapter;
 pub(crate) mod native_plan;
 pub mod packages;
@@ -23,6 +24,7 @@ pub mod registered;
 pub mod release;
 pub mod repair;
 pub mod sandbox;
+pub mod update;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
 const LOCK_LIMIT: u64 = 8 * 1024 * 1024;

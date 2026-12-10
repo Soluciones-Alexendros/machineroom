@@ -28,6 +28,30 @@ const ATTESTATION: &str = "gh-attestation-verify";
 const MANIFEST: &str = ".runtime-manifest.json";
 const LOCK: &str = "machineroom.lock";
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Channel {
+    #[default]
+    Stable,
+    Beta,
+}
+
+impl Channel {
+    pub fn parse(value: &str) -> Result<Self> {
+        match value {
+            "stable" => Ok(Self::Stable),
+            "beta" => Ok(Self::Beta),
+            other => Err(format!("unsupported update channel '{other}': use stable|beta").into()),
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Stable => "stable",
+            Self::Beta => "beta",
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Options {
     pub version: Option<String>,
@@ -36,6 +60,8 @@ pub struct Options {
     pub latest: bool,
     pub dry_run: bool,
     pub allow_downgrade: bool,
+    pub channel: Channel,
+    pub update: bool,
 }
 
 fn gh_binary() -> PathBuf {
@@ -143,13 +169,19 @@ fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value
     }))
 }
 
-fn repository() -> String {
+pub fn repository() -> String {
     std::env::var("MR_BOOTSTRAP_REPOSITORY")
         .or_else(|_| std::env::var("AW_BOOTSTRAP_REPOSITORY"))
         .unwrap_or_else(|_| "Soluciones-Alexendros/machineroom".into())
 }
 
-fn latest(repo: &str) -> Result<Version> {
+/// Highest release tag of a channel. `stable` ignores prereleases and drafts;
+/// `beta` accepts prereleases and orders them with SemVer precedence.
+pub fn latest(repo: &str, channel: Channel) -> Result<Version> {
+    let filter = match channel {
+        Channel::Stable => ".[] | select(.isPrerelease|not) | select(.isDraft|not) | .tagName",
+        Channel::Beta => ".[] | select(.isDraft|not) | .tagName",
+    };
     let tags = gh(&[
         "release",
         "list",
@@ -160,12 +192,47 @@ fn latest(repo: &str) -> Result<Version> {
         "--json",
         "tagName,isPrerelease,isDraft",
         "--jq",
-        ".[] | select(.isPrerelease|not) | select(.isDraft|not) | .tagName",
+        filter,
     ])?;
-    tags.lines()
-        .filter_map(|line| Version::parse(line.trim().strip_prefix('v')?).ok())
-        .find(|version| version.pre.is_empty() && version.build.is_empty())
-        .ok_or_else(|| "no stable SemVer release found".into())
+    let versions = tags
+        .lines()
+        .filter_map(|line| Version::parse(line.trim().strip_prefix('v')?).ok());
+    let chosen = match channel {
+        Channel::Stable => versions
+            .filter(|version| version.pre.is_empty() && version.build.is_empty())
+            .max(),
+        Channel::Beta => versions.max(),
+    };
+    chosen.ok_or_else(|| format!("no release found in channel {}", channel.name()).into())
+}
+
+/// Locate the installed runtime and its version, if any. Read-only: it never
+/// creates the activation store or a slot.
+pub fn installed(runtime: Option<&Path>) -> Result<Option<(PathBuf, Version)>> {
+    let candidate = match runtime {
+        Some(path) => {
+            activation::directory(path)?;
+            normalize(&std::path::absolute(path)?)?
+        }
+        None => {
+            let (alias, current) = home_layout()?;
+            if path_present(&current.join(MANIFEST))? {
+                current
+            } else if path_present(&alias.join(MANIFEST))? {
+                alias
+            } else {
+                return Ok(None);
+            }
+        }
+    };
+    let manifest = match read_json(&candidate.join(MANIFEST)) {
+        Ok(manifest) => manifest,
+        Err(_) => return Ok(None),
+    };
+    let version = manifest["version"]
+        .as_str()
+        .ok_or("installed runtime manifest is missing its version")?;
+    Ok(Some((candidate, Version::parse(version)?)))
 }
 
 fn extract(archive: File, root: &Path) -> Result<()> {
@@ -271,6 +338,112 @@ fn payload_inventory(root: &Path, ignore: &[&str]) -> Result<Value> {
         "outcome": "pass", "files": inventory.len(),
         "inventory_sha256": format!("{digest:x}")
     }))
+}
+
+fn entry_digest(entry: &Value) -> Option<String> {
+    if let Some(digest) = entry.get("sha256").and_then(Value::as_str) {
+        return Some(digest.to_owned());
+    }
+    entry
+        .as_array()
+        .and_then(|parts| parts.get(1))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Read a `files` inventory (per-file sha256) from a manifest or a lock file.
+fn json_inventory(path: &Path) -> Result<Option<BTreeMap<String, String>>> {
+    if !path_present(path)? {
+        return Ok(None);
+    }
+    let value = read_json(path)?;
+    let Some(files) = value.get("files").and_then(Value::as_object) else {
+        return Ok(None);
+    };
+    let mut inventory = BTreeMap::new();
+    for (name, entry) in files {
+        // The lock and the manifest describe the inventory; they are not payload
+        // entries of it, and the release lock already excludes itself.
+        if name == LOCK || name == MANIFEST {
+            continue;
+        }
+        let digest =
+            entry_digest(entry).ok_or_else(|| format!("invalid inventory entry for {name}"))?;
+        inventory.insert(name.clone(), digest);
+    }
+    Ok(Some(inventory))
+}
+
+fn installed_inventory(root: &Path) -> Result<(Option<BTreeMap<String, String>>, &'static str)> {
+    let manifest = root.join(MANIFEST);
+    if path_present(&manifest)?
+        && let Some(files) = json_inventory(&manifest)?
+    {
+        return Ok((Some(files), "manifest"));
+    }
+    Ok((json_inventory(&root.join(LOCK))?, "lock"))
+}
+
+/// Digest delta between an installed runtime and a release payload (decision D2).
+///
+/// The archive is still downloaded whole: only this comparison is incremental,
+/// because it is what verifies the attestation and the lock. No binary patches.
+pub fn delta(installed: &Path, source: &Path) -> Result<Value> {
+    let (previous, previous_source) = installed_inventory(installed)?;
+    let next = json_inventory(&source.join(LOCK))?;
+    let empty = BTreeMap::new();
+    let before = previous.as_ref().unwrap_or(&empty);
+    let mut added = Vec::new();
+    let mut changed = Vec::new();
+    let mut removed = Vec::new();
+    let mut unchanged = Vec::new();
+    if let Some(next) = &next {
+        for (name, digest) in next {
+            match before.get(name) {
+                None => added.push(name.clone()),
+                Some(old) if old == digest => unchanged.push(name.clone()),
+                Some(_) => changed.push(name.clone()),
+            }
+        }
+        for name in before.keys() {
+            if !next.contains_key(name) {
+                removed.push(name.clone());
+            }
+        }
+    }
+    Ok(json!({
+        "available": next.is_some(),
+        "installed_inventory": if previous.is_some() { previous_source } else { "missing" },
+        "release_inventory": if next.is_some() { "lock" } else { "missing" },
+        "added_files": added,
+        "changed_files": changed,
+        "removed_files": removed,
+        "unchanged_files": unchanged
+    }))
+}
+
+fn update_block(
+    delta: Value,
+    previous: Option<&Value>,
+    version: &Version,
+    downloaded: bool,
+) -> Value {
+    let mut update = delta;
+    update["from"] = previous
+        .and_then(|manifest| manifest["version"].as_str())
+        .map_or(Value::Null, |value| json!(value));
+    update["to"] = json!(version.to_string());
+    update["downloaded_archive"] = json!(downloaded);
+    update
+}
+
+fn record_update(current: &Path, update: &Value) -> Result<()> {
+    let mut manifest = read_json(&current.join(MANIFEST))?;
+    manifest["update"] = update.clone();
+    let mut file = File::create(current.join(MANIFEST))?;
+    writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
+    file.sync_all()?;
+    Ok(())
 }
 
 fn compose(payload: Option<&Value>, authentication: Option<&Value>) -> Value {
@@ -727,6 +900,10 @@ fn install_at(
 fn same_manifest(active: &Value, manifest: &Value) -> bool {
     let normalize = |value: &Value| {
         let mut value = value.clone();
+        // The `update` block describes one transition, not the payload identity.
+        if let Some(object) = value.as_object_mut() {
+            object.remove("update");
+        }
         if let Some(verified) = value.get_mut("verified").and_then(Value::as_object_mut) {
             verified.remove("at");
         }
@@ -819,7 +996,7 @@ pub fn install(options: &Options) -> Result<Value> {
                 .as_str()
                 .ok_or("missing package version")?,
         )?,
-        (None, None) => latest(&repo)?,
+        (None, None) => latest(&repo, options.channel)?,
     };
     let work = local.is_none().then(tempfile::tempdir).transpose()?;
     let (source, authentication) = match &work {
@@ -865,7 +1042,22 @@ pub fn install(options: &Options) -> Result<Value> {
         return Err("unmanaged home runtime alias".into());
     }
     activation::directory(&current)?;
-    let guard_downgrade = options.version.is_none() && work.is_some() && !options.allow_downgrade;
+    // `mr update` resolves the target explicitly, so the downgrade guard must key
+    // off the update flag rather than only on "no explicit version".
+    let guard_downgrade =
+        work.is_some() && !options.allow_downgrade && (options.version.is_none() || options.update);
+    let previous = read_json(&current.join(MANIFEST)).ok();
+    let update = if options.update {
+        let downloaded = work.is_some();
+        Some(update_block(
+            delta(&current, &source)?,
+            previous.as_ref(),
+            &version,
+            downloaded,
+        ))
+    } else {
+        None
+    };
     if options.dry_run {
         if guard_downgrade {
             let active = alias
@@ -875,12 +1067,16 @@ pub fn install(options: &Options) -> Result<Value> {
             let manifest = read_json(&active.join(".runtime-manifest.json")).ok();
             reject_downgrade(manifest.as_ref(), &version)?;
         }
-        return Ok(json!({
+        let mut report = json!({
             "status": "simulated", "version": version.to_string(),
             "origin": format!("release:{version}"), "destination": current
-        }));
+        });
+        if let Some(update) = &update {
+            report["update"] = update.clone();
+        }
+        return Ok(report);
     }
-    if let Some(alias) = &alias {
+    let mut report = if let Some(alias) = &alias {
         let (store, _guard) = open_store(alias)?;
         // Recheck the alias after acquiring the compatibility lock.
         if alias.is_symlink() && alias.canonicalize()? != current {
@@ -897,10 +1093,15 @@ pub fn install(options: &Options) -> Result<Value> {
         if !alias.is_symlink() {
             publish_alias(alias, &current, &store)?;
         }
-        Ok(report)
+        report
     } else {
-        install_at(&source, &current, &version, guard_downgrade, &verification)
+        install_at(&source, &current, &version, guard_downgrade, &verification)?
+    };
+    if let Some(update) = &update {
+        record_update(&current, update)?;
+        report["update"] = update.clone();
     }
+    Ok(report)
 }
 
 fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
