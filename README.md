@@ -33,7 +33,7 @@ Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en l
 
 ```bash
 tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
-./machineroom install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
+mr install --version "${tag#v}" --harness grok-build --repo ~/Work/mi-proyecto
 ```
 
 Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo desde el proyecto consumidor o añadir su directorio a `PATH`. `doctor --harness grok-build` comprueba la instalación y `status` lee el estado del proyecto inicializado. La versión que encabeza este README corresponde al checkout. El runtime compartido se actualiza con:
@@ -41,6 +41,15 @@ Las releases que incluyen el CLI muestran su ruta al terminar. Puedes invocarlo 
 ```bash
 ./machineroom-install runtime-update --latest
 ```
+
+Equivalente canónico en el CLI único: `mr update` (alias de `mr runtime-sync --latest`).
+`mr update --check` solo compara y no escribe; `--apply` es el valor por defecto y
+`--channel` acepta únicamente `stable` hasta M7. `mr install` sin `--harness` instala
+solo el runtime; con `--harness all|grok-build|codex|opencode` instala el runtime y
+enlaza el arnés. `--components skills|full` se valida (`full` solo para grok-build);
+hasta M11 el adaptador transitorio aplica el layout propio de cada arnés. `mr uninstall
+[--harness …] [--runtime DIR]` elimina solo lo registrado en los manifiestos y nunca la
+configuración del usuario.
 
 Si una actualización supera la comprobación de salud pero necesitas volver a la versión anterior, usa
 `./machineroom-install runtime-rollback`. El runtime activo está en
@@ -126,18 +135,27 @@ El ciclo completo es `runtime-install` → `harness-install` → `diagnose` → 
 ### Puntos de entrada (tabla de equivalencias)
 
 Durante la coexistencia hay varios entry points. Esta tabla es la referencia única;
-los marcados **deprecated** se retiran en la v11.0 (ver [plan del monolito](tasks/plan-machineroom-dod-rust.md)).
+los marcados **shim deprecated** avisan en stderr y se retiran en la siguiente major
+(ver [plan del monolito](tasks/plan-v11-monolito-rust-mr.md)).
 
-| Necesidad                                 | Comando canónico                              | Estado                          |
-| ----------------------------------------- | --------------------------------------------- | ------------------------------- |
-| Planificar / ejecutar / status / validate | `./machineroom …` (Python) o `mr …` (release) | Vigente                         |
-| Instalar/actualizar el runtime            | `./machineroom-install runtime-install`       | Vigente                         |
-| Instalar skills en un arnés               | `bash scripts/install.sh --harness …`         | Vigente (dispatcher)            |
-| Bootstrap desde una release               | `bash scripts/bootstrap.sh …`                 | Vigente                         |
-| `scripts/install-cursor.sh`               | → `scripts/install.sh --harness cursor`       | **Deprecated (retirada v11.0)** |
-| `scripts/install-opencode.sh`             | → `scripts/install.sh --harness opencode`     | **Deprecated (retirada v11.0)** |
-| `scripts/runtime-sync.sh`                 | → `./machineroom-install runtime-update`      | **Deprecated (retirada v11.0)** |
-| `mr`, `mr-mcp`                            | Solo existen tras instalar una release        | Vigente (release)               |
+| Necesidad                                 | Comando canónico                                        | Estado                    |
+| ----------------------------------------- | ------------------------------------------------------- | ------------------------- |
+| Planificar / ejecutar / status / validate | `mr …`                                                  | Vigente                   |
+| Instalar runtime + arnés                  | `mr install --harness all\|grok-build\|codex\|opencode` | Vigente                   |
+| Actualizar el runtime                     | `mr update` (alias de `mr runtime-sync --latest`)       | Vigente                   |
+| Desinstalar lo registrado                 | `mr uninstall --harness … \| --runtime DIR`             | Vigente                   |
+| `./machineroom …`                         | → `mr …`                                                | **Shim deprecated (v11)** |
+| `./machineroom-install …`                 | → `mr install` / `mr update` / `mr uninstall`           | **Shim deprecated (v11)** |
+| `bash scripts/install.sh …`               | → `mr install --harness …`                              | **Shim deprecated (v11)** |
+| `bash scripts/bootstrap.sh …`             | → `mr install --version … --harness … --repo …`         | **Shim deprecated (v11)** |
+| `scripts/install-cursor.sh`               | → `mr install --harness grok-build`                     | **Shim deprecated (v11)** |
+| `scripts/install-opencode.sh`             | → `mr install --harness opencode`                       | **Shim deprecated (v11)** |
+| `scripts/runtime-sync.sh`                 | → `mr update` (o `mr install` / `mr rollback`)          | **Shim deprecated (v11)** |
+| `mr`, `mr-mcp`                            | Solo existen tras instalar una release                  | Vigente (release)         |
+
+Los shims imprimen `deprecated: use …` en stderr y siguen delegando en la implementación
+actual durante v11. Con `MR_SHIM_STRICT=1` imprimen el comando nuevo y salen con código 2
+sin ejecutar; se retiran en la siguiente major (decisión D3 del plan).
 
 ### Carpetas de arnés: versionadas vs generadas
 
@@ -179,7 +197,7 @@ Consulta `docs/harness-integration.md`, `docs/harness-setup.md` y `docs/routing.
 | `plan-spec-driven`           | plan    | Squeeze a vague idea into the best approved specification, not the first draft. Interview with short forms, research current references, contrast options, and stop before any implementation. Use when the user asks for a spec, SDD, specification, technical design, feature plan, ADR or acceptance criteria. Not for autonomous industrial execution (→ plan-agentic-loop) or direct implementation (→ plan-testing).                                                                                                                       |
 | `plan-specification`         | plan    | Write a structured specification before writing any code, then decompose it into small verifiable tasks with explicit acceptance criteria. Use when starting a project or feature, when requirements are ambiguous, or when the change touches multiple modules. Not for single-line fixes or typo corrections (→ plan-testing for implementation).                                                                                                                                                                                              |
 | `plan-testing`               | plan    | Read the project as it stands, then produce and execute a complete integrated-test plan: every route, function, job, component and end-to-end flow covered by real, non-trivial tests with explicit expected behaviour. Use when planning or implementing test coverage, when a feature or bug fix needs proof, or when the suite must be brought to a professional standard. Not for writing the product spec (→ plan-specification), closing and releasing an increment (→ project-status) or production host debugging (→ local-maintenance). |
-| `project-architecture`       | project | Code architecture verification and analysis. Use when analyzing code structure, dependencies, architectural drift, or refactoring opportunities. Not for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux); minor implementation without architecture analysis uses role-* skills.                                                                                                                                                                                                                                 |
+| `project-architecture`       | project | Code architecture verification and analysis. Use when analyzing code structure, dependencies, architectural drift, or refactoring opportunities. Not for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux); minor implementation without architecture analysis uses role-\* skills.                                                                                                                                                                                                                                |
 | `project-definition-of-done` | project | Inspect and probe a repository against Definition of Done criteria, produce a scored readiness report and prioritized next plans. Use when assessing project readiness, DoD status, gaps, or next steps to reach Done. Not for writing specifications (→ plan-specification) or running the autonomous pipeline (→ plan-agentic-loop).                                                                                                                                                                                                           |
 | `project-machineroom`        | project | Audit and improve the machineroom system itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom, checking harness A/B/C drift, or planning an approved change to the pipeline. Not for generic architecture reviews (→ project-architecture); not for product status, hygiene or release closure (→ project-status).                                                                                                                                                               |
 | `project-status`             | project | Product status orchestrator: read development state (branch, plans, uncommitted work, CI), report health and pending work, hygienise branches and uncommitted changes, then close the increment with local gates, versioning, packaging and publication. Use when asking about repo status, where work stands, cleaning up branches before continuing, or closing and releasing an increment. Not for spec authorship (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).                     |

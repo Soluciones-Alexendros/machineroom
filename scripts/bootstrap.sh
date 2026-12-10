@@ -49,6 +49,15 @@ case "$TARGET" in
   /|/etc|/usr|/var|/root) echo "ERROR: privileged target rejected: $TARGET" >&2; exit 3 ;;
 esac
 
+NEW="mr install --version $VERSION --harness $HARNESS --repo $TARGET"
+if [[ "$DRY_RUN" == true ]]; then NEW+=" --dry-run"; fi
+if [[ "$JSON_OUT" == true ]]; then NEW+=" --json"; fi
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$NEW" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$NEW" >&2
+  exit 2
+fi
+
 report_json() {
   local status=$1
   local extra=""

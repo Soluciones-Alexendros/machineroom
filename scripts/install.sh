@@ -49,6 +49,29 @@ case "$HARNESS" in
   cursor) HARNESS="grok-build" ;;
   pi) echo "ERROR: Pi is no longer supported; use grok-build, codex or opencode" >&2; exit 2 ;;
 esac
+
+NEW=(mr install)
+if [[ "$UNINSTALL" == true ]]; then NEW=(mr uninstall); fi
+NEW+=(--harness "${HARNESS:-all}")
+if [[ "$USER_MODE" == true ]]; then
+  NEW+=(--user)
+else
+  NEW+=(--repo "${TARGET:-$PWD}")
+fi
+if [[ -n "$COMPONENTS" && "$COMPONENTS" != "skills" ]]; then NEW+=(--components "$COMPONENTS"); fi
+if [[ "$DRY_RUN" == true ]]; then NEW+=(--dry-run); fi
+if [[ "$JSON_OUT" == true ]]; then NEW+=(--json); fi
+REPLACEMENT="${NEW[*]}"
+shim_deprecated() {
+  local replacement="$1"
+  printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$replacement" >&2
+  if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+    printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$replacement" >&2
+    exit 2
+  fi
+}
+shim_deprecated "$REPLACEMENT"
+
 case "$HARNESS" in
   grok-build|codex|opencode) ;;
   *) echo "ERROR: --harness grok-build|codex|opencode required" >&2; exit 2 ;;

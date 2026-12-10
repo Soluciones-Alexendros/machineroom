@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 pub mod activation;
 pub mod catalog;
 pub mod doctor;
+pub mod lifecycle;
 pub mod mcp;
 pub(crate) mod native_adapter;
 pub(crate) mod native_plan;
