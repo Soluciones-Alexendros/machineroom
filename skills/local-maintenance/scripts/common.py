@@ -804,8 +804,9 @@ def check_pkg_03(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
         # Compara por tokens (separadores '.' y '-'): el pkgver de Arch usa
         # '.' donde uname usa '-' ("6.12.1.arch1-1" vs "6.12.1-arch1-1") y
         # los sabores añaden sufijo ("7.2.15-1" vs "7.2.15-1-omarchy").
+        # El epoch de pacman ("1:7.3.6-17") no aparece en uname -r.
         tok_run = re.split(r"[.-]", running_kernel)
-        tok_ins = re.split(r"[.-]", installed_kernel)
+        tok_ins = re.split(r"[.-]", re.sub(r"^\d+:", "", installed_kernel))
         mismatch = tok_run[: len(tok_ins)] != tok_ins
     elif pkg_mgr == "apt":
         installed_kernel = _run_with(

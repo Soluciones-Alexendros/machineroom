@@ -249,6 +249,21 @@ def test_check_pkg_03_pacman_omarchy_no_es_falso_positivo() -> None:
     assert "unknown" not in c.findings[0]["evidence"]
 
 
+def test_check_pkg_03_pacman_epoch_no_es_falso_positivo() -> None:
+    """Regresión: el epoch de pacman ("1:7.3.6-17") no forma parte de uname -r."""
+    c = common.FindingCollector()
+
+    def runner(cmd: str, timeout: int = 10) -> str:
+        if cmd == "uname -r":
+            return "7.3.6-17-omarchy\n"
+        if cmd.startswith("pacman -Qo"):
+            return "/usr/lib/modules/7.3.6-17-omarchy/vmlinuz is owned by linux-omarchy 1:7.3.6-17\n"
+        return ""
+
+    common.check_pkg_03(c, "pacman", runner=runner)
+    assert c.findings[0]["status"] == "PASS"
+
+
 def test_check_pkg_03_pacman_omarchy_reboot_pendiente_real() -> None:
     """Kernel omarchy actualizado sin reiniciar: módulos viejos fuera, fallback detecta mismatch."""
     c = common.FindingCollector()
