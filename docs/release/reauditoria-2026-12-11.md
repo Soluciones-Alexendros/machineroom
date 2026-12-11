@@ -4,7 +4,7 @@ Este informe cierra la verificación que dejó abierta la auditoría remota del 
 
 ## Resumen ejecutivo
 
-- **Baseline sin cambios.** Pasan `make validate`, `cargo test` (147 pruebas y 2 ignoradas con motivo), `make test` (829 pruebas y 1 omitida), `make smoke` y la matriz e2e local de los tres arneses. Los carriles nativos de Codex y OpenCode quedan en `not_run`: falta el binario o el opt-in. El carril de Cursor falla en la sonda de política porque el agente remoto termina con `agent_exit=1`.
+- **Baseline sin cambios.** Pasan `make validate`, `cargo test` (138 pruebas y 2 ignoradas con motivo), `make test` (829 pruebas y 1 omitida), `make smoke` y la matriz e2e local de los tres arneses. Los carriles nativos de Codex y OpenCode quedan en `not_run`: falta el binario o el opt-in. El carril de Cursor falla en la sonda de política porque el agente remoto termina con `agent_exit=1`.
 - **Alto, confirmado (N1 y N10).** La instalación documentada ejecuta `bin/mr` antes de autenticar el tarball. Además, `mr install --source` instala, y también degrada, un árbol sin autenticar y sin avisar.
 - **N2 era en parte falso.** Los tags `v11.1.0` a `v11.3.1` existen. Lo que falla es el orden del CHANGELOG y que `11.2.0` tiene sección pero no tag.
 - **Python sigue siendo un requisito real** para los hooks de grok-build (`--components full`), para el enrutado documentado y para generar el lock de la release, aunque la documentación diga que no hace falta. El hook `route_context.py` llama a `mr route`, que no existe.
@@ -14,7 +14,7 @@ Este informe cierra la verificación que dejó abierta la auditoría remota del 
 | Comando                                       | Resultado                                                                      |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | `make validate`                               | exit 0 («All checks passed»)                                                   |
-| `cargo test --locked` (runtime)               | exit 0: 147 pasan, 2 `#[ignore]` (`runtime/tests/runtime.rs:348,454`)          |
+| `cargo test --locked` (runtime)               | exit 0: 138 pasan, 2 `#[ignore]` (`runtime/tests/runtime.rs:348,454`)          |
 | `make test`                                   | exit 0: 829 pasan, 1 omitida                                                   |
 | `make smoke`                                  | exit 0                                                                         |
 | `test_codex_native.sh`                        | exit 3 `not_run`: no hay `codex` en `PATH`                                     |
