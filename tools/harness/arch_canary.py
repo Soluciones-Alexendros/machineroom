@@ -204,6 +204,10 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
             "XDG_RUNTIME_DIR": str(temp / "run"),
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        binary = source / "bin" / "mr"
+        if binary.is_file():
+            # The doctor shim resolves the native CLI through MR_BIN.
+            env["MR_BIN"] = str(binary)
         Path(env["CODEX_HOME"]).mkdir(parents=True)
         Path(env["XDG_RUNTIME_DIR"]).mkdir(mode=0o700)
         version = json.loads((source / "package.json").read_text(encoding="utf-8"))["version"]
