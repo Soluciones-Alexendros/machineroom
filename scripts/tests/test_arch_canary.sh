@@ -73,5 +73,14 @@ if [[ -n "$MCP_CLIENTS" ]]; then
 fi
 
 git -C "$ROOT" -c safe.directory="$ROOT" archive HEAD | tar -xf - -C "$WORK/source"
+# The native installer verifies a release-shaped payload: provide the static
+# binary and the deterministic inventory the release pipeline would ship.
+if [[ -n "${MR_CANARY_BIN_DIR:-}" ]]; then
+  install -D -m 0755 -- "$MR_CANARY_BIN_DIR/mr" "$WORK/source/bin/mr"
+  install -D -m 0755 -- "$MR_CANARY_BIN_DIR/mr-mcp" "$WORK/source/bin/mr-mcp"
+fi
+PYTHONPATH="$ROOT/tools" python3 -c \
+  'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
+  "$WORK/source"
 PYTHONPATH="$ROOT/tools" python3 -m harness.arch_canary --source "$WORK/source" --image "$IMAGE" "${ARGS[@]}" \
   | tee "$EVIDENCE/report.json"
