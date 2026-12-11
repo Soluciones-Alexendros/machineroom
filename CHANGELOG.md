@@ -13,6 +13,12 @@ Correcciones del primer release del monolito:
 - CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
 - Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
 
+## [11.1.0] - 2026-12-11
+
+- OpenCode recibe los perfiles de agente: `.opencode/agents/mr-<perfil>.md` derivados de los `.cursor/agents` del payload, con `mode: subagent` y permisos deny `edit`/`shell` en perfiles de solo lectura. Codex no tiene superficie de agentes. Cierra #168.
+- Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
+- El snapshot congelado del catálogo compara contenido, no la versión de producto.
+
 ## [Unreleased]
 
 - `local-maintenance` 9.0.1 -> 9.0.2 (patch)

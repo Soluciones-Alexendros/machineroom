@@ -442,22 +442,41 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp -d)"
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          mkdir -p "$tmp/stage" "$tmp/home"
-          git config --global --add safe.directory "$PWD"
-          git archive HEAD | tar -x -C "$tmp/stage"
-          cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
-          mkdir -p "$tmp/stage/bin"
-          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
-          PYTHONPATH="$PWD/tools" python3 -c \
-            'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
-            "$tmp/stage"
-          HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
-            "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" --json >/dev/null
-          for harness in grok-build codex opencode; do
+          mkdir -p "$tmp/stage" "$tmp/home" "$tmp/args"
+          git config --global --add safe.directory "$PWD" || true
+          if command -v cargo >/dev/null 2>&1; then
+            # Full native path. The ubuntu-native lane always takes this branch.
+            git archive HEAD | tar -x -C "$tmp/stage"
+            cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
+            mkdir -p "$tmp/stage/bin"
+            install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
+            PYTHONPATH="$PWD/tools" python3 -c \
+              'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
+              "$tmp/stage"
             HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
-              PATH="$tmp/stage/bin:$tmp/home/.machineroom/bin:$PATH" \
-              bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
+              "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" --json >/dev/null
+            mr_path="$tmp/stage/bin:$tmp/home/.machineroom/bin"
+          else
+            # Minimal distro images have no Rust toolchain. The shims are still
+            # checked: a stub records the canonical command each one delegates to.
+            mkdir -p "$tmp/stub"
+            printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$MR_STUB_LOG"' 'exit 0' >"$tmp/stub/mr"
+            chmod 0755 "$tmp/stub/mr"
+            mr_path="$tmp/stub"
+          fi
+          for harness in grok-build codex opencode; do
+            export MR_STUB_LOG="$tmp/args/$harness"
+            HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
+              PATH="$mr_path:$PATH" \
+              bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness" \
+              2>"$tmp/$harness.err"
+            grep -q "deprecated: use 'mr install --harness $harness'" "$tmp/$harness.err"
+            if [ -f "$MR_STUB_LOG" ]; then
+              grep -q -- "--harness $harness" "$MR_STUB_LOG"
+              grep -q -- "--dry-run" "$MR_STUB_LOG"
+            fi
           done
+          unset MR_STUB_LOG
 
   runtime-rust:
     runs-on: ubuntu-latest
