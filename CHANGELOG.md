@@ -17,8 +17,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
   `test_cursor_native.sh` usan el binario nativo; `make e2e-orchestration` cubre
   `plan_exec` y Cursor nativo.
 - CI consolidada (#211): `caller-reusable-path`, `gates`, `zizmor` y `validate` pasan a
-  un solo job `gates`; `secret-scan` + `license-gate` a `security`; `codeql` + `semgrep`
-  a `sast`. Se eliminan cinco checkouts y cuatro jobs sin perder ninguna comprobación.
+  un solo job `gates`; `secret-scan` + `license-gate` a `security`; Semgrep queda en
+  `sast`. El job `codeql` conserva su id exacto porque la configuración de code scanning
+  de `main` se identifica como `ci.yml:codeql`. Se eliminan cuatro checkouts y tres jobs
+  netos sin perder ninguna comprobación.
 - Preflight de toolchain E10 como primer job compartido (`reusable-preflight.yml` +
   `scripts/preflight.sh`), exigido por `ci-gate`, en lugar de vivir solo dentro de
   `run-validation.sh`.

@@ -44,12 +44,12 @@ CI, `gates` la salta con `MR_PREFLIGHT_SKIP=1` porque el job compartido ya la hi
 
 La unificación no eliminó ninguna comprobación, solo checkouts y jobs redundantes:
 
-| Antes                                                 | Ahora                                                 |
-| ----------------------------------------------------- | ----------------------------------------------------- |
-| `caller-reusable-path`, `gates`, `zizmor`, `validate` | `gates` (un checkout, un `uv sync`, los mismos pasos) |
-| `secret-scan`, `license-gate`                         | `security` (escaneo de secretos + SBOM/licencias)     |
-| `codeql`, `semgrep`                                   | `sast` (CodeQL y Semgrep sobre el mismo checkout)     |
-| Preflight dentro de `run-validation.sh`               | Job `preflight` compartido + script reutilizable      |
+| Antes                                                 | Ahora                                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `caller-reusable-path`, `gates`, `zizmor`, `validate` | `gates` (un checkout, un `uv sync`, los mismos pasos)                                 |
+| `secret-scan`, `license-gate`                         | `security` (escaneo de secretos + SBOM/licencias)                                     |
+| `codeql`, `semgrep`                                   | `codeql` conserva su job id (configuración de code scanning) y `sast` ejecuta Semgrep |
+| Preflight dentro de `run-validation.sh`               | Job `preflight` compartido + script reutilizable                                      |
 
 `ci-gate` sigue siendo el único check requerido y las mismas comprobaciones siguen
 bloqueando el merge.
@@ -88,7 +88,8 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `diagrams`           | Diagramas de arquitectura cuando cambian sus fuentes                                                         |
 | `readiness`          | Auditoría de readiness cuando cambian sus rutas                                                              |
 | `security`           | Escaneo de secretos + SBOM CycloneDX y allowlist de licencias                                                |
-| `sast`               | CodeQL (`python`, `actions`) y Semgrep (`p/python`, `r/bash`)                                                |
+| `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning       |
+| `sast`               | Semgrep (`p/python`, `r/bash`) con severidad ERROR                                                           |
 | `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: shims e instalación mínima                                             |
 | `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests y build estático (`musl`)                                           |
 | `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |

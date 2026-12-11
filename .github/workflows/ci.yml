@@ -288,10 +288,12 @@ jobs:
             --sbom "$SBOM" \
             --allowlist tools/validate/license_allowlist.txt
 
-  # Consolidated SAST lane: CodeQL and Semgrep shared one checkout.
-  sast:
+  # CodeQL keeps the exact job id `codeql`: code scanning identifies this
+  # configuration as `ci.yml:codeql`. Renaming it leaves the configuration in
+  # `main` unresolvable and the PR check reports NEUTRAL.
+  codeql:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
@@ -306,6 +308,17 @@ jobs:
           queries: security-extended
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
+
+  # Semgrep stays separate: it does not own a code-scanning configuration.
+  sast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Semgrep 1.186.0 (pinned wheel SHA-256)
         env:
           SEMGREP_VERSION: "1.186.0"
@@ -638,6 +651,7 @@ jobs:
         diagrams,
         readiness,
         security,
+        codeql,
         sast,
         distro-smoke,
         runtime-rust,
@@ -656,7 +670,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           REQUIRED_JOBS: >-
             preflight pipeline-python pipeline-node canon gates private-denylist
-            changes diagrams readiness security sast distro-smoke runtime-rust
+            changes diagrams readiness security codeql sast distro-smoke runtime-rust
             e2e-install-matrix
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
