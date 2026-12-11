@@ -1,17 +1,32 @@
 # Soluciones-Alexendros Machineroom — Routing Contract
 
+## Single sources (SSOT)
+
+One concept, one file. The normative map is
+[`docs/STANDARD.md` § Instruction sources](docs/STANDARD.md#instruction-sources-ssot);
+`tools/validate/docs_ssot.py` fails when a concept is restated outside its owner.
+
+- Skill authoring (frontmatter, description, body, progressive disclosure): [`docs/STANDARD.md`](docs/STANDARD.md).
+- Taxonomy, domains, types, roles and catalog size: [`docs/TAXONOMY.md`](docs/TAXONOMY.md).
+- Language rule and canonical vocabulary: [`docs/GLOSARIO.md`](docs/GLOSARIO.md).
+- Install, doctor, repair, verify and native discovery per harness: [`docs/harness-setup.md`](docs/harness-setup.md) and [`docs/harness-integration.md`](docs/harness-integration.md).
+- Execution contract (mutation path, evidence gates, `allowed-tools`): [`.cursor/rules/machineroom.mdc`](.cursor/rules/machineroom.mdc).
+- Fleet contract (`ci-gate`, squash auto-merge, `plan/*` flow, dependency policy): [`templates/product/AGENTS.md`](templates/product/AGENTS.md) §1–8.
+
+This repository **complies with the fleet contract**; do not restate it here.
+
 ## Discovery
 
-All skills live in `skills/<skill-name>/SKILL.md`. Flat layout, one folder per skill. Name == directory name.
+All skills live in `skills/<skill-name>/SKILL.md`. Flat layout, one folder per skill. Name == directory name. The checkout catalog is the only committed source; installed copies under harness targets are materialized packages, not the source.
 
-## Mandatory Rule — Grok Build, Codex and Code Harness
+## Mandatory Rule — every harness
 
 Before ANY action, you MUST evaluate if a skill in `skills/` applies.
 
-- Read each SKILL.md `name` and `description` (discovery phase)
-- If user intent matches `description` or `metadata.keywords` or `triggers`, you MUST invoke the `skill` tool
-- Follow SKILL.md exactly, including reading its `references/` when instructed
-- Never skip required workflows
+- Read each `SKILL.md` `name` and `description` (discovery phase).
+- If user intent matches `description` or `metadata.keywords` or `triggers`, you MUST invoke the skill.
+- Follow `SKILL.md` exactly, including reading its `references/` when instructed.
+- Never skip required workflows.
 
 ## Lifecycle Enforcement (Machineroom pipeline)
 
@@ -27,85 +42,27 @@ python tools/workspace-router/run.py --phase DEFINE --repo . --json
 
 Legacy `--bump` on the workspace router is rejected (`project-status`).
 
-- Ambiguous "¿por dónde empiezo?" or "pon al día este proyecto" → project-status (loads/creates `.machineroom/`)
-- Mix status+release ("audítalo y publícalo") → project-status observe stage, then its own close stage
-- WEB AUDITS → web-* (including `web-design-system-audit`) · LOCAL (local OS) → local-*
-- Additive plan/project skills (do **not** replace phase handoffs; `define` stays `plan-specification`): readiness / Definition of Done → `project-definition-of-done`; approval-gated SDD → `plan-spec-driven`; autonomous loop until DoD (no publish) → `plan-agentic-loop` then → `project-status`
+- Ambiguous "¿por dónde empiezo?" or "pon al día este proyecto" → project-status (loads/creates `.machineroom/`).
+- Mix status+release ("audítalo y publícalo") → project-status observe stage, then its own close stage.
+- WEB AUDITS → web-* (including `web-design-system-audit`) · LOCAL (local OS) → local-*.
+- Additive plan/project skills (do **not** replace phase handoffs; `define` stays `plan-specification`): readiness / Definition of Done → `project-definition-of-done`; approval-gated SDD → `plan-spec-driven`; autonomous loop until DoD (no publish) → `plan-agentic-loop` then → `project-status`.
 - At plan start and before EVERY task or independent implementation action, re-evaluate the scope and invoke all matching roles: backend/API/jobs → role-back; frontend/client routes → role-front; Linux app, packaging, dependencies, compatibility → role-linux; clean-code/refactoring → role-clean-code. Visual direction and design systems are external: use the Impeccable skill (`impeccable-design-polish`). Previous role invocations do not cover later actions. Mixed work requires explicit contracts and handoffs. The phase router's single skill is only a fallback, never a substitute for per-task role selection.
+- Do not fire `local-maintenance`, `local-security` or `project-status` without an explicit operator request; use `/name` when needed.
+- In Grok Build, invoke a skill by matching `description` or with `/<name>`; the harness has no `skill` tool, so do not ask for one.
 
-## Harness discovery
+## Operator workflow
 
-`skills/` is the only versioned catalog. Grok Build, Codex CLI and OpenCode CLI consume the same `~/.machineroom` runtime through symlinks created by `machineroom-install` (or `scripts/install.sh`); those directories are not committed. Pi is not supported.
+- Closing BUILD (implementation complete): validate locally before syncing; commit without waiting for an explicit "commit"; open the PR the plan prescribes; local green must anticipate CI green.
+- After opening the PR: squash auto-merge and branch deletion per fleet contract §5; subscribe `subscribe_github_ci` (head branch) and `subscribe_github_pr` (scope pr), state what you expect and end the turn — do not poll.
+- Reviewing or attaching a plan does not authorize implementation or publication: commit, push, PR, merge, tag, release and host mutations require a specific order. When the plan excludes them, those limits prevail over the habitual BUILD close.
+- One increment carries a single canonical plan (e.g. `tasks/plan-*.md`) as the source of truth; no parallel trackers (`SPEC.md`, `tasks/todo.md`) and no overwriting historical plans. Internal todos only mirror that document.
+- Do not create language skills or new skill families; for language doubts or failures use Context7 / current official documentation.
+- In gates and acceptance: never turn a missing dependency, skip or omission into PASS; use `blocked` / `not_applicable` / `not_run` with a reason. A mandatory `not_applicable` needs a verifiable rule.
+- In multi-repo cohorts: one writer per product; no force-push; do not edit the plan file; classify dirty files and never discard unknown ones with `git checkout --` (leave and report them). Do not widen scope beyond the assigned cohort without an explicit operator request.
 
-Grok Build (Cursor-compatible layout):
+## Learned workspace facts
 
-- `.cursor/skills/<name>/SKILL.md`
-- `~/.cursor/skills/<name>/SKILL.md`
-
-Codex CLI:
-
-- `.agents/skills/<name>/SKILL.md`
-- `~/.agents/skills/<name>/SKILL.md`
-- Managed links in legacy `.codex/skills` migrate on reinstall. Foreign catalog collisions require operator resolution.
-
-OpenCode (V2):
-
-- `.opencode/skills/<name>/SKILL.md`
-- `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/<name>/SKILL.md`
-
-Install (project or user scope):
-
-```bash
-mr install --harness grok-build --repo .
-mr install --harness codex --repo .
-mr install --harness opencode --repo .
-mr install --harness grok-build --user
-```
-
-Lifecycle: `mr install|uninstall|doctor|repair|verify`. Installations materialize skill packages with manifest and digests; the deprecated shell installers delegate on `mr`. `doctor` compares the local runtime and installed packages with GitHub; `verify` is the post-install gate.
-
-An explicit `skills` entry in `opencode.json` takes precedence over installed packages. If both register the same catalog ids, `mr doctor --harness opencode` fails with `opencode-source-collision` and the native installer refuses to shadow them.
-
-## Grok Build
-
-Grok Build discovers project skills from `.cursor/skills/` after `mr install --harness grok-build` (packages materialized from `~/.machineroom`). Invoke by matching `description` or with `/<name>` in the TUI. Grok has no `skill` tool; do not ask for one. OpenCode V2 does have one, and treats `disable-model-invocation: true` as `opencode/autoinvoke: false` (hidden from the model, still loadable by id).
-
-Product-mutating skill operations go only through `tools/execution` and `run_registered`. Do not invoke skill scripts ad hoc. Frontmatter `allowed-tools` does not authorize anything in Grok Build.
-
-Re-evaluate matching `role-*` skills before every task as required under Lifecycle Enforcement above; do not skip that rule when working in Grok Build.
-
-Project hooks live under `.cursor/hooks.json` (Cursor-compatible layout) and run from the repository root. `sessionStart` is fire-and-forget and does not run on Cloud Agents — durable contract text belongs in the always-apply project rule, not only in the hook.
-
-## Language
-
-Skill bodies and technical contracts are written in English. Frontmatter `description` is bilingual (EN + ES triggers) for discovery. Operator-facing plans and reports in this repo may be Spanish. Canonical detail: `docs/STANDARD.md` and the fleet canon under `docs/architecture/`, `docs/REUTILIZACION.md`, `stacks/`, and `templates/product/`.
-
-This repository **complies with the fleet contract** in `templates/product/AGENTS.md` §1–8 (ci-gate, squash auto-merge, Renovate-only, plan/* flow when adopted).
-
-Canonical vocabulary (plan branch, task branch, `ci-gate`, `pipeline-<stack>`, publication, ADR states, language rule): [`docs/GLOSARIO.md`](docs/GLOSARIO.md).
-
-## Progressive Disclosure
-
-SKILL.md body should stay focused (repo gate: ≤500 lines / token budget in `tools/validate/skill_spec.py`). Prefer <200 lines when practical. Heavy docs live in `references/`. Read them only when SKILL.md says so.
-
-## Learned User Preferences
-
-- Al cerrar el modo BUILD de un plan (implementación completa): validar en local (pre-commit / que el proyecto monte) antes de sincronizar; crear el commit sin esperar a que el usuario diga «commit»; crear el PR según el plan; el verde local debe anticipar CI verde.
-- Tras abrir el PR: `gh pr merge <n> --auto --squash --delete-branch`. Prohibido `--merge`, `--rebase` y `--admin`. Flujo `plan/*`: PRs de tarea → rama `plan/<id>-<slug>`; el PR del plan → `main`. Suscribir `subscribe_github_ci` (rama head) + `subscribe_github_pr` (scope pr), declarar qué se espera y terminar el turno — escuchar notificaciones de fallo o merge; no hacer polling/babysitting.
-- Revisar o adjuntar un plan no autoriza implementación ni publicación: hace falta orden explícita del operador. Commit, push, PR, merge, tag, release y mutaciones de host requieren autorización específica; si el plan las excluye, prevalecen esos límites sobre el cierre BUILD habitual.
-- Un incremento lleva un único plan canónico (p. ej. `tasks/plan-*.md`) como fuente de verdad; no crear trackers paralelos (`SPEC.md`, `tasks/todo.md`) ni sobrescribir planes históricos. Los todos internos solo reflejan ese documento.
-- No crear skills de lenguajes de programación ni nuevas familias de skills; para dudas o fallos de lenguaje usar Context7 / documentación oficial vigente.
-- No invocar `role-front` sin una superficie UI real que lo requiera; el diseño visual es externo (Impeccable).
-- En puertas y aceptación: no convertir dependencia ausente, skip u omisión en PASS; usar `blocked` / `not_applicable` / `not_run` con motivo. Un `not_applicable` obligatorio debe justificarse con regla verificable.
-- En cohortes multi-repo: un writer por producto; sin force-push; no editar el fichero del plan; clasificar dirty files y no descartar desconocidos con `git checkout --` (dejarlos y reportar). No ampliar el alcance fuera de la cohorte asignada sin petición explícita del operador.
-
-## Learned Workspace Facts
-
-- El catálogo canónico son 18 skills en 5 dominios: `plan`, `local`, `project`, `web`, `role` (prefijo del nombre = dominio).
-- Producto: **machineroom** — pipeline agéntico, no vitrina de skills.
-- Fuente canónica de skills en el checkout: `skills/<nombre>/SKILL.md`; no asumir que `.agents/skills/` existe o apunta al destino correcto sin resolver el enlace.
-- Actualización de dependencias: Renovate (no Dependabot).
-- Copia desechable, venv o HOME temporal no es sandbox de seguridad para scripts `local-*` (pueden tocar rutas absolutas, credenciales del proceso o red); inspeccionar antes de ejecutar y preferir deny-by-default en entrypoints mutadores.
-- La ejecución controlada de operaciones de skill pasa por `tools/execution/registry.yaml` y la capa `tools/execution/` (approval/ops/registry/evidence), no por invocación libre de scripts ni por `skills/*/execution.yaml` (prohibido).
-- El workspace Cursor de flota es `/home/alexendros/Work` (taller multi-producto); no tratar `machineroom/` u otro checkout suelto como root del workspace.
-- Checkout canónico de afiladocs SaaS: `/home/alexendros/Work/afiladocs` (`Soluciones-Alexendros/afiladocs`). El antiguo remoto `saas-afiladocs` (hoy redirigido) y `web/afiladocs` apuntan ya a `Soluciones-Alexendros/afiladocs`: ambos checkouts son el mismo repo canónico.
+- Disposable copy, temp venv or temporary HOME is not a security sandbox for `local-*` scripts (they may touch absolute paths, process credentials or the network); inspect before running and prefer deny-by-default on mutating entrypoints.
+- Controlled execution of skill operations goes only through `tools/execution/registry.yaml` and the `tools/execution/` layer (approval/ops/registry/evidence), never by ad-hoc script invocation or `skills/*/execution.yaml` (forbidden).
+- The fleet Cursor workspace is `/home/alexendros/Work` (multi-product workshop); do not treat `machineroom/` or another loose checkout as the workspace root.
+- Canonical afiladocs SaaS checkout: `/home/alexendros/Work/afiladocs` (`Soluciones-Alexendros/afiladocs`). The old `saas-afiladocs` remote (now redirected) and `web/afiladocs` already point at `Soluciones-Alexendros/afiladocs`: both checkouts are the same canonical repo.

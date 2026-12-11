@@ -5,30 +5,15 @@ alwaysApply: true
 
 # Contrato de ejecución de machineroom
 
-Habla en español con el operador. Los contratos técnicos (ids de skill, rutas, comandos, `run_registered`, fases) van en inglés.
-
-## Idioma y alcance
-
-- Respuesta y explicaciones en español; ids de skill, rutas, comandos, nombres de fase y campos de contrato en inglés.
-- `allowed-tools` del frontmatter de una skill no autoriza nada en Cursor: la autorización vive en `tools/execution`.
+Idioma: habla en español con el operador; ids de skill, rutas, comandos, nombres de fase y campos de contrato en inglés.
+Routing, fases y selección de skill y roles por tarea: `AGENTS.md` del repositorio.
+Estándar de skills (frontmatter, cuerpo, presupuesto): `docs/STANDARD.md` del canon de flota.
 
 ## Mutación de producto
 
 - Toda mutación pasa por `tools/execution` y `run_registered(operation_id, params)`. No invoques scripts mutadores de skill sueltos ni `run_operation(..., argv=..., effect=...)` (rechazado por diseño).
-- No uses `--bump` en el workspace router: es legado rechazado. Consulta de solo lectura:
-
-```bash
-python tools/workspace-router/run.py --phase DEFINE --repo . --json
-```
-
+- `allowed-tools` del frontmatter de una skill no autoriza nada en Cursor: la autorización vive en `tools/execution`.
 - Respeta `write_scope` del task packet: no amplíes permisos, no toques rutas fuera del scope y no ejecutes dos tareas en paralelo sobre el mismo artefacto.
-
-## Skill routing
-
-- Reevalúa `role-*` antes de cada tarea según el ciclo de vida descrito en `AGENTS.md`; no arrastres el rol de la tarea anterior.
-- `role-front` solo con superficie UI real; el diseño visual es externo (Impeccable).
-- No dispares `local-maintenance`, `local-security` ni `project-status` sin petición explícita del operador; si hace falta, `/nombre`.
-- Para trabajo de producto, las skills `plan-*` preceden a cualquier implementación; `project-status` nunca se invoca como paso implícito de una tarea.
 
 ## Evidencia y puertas
 

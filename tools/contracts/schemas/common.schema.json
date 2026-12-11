@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://machineroom.local/schemas/common.schema.json",
+  "title": "Machineroom shared contract definitions",
+  "$comment": "Single definition per concept. Every schema references these $defs by absolute $ref instead of copying them; tools/validate/schema_ssot.py fails when a copy reappears.",
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "execution_kind": {
+      "type": "string",
+      "enum": ["agent", "script", "orchestrator"]
+    },
+    "distribution": {
+      "type": "string",
+      "enum": ["standalone", "workspace-required"]
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "DEFINE",
+        "SCHEMAS",
+        "IMPLEMENT",
+        "VALIDATE",
+        "INTEGRATE",
+        "STATUS"
+      ]
+    },
+    "phases": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/phase" }
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "effect": {
+      "type": "string",
+      "enum": [
+        "read",
+        "write-workspace",
+        "mutate-host",
+        "communicate-external",
+        "access-secret"
+      ]
+    },
+    "tri_state": {
+      "type": "string",
+      "enum": ["yes", "no", "unknown"]
+    },
+    "string_list": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "unique_string_list": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "system_requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binaries": { "$ref": "#/$defs/string_list" },
+        "network": { "type": "boolean" },
+        "harness_capabilities": { "$ref": "#/$defs/string_list" }
+      }
+    },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skill", "when"],
+      "properties": {
+        "skill": { "type": "string" },
+        "when": { "type": "string" },
+        "inputs": { "$ref": "#/$defs/string_list" }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "required": ["id", "effect", "dry_run", "idempotency"],
+      "properties": {
+        "id": { "$ref": "#/$defs/operation_id" },
+        "effect": { "$ref": "#/$defs/effect" },
+        "dry_run": { "$ref": "#/$defs/tri_state" },
+        "idempotency": { "$ref": "#/$defs/tri_state" },
+        "approval_required": { "type": "boolean" },
+        "snapshot_required": { "type": "boolean" },
+        "recovery_required": { "type": "boolean" },
+        "timeout_seconds": { "type": "integer", "minimum": 1 },
+        "argv_template": { "$ref": "#/$defs/string_list" },
+        "completion_phases": { "$ref": "#/$defs/phases" },
+        "required_verifications": { "$ref": "#/$defs/unique_string_list" },
+        "description": { "type": "string" }
+      }
+    }
+  }
+}
