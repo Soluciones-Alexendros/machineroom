@@ -123,14 +123,12 @@ returns exit code 3 because execution still needs an approval bound to the repor
 `hygiene`, `publish`) when `MR_OPERATOR_APPROVAL` matches that digest. Operations without
 a native handler stay blocked with an explicit reason.
 
-## M12 shim pendiente (`installer_cli.py`)
+## Python harness shims
 
-`tools/harness/installer_cli.py` is **blocked**, not retired. The `distro-smoke`
-job in `.github/workflows/ci.yml` invokes `python3 tools/harness/installer_cli.py
-runtime-install ...` from a checkout with no Rust binary. `.github/**` is outside
-the M12 write scope, so deleting the shim would break that lane. It can disappear
-once the workflow builds or downloads `mr` before the smoke step; until then it
-keeps delegating to `harness.runtime.sync_payload` and contains no harness logic.
+`tools/harness/installer_cli.py` was removed together with its last consumer: the
+`distro-smoke` lane now builds `mr`/`mr-mcp`, writes the release inventory and
+installs the runtime natively before exercising the shell installers. No Python
+remains on the installation path.
 
 ## MCP servers (canonical list)
 
