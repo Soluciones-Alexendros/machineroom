@@ -27,7 +27,6 @@ max-complexity = 10
 "tools/harness/tests/test_pi_catalog_discovery.py" = ["E402"]
 "tools/execution/tests/test_verifiable_closure.py" = ["E402"]
 "tools/harness/pi.py" = ["E402"]
-"tools/harness/doctor.py" = ["E402"]
 "tools/harness/runtime.py" = ["E402"]
 "tools/harness/cursor_install.py" = ["E402"]
 "tools/harness/base.py" = ["E402"]

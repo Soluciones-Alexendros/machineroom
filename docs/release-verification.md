@@ -2,8 +2,14 @@
 
 One verifier authenticates every installation path. It lives in
 `runtime/src/release.rs` and `mr validate --release` calls it through
-`machineroom_runtime::validate_release`, so the CLI, `mr install` and
-`scripts/bootstrap.sh` cannot drift.
+`machineroom_runtime::validate_release`, so the CLI and `mr install` cannot drift.
+
+The first `mr` of a clean machine cannot verify itself. The documented install block
+([install.md](install.md#instalación-en-un-comando)) therefore checks `SHA256SUMS` and
+`gh attestation verify --signer-workflow` with tools already on the host **before** it
+extracts or runs anything from the archive; only then does that `mr` repeat the full
+verification. `scripts/tests/test_install_snippet.sh` runs that exact block against a
+tampered and a forged release and fails if the archive's `bin/mr` ever executes.
 
 ## Paths
 
@@ -13,7 +19,6 @@ One verifier authenticates every installation path. It lives in
 | `mr install --source DIR`    | `release::verify(&DIR)` before any activation state is created    |
 | `mr validate --release DIR`  | `validate_release` → `release::verify(&DIR)`                      |
 | `mr validate --release FILE` | `release::verify` authenticates and inspects the archive in a tmp |
-| `scripts/bootstrap.sh`       | `"$PACKAGE/bin/mr" validate --release "$PACKAGE"` (native lane)   |
 
 `release::verify` dispatches on the path type:
 
@@ -75,8 +80,12 @@ points `MR_GH_BIN` at a shell fixture that copies the local archive and `SHA256S
 records each attestation call and exits non-zero when `APPROVED` is not `true`. No test
 needs network access or a real GitHub CLI.
 
-## Legacy fixtures
+## Unauthenticated local sources
 
-`scripts/bootstrap.sh` keeps the shell checksum/attestation path for development fixtures
-that predate the Rust binary (`bin/mr` absent). There is no Rust verifier to delegate to in
-that lane; production releases always take the native path.
+A `--source` tree with no `SHA256SUMS` and artifact next to it is only consistent with its
+own `machineroom.lock`; nothing proves where it came from. `mr install` and `mr update`
+refuse it unless `--allow-unauthenticated` is passed, record `verified.source =
+"local-unauthenticated"` and an `origin` of `local-unauthenticated:<version>`, and
+`mr doctor --fast` reports a warning. The downgrade guard applies to local sources too.
+`check_verified` binds every install that shipped a lock to it, so rewriting the runtime
+manifest alone cannot hide a tampered local payload.

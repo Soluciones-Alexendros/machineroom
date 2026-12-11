@@ -51,14 +51,27 @@ def test_home_sync_command_refuses_development_checkout(tmp_path: Path) -> None:
     home.mkdir()
     env = os.environ.copy()
     env["HOME"] = str(home)
+    # The legacy runtime-sync.sh shim was retired in 12.0.0: the native `mr` owns the
+    # rule. Even the explicit unauthenticated opt-in must not accept a checkout.
+    mr = Path(os.environ.get("MR_BIN") or ROOT / "runtime" / "target" / "debug" / "mr")
+    if not mr.is_file():
+        subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "--quiet",
+                "--manifest-path",
+                str(ROOT / "runtime" / "Cargo.toml"),
+                "--bin",
+                "mr",
+            ],
+            check=True,
+        )
+        mr = ROOT / "runtime" / "target" / "debug" / "mr"
+    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
     proc = subprocess.run(
-        [
-            "bash",
-            str(ROOT / "scripts" / "runtime-sync.sh"),
-            "sync",
-            "--from",
-            str(ROOT),
-        ],
+        [str(mr), "install", "--source", str(ROOT), "--allow-unauthenticated", "--json"],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -67,9 +80,9 @@ def test_home_sync_command_refuses_development_checkout(tmp_path: Path) -> None:
     )
     assert proc.returncode != 0, proc.stdout
     combined = f"{proc.stdout}\n{proc.stderr}".lower()
-    assert "release" in combined or "development" in combined
-    assert "traceback" not in combined
+    assert "development checkout" in combined, combined
     assert not (home / ".machineroom").exists()
+    assert not (home / ".local" / "share" / "machineroom").exists()
 
 
 def test_home_sync_payload_refuses_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -407,53 +407,39 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: bash -n installer scripts
+      - name: bash -n scripts
         shell: bash
         run: |
           set -euo pipefail
-          find scripts -maxdepth 1 -name 'install*.sh' -print0 | xargs -0 -n1 bash -n
-      - name: install.sh dry-run (grok-build codex opencode)
+          find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: mr install --dry-run (grok-build codex opencode)
+        # Minimal distro images have no Rust toolchain; their full install path is
+        # covered by e2e-install-matrix, which ships prebuilt static binaries.
+        if: ${{ !matrix.container }}
         shell: bash
         run: |
           set -euo pipefail
           tmp="$(mktemp -d)"
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          mkdir -p "$tmp/stage" "$tmp/home" "$tmp/args"
-          git config --global --add safe.directory "$PWD" || true
-          if command -v cargo >/dev/null 2>&1; then
-            # Full native path. The ubuntu-native lane always takes this branch.
-            git archive HEAD | tar -x -C "$tmp/stage"
-            cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
-            mkdir -p "$tmp/stage/bin"
-            install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
-            PYTHONPATH="$PWD/tools" python3 -c \
-              'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
-              "$tmp/stage"
-            HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
-              "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" --json >/dev/null
-            mr_path="$tmp/stage/bin:$tmp/home/.machineroom/bin"
-          else
-            # Minimal distro images have no Rust toolchain. The shims are still
-            # checked: a stub records the canonical command each one delegates to.
-            mkdir -p "$tmp/stub"
-            # shellcheck disable=SC2016  # literal script body, expanded by the stub
-            printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$MR_STUB_LOG"' 'exit 0' >"$tmp/stub/mr"
-            chmod 0755 "$tmp/stub/mr"
-            mr_path="$tmp/stub"
-          fi
+          mkdir -p "$tmp/stage" "$tmp/home"
+          git archive HEAD | tar -x -C "$tmp/stage"
+          cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
+          mkdir -p "$tmp/stage/bin"
+          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
+          PYTHONPATH="$PWD/tools" python3 -c \
+            'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
+            "$tmp/stage"
+          export HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share"
+          # A local payload is unauthenticated by design: the opt-in is explicit.
+          "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" \
+            --allow-unauthenticated --json >/dev/null
           for harness in grok-build codex opencode; do
-            export MR_STUB_LOG="$tmp/args/$harness"
-            HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
-              PATH="$mr_path:$PATH" \
-              bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness" \
-              2>"$tmp/$harness.err"
-            grep -q "deprecated: use 'mr install --harness $harness'" "$tmp/$harness.err"
-            if [ -f "$MR_STUB_LOG" ]; then
-              grep -q -- "--harness $harness" "$MR_STUB_LOG"
-              grep -q -- "--dry-run" "$MR_STUB_LOG"
-            fi
+            "$tmp/stage/bin/mr" install --dry-run --harness "$harness" --repo "$tmp/$harness" --json \
+              >"$tmp/$harness.json"
+            python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["status"] == "simulated", d' \
+              "$tmp/$harness.json"
+            test ! -e "$tmp/$harness"
           done
-          unset MR_STUB_LOG
 
   runtime-rust:
     needs: preflight

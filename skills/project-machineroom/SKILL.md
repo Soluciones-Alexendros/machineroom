@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "4.0.0"
+  version: "4.0.1"
   domain: project
   type: orchestrator
   language: en
@@ -71,7 +71,7 @@ dependency / `not_run` to PASS.
 ## Commands
 
 ```bash
-uv run --project tools --frozen python tools/harness/doctor.py --harness all --json
+mr doctor --harness all --json
 uv run --project tools --frozen python tools/workspace-router/run.py --status --repo . --json
 make validate
 make validate-harnesses

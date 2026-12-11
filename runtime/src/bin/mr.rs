@@ -16,11 +16,12 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr validate [--root DIR] [--check-index] [--sync-docs] [--json]
        mr validate --root DIR [--print-index|--print-table|--write-index]
        mr package [--root DIR] --out DIR [--check] [--json]
-       mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr install [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade]
+                  [--runtime DIR] [--dry-run] [--json]
                   [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
                   [--components skills|full] [--verify] [--uninstall]
        mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
-                 [--version VERSION] [--source DIR] [--allow-downgrade] [--runtime DIR] [--json]
+                 [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade] [--runtime DIR] [--json]
        mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
        mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
        mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
@@ -42,7 +43,7 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
             Some("--json") => {}
             Some("--dry-run") => options.dry_run = true,
             Some("--latest") if command == "runtime-sync" => options.latest = true,
-            Some("--allow-downgrade") if command == "runtime-sync" => {
+            Some("--allow-downgrade") if matches!(command, "runtime-sync" | "install") => {
                 options.allow_downgrade = true
             }
             Some("--version") if options.version.is_none() => {
@@ -54,6 +55,9 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
             }
             Some("--source") if command == "install" && options.source.is_none() => {
                 options.source = Some(PathBuf::from(args.next().ok_or("missing release source")?));
+            }
+            Some("--allow-unauthenticated") if command == "install" => {
+                options.allow_unauthenticated = true
             }
             Some("--runtime") if options.runtime.is_none() => {
                 options.runtime = Some(PathBuf::from(
@@ -97,6 +101,7 @@ fn install_command(args: Vec<OsString>) -> Result<u8> {
             Some("--json") => {}
             Some("--dry-run") => request.release.dry_run = true,
             Some("--allow-downgrade") => request.release.allow_downgrade = true,
+            Some("--allow-unauthenticated") => request.release.allow_unauthenticated = true,
             Some("--verify") => request.verify = true,
             Some("--uninstall") => request.uninstall = true,
             Some("--user") => request.user = true,
@@ -156,6 +161,7 @@ fn update_command(args: Vec<OsString>) -> Result<u8> {
             Some("--apply") => apply = true,
             Some("--auto") => auto = true,
             Some("--allow-downgrade") => options.allow_downgrade = true,
+            Some("--allow-unauthenticated") => options.allow_unauthenticated = true,
             Some("--version") if options.version.is_none() => {
                 options.version = Some(text_argument(&mut args, "--version")?);
             }

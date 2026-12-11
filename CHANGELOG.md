@@ -68,6 +68,24 @@ Correcciones del primer release del monolito:
 
 ## [Unreleased]
 
+### Breaking
+
+- Retirados los entry points legacy de la v11: `machineroom`, `machineroom-install`, `scripts/install.sh`, `scripts/install-cursor.sh`, `scripts/install-opencode.sh`, `scripts/bootstrap.sh`, `scripts/runtime-sync.sh` y `tools/harness/doctor.py`. `mr` es el único comando; la tabla de equivalencias está en `docs/install.md`. El paquete de Arch deja de instalar `/usr/bin/machineroom-install`. El test `legacy_entry_points_stay_retired` impide que vuelvan.
+- `mr install --source` y `mr update --source` fallan cerrados ante un árbol sin `SHA256SUMS` y artefacto autenticados al lado (N10). Para instalar a propósito un payload propio hay que pasar `--allow-unauthenticated`; el manifiesto registra `verified.source = "local-unauthenticated"` y `origin` `local-unauthenticated:<versión>`, y `mr doctor --fast` lo avisa en `warnings`.
+- El guard de downgrade se aplica también a `--source`: un árbol local más antiguo que el runtime activo se rechaza salvo con `--allow-downgrade`, que `mr install` acepta ahora también sin `--harness`.
+
+### Security
+
+- El bloque de instalación en un comando de `docs/install.md` comprueba `SHA256SUMS` y `gh attestation verify --signer-workflow` **antes** de extraer o ejecutar el `bin/mr` de la release, en un directorio de `mktemp -d` y con nombres exactos (N1, N15). Antes ejecutaba el binario sin verificar desde un `/tmp/mr-release` fijo con un glob.
+- `mr` exige que la atestación la firme `.github/workflows/release.yml` (`--signer-workflow`), también en el smoke post-release (N18).
+- `mr doctor --fast` compara contra `machineroom.lock` todo runtime que lo traiga, incluidos los instalados desde `--source`: reescribir solo el manifiesto ya no oculta un payload manipulado (N11).
+
+### Tests
+
+- `scripts/tests/test_install_snippet.sh` ejecuta el bloque exacto de `docs/install.md` (extraído por `scripts/tests/install_snippet.sh`) con el `mr` real y un `gh` simulado: un archivo manipulado y uno falsificado con atestación rechazada fallan sin que su `bin/mr` llegue a ejecutarse; la release auténtica se instala y una segunda ejecución es idempotente. Sustituye a `test_bootstrap.sh` y `test_bootstrap_native.sh`.
+- El smoke post-release de `release.yml` ejecuta ese mismo bloque contra la release publicada.
+- Nuevos tests Rust: rechazo de `--source` sin autenticar, downgrade local, manifiesto reescrito con payload manipulado y `--signer-workflow` en la llamada de atestación.
+
 - `local-maintenance` 9.0.1 -> 9.0.2 (patch)
 
   audit_quick PKG-03 ignora el epoch de pacman al comparar el kernel en ejecución con el instalado (falso positivo en linux-omarchy 1:7.3.6-17)

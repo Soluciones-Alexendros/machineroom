@@ -95,14 +95,11 @@ por archivo: no hay symlinks al checkout.
 
 ### Puntos de entrada
 
-`mr` es la única entrada operativa; `mr --help` es la fuente de verdad de flags. Los entry
-points legacy (`./machineroom`, `./machineroom-install`, `scripts/install*.sh`,
-`scripts/bootstrap.sh`, `scripts/runtime-sync.sh`) son **shims** de la v11: avisan en
-stderr, delegan en `mr` y propagan su código de salida. Se retiran en la siguiente major
-(decisión D3 del [plan del monolito](tasks/plan-v11-monolito-rust-mr.md)); la lista y su
-delegación están en
-[docs/install.md](docs/install.md#entry-points-legacy) y
-[docs/harness-setup.md](docs/harness-setup.md#shims-legacy).
+`mr` es la única entrada operativa; `mr --help` es la fuente de verdad de flags. Los
+shims de la v11 (`./machineroom`, `./machineroom-install`, `scripts/install*.sh`,
+`scripts/bootstrap.sh`, `scripts/runtime-sync.sh`) se retiraron en la 12.0.0; la tabla de
+equivalencias está en
+[docs/install.md](docs/install.md#entry-points-retirados-en-1200).
 
 Retirada de `MR_CORE` (completa en 11.0.0): ningún subcomando, incluido `mr run PLAN`,
 lee la variable; definirla falla con exit 2. [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171)

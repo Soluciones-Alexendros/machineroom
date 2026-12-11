@@ -429,8 +429,10 @@ def release_asset_errors(
             errors.append("post-release-smoke must verify cosign signatures with verify-blob")
         if ".cdx.json" not in smoke_text and "sbom" not in smoke_text.lower():
             errors.append("post-release-smoke must verify SBOM asset presence")
-        if "bootstrap.sh" not in smoke_text:
-            errors.append("post-release-smoke must run bootstrap without models")
+        if "scripts/tests/install_snippet.sh" not in smoke_text:
+            errors.append("post-release-smoke must run the documented install block without models")
+        if "--signer-workflow" not in smoke_text:
+            errors.append("post-release-smoke must pin the attestation signer workflow")
         smoke_compact = "".join(smoke_text.split()).replace('"', "").replace("'", "")
         if "VERSION=${VERSION:-${GITHUB_REF_NAME#v}}" in smoke_compact:
             errors.append("post-release-smoke must not fall back VERSION to GITHUB_REF_NAME alone")
@@ -484,10 +486,6 @@ def check_installer_contract(root: Path) -> None:
             err(f"runtime payload path missing: {relative}")
     if (root / "scripts" / "install-pi.sh").exists():
         err("installer surface must not ship scripts/install-pi.sh")
-    for relative in ("scripts/install.sh", "scripts/bootstrap.sh"):
-        path = root / relative
-        if path.is_file() and "--harness pi" in path.read_text(encoding="utf-8"):
-            err(f"{relative} must not offer --harness pi")
 
 
 def _tracked_files(root: Path) -> set[str]:

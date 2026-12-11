@@ -73,7 +73,7 @@ fn mr(home: &Path) -> Command {
 
 fn install(home: &Path, source: &Path, runtime: &Path) -> Value {
     let output = mr(home)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(source)
         .arg("--runtime")
         .arg(runtime)

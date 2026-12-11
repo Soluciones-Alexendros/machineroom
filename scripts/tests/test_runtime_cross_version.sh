@@ -120,21 +120,4 @@ test "$rc" -ne 0
 test "$(stat -c '%d:%i' "$HOME_DIR/.machineroom")" = "$RUNTIME_ID"
 cmp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
-# Legacy entrypoint delegates to the native lifecycle.
-mkdir -p "$TMP/home-rs"
-HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" install --version "$VERSION" --json >"$TMP/rs-install.json"
-python3 - "$TMP/rs-install.json" "$VERSION" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-assert d["status"] == "ok" and d["version"] == sys.argv[2], d
-print("runtime-sync install delegation OK")
-PY
-HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" update --latest --json >"$TMP/rs-update.json"
-python3 - "$TMP/rs-update.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-assert d["status"] == "ok", d
-print("runtime-sync update delegation OK")
-PY
-
 echo "test_runtime_cross_version: PASS"

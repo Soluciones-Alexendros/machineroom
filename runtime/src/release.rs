@@ -5,6 +5,11 @@
 //! mismatch, a missing or duplicated `SHA256SUMS` entry, a rejected attestation or a
 //! payload that differs from `machineroom.lock`.
 //!
+//! `mr install` and `mr update` refuse a `--source` tree that is not authenticated
+//! (no `SHA256SUMS` and artifact next to it) unless the operator passes
+//! `--allow-unauthenticated`; such an install is recorded as `local-unauthenticated`
+//! and `mr doctor --fast` reports it as a warning.
+//!
 //! The `gh` executable is resolved from `MR_GH_BIN` when set and from `PATH` otherwise,
 //! so tests can inject a fixture without network access or a real GitHub CLI.
 use crate::{Result, activation, files, plan_run, read_bounded, read_json, runtime_digest};
@@ -27,6 +32,10 @@ const BINARIES: &[&str] = &["bin/mr", "bin/mr-mcp"];
 const ATTESTATION: &str = "gh-attestation-verify";
 const MANIFEST: &str = ".runtime-manifest.json";
 const LOCK: &str = "machineroom.lock";
+/// Workflow that signs the release provenance (`actions/attest-build-provenance`).
+const SIGNER_WORKFLOW: &str = ".github/workflows/release.yml";
+/// Verified source recorded for a `--source` install accepted without authentication.
+pub const UNAUTHENTICATED: &str = "local-unauthenticated";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Channel {
@@ -60,6 +69,8 @@ pub struct Options {
     pub latest: bool,
     pub dry_run: bool,
     pub allow_downgrade: bool,
+    /// Accept a `--source` tree with no authenticated artifact next to it.
+    pub allow_unauthenticated: bool,
     pub channel: Channel,
     pub update: bool,
 }
@@ -162,7 +173,16 @@ fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value
         return Err(format!("release archive checksum mismatch: {name}").into());
     }
     let path = archive.to_str().ok_or("archive path must be UTF-8")?;
-    gh(&["attestation", "verify", path, "-R", repo])?;
+    let signer = format!("{repo}/{SIGNER_WORKFLOW}");
+    gh(&[
+        "attestation",
+        "verify",
+        path,
+        "-R",
+        repo,
+        "--signer-workflow",
+        &signer,
+    ])?;
     Ok(json!({
         "source": "release", "archive_sha256": observed,
         "attestation": ATTESTATION, "at": timestamp()
@@ -557,14 +577,12 @@ pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
         .as_object()
         .ok_or("runtime manifest verified block must be an object")?;
     if let Some(source) = object.get("source").and_then(Value::as_str)
-        && !matches!(source, "release" | "local")
+        && !matches!(source, "release" | "local" | UNAUTHENTICATED)
     {
         return Err(format!("unsupported verified source: {source}").into());
     }
-    let Some(archive) = object.get("archive_sha256").and_then(Value::as_str) else {
-        return Ok(());
-    };
-    if !is_sha256(archive) {
+    let archive = object.get("archive_sha256").and_then(Value::as_str);
+    if archive.is_some_and(|archive| !is_sha256(archive)) {
         return Err("invalid verified.archive_sha256".into());
     }
     let lock = root.join(LOCK);
@@ -572,11 +590,15 @@ pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
         // Historical releases authenticated by gh had no inventory to compare against.
         return Ok(());
     }
+    // Every install that shipped a lock is bound to it, local sources included, so a
+    // rewritten runtime manifest alone cannot hide a tampered payload.
+    let Some(inventory) = object.get("inventory_sha256").and_then(Value::as_str) else {
+        if archive.is_some() {
+            return Err("verified archive is not bound to the installed inventory".into());
+        }
+        return Ok(());
+    };
     let bytes = read_bounded(File::open(&lock)?, crate::LOCK_LIMIT)?;
-    let inventory = object
-        .get("inventory_sha256")
-        .and_then(Value::as_str)
-        .ok_or("verified archive is not bound to the installed inventory")?;
     if format!("{:x}", Sha256::digest(&bytes)) != inventory {
         return Err("runtime inventory digest does not match the verified manifest".into());
     }
@@ -845,7 +867,12 @@ fn materialize(
         let inventory = write_installed_inventory(stage)?;
         verification["inventory_sha256"] = json!(inventory);
     }
-    let origin = format!("release:{version}");
+    // The origin names what was authenticated: a release, or a local tree accepted as is.
+    let origin = if verification["source"] == UNAUTHENTICATED {
+        format!("{UNAUTHENTICATED}:{version}")
+    } else {
+        format!("release:{version}")
+    };
     let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
         "origin": origin, "source": origin, "verified": manifest_verified(&verification),
@@ -1021,6 +1048,18 @@ pub fn install(options: &Options) -> Result<Value> {
         };
         compose(payload.as_ref(), Some(&authentication))
     };
+    let mut verification = verification;
+    if verification["archive_sha256"].is_null() {
+        if !options.allow_unauthenticated {
+            return Err(format!(
+                "release source is not authenticated: {} has no SHA256SUMS and release \
+                 artifact next to it; publish them or pass --allow-unauthenticated",
+                source.display()
+            )
+            .into());
+        }
+        verification["source"] = json!(UNAUTHENTICATED);
+    }
     payload(&source)?;
     let (alias, current) = match &options.runtime {
         Some(path) => {
@@ -1044,8 +1083,9 @@ pub fn install(options: &Options) -> Result<Value> {
     activation::directory(&current)?;
     // `mr update` resolves the target explicitly, so the downgrade guard must key
     // off the update flag rather than only on "no explicit version".
-    let guard_downgrade =
-        work.is_some() && !options.allow_downgrade && (options.version.is_none() || options.update);
+    // Local sources are guarded too: an older `--source` tree must not replace the
+    // active runtime silently.
+    let guard_downgrade = !options.allow_downgrade && (options.version.is_none() || options.update);
     let previous = read_json(&current.join(MANIFEST)).ok();
     let update = if options.update {
         let downloaded = work.is_some();

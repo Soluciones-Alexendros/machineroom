@@ -126,7 +126,7 @@ fn install_materializes_harness_packages_and_reports_json() {
     fixture(&source, "1.0.0");
 
     let output = mr(home)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&source)
         .args(["--runtime"])
         .arg(&runtime)
@@ -161,7 +161,7 @@ fn install_verify_and_user_scope_materialize_packages() {
     fixture(&source, "1.0.0");
 
     let output = mr(home)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&source)
         .args(["--runtime"])
         .arg(&runtime)
@@ -198,7 +198,7 @@ fn failed_harness_install_rolls_back_but_keeps_runtime() {
     );
 
     let output = mr(home)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&source)
         .args(["--runtime"])
         .arg(&runtime)
@@ -238,7 +238,7 @@ fn install_without_python_succeeds() {
 
     let output = mr(home)
         .env("PATH", "/nonexistent")
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&source)
         .args(["--runtime"])
         .arg(&runtime)
@@ -322,7 +322,7 @@ fn uninstall_dry_run_and_apply_remove_only_manifested_resources() {
     let project = home.join("project");
     fixture(&source, "1.0.0");
     let install = mr(home)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&source)
         .args(["--runtime"])
         .arg(&runtime)
@@ -431,91 +431,24 @@ fn retired_mr_core_fails_without_running_python() {
     }
 }
 
+/// 12.0.0 retired every legacy entry point (N5): `mr` is the only command. This gate
+/// fails if any of them is reintroduced next to the binary.
 #[test]
-fn deprecated_shims_strict_mode_exits_two_with_the_new_command() {
-    let temp = tempdir().unwrap();
-    let home = temp.path();
-    let project = home.join("project");
+fn legacy_entry_points_stay_retired() {
     let root = repo_root();
-    let version =
-        serde_json::from_str::<Value>(&fs::read_to_string(root.join("package.json")).unwrap())
-            .unwrap()["version"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-    let cases: &[(&str, Vec<&str>, &str)] = &[
-        ("machineroom", vec!["status"], "mr status"),
-        (
-            "machineroom-install",
-            vec!["runtime-update", "--latest"],
-            "mr runtime-sync",
-        ),
-        (
-            "machineroom-install",
-            vec!["harness-install", "--harness", "codex"],
-            "mr install --harness codex",
-        ),
-        (
-            "scripts/install.sh",
-            vec!["--harness", "codex", "--repo", "PROJECT"],
-            "mr install --harness codex",
-        ),
-        (
-            "scripts/install-cursor.sh",
-            vec!["--target", "PROJECT"],
-            "mr install --harness grok-build",
-        ),
-        (
-            "scripts/install-opencode.sh",
-            vec!["--target", "PROJECT"],
-            "mr install --harness opencode",
-        ),
-        (
-            "scripts/bootstrap.sh",
-            vec![
-                "--version",
-                "VERSION",
-                "--harness",
-                "codex",
-                "--target",
-                "PROJECT",
-            ],
-            "mr install --version",
-        ),
-        (
-            "scripts/runtime-sync.sh",
-            vec!["update", "--latest"],
-            "mr update",
-        ),
-    ];
-    for (script, args, expected) in cases {
-        let args: Vec<String> = args
-            .iter()
-            .map(|arg| match *arg {
-                "PROJECT" => project.to_str().unwrap().to_owned(),
-                "VERSION" => version.clone(),
-                other => other.to_owned(),
-            })
-            .collect();
-        let output = Command::new("bash")
-            .arg(root.join(script))
-            .args(&args)
-            .env("HOME", home)
-            .env("MR_SHIM_STRICT", "1")
-            .output()
-            .unwrap();
-        assert_eq!(
-            output.status.code(),
-            Some(2),
-            "{script} {args:?} must exit 2; stdout={} stderr={}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let stderr = String::from_utf8_lossy(&output.stderr);
+    for path in [
+        "machineroom",
+        "machineroom-install",
+        "scripts/install.sh",
+        "scripts/install-cursor.sh",
+        "scripts/install-opencode.sh",
+        "scripts/bootstrap.sh",
+        "scripts/runtime-sync.sh",
+        "tools/harness/doctor.py",
+    ] {
         assert!(
-            stderr.contains("deprecated: use") && stderr.contains(expected),
-            "{script}: expected 'deprecated: use ... {expected}' in {stderr}"
+            !root.join(path).exists(),
+            "{path} was retired in 12.0.0; use `mr` instead"
         );
     }
-    assert!(!project.exists());
 }

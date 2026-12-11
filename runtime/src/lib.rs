@@ -155,7 +155,14 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     {
         release::check_verified(root, &manifest["verified"])?;
     }
-    Ok(json!({"outcome": "pass", "version": manifest["version"], "digest": observed}))
+    let mut report = json!({"outcome": "pass", "version": manifest["version"], "digest": observed});
+    let source = manifest["verified"]["source"].as_str();
+    if matches!(source, Some("local" | release::UNAUTHENTICATED)) {
+        report["warnings"] = json!([
+            "runtime was installed from an unauthenticated --source tree; reinstall from a release to restore provenance"
+        ]);
+    }
+    Ok(report)
 }
 
 pub(crate) fn runtime_digest(root: &Path) -> Result<String> {

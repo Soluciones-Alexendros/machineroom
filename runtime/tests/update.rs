@@ -192,7 +192,7 @@ impl Fixture {
     fn install(&self, source: &Path) -> Value {
         let output = self
             .mr()
-            .args(["install", "--source"])
+            .args(["install", "--allow-unauthenticated", "--source"])
             .arg(source)
             .arg("--json")
             .output()
@@ -552,6 +552,7 @@ fn offline_source_update_applies_and_rolls_back_without_gh() {
     let checked = success(&fixture.update(&[
         "--version",
         "2.0.0",
+        "--allow-unauthenticated",
         "--source",
         source,
         "--check",
@@ -563,6 +564,7 @@ fn offline_source_update_applies_and_rolls_back_without_gh() {
     let applied = success(&fixture.update(&[
         "--version",
         "2.0.0",
+        "--allow-unauthenticated",
         "--source",
         source,
         "--apply",

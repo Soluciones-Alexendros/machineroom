@@ -36,13 +36,12 @@ En GitHub: **Use this template**.
 gh repo create Soluciones-Alexendros/<n> --template Soluciones-Alexendros/machineroom --private --clone
 ```
 
-Eso clona el canon entero (skills, tools, docs), no solo este esqueleto. En ese clon, el runtime único se instala así y los harnesses beben de `~/.machineroom`:
+Eso clona el canon entero (skills, tools, docs), no solo este esqueleto. Con `mr` instalado (ver `docs/install.md` del canon), el runtime y los harnesses se instalan así:
 
 ```bash
-./machineroom-install runtime-install --version 10.0.0
-./machineroom-install harness-install --harness grok-build --user
-./machineroom-install harness-install --harness codex --user
-./machineroom-install harness-install --harness opencode --user
+mr install --harness grok-build --user
+mr install --harness codex --user
+mr install --harness opencode --user
 ```
 
 ### Esqueleto de producto

@@ -106,7 +106,7 @@ case "$1" in
     ;;
   attestation)
     [ "$2" = verify ] || exit 3
-    /usr/bin/touch "$FIXTURE/attestation-called"
+    printf '%s\n' "$@" > "$FIXTURE/attestation-called"
     [ "$APPROVED" = true ]
     ;;
   *) exit 3 ;;
@@ -269,7 +269,12 @@ fn rejected_attestation_aborts_without_state() {
         report["detail"].as_str().unwrap().contains("attestation"),
         "{report}"
     );
-    assert!(release.root.path().join("attestation-called").exists());
+    let call = fs::read_to_string(release.root.path().join("attestation-called")).unwrap();
+    // N18: the provenance must come from the release workflow, not any workflow of the repo.
+    assert!(
+        call.contains("--signer-workflow\nfixture/machineroom/.github/workflows/release.yml\n"),
+        "{call}"
+    );
     release.assert_no_state();
 }
 
@@ -351,7 +356,7 @@ fn local_source_install_records_local_verification_and_passes_doctor() {
     let release = Release::new();
     let output = release
         .mr()
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(&release.source)
         .output()
         .unwrap();
@@ -361,8 +366,127 @@ fn local_source_install_records_local_verification_and_passes_doctor() {
         String::from_utf8_lossy(&output.stdout)
     );
     let manifest = release.manifest();
-    assert_eq!(manifest["verified"]["source"], "local");
+    assert_eq!(manifest["verified"]["source"], "local-unauthenticated");
+    assert_eq!(manifest["origin"], "local-unauthenticated:1.0.0");
     assert!(manifest["verified"]["archive_sha256"].is_null());
     assert!(manifest["verified"]["inventory_sha256"].is_string());
-    assert_eq!(doctor_fast(&release.current()).unwrap()["outcome"], "pass");
+    let doctor = doctor_fast(&release.current()).unwrap();
+    assert_eq!(doctor["outcome"], "pass");
+    assert!(
+        doctor["warnings"][0]
+            .as_str()
+            .unwrap()
+            .contains("unauthenticated"),
+        "{doctor}"
+    );
+}
+
+fn combined(output: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+/// N10: a `--source` tree without an authenticated artifact next to it is refused
+/// unless the operator opts in, and nothing is activated.
+#[test]
+fn unauthenticated_source_is_refused_without_explicit_opt_in() {
+    let release = Release::new();
+    let output = release
+        .mr()
+        .args(["install", "--source"])
+        .arg(&release.source)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{}", combined(&output));
+    assert!(
+        combined(&output).contains("not authenticated"),
+        "{}",
+        combined(&output)
+    );
+    release.assert_no_state();
+}
+
+/// N10: a local source cannot silently replace a newer active runtime.
+#[test]
+fn local_source_downgrade_is_refused_without_allow_downgrade() {
+    let release = Release::new();
+    let newer = release.root.path().join("newer/machineroom-2.0.0");
+    fixture(&newer, "2.0.0");
+    let install = |source: &Path, extra: &[&str]| {
+        release
+            .mr()
+            .args(["install", "--allow-unauthenticated"])
+            .args(extra)
+            .arg("--source")
+            .arg(source)
+            .output()
+            .unwrap()
+    };
+    let output = install(&newer, &[]);
+    assert!(output.status.success(), "{}", combined(&output));
+    let output = install(&release.source, &[]);
+    assert!(!output.status.success(), "{}", combined(&output));
+    assert!(
+        combined(&output).contains("--allow-downgrade"),
+        "{}",
+        combined(&output)
+    );
+    assert_eq!(release.manifest()["version"], "2.0.0");
+    let output = install(&release.source, &["--allow-downgrade"]);
+    assert!(output.status.success(), "{}", combined(&output));
+    assert_eq!(release.manifest()["version"], "1.0.0");
+}
+
+fn runtime_digest(root: &Path) -> String {
+    fn walk(dir: &Path, root: &Path, names: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && !path.is_symlink() {
+                walk(&path, root, names);
+            } else {
+                names.push(path.strip_prefix(root).unwrap().to_path_buf());
+            }
+        }
+    }
+    let mut names = Vec::new();
+    walk(root, root, &mut names);
+    names.retain(|name| name != Path::new(".runtime-manifest.json"));
+    names.sort();
+    let mut digest = Sha256::new();
+    for name in names {
+        digest.update(name.to_str().unwrap());
+        digest.update([0]);
+        digest.update(fs::read(root.join(&name)).unwrap());
+        digest.update([0]);
+    }
+    format!("{:x}", digest.finalize())
+}
+
+/// N11: rewriting the runtime manifest digest does not hide a tampered payload of a
+/// local install, because the installed lock still binds every file.
+#[test]
+fn rewritten_manifest_cannot_hide_a_tampered_local_runtime() {
+    let release = Release::new();
+    let output = release
+        .mr()
+        .args(["install", "--allow-unauthenticated", "--source"])
+        .arg(&release.source)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", combined(&output));
+    let current = release.current();
+    let tampered = current.join("tools/execution/deny_list.py");
+    fs::write(&tampered, "tampered").unwrap();
+    let mut manifest = release.manifest();
+    manifest["digest"] = json!(runtime_digest(&current));
+    fs::write(
+        current.join(".runtime-manifest.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+    let error = doctor_fast(&current).unwrap_err().to_string();
+    assert!(error.contains("deny_list.py"), "{error}");
 }
