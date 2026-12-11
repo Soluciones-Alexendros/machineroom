@@ -3,7 +3,7 @@
 ### Propósito de este documento
 
 - **Objetivos:** Índice de la documentación del producto machineroom y del canon de flota alojado aquí ([ADR-0016](architecture/decisions/ADR-0016-autoworkspace-host-del-canon.md)).
-- **Estructura:** Esta meta-sección → guías de producto → canon de flota → planes → raíz.
+- **Estructura:** Esta meta-sección → guías de producto → spikes → canon de flota → planes → raíz.
 - **Contenido a integrar según contexto:** El README raíz presenta el producto; este índice solo navega `docs/`.
 
 ## Guías de producto
@@ -17,6 +17,12 @@
 | [plan-execution.md](plan-execution.md) | Ejecutor nativo de `mr run PLAN` y matriz frente a Python |
 | [ci.md](ci.md)                         | CI: `ci-gate`, release y matriz e2e                       |
 | [release.md](release.md)               | Circuito único de release, readiness y release-please     |
+
+## Spikes
+
+| Documento                                                | Contenido                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| [spikes/npm-distribution.md](spikes/npm-distribution.md) | npm, AUR y Homebrew como canales de distribución además de Releases |
 
 ## Canon de flota
 
