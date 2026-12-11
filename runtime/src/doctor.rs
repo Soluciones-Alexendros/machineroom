@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 pub(crate) mod config;
+mod cursor;
 mod integrity;
 mod native;
 mod skills;
@@ -506,8 +507,17 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
     let catalog = skills::catalog(&source);
     checks.extend(catalog.checks());
     let names = skills(&source.join("skills"));
-    for harness in ["grok-build", "opencode", "codex"] {
-        if options.harness != "all" && options.harness != harness {
+    let harnesses: Vec<&str> = match options.harness.as_str() {
+        "all" => vec!["grok-build", "opencode", "codex"],
+        "cursor" => vec!["cursor"],
+        "grok-build" | "opencode" | "codex" => vec![options.harness.as_str()],
+        other => return Err(format!("unsupported harness '{other}'").into()),
+    };
+    for harness in harnesses {
+        if harness == "cursor" {
+            // Cursor reads the Grok Build `.cursor` layout but is not an
+            // install target; its checks own levels A, B and C.
+            checks.extend(cursor::checks(&target, &names, options.native));
             continue;
         }
         if harness == "opencode" {

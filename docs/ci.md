@@ -3,12 +3,12 @@
 ### Propósito de este documento
 
 - **Objetivos:** Describir el mapa de workflows, el gate canónico (`ci-gate`), qué lanes bloquean el merge, cómo se construye y verifica una release y qué cubre la matriz e2e de instalación.
-- **Estructura:** Esta meta-sección → mapa de workflows → `ci-gate` → bloqueantes e informativas → release → matriz e2e → ejecución local → pendientes.
+- **Estructura:** Esta meta-sección → mapa de workflows y preflight → `ci-gate` → bloqueantes e informativas → release → matriz e2e → ejecución local → estado.
 - **Contenido a integrar según contexto:** El contrato de flota vive en [STANDARD.md](STANDARD.md) y en [ADR-0013](architecture/decisions/ADR-0013-check-unico-ci-gate.md) (check único). La instalación de arneses está en [harness-setup.md](harness-setup.md).
 
 ## Mapa de workflows
 
-Hay once ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
+Hay doce ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
 `ci-gate`, dentro de [`ci.yml`](../.github/workflows/ci.yml).
 
 | Workflow                   | Disparo                                             | Papel                                                            | ¿Bloquea merge?                   |
@@ -18,6 +18,7 @@ Hay once ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
 | `security.yml`             | cron semanal, manual, PR sobre sus propios ficheros | Piloto de mutación (mutmut) sobre `ci_gate.py` y el router       | No                                |
 | `arch-canary.yml`          | cron diario, manual                                 | Canary de Arch (paquete y latest) y apertura de issue si falla   | No                                |
 | `readiness-weekly.yml`     | cron semanal (lunes), manual                        | Auditoría de readiness offline y propuestas de roadmap           | No                                |
+| `reusable-preflight.yml`   | `workflow_call`                                     | Preflight E10 de toolchain (`uv`, `cargo`, `node`, `gh`)         | Solo si se invoca dentro del gate |
 | `reusable-python.yml`      | `workflow_call`                                     | Lanes quality/test/build/smoke de Python con `uv`                | Solo si se invoca dentro del gate |
 | `reusable-node.yml`        | `workflow_call`                                     | Lanes de Node/npm                                                | Solo si se invoca dentro del gate |
 | `reusable-rust.yml`        | `workflow_call`                                     | Lanes de Rust (fmt, clippy, test, build)                         | Solo si se invoca dentro del gate |
@@ -27,7 +28,31 @@ Hay once ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
 
 Los workflows `reusable-*` no se disparan solos: siempre son llamados por un caller
 (`ci.yml`, `release.yml`, `arch-canary.yml` o `readiness-weekly.yml`). Un caller fija el
-reusable por SHA completa; el job `caller-reusable-path` comprueba que ese objeto existe.
+reusable por SHA completa; el job `gates` comprueba que ese objeto existe.
+
+### Preflight E10
+
+`preflight` es el primer job de `ci.yml` y llama a `reusable-preflight.yml`, que ejecuta
+[`scripts/preflight.sh`](../scripts/preflight.sh). Falla rápido, con la remediación de
+cada herramienta, antes de que un lane gaste minutos en setup. Los jobs que consumen
+`uv`, `cargo`, `node` o `gh` lo declaran en `needs` y `ci-gate` lo exige.
+
+`run-validation.sh` mantiene la misma comprobación para uso local (`make validate`); en
+CI, `gates` la salta con `MR_PREFLIGHT_SKIP=1` porque el job compartido ya la hizo.
+
+### Consolidación de lanes (#211)
+
+La unificación no eliminó ninguna comprobación, solo checkouts y jobs redundantes:
+
+| Antes                                                 | Ahora                                                 |
+| ----------------------------------------------------- | ----------------------------------------------------- |
+| `caller-reusable-path`, `gates`, `zizmor`, `validate` | `gates` (un checkout, un `uv sync`, los mismos pasos) |
+| `secret-scan`, `license-gate`                         | `security` (escaneo de secretos + SBOM/licencias)     |
+| `codeql`, `semgrep`                                   | `sast` (CodeQL y Semgrep sobre el mismo checkout)     |
+| Preflight dentro de `run-validation.sh`               | Job `preflight` compartido + script reutilizable      |
+
+`ci-gate` sigue siendo el único check requerido y las mismas comprobaciones siguen
+bloqueando el merge.
 
 ## `ci-gate`: el único check requerido
 
@@ -51,26 +76,22 @@ decorativo.
 
 Bloquean el merge todos los jobs que evalúa `ci-gate`:
 
-| Bloqueante             | Qué prueba                                                                  |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `pipeline-python`      | `uv` + pytest con umbral de cobertura (`reusable-python.yml`)               |
-| `pipeline-node`        | Formato y calidad JS/npm (`reusable-node.yml`); sin tests propios           |
-| `canon`                | `actionlint`, estructura de plantilla, tests y smoke del canon              |
-| `caller-reusable-path` | Que el SHA fijado de `reusable-static.yml` resuelve en el remoto            |
-| `gates`                | Higiene, G1, `bash -n`, shellcheck, bump de skills y `cut_tag --check-repo` |
-| `zizmor`               | Auditoría offline de los propios workflows                                  |
-| `private-denylist`     | Denylist privada (solo push a `main`; skip declarado en PR)                 |
-| `validate`             | `run-validation.sh --skip-pytest` (catálogo, contratos, scripts)            |
-| `changes`              | Filtro de rutas que alimenta `diagrams` y `readiness`                       |
-| `diagrams`             | Diagramas de arquitectura cuando cambian sus fuentes                        |
-| `readiness`            | Auditoría de readiness cuando cambian sus rutas                             |
-| `secret-scan`          | Escaneo de secretos de `project-status`                                     |
-| `license-gate`         | SBOM CycloneDX + allowlist de licencias                                     |
-| `codeql`               | CodeQL (`python`, `actions`)                                                |
-| `semgrep`              | Reglas `p/python` y `r/bash` con severidad ERROR                            |
-| `distro-smoke`         | Ubuntu nativo, Debian 12 slim y Arch: shims e instalación mínima            |
-| `runtime-rust`         | `cargo fmt`, clippy `-D warnings`, tests y build estático (`musl`)          |
-| `e2e-install-matrix`   | Matriz de instalación e2e (ver más abajo)                                   |
+| Bloqueante           | Qué prueba                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `preflight`          | Toolchain E10 disponible antes de cualquier lane (`reusable-preflight.yml`)                                  |
+| `pipeline-python`    | `uv` + pytest con umbral de cobertura (`reusable-python.yml`)                                                |
+| `pipeline-node`      | Formato y calidad JS/npm (`reusable-node.yml`); sin tests propios                                            |
+| `canon`              | `actionlint`, estructura de plantilla, tests y smoke del canon                                               |
+| `gates`              | Higiene, G1, `bash -n`, shellcheck, bump/cut_tag, SHA del caller, zizmor y `run-validation.sh --skip-pytest` |
+| `private-denylist`   | Denylist privada (solo push a `main`; skip declarado en PR)                                                  |
+| `changes`            | Filtro de rutas que alimenta `diagrams` y `readiness`                                                        |
+| `diagrams`           | Diagramas de arquitectura cuando cambian sus fuentes                                                         |
+| `readiness`          | Auditoría de readiness cuando cambian sus rutas                                                              |
+| `security`           | Escaneo de secretos + SBOM CycloneDX y allowlist de licencias                                                |
+| `sast`               | CodeQL (`python`, `actions`) y Semgrep (`p/python`, `r/bash`)                                                |
+| `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: shims e instalación mínima                                             |
+| `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests y build estático (`musl`)                                           |
+| `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
 
 Son informativas y no entran en `ci-gate`:
 
@@ -166,10 +187,8 @@ bash scripts/tests/test_e2e_install_matrix.sh \
   --harness codex
 ```
 
-## Pendientes
+## Estado
 
-- **Unificación de los once workflows** (segunda mitad de #175): `ci.yml` repite
-  `actions/checkout` en casi todos los jobs y conviven lanes solapados entre `ci.yml` y
-  los `reusable-*`. La consolidación no está en este incremento.
-- **Preflight de toolchain como primer job** (E10): hoy el preflight vive dentro de
-  `run-validation.sh`; elevarlo a job propio y añadirlo al gate sigue pendiente.
+La consolidación de workflows y el preflight E10 se completaron en 11.3.0 (#211). No
+quedan lanes pendientes de unificar; cualquier lane nuevo debe entrar por `needs` y
+`REQUIRED_JOBS` de `ci-gate` en el mismo PR.

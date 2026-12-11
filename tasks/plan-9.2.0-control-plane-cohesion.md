@@ -409,7 +409,7 @@ Test surfaces: `ensure_tools_on_path`. Files: `tools/_bootstrap.py`, el test nue
 
 **T14: Routers y orchestrator.** Tamaño M. Rol: `role-back`.
 
-Descripción: Sustituir los `sys.path.insert` de producción en [tools/workspace-router/run.py](../tools/workspace-router/run.py), [tools/workspace-router/project_load.py](../tools/workspace-router/project_load.py), [tools/workspace-router/status_bump.py](../tools/workspace-router/status_bump.py) (incluidas las inserciones internas hacia `tools/`), [tools/orchestrator/run.py](../tools/orchestrator/run.py), [tools/orchestrator/scheduler.py](../tools/orchestrator/scheduler.py) y el shim [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) si aún inserta ruta. Los tests de esos paquetes no se editan.
+Descripción: Sustituir los `sys.path.insert` de producción en [tools/workspace-router/run.py](../tools/workspace-router/run.py), [tools/workspace-router/project_load.py](../tools/workspace-router/project_load.py), [tools/workspace-router/status_bump.py](../tools/workspace-router/status_bump.py) (incluidas las inserciones internas hacia `tools/`), `tools/orchestrator/run.py` (retirado en 11.3.0), `tools/orchestrator/scheduler.py` (retirado en 11.3.0) y el shim [tools/skill-router/build_index.py](../tools/skill-router/build_index.py) si aún inserta ruta. Los tests de esos paquetes no se editan.
 
 Acceptance: `rg -n "sys\\.path\\.insert" ` sobre esos seis ficheros no devuelve coincidencias. Los pytest de routers y scheduler siguen en 0.
 
@@ -423,7 +423,7 @@ Test surfaces: CLI de fase, scheduler, ruta de intención. Files: los seis citad
 
 **T15: Harness.** Tamaño M. Rol: `role-back`.
 
-Descripción: Igual en [tools/harness/doctor.py](../tools/harness/doctor.py), [tools/harness/cursor.py](../tools/harness/cursor.py), `tools/harness/pi.py`, [runtime/src/harness/install.rs](../runtime/src/harness/install.rs). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
+Descripción: Igual en [tools/harness/doctor.py](../tools/harness/doctor.py), `tools/harness/cursor.py` (retirado en 11.3.0), `tools/harness/pi.py`, [runtime/src/harness/install.rs](../runtime/src/harness/install.rs). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
 
 Acceptance: los cuatro módulos no insertan `sys.path` para importar el repo. La plantilla emitida por `cursor.py` conserva su insert. Verify:
 

@@ -14,7 +14,7 @@ help:
 	@echo "  make test      — pytest tools/ + skill script tests"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
 	@echo "  make validate-harnesses — Codex, Grok Build and OpenCode native discovery (exit 3 = blocked/not_run)"
-	@echo "  make e2e-orchestration — core + native orchestration"
+	@echo "  make e2e-orchestration — native plan executor + Cursor discovery (exit 3 = blocked/not_run)"
 	@echo "  make readiness — validate+test+smoke+typecheck+lint+native+e2e (blocks on exit 3)"
 	@echo "  make new-product DEST=dir — copy templates/product/"
 	@echo "  make new-harness DEST=dir — copy harness yaml into DEST/.machineroom/"
@@ -46,13 +46,16 @@ validate-harnesses:
 	bash scripts/tests/test_grok_native.sh
 	bash scripts/tests/test_opencode_native.sh
 
+# Native plan execution is owned by `mr run`; the Python orchestrator was
+# retired (#207). Core coverage comes from runtime/tests/plan_exec.rs and the
+# still-native Cursor discovery/policy lane.
 e2e-orchestration:
-	bash scripts/tests/test_orchestration_core.sh
+	cargo test --locked --quiet --manifest-path runtime/Cargo.toml --test plan_exec
 	@cstatus=0; \
-	bash scripts/tests/test_cursor_orchestration.sh || cstatus=$$?; \
+	bash scripts/tests/test_cursor_native.sh || cstatus=$$?; \
 	if [ $$cstatus -ne 0 ] && [ $$cstatus -ne 3 ]; then exit $$cstatus; fi; \
 	if [ $$cstatus -eq 3 ]; then \
-	  echo "e2e-orchestration: core pass; native lane not_run/blocked (need MR_NATIVE_OPT_IN=1)" >&2; \
+	  echo "e2e-orchestration: native core pass; Cursor lane not_run/blocked" >&2; \
 	  exit 3; \
 	fi
 

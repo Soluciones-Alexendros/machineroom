@@ -1,0 +1,27 @@
+name: Reusable toolchain preflight
+
+# E10: one shared job proves the baseline toolchain before any lane spends
+# minutes on setup. Callers add it to `needs` (and to `ci-gate`'s REQUIRED_JOBS)
+# so a missing tool fails fast with a remediation hint.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  preflight:
+    name: preflight (E10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Toolchain preflight
+        run: bash scripts/preflight.sh

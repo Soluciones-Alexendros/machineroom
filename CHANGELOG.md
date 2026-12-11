@@ -4,6 +4,27 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [11.3.0] - 2026-12-11
+
+- Retirado el orquestador Python de desarrollo (#207): `tools/orchestrator/`,
+  `tools/operator_cli.py`, `tools/harness/grok.py`, `tools/harness/cursor.py` y sus
+  tests. `mr run PLAN` sigue siendo la única ruta de ejecución y se conserva
+  `tools/operator_routines.py` para el router de skills.
+- El descubrimiento y la política de Cursor pasan a `mr doctor --harness cursor
+--native` en Rust (`runtime/src/doctor/cursor.rs`): layout A, versión y
+  `sessionStart` B, `beforeShellExecution` allow/deny/ask C, con abstenciones
+  `not_run`/`blocked` y sin `--force`/`--yolo`. Las lanes `test_grok_native.sh` y
+  `test_cursor_native.sh` usan el binario nativo; `make e2e-orchestration` cubre
+  `plan_exec` y Cursor nativo.
+- CI consolidada (#211): `caller-reusable-path`, `gates`, `zizmor` y `validate` pasan a
+  un solo job `gates`; `secret-scan` + `license-gate` a `security`; `codeql` + `semgrep`
+  a `sast`. Se eliminan cinco checkouts y cuatro jobs sin perder ninguna comprobación.
+- Preflight de toolchain E10 como primer job compartido (`reusable-preflight.yml` +
+  `scripts/preflight.sh`), exigido por `ci-gate`, en lugar de vivir solo dentro de
+  `run-validation.sh`.
+- `docs/ci.md` documenta el mapa nuevo, el preflight y la consolidación; enlaza el
+  circuito de release de `docs/release.md`.
+
 ## [11.0.1] - 2026-12-11
 
 Correcciones del primer release del monolito:

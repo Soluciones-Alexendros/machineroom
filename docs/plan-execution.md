@@ -1,12 +1,12 @@
 # Ejecución de planes (`mr run PLAN`)
 
-Contrato del ejecutor nativo de planes guardados. `mr run PLAN` no delega en
-`tools/operator_cli.py`: lee el plan guardado, valida su digest, prepara árboles de
-trabajo aislados, ejecuta las tareas con el adaptador Grok supervisado, escribe
-evidencia verificada y actualiza `.machineroom/status.yaml`. El orquestador Python que
-quedó en el árbol es herramienta de desarrollo y no forma parte del producto
-([ADR-0029](architecture/decisions/ADR-0029-orquestador-python-herramienta-desarrollo.md));
-su retirada física está en #207.
+Contrato del ejecutor nativo de planes guardados. `mr run PLAN` lee el plan
+guardado, valida su digest, prepara árboles de trabajo aislados, ejecuta las tareas
+con el adaptador Grok supervisado, escribe evidencia verificada y actualiza
+`.machineroom/status.yaml`. El orquestador Python y los adaptadores
+`harness.grok`/`harness.cursor` se retiraron en 11.3.0 (#207); su descubrimiento
+vive ahora en `mr doctor --native`. La decisión está en
+[ADR-0029](architecture/decisions/ADR-0029-orquestador-python-herramienta-desarrollo.md).
 
 `MR_CORE` se retiró en 11.0.0: el ejecutor Python de compatibilidad ya no existe y
 definir la variable (cualquier valor) es un error de uso con **2**. El camino nativo
@@ -81,35 +81,37 @@ invocar al adaptador.
 | Tarea `blocked`, plan no ejecutable en la ruta nativa (`blocked: ...`)  | 3      |
 | Tarea `failed`, cancelación o timeout                                   | 1      |
 
-## Capacidades: Rust vs ejecutor Python
+## Capacidades del ejecutor nativo
 
-| Pieza                                                                              | Python (`tools/orchestrator` + `operator_cli.py`) | Rust `mr run`                                                   | Estado                           |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------- | -------------------------------- |
-| Lectura y esquema del plan                                                         | `contracts.plan` (jsonschema)                     | Validación propia equivalente                                   | Verde                            |
-| Reconstrucción anti-manipulación de `preparar`                                     | `saved == plan(...)`                              | `native_plan::Reviewed` (misma regla)                           | Verde                            |
-| Digest del documento y binding a `HEAD`                                            | `PlanDocument.digest`                             | SHA-256 canónico + `base_revision == HEAD`                      | Verde                            |
-| Scheduler DAG                                                                      | `Scheduler` (hasta 4 en paralelo)                 | Olas topológicas, secuencial                                    | Parcial: sin concurrencia        |
-| Transiciones de estado                                                             | `status_bump.*`                                   | `plan_worker::transitions`                                      | Verde                            |
-| Worktrees aislados                                                                 | `RunWorkspace`/`WorktreeManager`                  | `plan_worker::worktrees` (staging/writer/candidate/replay/seal) | Verde                            |
-| Parches y manifiestos                                                              | `capture_patch` binario                           | `capture` binario con `write_scope` exacto                      | Verde                            |
-| Recibos y evidencia                                                                | `execution.evidence`/`verify_and_store`           | `plan_worker::receipts` + `evidence`                            | Verde                            |
-| Verificación `proposal-review`                                                     | `orchestrator.verifiers`                          | Nativa (título, `## Alcance`, `## Casos de prueba`)             | Verde                            |
-| Verificación `staged-paths`                                                        | `orchestrator.verifiers`                          | Nativa (existe y no vacío)                                      | Verde                            |
-| Verificadores pytest/gate con bubblewrap (`pytest-orchestrator`, `gate_result`, …) | `bwrap` + pytest                                  | No                                                              | Blocked: sin verificador nativo  |
-| Adaptador Grok                                                                     | `harness.grok`                                    | `native_adapter` supervisado                                    | Verde                            |
-| Adaptadores Codex/OpenCode                                                         | No implementados                                  | No                                                              | Blocked: sin adaptador           |
-| Rutinas `diagnosticar` / `auditar`                                                 | `run_registered` / script de auditoría            | No                                                              | Blocked: sin generador nativo    |
-| Operaciones `mutate-host`/`communicate-external`, con aprobación o snapshot        | `run_registered`                                  | No                                                              | Blocked: ruta nativa restringida |
-| Operaciones sin `completion_phases` para la fase de la tarea                       | Rechazo de evidencia                              | Preflight `blocked`                                             | Blocked                          |
-| Tareas de solo lectura (`write_scope` vacío)                                       | Candidato + `verify_and_store`                    | No                                                              | Blocked                          |
-| Cancelación / timeout                                                              | `cancel_event` + timeout                          | Señales + grupo de procesos + 300 s                             | Verde                            |
-| Reanudación idempotente                                                            | `_rebuild_from_succeeded`                         | `resume_task` + replay de parches                               | Verde                            |
+`mr run` es la única ruta de ejecución; no hay ejecutor Python alternativo.
+
+| Pieza                                                                       | Implementación nativa                                           | Estado                           |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------- |
+| Lectura y esquema del plan                                                  | Validación propia equivalente a `contracts.plan`                | Verde                            |
+| Reconstrucción anti-manipulación de `preparar`                              | `native_plan::Reviewed`                                         | Verde                            |
+| Digest del documento y binding a `HEAD`                                     | SHA-256 canónico + `base_revision == HEAD`                      | Verde                            |
+| Scheduler DAG                                                               | Olas topológicas, secuencial (`max_parallel = 1`)               | Verde                            |
+| Transiciones de estado                                                      | `plan_worker::transitions`                                      | Verde                            |
+| Worktrees aislados                                                          | `plan_worker::worktrees` (staging/writer/candidate/replay/seal) | Verde                            |
+| Parches y manifiestos                                                       | `capture` binario con `write_scope` exacto                      | Verde                            |
+| Recibos y evidencia                                                         | `plan_worker::receipts` + `evidence`                            | Verde                            |
+| Verificación `proposal-review`                                              | Nativa (título, `## Alcance`, `## Casos de prueba`)             | Verde                            |
+| Verificación `staged-paths`                                                 | Nativa (existe y no vacío)                                      | Verde                            |
+| Verificadores pytest/gate con bubblewrap (`pytest-orchestrator`, …)         | No                                                              | Blocked: sin verificador nativo  |
+| Adaptador Grok                                                              | `native_adapter` supervisado                                    | Verde                            |
+| Adaptadores Codex/OpenCode                                                  | No                                                              | Blocked: sin adaptador           |
+| Descubrimiento Grok Build, Cursor, Codex y OpenCode                         | `mr doctor --native` (niveles A/B/C)                            | Verde                            |
+| Rutinas `diagnosticar` / `auditar`                                          | No                                                              | Blocked: sin generador nativo    |
+| Operaciones `mutate-host`/`communicate-external`, con aprobación o snapshot | No                                                              | Blocked: ruta nativa restringida |
+| Operaciones sin `completion_phases` para la fase de la tarea                | Preflight `blocked`                                             | Blocked                          |
+| Tareas de solo lectura (`write_scope` vacío)                                | No                                                              | Blocked                          |
+| Cancelación / timeout                                                       | Señales + grupo de procesos + 300 s                             | Verde                            |
+| Reanudación idempotente                                                     | `resume_task` + replay de parches                               | Verde                            |
 
 ## Planes bloqueados en la ruta nativa
 
 Se declaran `blocked` (nunca PASS silencioso) y están cubiertos por
-`runtime/tests/plan_exec.rs`; la ruta Python que los cubría salió del producto en 11.0.0
-y sus módulos restantes son de desarrollo (ADR-0029):
+`runtime/tests/plan_exec.rs`:
 
 - Planes de rutina `diagnosticar` y `auditar` (sin grafo de tareas):
   `test routine_plans_that_still_need_the_interpreter_are_blocked_not_delegated`.
@@ -127,6 +129,8 @@ y sus módulos restantes son de desarrollo (ADR-0029):
   adaptador, digest/HEAD manipulados y rechazo de `MR_CORE` (exit 2).
 - `runtime/src/native_adapter.rs` (unit): timeout de supervisión con grupo de procesos y
   límite de salida por stream.
-- `tools/orchestrator/tests/test_operator_flow.py` con `MR_TEST_RUST_BIN`: el plan
-  `preparar` generado por `mr plan` conserva el camino estricto, el rechazo de planes
-  manipulados y la reanudación sin invocar al adaptador.
+- `runtime/src/doctor/cursor.rs` (unit): layout A, `sessionStart` B y
+  `beforeShellExecution` C con agentes fixture, incluidas las abstenciones.
+- `scripts/tests/test_cursor_native.sh` y `test_grok_native.sh`: las mismas capacidades
+  contra los binarios reales mediante `mr doctor --native`; `make e2e-orchestration`
+  ejecuta `plan_exec` y la lane de Cursor.

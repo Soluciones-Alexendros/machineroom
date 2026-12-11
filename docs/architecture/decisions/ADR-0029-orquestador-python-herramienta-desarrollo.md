@@ -1,7 +1,7 @@
 ---
 version: "1.0.0"
 date: "2026-12-11"
-status: "Proposed"
+status: "Accepted"
 adr_id: "ADR-0029"
 priority: "P2"
 ---
@@ -9,7 +9,7 @@ priority: "P2"
 # ADR-0029: `mr run` es la única ruta de ejecución; el orquestador Python es herramienta de desarrollo
 
 **Fecha:** 2026-12-11
-**Estado:** Proposed
+**Estado:** Accepted
 **Prioridad:** P2
 
 ### Propósito de este documento
@@ -45,19 +45,20 @@ cacheo del _operator bundle_ en `release.rs` solo actúa si el payload contiene
    operación de `mr`.
 3. `tools/operator_routines.py` se conserva: `tools/skill-router/route.py` lo usa
    como dato de rutinas.
-4. `tools/harness/grok.py` y `tools/harness/cursor.py` quedan como adaptadores de
-   desarrollo mientras existan sus lanes. Su retirada exige portar los checks de
-   descubrimiento a `mr doctor --native`, que ya cubre la matriz por arnés.
-5. La retirada física del orquestador y de esos dos adaptadores es un incremento
-   propio, con su issue y su release; no se hace en este ADR.
+4. Los checks de descubrimiento de `tools/harness/grok.py` y
+   `tools/harness/cursor.py` viven en `mr doctor --native` (niveles A/B/C).
+   Ambos módulos se retiraron en 11.3.0 (#207).
+5. La retirada física del orquestador y de esos dos adaptadores se hizo en un
+   incremento propio (11.3.0, #207), con su release.
 
 ## Consecuencias
 
 - Positivas: una sola ruta de ejecución documentada; nadie confunde el
-  orquestador con el producto; el inventario de release no lo arrastra.
-- Trade-offs: el árbol conserva código de desarrollo que ya no evoluciona al
-  ritmo del producto; mientras exista, hay que evitar que vuelva a la ruta de
-  instalación.
+  orquestador con el producto; el inventario de release no lo arrastra y el
+  árbol ya no mantiene dos ejecutores.
+- Trade-offs históricos: el orquestador Python permitía paralelismo y
+  verificadores basados en pytest; `mr run` los declara `blocked` en vez de
+  mantener una segunda ruta.
 
 ## Prioridad
 
@@ -69,9 +70,10 @@ del árbol.
 - [x] `mr run PLAN` nativo y sin `MR_CORE` (v11.0.0).
 - [x] `installer_cli.py` retirado; CI instala con `mr` (v11.1.0).
 - [x] Documentar el orquestador como herramienta de desarrollo.
-- [ ] Portar los checks de descubrimiento de `harness.grok`/`harness.cursor` a
-      `mr doctor --native` y retirar ambos módulos.
-- [ ] Retirar `tools/orchestrator/` y `tools/operator_cli.py` con sus lanes e2e.
+- [x] Portar los checks de descubrimiento de `harness.grok`/`harness.cursor` a
+      `mr doctor --native` y retirar ambos módulos (11.3.0).
+- [x] Retirar `tools/orchestrator/` y `tools/operator_cli.py` con sus lanes e2e
+      (11.3.0); `make e2e-orchestration` cubre `plan_exec` y Cursor nativo.
 
 ## Alternativas
 

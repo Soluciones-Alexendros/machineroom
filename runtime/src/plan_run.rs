@@ -11,6 +11,9 @@ use std::process::Command;
 const MAX_PLAN_BYTES: u64 = 4 * 1024 * 1024;
 pub(crate) const BUNDLE_STORE: &str = ".operator-releases";
 
+/// Legacy payloads (≤11.2) shipped `tools/operator_cli.py`. The native runtime
+/// no longer produces it, so current payloads skip the bundle cache while old
+/// ones can still cache their executor.
 pub(crate) fn has_operator(root: &Path) -> bool {
     root.join("machineroom").is_file() && root.join("tools/operator_cli.py").is_file()
 }
