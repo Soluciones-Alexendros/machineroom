@@ -24,8 +24,8 @@ Dependencias: `git`, `bash`, `make`, `uv`, Python 3.12, Node y `npm`.
 
 Este checkout **no incluye** el binario `mr`: la ruta Rust se construye o se instala
 desde una release. `python3 tools/validate/*` y `run-validation.sh` funcionan con
-`uv`; `mr` solo existe tras instalar una release (§ [harness-setup](../harness-setup.md))
-o compilarlo con `cargo build --release -p machineroom-runtime` en `runtime/`.
+`uv`; `mr` solo existe tras instalar una release (§ [install.md](../install.md)) o
+compilarlo con `cargo build --release -p machineroom-runtime` en `runtime/`.
 
 `run-validation.sh` ejecuta un **preflight** al inicio y falla en menos de 5 s si
 falta `uv`, `cargo`, `node` o `gh`, indicando qué instalar. Para saltarlo en

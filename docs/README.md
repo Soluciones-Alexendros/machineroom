@@ -10,6 +10,7 @@
 
 | Documento                              | Contenido                                                 |
 | -------------------------------------- | --------------------------------------------------------- |
+| [install.md](install.md)               | Instalación, verificación, update, rollback y desinstalar |
 | [STANDARD.md](STANDARD.md)             | Contrato de `SKILL.md` (frontmatter, longitud, headings)  |
 | [TAXONOMY.md](TAXONOMY.md)             | Dominios y tipos de skill                                 |
 | [CONTRIBUTING.md](CONTRIBUTING.md)     | Puntero a la guía canónica en la raíz                     |
