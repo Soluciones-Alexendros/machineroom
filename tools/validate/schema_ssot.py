@@ -165,9 +165,7 @@ def check_common_defs(root: Path, documents: dict[Path, dict[str, Any]]) -> None
                 continue
             used.add(name)
             if name not in defs:
-                ERRORS.append(
-                    f"FAIL schema_ssot defs: {_relative(root, path)} referencia $defs inexistente: {name}"
-                )
+                ERRORS.append(f"FAIL schema_ssot defs: {_relative(root, path)} referencia $defs inexistente: {name}")
     for name in sorted(set(defs) - used):
         ERRORS.append(f"FAIL schema_ssot defs: definición compartida sin uso: {name}")
 
@@ -183,10 +181,7 @@ def check_shared_literals(root: Path, documents: dict[Path, dict[str, Any]]) -> 
             if rel == literal.owner:
                 continue
             if literal.marker in json.dumps(data, ensure_ascii=False):
-                ERRORS.append(
-                    f"FAIL schema_ssot literal: {rel} repite {literal.name} "
-                    f"(fuente única: {literal.owner})"
-                )
+                ERRORS.append(f"FAIL schema_ssot literal: {rel} repite {literal.name} (fuente única: {literal.owner})")
 
 
 def run(root: Path) -> int:

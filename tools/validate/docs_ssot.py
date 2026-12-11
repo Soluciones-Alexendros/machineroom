@@ -25,6 +25,7 @@ INSTRUCTION_FILES = (
     "docs/STANDARD.md",
     "docs/TAXONOMY.md",
     "docs/GLOSARIO.md",
+    "docs/install.md",
     "docs/harness-setup.md",
     "templates/product/AGENTS.md",
 )
@@ -47,7 +48,7 @@ CONCEPTS = (
     Concept("skill-standard", "docs/STANDARD.md", ("≤ 500 lines", "5000 tokens")),
     Concept("taxonomy-count", "docs/TAXONOMY.md", ("18 skills",)),
     Concept("language", "docs/GLOSARIO.md", ("**español**",)),
-    Concept("harness-install", "docs/harness-setup.md", ("mr install --harness",)),
+    Concept("harness-install", "docs/install.md", ("mr install --harness",)),
     Concept("fleet-contract", "templates/product/AGENTS.md", ("Dependabot", "Renovate")),
 )
 
@@ -90,9 +91,7 @@ def check_map(root: Path) -> None:
         if name not in declared:
             ERRORS.append(f"FAIL docs_ssot map: falta el concepto '{name}' en {STANDARD}")
         elif declared[name] != owner:
-            ERRORS.append(
-                f"FAIL docs_ssot map: '{name}' apunta a {declared[name]!r} y el owner real es {owner!r}"
-            )
+            ERRORS.append(f"FAIL docs_ssot map: '{name}' apunta a {declared[name]!r} y el owner real es {owner!r}")
     for name in sorted(set(declared) - set(expected)):
         ERRORS.append(f"FAIL docs_ssot map: concepto no registrado en docs_ssot.py: '{name}'")
 
@@ -105,9 +104,7 @@ def check_concepts(root: Path) -> None:
             ERRORS.append(f"FAIL docs_ssot {concept.name}: falta la fuente {concept.owner}")
             continue
         if not any(marker in owner_text for marker in concept.markers):
-            ERRORS.append(
-                f"FAIL docs_ssot {concept.name}: {concept.owner} ya no enuncia el concepto"
-            )
+            ERRORS.append(f"FAIL docs_ssot {concept.name}: {concept.owner} ya no enuncia el concepto")
         for rel in INSTRUCTION_FILES:
             if rel == concept.owner:
                 continue

@@ -79,6 +79,6 @@ def test_owner_losing_the_concept_fails(tmp_path: Path) -> None:
 
 def test_missing_owner_file_fails(tmp_path: Path) -> None:
     mod = _copy_repo_docs(tmp_path)
-    (tmp_path / "docs" / "harness-setup.md").unlink()
+    (tmp_path / "docs" / "install.md").unlink()
     assert mod.run(tmp_path) == 1
-    assert any("falta la fuente docs/harness-setup.md" in error for error in mod.ERRORS)
+    assert any("falta la fuente docs/install.md" in error for error in mod.ERRORS)

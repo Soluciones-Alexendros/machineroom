@@ -16,7 +16,7 @@ another instruction file restates it.
 | skill-standard     | `docs/STANDARD.md`              |
 | taxonomy-count     | `docs/TAXONOMY.md`              |
 | language           | `docs/GLOSARIO.md`              |
-| harness-install    | `docs/harness-setup.md`         |
+| harness-install    | `docs/install.md`               |
 | fleet-contract     | `templates/product/AGENTS.md`   |
 
 The role set is defined once in `tools/contracts/schemas/plan.schema.json`
