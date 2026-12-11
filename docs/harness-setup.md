@@ -131,11 +131,9 @@ with `mr install --harness … --verify`. Only `gh`, `tar`, `sha256sum` and
 `mr install --harness …`. `cursor` is an alias of `grok-build`; `pi` is
 rejected. They warn on stderr and exit 2 with `MR_SHIM_STRICT=1`.
 
-`tools/harness/installer_cli.py` survives only as the `runtime-install` shim
-consumed by `distro-smoke`, which runs from a source checkout without a Rust
-binary. It has no harness installation logic, and its removal stays **blocked**
-until that workflow builds or downloads `mr`; it is tracked in
-[#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171).
+`tools/harness/installer_cli.py` was removed. The `distro-smoke` lane now builds
+`mr`/`mr-mcp`, writes the release inventory and installs the runtime natively
+before exercising these shims, so nothing on the installation path needs Python.
 
 ## Verification matrix
 

@@ -445,11 +445,18 @@ jobs:
           mkdir -p "$tmp/stage" "$tmp/home"
           git config --global --add safe.directory "$PWD"
           git archive HEAD | tar -x -C "$tmp/stage"
-          HOME="$tmp/home" PYTHONPATH="$PWD/tools" python3 tools/harness/installer_cli.py \
-            runtime-install --version "$version" --source "$tmp/stage" \
-            --runtime "$tmp/home/.machineroom" --json >/dev/null
+          cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
+          mkdir -p "$tmp/stage/bin"
+          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
+          PYTHONPATH="$PWD/tools" python3 -c \
+            'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
+            "$tmp/stage"
+          HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
+            "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" --json >/dev/null
           for harness in grok-build codex opencode; do
-            HOME="$tmp/home" bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
+            HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share" \
+              PATH="$tmp/stage/bin:$tmp/home/.machineroom/bin:$PATH" \
+              bash scripts/install.sh --dry-run --harness "$harness" --target "$tmp/$harness"
           done
 
   runtime-rust:
