@@ -32,7 +32,11 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - run: uv sync --frozen --project tools
+      - name: Build native CLI for validation
+        run: cargo build --locked --manifest-path runtime/Cargo.toml --bin mr
       - name: Validate
+        env:
+          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
         run: |
           uv run --project tools python3 tools/validate/skill_spec.py
           uv run --project tools python3 tools/validate/skill_links.py
@@ -46,6 +50,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
