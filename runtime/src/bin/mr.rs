@@ -845,6 +845,11 @@ fn run() -> Result<u8> {
 }
 
 fn main() -> ExitCode {
+    // Rust ignores SIGPIPE by default; restore the default so `mr ... | head`
+    // terminates quietly instead of panicking on a closed stdout.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
     match run() {
         Ok(code) => code.into(),
         Err(error) => {
