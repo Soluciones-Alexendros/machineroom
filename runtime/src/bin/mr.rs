@@ -20,7 +20,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
                   [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
                   [--components skills|full] [--verify] [--uninstall]
        mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
-                 [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
+                 [--version VERSION] [--source DIR] [--allow-downgrade] [--runtime DIR] [--json]
        mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
        mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
        mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
@@ -158,6 +158,10 @@ fn update_command(args: Vec<OsString>) -> Result<u8> {
             Some("--allow-downgrade") => options.allow_downgrade = true,
             Some("--version") if options.version.is_none() => {
                 options.version = Some(text_argument(&mut args, "--version")?);
+            }
+            // Offline / air-gapped update from a verified local payload (no `gh`).
+            Some("--source") if options.source.is_none() => {
+                options.source = Some(PathBuf::from(argument(&mut args, "--source")?));
             }
             Some("--runtime") if options.runtime.is_none() => {
                 options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));

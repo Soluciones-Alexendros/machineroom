@@ -19,6 +19,21 @@ Correcciones del primer release del monolito:
 - Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
 - El snapshot congelado del catálogo compara contenido, no la versión de producto.
 
+## [11.2.0] - 2026-12-11
+
+- Matriz e2e de instalación (SO × arnés) en CI (#175): job `e2e-install-matrix` sobre
+  Ubuntu nativo, Debian 12 slim y Arch Linux que instala runtime y arnés en un `HOME`
+  limpio, corrompe un `SKILL.md`, comprueba `mr doctor`/`mr diagnose`, repara por digest,
+  actualiza a la versión siguiente, hace rollback y desinstala sin restos. El job es
+  bloqueante en `ci-gate`.
+- `mr update --source DIR` permite actualizar desde un payload local verificado, sin `gh`
+  ni red, con las mismas garantías de checksum e inventario.
+- `mr repair` restaura el runtime antes de rematerializar los arneses: una corrupción
+  detectada no se propaga a las copias instaladas.
+- Nuevo [`docs/ci.md`](docs/ci.md): mapa de workflows, `ci-gate` como único check
+  requerido, lanes bloqueantes e informativas, construcción y verificación de releases y
+  alcance de la matriz e2e.
+
 ## [Unreleased]
 
 - `local-maintenance` 9.0.1 -> 9.0.2 (patch)

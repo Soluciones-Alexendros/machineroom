@@ -15,6 +15,7 @@
 | [CONTRIBUTING.md](CONTRIBUTING.md)     | Puntero a la guía canónica en la raíz                     |
 | [package-format.md](package-format.md) | Artefactos de skill: `mr package`, esquema y garantías    |
 | [plan-execution.md](plan-execution.md) | Ejecutor nativo de `mr run PLAN` y matriz frente a Python |
+| [ci.md](ci.md)                         | CI: `ci-gate`, release y matriz e2e                       |
 
 ## Canon de flota
 

@@ -313,3 +313,111 @@ fn degraded_manifest_without_files_is_not_run_instead_of_failing() {
         Some(3)
     );
 }
+
+/// Release payload with a valid skill package: native harness adapters need
+/// `metadata.version` in the skill entry to build the package.
+fn harness_fixture(root: &Path) -> PathBuf {
+    let source = root.join("source");
+    file(
+        &source.join("package.json"),
+        &json!({"version": "1.0.0"}).to_string(),
+    );
+    file(
+        &source.join(".cursor/hooks.json"),
+        "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
+    );
+    for name in [
+        ".cursor/agents/example.md",
+        ".cursor/hooks/start.py",
+        ".cursor/rules/machineroom.mdc",
+        "extensions/machineroom/deny-list.json",
+        "tools/execution/__init__.py",
+        "tools/execution/deny_list.py",
+        "tools/structured_failure.py",
+    ] {
+        file(&source.join(name), "# fixture\n");
+    }
+    file(
+        &source.join("skills/example/SKILL.md"),
+        "---\nname: example\nmetadata:\n  version: \"1.0.0\"\n---\n# Example\n",
+    );
+    write_inventory(&source);
+    source
+}
+
+#[test]
+fn repair_restores_the_runtime_before_rematerializing_harnesses() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let source = harness_fixture(root);
+    let runtime = root.join("runtime");
+    install(root, &source, &runtime);
+    let repo = root.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let installed = mr(root)
+        .args(["install", "--harness", "codex", "--repo"])
+        .arg(&repo)
+        .arg("--runtime")
+        .arg(&runtime)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_eq!(
+        installed.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&installed.stdout)
+    );
+    let harness_skill = repo.join(".agents/skills/example/SKILL.md");
+    let pristine = fs::read(&harness_skill).unwrap();
+
+    let runtime_skill = runtime.join("skills/example/SKILL.md");
+    // Append instead of overwriting: the frontmatter must stay parseable so the
+    // diagnosis reports a digest deviation instead of a catalog error.
+    let mut tampered = fs::read(&runtime_skill).unwrap();
+    tampered.extend_from_slice(b"tampered\n");
+    fs::write(&runtime_skill, tampered).unwrap();
+    let diagnose = run(
+        root,
+        "diagnose",
+        &runtime,
+        Some(&source),
+        Some(&repo),
+        &["--harness", "codex"],
+    );
+    assert_eq!(
+        diagnose.status.code(),
+        Some(1),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&diagnose.stdout),
+        String::from_utf8_lossy(&diagnose.stderr)
+    );
+    assert_eq!(
+        status_of(&report(&diagnose), "skills/example/SKILL.md").as_deref(),
+        Some("corrupt")
+    );
+
+    let repaired = run(
+        root,
+        "repair",
+        &runtime,
+        Some(&source),
+        Some(&repo),
+        &["--harness", "codex"],
+    );
+    assert_eq!(
+        repaired.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&repaired.stdout)
+    );
+    assert_eq!(
+        fs::read(&runtime_skill).unwrap(),
+        fs::read(source.join("skills/example/SKILL.md")).unwrap()
+    );
+    assert_eq!(
+        fs::read(&harness_skill).unwrap(),
+        pristine,
+        "repair must not re-materialize the harness from the corrupt runtime"
+    );
+}

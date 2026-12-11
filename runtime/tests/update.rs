@@ -539,3 +539,42 @@ fn beta_channel_accepts_prereleases_with_semver_order() {
     assert_eq!(prerelease["version"], "2.0.0-beta.1");
     assert_eq!(prerelease["channel"], "beta");
 }
+
+#[test]
+fn offline_source_update_applies_and_rolls_back_without_gh() {
+    let fixture = Fixture::new();
+    let old = fixture.source("1.0.0");
+    let new = fixture.source("2.0.0");
+    fixture.install(&old);
+    assert_eq!(fixture.version(), "1.0.0");
+    let source = new.to_str().unwrap();
+
+    let checked = success(&fixture.update(&[
+        "--version",
+        "2.0.0",
+        "--source",
+        source,
+        "--check",
+        "--json",
+    ]));
+    assert_eq!(checked["outcome"], "checked");
+    assert_eq!(fixture.version(), "1.0.0");
+
+    let applied = success(&fixture.update(&[
+        "--version",
+        "2.0.0",
+        "--source",
+        source,
+        "--apply",
+        "--json",
+    ]));
+    assert_eq!(applied["outcome"], "applied");
+    assert_eq!(applied["version"], "2.0.0");
+    assert_eq!(applied["update"]["to"], "2.0.0");
+    assert_eq!(fixture.version(), "2.0.0");
+    assert_eq!(fixture.downloads(), 0, "an offline source must not call gh");
+
+    let rolled = success(&fixture.mr().args(["rollback", "--json"]).output().unwrap());
+    assert_eq!(rolled["version"], "1.0.0");
+    assert_eq!(fixture.version(), "1.0.0");
+}
