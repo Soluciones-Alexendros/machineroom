@@ -4,6 +4,15 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [11.0.1] - 2026-12-11
+
+Correcciones del primer release del monolito:
+
+- Canary de Arch: instala el payload nativo con `bin/mr`, `bin/mr-mcp` y `machineroom.lock`; el shim `doctor.py` recibe `MR_BIN` y el benchmark tolera varios hooks (`session_start` + `route_context`).
+- Release: el job `publish` compila `mr` antes de validar el catálogo, que desde la fuente única de índice exige el binario.
+- CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
+- Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
+
 ## [Unreleased]
 
 - `local-maintenance` 9.0.1 -> 9.0.2 (patch)

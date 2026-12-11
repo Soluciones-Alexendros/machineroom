@@ -117,7 +117,15 @@ if [ "$FULL" = 1 ]; then
   uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
 
   echo "[5c] frozen catalog snapshot"
-  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-11.0.0.json
+  # Compare the catalog itself, not the product version, so patch releases do
+  # not require a new snapshot while real catalog drift still fails.
+  snapshot=$(ls -1 "$ROOT"/docs/architecture/skill-index-*.json | sort -V | tail -1)
+  tmp=$(mktemp -d)
+  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" \
+    | uv run --project tools python3 -c 'import json,sys; d=json.load(sys.stdin); d.pop("version", None); print(json.dumps(d, indent=2, sort_keys=True))' >"$tmp/current.json"
+  uv run --project tools python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("version", None); print(json.dumps(d, indent=2, sort_keys=True))' "$snapshot" >"$tmp/snapshot.json"
+  diff -u "$tmp/snapshot.json" "$tmp/current.json"
+  rm -rf "$tmp"
 fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then
