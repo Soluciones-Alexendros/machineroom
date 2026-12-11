@@ -2,6 +2,36 @@
 
 Based on the [Agent Skills specification](https://agentskills.io/specification). The `tools/validate/skill_spec.py` validator enforces these rules.
 
+## Instruction sources (SSOT)
+
+One concept, one file. `AGENTS.md`, the Cursor rule and this document stay as
+short pointers outside their own concept; `tools/validate/docs_ssot.py` reads the
+table below, checks that the owner still states the concept and fails when
+another instruction file restates it.
+
+| Concept            | Single source                   |
+| ------------------ | ------------------------------- |
+| execution-contract | `.cursor/rules/machineroom.mdc` |
+| lifecycle          | `AGENTS.md`                     |
+| skill-standard     | `docs/STANDARD.md`              |
+| taxonomy-count     | `docs/TAXONOMY.md`              |
+| language           | `docs/GLOSARIO.md`              |
+| harness-install    | `docs/install.md`               |
+| fleet-contract     | `templates/product/AGENTS.md`   |
+
+The role set is defined once in `tools/contracts/schemas/plan.schema.json`
+(`$defs.roles`); prose cites it and `tools/validate/skill_spec.py` rejects any
+`role-*` outside that enum.
+
+## Shared contract schemas
+
+`tools/contracts/schemas/common.schema.json` is the single definition of the
+phase names, operation effects, tri-state flags, slug/digest/operation-id
+patterns, execution kinds, distributions, system requirements and operation
+shape. Every other schema references it with an absolute `$ref`;
+`tools/validate/schema_ssot.py` fails on an inlined copy, a dangling reference or
+an unused definition.
+
 ## `SKILL.md` frontmatter (required)
 
 ```yaml

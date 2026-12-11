@@ -23,21 +23,21 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "run_id": { "type": "string", "format": "uuid" },
-    "operation_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "operation_id": {
+      "$ref": "https://machineroom.local/schemas/common.schema.json#/$defs/operation_id"
+    },
     "outcome": { "type": "string", "enum": ["succeeded", "failed"] },
-    "plan_digest": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
-    "input_digest": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
-    "output_digest": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+    "plan_digest": {
+      "$ref": "https://machineroom.local/schemas/common.schema.json#/$defs/sha256"
+    },
+    "input_digest": {
+      "$ref": "https://machineroom.local/schemas/common.schema.json#/$defs/sha256"
+    },
+    "output_digest": {
+      "$ref": "https://machineroom.local/schemas/common.schema.json#/$defs/sha256"
+    },
     "phase": {
-      "type": "string",
-      "enum": [
-        "DEFINE",
-        "SCHEMAS",
-        "IMPLEMENT",
-        "VALIDATE",
-        "INTEGRATE",
-        "STATUS"
-      ]
+      "$ref": "https://machineroom.local/schemas/common.schema.json#/$defs/phase"
     },
     "skill": { "type": "string", "minLength": 1 },
     "target": { "type": "string", "minLength": 1 },

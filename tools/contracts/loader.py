@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import functools
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -18,23 +16,20 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise SystemExit("jsonschema required: uv sync --frozen") from exc
 
+from schema_refs import enum_values, pattern  # noqa: E402
+from schema_refs import validate as validate_schema
+
 DIALECT = "machineroom.execution"
 # Pre-8.0 plans and fixtures keep the old dialect; accepted read-only (D3/H2).
 LEGACY_DIALECTS = ("autoworkspace.execution",)
 MAX_SCHEMA_BYTES = 200_000
 SHA256_HEX_LEN = 64
 SCHEMA_VERSION = 1
-NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-EFFECTS = {
-    "read",
-    "write-workspace",
-    "mutate-host",
-    "communicate-external",
-    "access-secret",
-}
-KINDS = {"agent", "script", "orchestrator"}
-DISTRIBUTIONS = {"standalone", "workspace-required"}
-TRI = {"yes", "no", "unknown"}
+NAME_RE = re.compile(pattern("slug"))
+EFFECTS = set(enum_values("effect"))
+KINDS = set(enum_values("execution_kind"))
+DISTRIBUTIONS = set(enum_values("distribution"))
+TRI = set(enum_values("tri_state"))
 CRITICAL_KEYS = {
     "schema_version",
     "skill",
@@ -53,12 +48,6 @@ class ContractError(StructuredFailure):
 
     def __init__(self, detail: str) -> None:
         super().__init__("contracts", "load", detail)
-
-
-@functools.lru_cache(maxsize=1)
-def _schema() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
-    return data
 
 
 def _reject_duplicate_keys(loader: yaml.SafeLoader, node: yaml.nodes.MappingNode) -> dict[str, object]:
@@ -136,7 +125,7 @@ def _skill_md_version(skill_path: Path) -> str | None:
 
 def _check_schema(data: dict[str, Any], errors: list[str]) -> None:
     try:
-        jsonschema.validate(instance=data, schema=_schema())
+        validate_schema(data, _SCHEMA_PATH)
     except jsonschema.ValidationError as exc:
         errors.append(f"schema: {exc.message}")
 
