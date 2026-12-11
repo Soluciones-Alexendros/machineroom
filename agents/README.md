@@ -42,8 +42,14 @@ idempotently. Those files are generated and committed; edit the YAML, never the
 Markdown.
 
 Codex CLI and OpenCode receive **skills only** (`.agents/skills/`,
-`.opencode/skills/`). They have no agent-file layer, so for them this registry is
+`.opencode/skills/`). Codex has no agent-file layer, so for it this registry is
 the authoritative description of the profiles and the generator emits nothing.
+
+OpenCode V2 does have subagents. `mr install --harness opencode` derives
+`.opencode/agents/mr-<profile>.md` from the generated `.cursor/agents` files:
+`mode: subagent`, and read-only profiles (`orchestrator`, `reviewer`, planner,
+verifier) deny `edit` and `shell`. Implementers inherit permissions and stay
+bound by the `forbidden` list in the registry.
 
 The agent list in `skills/project-machineroom/references/harnesses.md` is not
 updated by this change: M11 (#170) rewrites that reference together with the

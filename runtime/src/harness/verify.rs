@@ -186,7 +186,7 @@ fn verify_skill(directory: &Path, expected: &packages::Package) -> Vec<String> {
     errors
 }
 
-fn verify_files(target: &Path, manifest: &Value) -> (usize, Vec<String>) {
+fn verify_files(target: &Path, manifest: &Value, require_full: bool) -> (usize, Vec<String>) {
     let mut errors = Vec::new();
     let mut checked = 0usize;
     let mut present = BTreeSet::new();
@@ -227,9 +227,11 @@ fn verify_files(target: &Path, manifest: &Value) -> (usize, Vec<String>) {
             Err(error) => errors.push(format!("{relative}: missing: {error}")),
         }
     }
-    for required in ["hooks.json", "agents/mr-verifier.md", "hooks/shell_gate.py"] {
-        if !present.contains(required) {
-            errors.push(format!("full component manifest is incomplete: {required}"));
+    if require_full {
+        for required in ["hooks.json", "agents/mr-verifier.md", "hooks/shell_gate.py"] {
+            if !present.contains(required) {
+                errors.push(format!("full component manifest is incomplete: {required}"));
+            }
         }
     }
     (checked, errors)
@@ -300,8 +302,11 @@ pub fn report(source: &Path, target: &Path, harness: &str) -> Result<Report> {
         }
     }
     let full = manifest["components"].as_str() == Some("full");
-    let (files, file_errors) = if full {
-        verify_files(target, &manifest)
+    let recorded_files = manifest["files"]
+        .as_array()
+        .is_some_and(|files| !files.is_empty());
+    let (files, file_errors) = if full || recorded_files {
+        verify_files(target, &manifest, full)
     } else {
         (0, Vec::new())
     };
