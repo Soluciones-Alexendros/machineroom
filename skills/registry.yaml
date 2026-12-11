@@ -841,7 +841,7 @@ skills:
         sha256: 2a2bbf22b69609545fcc983838dfbaa3dc4f85561927c18bdf45c10c7f797c8c
         mode: '100644'
   - name: web-owasp
-    version: 8.0.0
+    version: 8.0.1
     description: 'Code security review (OWASP): injection, XSS, authn/authz, cryptography, SSRF, secrets and misconfiguration. Use when performing security review, OWASP or searching for vulnerabilities in this code. Not for dependency CVEs (→ role-linux) nor web compliance (→ web-compliance).'
     domain: web
     type: audit
@@ -857,7 +857,7 @@ skills:
     entry: skills/web-owasp/SKILL.md
     files:
       - path: SKILL.md
-        sha256: f6703814ec21ebc7712071a9048a21be51709fd5403aa5c0271cde690b7d6752
+        sha256: 0742ea9da252c27987f2f5d5ff285ea4e7b2d75f73f652229220d59b8a6716b9
         mode: '100644'
       - path: references/api-security.md
         sha256: 7d38e0fffaba351cf67e4ef186921d477335f8d462d04dcffe7b7910ae2bc481
@@ -881,10 +881,10 @@ skills:
         sha256: fc3869070334c8c598b50861fcf6f6cc9f6c953b640bf1535b43be68877d8be4
         mode: '100644'
       - path: references/dependency-audit-ecosystems.md
-        sha256: 2b2c5125d4e83db32a9cba5e23fa520db913cc527c81b8babacbb6e3005416a2
+        sha256: fb22d9502ee550b7186da716f7413b53193ef2e94101e58d6e490767d4da6de0
         mode: '100644'
       - path: references/dependency-audit-pipeline.md
-        sha256: f56343408c346cc4cf97f7a4fd05bea7dd5ba4ad0177355427550fae1565e272
+        sha256: ca2fcd9bd977c7c6c4c6b4846ccfcf46217d6f48e3b8eed234b180ab5edab084
         mode: '100644'
       - path: references/deserialization.md
         sha256: 870df0afd01d0b339e31fd093d402ee31e18392b8709c3f612651d963aef8baa
@@ -917,7 +917,7 @@ skills:
         sha256: e8d78e53f2dbdfbf1e4765dc266f1007a1e3dde3363596880c22fb9db050b0d2
         mode: '100644'
       - path: references/modern-threats.md
-        sha256: 398858dc639c1fc5455be1989c5aab3917f7af46312a096e70dc08d3a23699e2
+        sha256: 509cb6c36088b41918c15e9bd1bea556b65d89d27f2dff525581fab27e3a8c58
         mode: '100644'
       - path: references/quick-patterns.md
         sha256: 058d3dc3d2406b11304c4e5e3cd31b221eda06c97fb02cbce453089b3d9146c6
@@ -929,7 +929,7 @@ skills:
         sha256: d6375048b5197e467e7909f638eaba1aa47cd057ac640b1fbbbf738d5dd975ec
         mode: '100644'
       - path: references/supply-chain.md
-        sha256: 99be0ba7c4cfbe8b2f8194488a2905304eeafc69f79696d6e12109c4ec96b15b
+        sha256: ca45b97e3183f3f50c0fdc814983cc734be0b1d16f185a1e78ddde172c056065
         mode: '100644'
       - path: references/xss.md
         sha256: 4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c
