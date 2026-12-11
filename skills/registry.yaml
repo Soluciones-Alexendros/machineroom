@@ -1,7 +1,7 @@
 schema_version: 1
 skills:
   - name: local-maintenance
-    version: 9.0.1
+    version: 9.0.2
     description: Systematic Linux system maintenance with hygiene, updates, optimization and health KPIs. Use when auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR, boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL. Not for defensive security hardening or forensics (→ local-security).
     domain: local
     type: atomic
@@ -17,7 +17,7 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 2a1582ee39cad85e74a7313c806e7968ed62f5b98410c10120903c42dd132cb1
+        sha256: 08611009c2d5b0dfc63cdd789135a70b971649e70aabe3f191c9157c6cd9a674
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
@@ -59,7 +59,7 @@ skills:
         sha256: fd9d5c25c63316541ff1907e5e89a481071a6c356ece3a679f3f62f067b6903b
         mode: '100755'
       - path: scripts/common.py
-        sha256: bfe791f7cbd92386fea78aba0e3551206369bd7bc5521ba94f914bccc6f089c0
+        sha256: eb17d42f18fc5ae14bce35b171c833026452fe35a810cb1d80476508b36ed142
         mode: '100755'
       - path: scripts/probe_system.py
         sha256: 939afb7964550f0163ef0e1d784dd6fc60b30498fee962a06fdf4ad5edfd937c
@@ -95,7 +95,7 @@ skills:
         sha256: 3ff91c327ca0979dc839cee00c3db6db5bbc0ebd8f798a4a9f1f3600cccd3586
         mode: '100644'
       - path: scripts/tests/test_common.py
-        sha256: ff411a5b5c4694887666e32482aa456ca62298a13967ccabfda432931d50e30c
+        sha256: 636ba24377886e486d6bd9d4a83a9b835c5bba208937e39ef30943a1ec0f4275
         mode: '100644'
       - path: scripts/tests/test_p0_containment.py
         sha256: 2e979f1567744c9af6ec5af437596b410d4b38fc5cc775c57bfa470bc319bef1
@@ -116,7 +116,7 @@ skills:
         sha256: 68750210c12f3525fbccbdc94de0c3e62a0f609dd8083b73d90a0994cd3181c0
         mode: '100644'
   - name: local-security
-    version: 8.0.0
+    version: 8.0.1
     description: 'Defensive Linux host security: posture, forensic record management, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd and fail2ban. Use when the operator requests system security audit, host hardening or auth log review. Not for application code vulnerabilities (→ web-owasp) nor disk cleanup (→ local-maintenance).'
     domain: local
     type: atomic
@@ -132,7 +132,7 @@ skills:
     entry: skills/local-security/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 093e1ce46feb70b8c4d74d8d45832cfbc6b3f6aeeb511373e49cd23f6b2a420a
+        sha256: 327e0b7f15db24325c8dc02b5db7397b35a2995b4da9cf0a8b3d4b56fdb3ed2a
         mode: '100644'
       - path: references/apparmor-playbook.md
         sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
@@ -171,7 +171,7 @@ skills:
         sha256: fc174e2d0a37b310d0340c5fe0d22d73ca357a6957760117cf277ee737cabded
         mode: '100644'
       - path: scripts/postura_seguridad.sh
-        sha256: 5152e07935ea20d1b737d3aacb9b428a305d460f336a5ca011140ffefbac105e
+        sha256: 22e144eaf80fd7f0a1db21370f6b34447653c745c93147640514c82b978b46c1
         mode: '100755'
       - path: scripts/scan_orchestrator.py
         sha256: 588a758a54901c052359c2c18cef848083973596e045655a022d1dd8ea5d91e5

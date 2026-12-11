@@ -22,6 +22,7 @@ Salida por defecto: líneas "CLAVE: valor" para lectura por un agente.
 Con --json: objeto JSON con las mismas claves.
 
 Variables de entorno:
+  MR_ALLOW_SUDO       1 = permite lecturas con "sudo -n" (auditctl, ufw). Defecto: 0.
   CANON_TERMINAL_DIR  Directorio del canon CLI a observar (sin defecto).
   CANON_AUDIT_KEY     Clave auditd del canon (defecto: terminal_canon).
 
@@ -60,6 +61,19 @@ for dep in echo cat; do
     exit 1
   fi
 done
+
+# Lecturas privilegiadas (auditctl, ufw). Solo se elevan como root o con
+# MR_ALLOW_SUDO=1 (sudo -n, sin prompt). Sin ese opt-in no se invoca sudo:
+# cada intento fallido deja "a password is required" en el journal.
+priv() {
+  if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+    "$@"
+  elif [[ ${MR_ALLOW_SUDO:-0} == 1 ]] && command -v sudo >/dev/null 2>&1; then
+    sudo -n "$@"
+  else
+    return 1
+  fi
+}
 
 OUT_LINES="$(mktemp)"
 cleanup_out_lines() {
@@ -108,14 +122,14 @@ if command -v systemctl >/dev/null 2>&1; then
 else
   say "auditd" "?"
 fi
-if command -v sudo >/dev/null 2>&1 && command -v auditctl >/dev/null 2>&1; then
-  say "audit_reglas" "$(sudo -n auditctl -l 2>/dev/null | wc -l) (0 si falla sudo -n)"
+if command -v auditctl >/dev/null 2>&1; then
+  say "audit_reglas" "$(priv auditctl -l 2>/dev/null | wc -l) (0 si falla sudo -n)"
 else
   say "audit_reglas" "0 (0 si falla sudo -n)"
 fi
-if command -v sudo >/dev/null 2>&1 && command -v auditctl >/dev/null 2>&1; then
+if command -v auditctl >/dev/null 2>&1; then
   if command -v awk >/dev/null 2>&1; then
-    say "audit_inmutable" "$(sudo -n auditctl -s 2>/dev/null | awk '/^enabled/{print $2}')"
+    say "audit_inmutable" "$(priv auditctl -s 2>/dev/null | awk '/^enabled/{print $2}')"
   else
     say "audit_inmutable" ""
   fi
@@ -139,11 +153,11 @@ else
   say "clamav_daemon" "no-instalado"
   say "freshclam" "no-instalado"
 fi
-if command -v sudo >/dev/null 2>&1 && command -v ufw >/dev/null 2>&1; then
+if command -v ufw >/dev/null 2>&1; then
   if command -v head >/dev/null 2>&1; then
-    say "ufw" "$(sudo -n ufw status 2>/dev/null | head -1 || echo 'sin sudo')"
+    say "ufw" "$(priv ufw status 2>/dev/null | head -1 || echo 'sin sudo')"
   else
-    say "ufw" "$(sudo -n ufw status 2>/dev/null || echo 'sin sudo')"
+    say "ufw" "$(priv ufw status 2>/dev/null || echo 'sin sudo')"
   fi
 else
   say "ufw" "sin sudo"
@@ -173,7 +187,7 @@ fi
 say "lockdown" "$(cat /sys/kernel/security/lockdown 2>/dev/null | tr -d '[]' || echo '?')"
 if [[ -f /sys/kernel/security/ima/ascii_runtime_measurements ]]; then
   if command -v wc >/dev/null 2>&1; then
-    say "ima" "$(wc -l < /sys/kernel/security/ima/ascii_runtime_measurements 2>/dev/null || echo '?') mediciones en runtime"
+    say "ima" "$({ wc -l < /sys/kernel/security/ima/ascii_runtime_measurements; } 2>/dev/null || echo '?') mediciones en runtime"
   else
     say "ima" "activo (ascii_runtime_measurements presente)"
   fi
@@ -219,9 +233,9 @@ else
     say "canon_terminal" "$([ -d "$CANON_DIR" ] && echo presente || echo ausente)"
   fi
 fi
-if command -v sudo >/dev/null 2>&1 && command -v auditctl >/dev/null 2>&1; then
+if command -v auditctl >/dev/null 2>&1; then
   if command -v grep >/dev/null 2>&1; then
-    say "terminal_canon_audit" "$(sudo -n auditctl -l 2>/dev/null | grep -c "$CANON_KEY" || true) (regla cargada en kernel)"
+    say "terminal_canon_audit" "$(priv auditctl -l 2>/dev/null | grep -c "$CANON_KEY" || true) (regla cargada en kernel)"
   else
     say "terminal_canon_audit" "? (regla cargada en kernel)"
   fi

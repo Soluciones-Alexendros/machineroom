@@ -6,6 +6,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+- `local-maintenance` 9.0.1 -> 9.0.2 (patch)
+
+  audit_quick PKG-03 ignora el epoch de pacman al comparar el kernel en ejecución con el instalado (falso positivo en linux-omarchy 1:7.3.6-17)
+
+- `local-security` 8.0.0 -> 8.0.1 (patch)
+
+  postura_seguridad.sh no invoca sudo salvo como root o con MR_ALLOW_SUDO=1; silencia el error de lectura de IMA sin privilegios
+
 ## [11.0.0] - 2026-12-10
 
 ### Added
