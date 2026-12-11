@@ -15,7 +15,8 @@ if [ -z "$AGENT" ]; then
   echo "blocked: agent binary not on PATH" >&2
   exit 3
 fi
-export PATH="$(dirname "$AGENT"):$PATH"
+AGENT_DIR=$(dirname "$AGENT")
+export PATH="$AGENT_DIR:$PATH"
 if ! command -v cargo >/dev/null 2>&1; then
   echo "blocked: cargo not on PATH for the native installer" >&2
   exit 3
