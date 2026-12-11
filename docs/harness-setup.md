@@ -52,13 +52,18 @@ other harnesses. `--dry-run` performs every preflight and writes nothing.
 | ---------- | ------------------ | -------------------------------------------- | -------------------------------------------------------------- |
 | Grok Build | `<repo>/.cursor`   | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` omits the project rule) |
 | Codex CLI  | `<repo>/.agents`   | `~/.agents`                                  | skills                                                         |
-| OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills                                                         |
+| OpenCode   | `<repo>/.opencode` | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                 |
 
 `--components full` materializes the complete Grok Build surface in both scopes; Codex
-and OpenCode reject it because they only version skills. Every install — project or
-user — writes `<target>/.machineroom-install.json` plus one `.machineroom-skill.json`
-per skill, and `mr doctor --harness all` recomputes every package digest from that
-manifest. No install creates a symlink to the checkout.
+and OpenCode reject it because only Grok Build ships hooks and rules. Every install —
+project or user — writes `<target>/.machineroom-install.json` plus one
+`.machineroom-skill.json` per skill, and `mr doctor --harness all` recomputes every
+package digest from that manifest. No install creates a symlink to the checkout.
+
+OpenCode additionally receives the agent profiles as `.opencode/agents/mr-<profile>.md`,
+derived from the same generated `.cursor/agents` files that ship in the payload.
+Read-only profiles deny `edit` and `shell`; the files are recorded in the manifest and
+verified like any other component. Codex has no agent surface and receives none.
 
 Codex also recognises the legacy `~/.codex/skills` and `<repo>/.codex/skills`
 locations: an install migrates links recorded by a previous Machineroom

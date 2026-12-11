@@ -416,6 +416,66 @@ fn full_files(source: &Path, user: bool) -> Result<(Vec<FullFile>, Vec<String>)>
     Ok((files, omitted))
 }
 
+fn split_frontmatter(text: &str) -> Option<(&str, &str)> {
+    let rest = text.strip_prefix("---\n")?;
+    rest.split_once("\n---\n")
+}
+
+/// Derive OpenCode agent files from the generated Grok agents.
+///
+/// Both harnesses share the single `agents/` registry; `.cursor/agents` is
+/// always present in the payload, so OpenCode does not need a second shipped
+/// copy. Read-only profiles become subagents that deny edit and shell.
+fn opencode_agents(source: &Path) -> Result<Vec<FullFile>> {
+    let directory = source.join(".cursor/agents");
+    let mut files = Vec::new();
+    if !directory.is_dir() {
+        return Ok(files);
+    }
+    for entry in fs::read_dir(&directory)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() || path.extension().and_then(|value| value.to_str()) != Some("md") {
+            continue;
+        }
+        let text = fs::read_to_string(&path)?;
+        let (front, body) = split_frontmatter(&text)
+            .ok_or_else(|| format!("{}: missing frontmatter", path.display()))?;
+        let meta: Value = yaml_serde::from_str(front)?;
+        let description = meta["description"]
+            .as_str()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let readonly = meta["readonly"].as_bool().unwrap_or(false);
+        let mut rendered = String::from("---\n");
+        rendered.push_str(&format!(
+            "description: {}\n",
+            serde_json::to_string(&description)?
+        ));
+        rendered.push_str("mode: subagent\n");
+        if readonly {
+            rendered.push_str("permissions:\n");
+            rendered.push_str("  - action: edit\n");
+            rendered.push_str("    resource: \"*\"\n");
+            rendered.push_str("    effect: deny\n");
+            rendered.push_str("  - action: shell\n");
+            rendered.push_str("    resource: \"*\"\n");
+            rendered.push_str("    effect: deny\n");
+        }
+        rendered.push_str("---\n");
+        rendered.push_str(body);
+        files.push(FullFile {
+            relative: format!("agents/{}", entry.file_name().to_string_lossy()),
+            bytes: rendered.into_bytes(),
+            mode: 0o644,
+        });
+    }
+    files.sort_by(|left, right| left.relative.cmp(&right.relative));
+    Ok(files)
+}
+
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -619,11 +679,16 @@ pub fn install(request: &Request) -> Result<Value> {
         }
     }
 
-    let (files, omitted) = if request.components == Components::Full {
+    let (mut files, omitted) = if request.components == Components::Full {
         full_files(&source, request.user)?
     } else {
         (Vec::new(), Vec::new())
     };
+    if request.harness == "opencode" {
+        // OpenCode receives the same agent profiles, derived from the single
+        // registry output that ships in the payload.
+        files = opencode_agents(&source)?;
+    }
     for file in &files {
         let destination = target.join(&file.relative);
         if (destination.exists() || destination.is_symlink())

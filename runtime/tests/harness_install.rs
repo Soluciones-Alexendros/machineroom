@@ -33,7 +33,18 @@ fn fixture(root: &Path) -> PathBuf {
     );
     file(&root.join(".cursor/hooks/session_start.py"), "# start\n");
     file(&root.join(".cursor/hooks/shell_gate.py"), "# gate\n");
-    file(&root.join(".cursor/agents/mr-verifier.md"), "# verifier\n");
+    file(
+        &root.join(".cursor/agents/mr-verifier.md"),
+        "---\nname: mr-verifier\ndescription: Verify evidence.\nreadonly: true\n---\n# verifier\n",
+    );
+    file(
+        &root.join(".cursor/agents/mr-reviewer.md"),
+        "---\nname: mr-reviewer\ndescription: Review changes; never implement.\nreadonly: true\n---\n# reviewer\n",
+    );
+    file(
+        &root.join(".cursor/agents/mr-programmer.md"),
+        "---\nname: mr-programmer\ndescription: Implement one packet.\nreadonly: false\n---\n# programmer\n",
+    );
     file(
         &root.join(".cursor/rules/machineroom.mdc"),
         "---\nalwaysApply: true\n---\n",
@@ -420,5 +431,62 @@ fn layout_matches_the_three_supported_harnesses() {
     assert_eq!(
         harness::layout::spec("opencode").unwrap().project_root,
         ".opencode"
+    );
+}
+
+#[test]
+fn opencode_receives_the_same_agent_profiles_with_readonly_permissions() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    install_harness(&source, &repo, "opencode", false, None, false);
+    let agents = repo.join(".opencode/agents");
+    for name in ["mr-verifier.md", "mr-reviewer.md", "mr-programmer.md"] {
+        assert!(agents.join(name).is_file(), "missing {name}");
+    }
+    let reviewer = fs::read_to_string(agents.join("mr-reviewer.md")).unwrap();
+    assert!(reviewer.contains("mode: subagent"), "{reviewer}");
+    assert!(reviewer.contains("effect: deny"), "{reviewer}");
+    assert!(reviewer.contains("action: edit"), "{reviewer}");
+    assert!(reviewer.contains("action: shell"), "{reviewer}");
+    assert!(reviewer.contains("# reviewer"), "{reviewer}");
+    let programmer = fs::read_to_string(agents.join("mr-programmer.md")).unwrap();
+    assert!(!programmer.contains("permissions:"), "{programmer}");
+    assert!(programmer.contains("# programmer"), "{programmer}");
+    // Codex has no agent surface: it must not receive agent files.
+    install_harness(&source, &repo, "codex", false, None, false);
+    assert!(!repo.join(".agents/agents").exists());
+}
+
+#[test]
+fn uninstall_removes_generated_opencode_agent_profiles() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    install_harness(&source, &repo, "opencode", false, None, false);
+    let agents = repo.join(".opencode/agents");
+    assert!(agents.join("mr-reviewer.md").is_file());
+    install::uninstall("opencode", &repo, false, None, false).unwrap();
+    assert!(!agents.join("mr-reviewer.md").exists());
+}
+
+#[test]
+fn tampered_opencode_agent_fails_native_verification() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    install_harness(&source, &repo, "opencode", false, None, false);
+    let agent = repo.join(".opencode/agents/mr-reviewer.md");
+    fs::write(&agent, "tampered\n").unwrap();
+    let report = verify::report(&source, &repo.join(".opencode"), "opencode").unwrap();
+    assert_eq!(report.outcome(), "fail", "{:?}", report.errors);
+    assert!(
+        report
+            .errors
+            .iter()
+            .any(|error| error.contains("mr-reviewer.md"))
     );
 }
