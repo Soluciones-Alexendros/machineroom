@@ -129,6 +129,10 @@ fn serve_socket(tools: mcp::Tools) -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    // A closed client stream must end the process, not panic inside a write.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
     let mut args = std::env::args_os().skip(1);
     let mut tools = mcp::Tools {
         project: std::env::current_dir()?,
