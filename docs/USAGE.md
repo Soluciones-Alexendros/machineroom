@@ -2,17 +2,10 @@
 
 ## Grok Build, Codex CLI and OpenCode CLI
 
-Materialize versioned packages from the active runtime. See `docs/harness-setup.md`.
-
-```bash
-mr install --harness grok-build --repo .
-mr install --harness codex --repo .
-mr install --harness opencode --repo .
-mr install --harness grok-build --user
-mr install --harness codex --user
-mr install --harness opencode --user
-```
-
+Materialize versioned packages from the active runtime. Install, verify, update, roll back
+and uninstall with the single canonical procedure in
+[docs/install.md](install.md); the installed format and per-harness targets are in
+[docs/harness-setup.md](harness-setup.md).
 All three discover `SKILL.md` through its frontmatter (`name` + `description`). OpenCode V2 additionally ignores `allowed-tools` and treats `disable-model-invocation: true` as opt-out from model invocation; it still loads the skill by id.
 
 ## Manual use

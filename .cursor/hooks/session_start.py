@@ -26,8 +26,9 @@ def summary(digest: str) -> str:
     return (
         "Machineroom Cursor contract (SSOT: .cursor/rules/machineroom.mdc): "
         "Spanish with the operator, technical ids in English. Product mutation only via "
-        "tools/execution run_registered; no ad-hoc skill scripts; no --bump; allowed-tools is "
-        "not authorization. Never call a skip, missing dependency or not_run a PASS. "
+        "tools/execution run_registered; allowed-tools is not authorization. Never call a "
+        "skip, missing dependency or not_run a PASS. Routing and phases: repo AGENTS.md. "
+        "Skill authoring: fleet docs/STANDARD.md. "
         f"rule_sha256={digest[:16]}"
     )
 

@@ -4,7 +4,7 @@
 
 - **Objetivos:** Describir el mapa de workflows, el gate canónico (`ci-gate`), qué lanes bloquean el merge, cómo se construye y verifica una release y qué cubre la matriz e2e de instalación.
 - **Estructura:** Esta meta-sección → mapa de workflows y preflight → `ci-gate` → bloqueantes e informativas → release → matriz e2e → ejecución local → estado.
-- **Contenido a integrar según contexto:** El contrato de flota vive en [STANDARD.md](STANDARD.md) y en [ADR-0013](architecture/decisions/ADR-0013-check-unico-ci-gate.md) (check único). La instalación de arneses está en [harness-setup.md](harness-setup.md).
+- **Contenido a integrar según contexto:** El contrato de flota vive en [STANDARD.md](STANDARD.md) y en [ADR-0013](architecture/decisions/ADR-0013-check-unico-ci-gate.md) (check único). La instalación de arneses está en [install.md](install.md).
 
 ## Mapa de workflows
 

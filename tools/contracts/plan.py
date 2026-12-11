@@ -11,6 +11,7 @@ from typing import Any
 
 import jsonschema
 import yaml
+from schema_refs import validate as validate_schema
 
 from contracts.loader import StrictLoader
 
@@ -24,13 +25,6 @@ class PlanDocument:
     base_revision: str
     tasks: tuple[dict[str, Any], ...]
     digest: str
-
-
-def _schema() -> dict[str, Any]:
-    data = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError("plan schema must be a mapping")
-    return data
 
 
 def _validate_scope(task_id: str, field: str, scopes: list[str]) -> None:
@@ -65,7 +59,7 @@ def _validate_dependencies(tasks: list[dict[str, Any]]) -> None:
 
 def validate_plan(data: dict[str, Any]) -> None:
     try:
-        jsonschema.validate(instance=data, schema=_schema())
+        validate_schema(data, _SCHEMA_PATH)
     except jsonschema.ValidationError as exc:
         raise ValueError(f"invalid aw-plan: {exc.message}") from exc
     tasks = data["tasks"]

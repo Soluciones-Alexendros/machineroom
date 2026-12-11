@@ -83,6 +83,12 @@ if [ "$FULL" = 1 ]; then
   echo "[3e] agents.py (single agent profile registry + generated .cursor/agents)"
   uv run --project tools python3 tools/validate/agents.py --root "$ROOT"
 
+  echo "[3f] docs_ssot.py (one source per instruction concept)"
+  uv run --project tools python3 tools/validate/docs_ssot.py --root "$ROOT"
+
+  echo "[3g] schema_ssot.py (shared schema definitions, no inlined copies)"
+  uv run --project tools python3 tools/validate/schema_ssot.py --root "$ROOT"
+
   echo "[4] hygiene.py"
   uv run --project tools python3 tools/validate/hygiene.py --root "$ROOT"
 

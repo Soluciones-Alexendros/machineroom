@@ -216,7 +216,7 @@ def test_session_start_emits_additional_context() -> None:
     out = json.loads(proc.stdout.decode("utf-8"))
     assert "additional_context" in out
     assert "run_registered" in out["additional_context"]
-    assert "--bump" in out["additional_context"]
+    assert "AGENTS.md" in out["additional_context"]
     assert out["additional_context"].strip()
     # Hooks must not use exit 2 (deny-via-exit); permission is in JSON only.
     assert proc.returncode == 0

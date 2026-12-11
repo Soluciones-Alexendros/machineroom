@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from schema_refs import validate as validate_schema
 
 try:
     import yaml
@@ -77,9 +78,8 @@ def _load_yaml_registry() -> dict[str, Any]:
 
 
 def _validate_schema(data: dict[str, Any]) -> list[str]:
-    schema = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
     try:
-        jsonschema.validate(instance=data, schema=schema)
+        validate_schema(data, _SCHEMA_PATH)
     except jsonschema.ValidationError as exc:
         return [f"schema: {exc.message}"]
     return []
