@@ -158,3 +158,7 @@ Motivos, en orden de peso:
 - Context7 (`/websites/github_en_actions`): runners estándar gratuitos e ilimitados en repositorios públicos.
 - Consultas directas: `npm view` y el registro público (404 de `machineroom` y `@soluciones-alexendros/machineroom`), `npm view mr bin`, `npm view @opencode/cli optionalDependencies`, RPC v5 de AUR, `gh release view v11.2.1`, `gh api` de instalaciones y repositorios de la organización.
 - Internos: [release.md](../release.md), [ci.md](../ci.md), [ADR-0014](../architecture/decisions/ADR-0014-release-please-y-packaging-por-stack.md), `package.json`, `runtime/Cargo.toml`, `.github/workflows/release.yml` y `packaging/arch/`.
+
+## Decisión
+
+Registrada en [ADR-0030](../architecture/decisions/ADR-0030-canal-distribucion-github-releases.md): GitHub Releases es el único canal en v11; npm y Homebrew no se adoptan, AUR queda para después de cumplir los disparadores.
