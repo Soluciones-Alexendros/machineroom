@@ -1,10 +1,12 @@
 # Ejecución de planes (`mr run PLAN`)
 
-Contrato del ejecutor nativo de planes guardados. `mr run PLAN` ya no delega en
-`tools/operator_cli.py` para el camino por defecto: lee el plan guardado, valida su
-digest, prepara árboles de trabajo aislados, ejecuta las tareas con el adaptador Grok
-supervisado, escribe evidencia verificada y actualiza `.machineroom/status.yaml` con la
-misma forma que el ejecutor Python.
+Contrato del ejecutor nativo de planes guardados. `mr run PLAN` no delega en
+`tools/operator_cli.py`: lee el plan guardado, valida su digest, prepara árboles de
+trabajo aislados, ejecuta las tareas con el adaptador Grok supervisado, escribe
+evidencia verificada y actualiza `.machineroom/status.yaml`. El orquestador Python que
+quedó en el árbol es herramienta de desarrollo y no forma parte del producto
+([ADR-0029](architecture/decisions/ADR-0029-orquestador-python-herramienta-desarrollo.md));
+su retirada física está en #207.
 
 `MR_CORE` se retiró en 11.0.0: el ejecutor Python de compatibilidad ya no existe y
 definir la variable (cualquier valor) es un error de uso con **2**. El camino nativo
@@ -106,7 +108,8 @@ invocar al adaptador.
 ## Planes bloqueados en la ruta nativa
 
 Se declaran `blocked` (nunca PASS silencioso) y están cubiertos por
-`runtime/tests/plan_exec.rs`; el ejecutor Python que los cubría se retiró en 11.0.0:
+`runtime/tests/plan_exec.rs`; la ruta Python que los cubría salió del producto en 11.0.0
+y sus módulos restantes son de desarrollo (ADR-0029):
 
 - Planes de rutina `diagnosticar` y `auditar` (sin grafo de tareas):
   `test routine_plans_that_still_need_the_interpreter_are_blocked_not_delegated`.
