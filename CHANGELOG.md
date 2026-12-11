@@ -4,6 +4,15 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [Unreleased]
+
+- Una fuente por concepto en las instrucciones: `AGENTS.md` y la rule de Cursor quedan
+  como contrato operativo mínimo con punteros; el mapa SSOT vive en `docs/STANDARD.md` y
+  `tools/validate/docs_ssot.py` falla si un concepto reaparece en otro fichero (#176).
+- Los esquemas de contrato comparten `tools/contracts/schemas/common.schema.json` (fase,
+  efecto, tri-estado, slug, digest, operación) mediante `$ref`; `tools/validate/schema_ssot.py`
+  rechaza copias inline, referencias rotas y definiciones sin uso (#177).
+
 ## [11.0.1] - 2026-12-11
 
 Correcciones del primer release del monolito:
