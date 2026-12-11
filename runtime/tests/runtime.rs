@@ -293,8 +293,8 @@ fn mcp_stdio_exchanges_status_and_rejects_mutation() {
 fn host_and_external_profiles_do_not_create_project_state() {
     let temp = Scratch::new();
     for (operation, expected) in [
-        ("install", "host-side executor"),
-        ("publish", "external publisher"),
+        ("install", "approval required"),
+        ("publish", "approval required"),
         ("integrate", "reviewed change executor"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_mr"))

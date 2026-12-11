@@ -27,6 +27,21 @@ def call(relative: str, *args: str) -> int:
     return subprocess.call([interpreter, str(ROOT / relative), *args])
 
 
+def diagnose(repo: Path, harness: str, *, native: bool = False) -> int:
+    """Read-only health gate: native doctor when the release ships it.
+
+    Pre-native fixture releases (bootstrap tests, older archives) fall back to
+    the installer verification path instead of reimplementing diagnostics.
+    """
+    from harness.doctor import native_binary  # noqa: PLC0415  # shim resolver
+
+    if native_binary() is not None:
+        args = ["--target", str(repo), "--source", str(ROOT), "--harness", harness, "--json"]
+        return call("tools/harness/doctor.py", *args, *(["--native"] if native else []))
+    print("not_run: native mr binary not found for harness diagnostics", file=sys.stderr)
+    return 3
+
+
 def plan(text: str, harness: str, routine: str, repo: Path) -> dict[str, Any]:
     op, skill, goal = ROUTINES[routine]
     spec = get_operation(op)
@@ -164,9 +179,7 @@ def main() -> int:
         def observe(_: dict[str, Any]) -> int:
             if routine == "auditar":
                 return call("skills/project-status/scripts/audit-repo.sh", str(repo))
-            return call(
-                "tools/harness/doctor.py", "--target", str(repo), "--source", str(ROOT), "--harness", harness, "--json"
-            )
+            return diagnose(repo, harness)
 
         register_handler(op, observe)
         result = run_registered(op, {}, target=str(repo), cwd=str(repo))
@@ -207,17 +220,8 @@ def main() -> int:
             "--target",
             str(repo),
         )
-    return call(
-        "tools/harness/doctor.py",
-        "--source",
-        str(ROOT),
-        "--target",
-        str(repo),
-        "--harness",
-        args.harness or "all",
-        "--json",
-        *(["--native"] if args.native else []),
-    )
+    # v11 shim: tools/harness/doctor.py delegates to native `mr doctor`.
+    return diagnose(repo, args.harness or "all", native=args.native)
 
 
 if __name__ == "__main__":

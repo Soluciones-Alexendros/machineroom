@@ -28,7 +28,7 @@ fn host_operations_expose_snapshot_requirements_without_attempting_execution() {
     assert_eq!(install["outcome"], "blocked");
     assert_eq!(install["profile"], "operator-host");
     assert_eq!(install["scope"], "local-system");
-    assert_eq!(install["requirements"]["approval"], "unverified");
+    assert_eq!(install["requirements"]["approval"], "explicit-plan-digest");
     assert_eq!(install["requirements"]["snapshot"], "verified-existing");
     assert_eq!(install["requirements"]["recovery"], "verified-plan");
     assert_eq!(install["executor_available"], false);
@@ -40,6 +40,7 @@ fn host_operations_expose_snapshot_requirements_without_attempting_execution() {
     let snapshot = inspect("create_snapshot");
     assert_eq!(snapshot["scope"], "snapshot-store");
     assert_eq!(snapshot["requirements"]["snapshot"], "create-verified");
+    assert_eq!(snapshot["executor_available"], true);
     assert_ne!(install["policy_digest"], snapshot["policy_digest"]);
 }
 
@@ -48,14 +49,14 @@ fn publishing_requires_a_verified_destination_and_artifact_while_staying_blocked
     let publish = inspect("publish");
     assert_eq!(publish["profile"], "operator-external");
     assert_eq!(publish["scope"], "publication-destination");
-    assert_eq!(publish["requirements"]["approval"], "unverified");
+    assert_eq!(publish["requirements"]["approval"], "explicit-plan-digest");
     assert_eq!(publish["requirements"]["artifact"], "verified-digest");
     assert_eq!(
         publish["requirements"]["destination"],
         "explicit-and-verified"
     );
     assert_eq!(publish["requirements"]["snapshot"], "not-required");
-    assert_eq!(publish["executor_available"], false);
+    assert_eq!(publish["executor_available"], true);
 }
 
 #[test]
@@ -93,4 +94,46 @@ fn preflight_accepts_only_operator_profiles_and_no_extra_arguments() {
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
     }
+}
+
+#[test]
+fn exposed_native_handlers_and_real_host_blocks_are_explicit() {
+    for operation in [
+        "clean_package_cache",
+        "clean_journal",
+        "clean_orphans",
+        "clean_needrestart",
+    ] {
+        let report = inspect(operation);
+        assert_eq!(report["executor_available"], true, "{operation}: {report}");
+        assert_eq!(report["scope"], "local-system");
+        assert_eq!(report["requirements"]["snapshot"], "verified-existing");
+        assert_eq!(report["requirements"]["approval"], "explicit-plan-digest");
+    }
+    for operation in [
+        "update_firmware",
+        "apply_hardening",
+        "restore_snapshot",
+        "install",
+    ] {
+        let report = inspect(operation);
+        assert_eq!(report["executor_available"], false, "{operation}: {report}");
+        assert!(
+            report["required_checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|check| check.as_str().unwrap().contains("requires_real_host")),
+            "{operation}: {report}"
+        );
+    }
+    let routine = inspect("clean_routine");
+    assert_eq!(routine["executor_available"], false);
+    assert!(
+        routine["required_checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|check| check.as_str().unwrap().contains("composite routine"))
+    );
 }

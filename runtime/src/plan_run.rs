@@ -1,112 +1,18 @@
 //! Dispatch a reviewed operator plan from the native CLI.
-use crate::{Result, read_bounded, read_json, validate_release};
+use crate::{Result, read_bounded};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::fs::OpenOptions;
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 const MAX_PLAN_BYTES: u64 = 4 * 1024 * 1024;
 pub(crate) const BUNDLE_STORE: &str = ".operator-releases";
 
 pub(crate) fn has_operator(root: &Path) -> bool {
     root.join("machineroom").is_file() && root.join("tools/operator_cli.py").is_file()
-}
-
-fn verified_operator(root: &Path) -> Result<PathBuf> {
-    validate_release(root)?;
-    if !has_operator(root) {
-        return Err("release does not include the plan executor".into());
-    }
-    Ok(root.join("machineroom"))
-}
-
-fn is_digest(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-fn digest(path: &Path) -> io::Result<String> {
-    let mut sha = Sha256::new();
-    io::copy(&mut File::open(path)?, &mut sha)?;
-    Ok(format!("{:x}", sha.finalize()))
-}
-
-fn bootstrap_bundle(runtime: &Path, executable: &Path, version: &Value) -> Result<Option<PathBuf>> {
-    let Some(parent) = runtime.parent() else {
-        return Ok(None);
-    };
-    let store = parent.join("releases");
-    let entries = match fs::read_dir(store) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.into()),
-    };
-    let executable = digest(executable)?;
-    for entry in entries {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() || !entry.file_name().to_str().is_some_and(is_digest) {
-            continue;
-        }
-        let root = entry.path();
-        let package = read_json(&root.join("package.json")).unwrap_or_default();
-        if &package["version"] != version
-            || digest(&root.join("bin/mr")).ok().as_deref() != Some(&executable)
-        {
-            continue;
-        }
-        return verified_operator(&root).map(Some);
-    }
-    Ok(None)
-}
-
-fn operator(executable: &Path, source: Option<&Path>) -> Result<PathBuf> {
-    if let Some(source) = source {
-        // An explicitly selected source can be a checkout during the coexistence period.
-        let source = source.canonicalize()?;
-        return if has_operator(&source) {
-            Ok(source.join("machineroom"))
-        } else {
-            Err("MR_SOURCE does not contain the plan executor".into())
-        };
-    }
-    let runtime = executable
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("cannot locate the installed plan executor")?;
-    if has_operator(runtime) {
-        return verified_operator(runtime);
-    }
-    let manifest = read_json(&runtime.join(".runtime-manifest.json")).unwrap_or_default();
-    if let Some(value) = manifest["operator_bundle"].as_str() {
-        if !is_digest(value) {
-            return Err("invalid plan executor digest in runtime manifest".into());
-        }
-        let root = runtime
-            .parent()
-            .ok_or("missing runtime parent")?
-            .join(BUNDLE_STORE)
-            .join(value);
-        if root.symlink_metadata()?.file_type().is_symlink()
-            || digest(&root.join("machineroom.lock"))? != value
-        {
-            return Err("installed plan executor inventory has changed".into());
-        }
-        return verified_operator(&root);
-    }
-    if let Some(bundle) = bootstrap_bundle(runtime, executable, &manifest["version"])? {
-        return Ok(bundle);
-    }
-    Err(
-        "plan executor unavailable: use a verified release or set MR_SOURCE to the source tree"
-            .into(),
-    )
 }
 
 fn load_plan(path: &Path) -> Result<Vec<u8>> {
@@ -132,40 +38,13 @@ fn load_plan(path: &Path) -> Result<Vec<u8>> {
 pub fn execute(path: &Path) -> Result<u8> {
     let plan = load_plan(path)?;
     let document: Value = serde_json::from_slice(&plan)?;
-    let core = std::env::var("MR_CORE").ok();
-    if core.as_deref() != Some("py") && document["routine"] == "preparar" {
-        return crate::native_plan::execute(&document);
-    }
-    let source = std::env::var_os("MR_SOURCE").map(PathBuf::from);
-    let executable = std::env::current_exe()?;
-    let operator = match operator(&executable, source.as_deref()) {
-        Ok(operator) => operator,
-        Err(error) => {
-            eprintln!("blocked: {error}");
-            return Ok(3);
-        }
-    };
-    let mut command = Command::new(operator);
-    if core.as_deref() == Some("py") {
-        command.env_remove("MR_PLAN_CORE");
+    // The reviewed `preparar` plan keeps its reconstruction check; every other saved
+    // plan is executed natively or refused, never handed to an interpreter.
+    if document["routine"] == "preparar" {
+        crate::native_plan::execute(&document)
     } else {
-        // The parent stays alive until the executor exits. This pins its binary across upgrades.
-        command.env("MR_PLAN_CORE", format!("/proc/{}/exe", std::process::id()));
+        crate::native_plan::execute_explicit(&document)
     }
-    let mut child = command.args(["run", "-"]).stdin(Stdio::piped()).spawn()?;
-    let written = child
-        .stdin
-        .take()
-        .ok_or("missing executor stdin")?
-        .write_all(&plan);
-    let status = child.wait()?;
-    if status.success() {
-        written?;
-    }
-    Ok(status
-        .code()
-        .and_then(|code| u8::try_from(code).ok())
-        .unwrap_or(1))
 }
 
 pub fn generate(args: &[OsString]) -> Result<u8> {

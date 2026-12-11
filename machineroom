@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
+# Deprecated compatibility shim: delegates on the native `mr` binary.
 set -euo pipefail
 ROOT=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
-case "${MR_CORE:-}" in
-  ""|py|rs) ;;
-  *) echo "ERROR: MR_CORE must be py or rs (got '${MR_CORE}')" >&2; exit 2 ;;
-esac
-if [[ "${MR_CORE:-}" == rs && "${1:-}" == run && "${2:-}" != - && "${2:-}" != --help && "${2:-}" != -h ]]; then
-  native=$ROOT/bin/mr
-  if [[ ! -x "$native" ]]; then
-    native=$HOME/.machineroom/bin/mr
+shim_deprecated() {
+  local replacement="$1"
+  printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$replacement" >&2
+  if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+    printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$replacement" >&2
+    exit 2
   fi
-  if [[ ! -x "$native" ]]; then
-    echo "not_run: install or select a release containing the Rust runtime" >&2
-    exit 3
-  fi
-  export MR_SOURCE="${MR_SOURCE:-$ROOT}"
-  exec "$native" "$@"
-fi
-# Keep the release tree immutable and reuse a version-specific operator environment.
-export PYTHONDONTWRITEBYTECODE=1
-export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/machineroom/envs/$(basename "$ROOT")"
-exec uv run --project "$ROOT/tools" --frozen --no-dev python "$ROOT/tools/operator_cli.py" "$@"
+}
+REPLACEMENT="mr"
+if [[ $# -gt 0 ]]; then REPLACEMENT="mr $1"; fi
+shim_deprecated "$REPLACEMENT"
+
+find_mr() {
+  if [[ -n "${MR_BIN:-}" ]]; then printf '%s' "$MR_BIN"; return 0; fi
+  if [[ -x "$ROOT/bin/mr" ]]; then printf '%s' "$ROOT/bin/mr"; return 0; fi
+  if [[ -x "${HOME}/.machineroom/bin/mr" ]]; then printf '%s' "${HOME}/.machineroom/bin/mr"; return 0; fi
+  if command -v mr >/dev/null 2>&1; then command -v mr; return 0; fi
+  return 1
+}
+MR=$(find_mr) || { echo "not_run: native mr binary not found" >&2; exit 3; }
+exec "$MR" "$@"

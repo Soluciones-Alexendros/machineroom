@@ -1,11 +1,15 @@
 //! Read-only harness diagnostics with the existing JSON report contract.
-use crate::{Result, activation};
+use crate::{Result, activation, harness};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-mod config;
+pub(crate) mod config;
+mod integrity;
 mod native;
+mod skills;
+
+pub(crate) use skills::version_of;
 
 type Skills = BTreeSet<String>;
 
@@ -18,6 +22,7 @@ pub struct Options {
     pub full: bool,
     pub native: bool,
     pub check_home: bool,
+    pub config_home: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -31,12 +36,24 @@ impl Default for Options {
             full: false,
             native: false,
             check_home: false,
+            config_home: None,
         }
     }
 }
 
+fn severity(outcome: &str, required: bool) -> &'static str {
+    match (outcome, required) {
+        ("pass" | "not_applicable", _) => "info",
+        (_, true) => "error",
+        (_, false) => "warning",
+    }
+}
+
 fn check(id: &str, level: &str, outcome: &str, detail: impl AsRef<str>) -> Value {
-    json!({"id": id, "level": level, "outcome": outcome, "detail": detail.as_ref(), "required": true})
+    json!({
+        "id": id, "level": level, "outcome": outcome, "detail": detail.as_ref(),
+        "required": true, "severity": severity(outcome, true)
+    })
 }
 
 fn verdict(pass: bool) -> &'static str {
@@ -98,40 +115,6 @@ fn versions(options: &Options, source: &Path, package: Option<&str>, checks: &mu
             plugin.as_deref().unwrap_or("missing")
         ),
     ));
-    let installer = fs::read_to_string(source.join("scripts/lib/link-skills.sh"));
-    let (outcome, detail) = match installer {
-        Err(_) => ("fail", "installer missing".into()),
-        Ok(text) => match text
-            .lines()
-            .find_map(|line| line.strip_prefix("VERSION="))
-            .map(str::trim)
-        {
-            None => ("fail", "installer VERSION assignment missing".into()),
-            Some(line) if line.contains("package.json") => (
-                verdict(expected.is_some()),
-                format!("installer=derived from package.json expected={label}"),
-            ),
-            Some(line) => {
-                let literal = line
-                    .strip_prefix('"')
-                    .and_then(|line| line.strip_suffix('"'));
-                if let Some(value) = literal.filter(|value| semver::Version::parse(value).is_ok()) {
-                    (
-                        verdict(Some(value) == expected),
-                        format!("installer={value} expected={label}"),
-                    )
-                } else {
-                    (
-                        "fail",
-                        format!(
-                            "installer VERSION is neither literal nor package.json-derived: {line}"
-                        ),
-                    )
-                }
-            }
-        },
-    };
-    checks.push(check("installer-version", "contract", outcome, detail));
     checks.push(handoffs(source));
 }
 
@@ -290,16 +273,38 @@ fn home_checks(options: &Options, home: &Path, package: Option<&str>, checks: &m
     }
 }
 
-fn links(harness: &str, root: &Path, source: &Path, home: &Path, names: &Skills) -> Value {
+fn skills_check(harness: &str, root: &Path, source: &Path, home: &Path, names: &Skills) -> Value {
     let id = format!("{harness}-skill-links");
     let report = |outcome, detail: String| check(&id, "A", outcome, detail);
-    let mut destination = root.join(match harness {
-        "codex" => ".agents/skills",
-        "opencode" => ".opencode/skills",
-        _ => ".cursor/skills",
-    });
+    let mut target = match harness::layout::project_target(harness, root) {
+        Ok(target) => target,
+        Err(error) => return report("fail", error.to_string()),
+    };
+    if harness == "codex"
+        && !target.join(harness::install::MANIFEST).is_file()
+        && root
+            .join(".codex")
+            .join(harness::install::MANIFEST)
+            .is_file()
+    {
+        target = root.join(".codex");
+    }
+    if target.join(harness::install::MANIFEST).is_file() {
+        return match harness::verify::report(source, &target, harness) {
+            Ok(verified) => report(verified.outcome(), verified.detail(harness)),
+            Err(error) => report("fail", error.to_string()),
+        };
+    }
+    legacy_links(harness, &target, source, home, names)
+}
+
+/// Historical symlink install: retained so pre-M11 installations still pass.
+fn legacy_links(harness: &str, target: &Path, source: &Path, home: &Path, names: &Skills) -> Value {
+    let id = format!("{harness}-skill-links");
+    let report = |outcome, detail: String| check(&id, "A", outcome, detail);
+    let mut destination = target.join("skills");
     if harness == "codex" {
-        let legacy = root.join(".codex/skills");
+        let legacy = target.with_file_name(".codex").join("skills");
         let duplicates: Vec<_> = names
             .iter()
             .filter(|name| {
@@ -322,8 +327,14 @@ fn links(harness: &str, root: &Path, source: &Path, home: &Path, names: &Skills)
             destination = legacy;
         }
     }
-    if names.is_empty() || !destination.is_dir() {
-        return report("fail", "catalog or destination missing".into());
+    if names.is_empty() {
+        return report("fail", "catalog is missing or empty".into());
+    }
+    if !destination.is_dir() {
+        return report(
+            "not_applicable",
+            format!("{harness} is not installed at {}", target.display()),
+        );
     }
     let mut relative = 0;
     for name in names {
@@ -363,7 +374,25 @@ fn links(harness: &str, root: &Path, source: &Path, home: &Path, names: &Skills)
     report("pass", detail)
 }
 
-fn full_components(root: &Path) -> Value {
+fn full_components(root: &Path, source: &Path) -> Value {
+    let cursor = root.join(".cursor");
+    if cursor.join(harness::install::MANIFEST).is_file() {
+        return match harness::verify::report(source, &cursor, "grok-build") {
+            Ok(verified) if verified.manifest => check(
+                "cursor-full-components",
+                "A",
+                verified.outcome(),
+                verified.detail("grok-build"),
+            ),
+            Ok(_) => check(
+                "cursor-full-components",
+                "A",
+                "fail",
+                "native full manifest missing",
+            ),
+            Err(error) => check("cursor-full-components", "A", "fail", error.to_string()),
+        };
+    }
     let report = |outcome, detail: String| check("cursor-full-components", "A", outcome, detail);
     let root = root.join(".cursor");
     let data = read_json(&root.join(".machineroom-full-manifest.json"));
@@ -441,6 +470,15 @@ fn overall<'a>(checks: impl Iterator<Item = &'a Value> + Clone) -> &'static str 
         .unwrap_or("pass")
 }
 
+fn finalize(checks: &mut [Value]) {
+    for item in checks.iter_mut() {
+        let outcome = item["outcome"].as_str().unwrap_or_default().to_owned();
+        let required = outcome != "not_applicable" && item["required"].as_bool().unwrap_or(true);
+        item["required"] = json!(required);
+        item["severity"] = json!(severity(&outcome, required));
+    }
+}
+
 pub fn report(options: &Options) -> Result<(Value, u8)> {
     let target = options.target.canonicalize()?;
     let source = options
@@ -455,25 +493,42 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         .unwrap_or_default();
     let home = home.canonicalize().unwrap_or(home);
     let package = package_version(&source.join("package.json"));
+    let config_home = options
+        .config_home
+        .clone()
+        .unwrap_or_else(|| config::default_config_home(&home));
+    let config_before = config::snapshot(&home, &config_home);
     let mut checks = Vec::new();
     versions(options, &source, package.as_deref(), &mut checks);
     home_checks(options, &home, package.as_deref(), &mut checks);
+    let (digest, digest_check) = integrity::digest(&source, &home);
+    checks.push(digest_check);
+    let catalog = skills::catalog(&source);
+    checks.extend(catalog.checks());
     let names = skills(&source.join("skills"));
     for harness in ["grok-build", "opencode", "codex"] {
         if options.harness != "all" && options.harness != harness {
             continue;
         }
         if harness == "opencode" {
-            checks.push(config::opencode_collision(&target, &home, &names));
+            checks.push(config::opencode_collision(
+                &target,
+                &home,
+                &config_home,
+                &names,
+            ));
         }
-        checks.push(links(harness, &target, &source, &home, &names));
+        checks.push(skills_check(harness, &target, &source, &home, &names));
         if options.full && harness == "grok-build" {
-            checks.push(full_components(&target));
+            checks.push(full_components(&target, &source));
         }
         if options.native {
             checks.push(native::native_discovery(harness, &target, &names));
         }
     }
+    let (user_config, config_check) = config::user_config(&home, &config_home, &config_before);
+    checks.push(config_check);
+    finalize(&mut checks);
     let outcome = overall(checks.iter());
     let reasons: Vec<_> = checks
         .iter()
@@ -507,6 +562,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             "schema_version": 1, "harness": options.harness, "harness_version": null,
             "package_version": package, "source": source, "ref": "", "target": target,
             "components": components, "checks": checks, "capabilities": capabilities,
+            "digest": digest, "skill_catalog": catalog.report(), "config": user_config,
             "outcome": outcome, "reasons": reasons
         }),
         code,

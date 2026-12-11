@@ -1,6 +1,6 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, plan_run, plan_worker, promote, registered,
-    release, sandbox, status, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, lifecycle, packages, plan_run, plan_worker,
+    promote, registered, release, repair, sandbox, status, update, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -13,8 +13,18 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor [--harness all|codex|opencode|grok-build] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
-       mr validate [--root DIR] [--check-index] [--json]
+       mr validate [--root DIR] [--check-index] [--sync-docs] [--json]
+       mr validate --root DIR [--print-index|--print-table|--write-index]
+       mr package [--root DIR] --out DIR [--check] [--json]
        mr install [--version VERSION] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+                  [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
+                  [--components skills|full] [--verify] [--uninstall]
+       mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
+                 [--version VERSION] [--allow-downgrade] [--runtime DIR] [--json]
+       mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
+       mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
+       mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr verify [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
@@ -23,44 +33,6 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr review OPERATION --repo DIR --params -
        mr run OPERATION --repo DIR [--params -]
        mr run PLAN";
-
-fn python(command: &str, args: &[OsString]) -> Result<u8> {
-    let source = PathBuf::from(
-        std::env::var_os("MR_SOURCE").ok_or("MR_SOURCE must point to the Python release")?,
-    )
-    .canonicalize()?;
-    let mut process = Command::new("python3");
-    match command {
-        "status" => {
-            process
-                .arg(source.join("tools/workspace-router/run.py"))
-                .arg("--status");
-        }
-        "doctor" => {
-            process
-                .arg(source.join("tools/harness/doctor.py"))
-                .arg("--source")
-                .arg(&source);
-        }
-        "validate" => {
-            process = Command::new("bash");
-            process
-                .current_dir(&source)
-                .arg(source.join("run-validation.sh"));
-        }
-        "install" | "runtime-sync" | "rollback" => {
-            process
-                .arg(source.join("tools/harness/installer_cli.py"))
-                .arg(match command {
-                    "install" => "runtime-install",
-                    "runtime-sync" => "runtime-update",
-                    _ => "runtime-rollback",
-                });
-        }
-        _ => return Err(USAGE.into()),
-    };
-    Ok(process.args(args).status()?.code().unwrap_or(1) as u8)
-}
 
 fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Options> {
     let mut args = args.into_iter();
@@ -95,6 +67,343 @@ fn release_options(command: &str, args: Vec<OsString>) -> Result<release::Option
         return Err("--version and --latest are mutually exclusive".into());
     }
     Ok(options)
+}
+
+fn argument(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<OsString> {
+    args.next()
+        .ok_or_else(|| format!("{flag} requires a value").into())
+}
+
+fn text_argument(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<String> {
+    argument(args, flag)?
+        .into_string()
+        .map_err(|_| format!("{flag} must be UTF-8").into())
+}
+
+fn has_harness_flags(args: &[OsString]) -> bool {
+    args.iter().any(|arg| {
+        matches!(
+            arg.to_str(),
+            Some("--harness" | "--repo" | "--user" | "--components" | "--verify" | "--uninstall")
+        )
+    })
+}
+
+fn install_command(args: Vec<OsString>) -> Result<u8> {
+    let mut request = lifecycle::InstallRequest::default();
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => {}
+            Some("--dry-run") => request.release.dry_run = true,
+            Some("--allow-downgrade") => request.release.allow_downgrade = true,
+            Some("--verify") => request.verify = true,
+            Some("--uninstall") => request.uninstall = true,
+            Some("--user") => request.user = true,
+            Some("--version") if request.release.version.is_none() => {
+                request.release.version = Some(text_argument(&mut args, "--version")?);
+            }
+            Some("--source") if request.release.source.is_none() => {
+                request.release.source = Some(PathBuf::from(argument(&mut args, "--source")?));
+            }
+            Some("--runtime") if request.release.runtime.is_none() => {
+                request.release.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            Some("--repo") if request.repo.is_none() => {
+                request.repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--harness") if request.harness.is_none() => {
+                request.harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--components") if request.components.is_none() => {
+                request.components = Some(text_argument(&mut args, "--components")?);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if request.repo.is_some() && request.user {
+        return Err("--repo and --user are mutually exclusive".into());
+    }
+    let harness = request.harness.as_deref().ok_or(USAGE)?;
+    lifecycle::expand_harness(harness)?;
+    match request.components.as_deref() {
+        None | Some("skills") => {}
+        Some("full") if harness == "grok-build" => {}
+        Some("full") => return Err("--components full is only supported for grok-build".into()),
+        Some(_) => return Err("--components must be skills|full".into()),
+    }
+    if request.verify && request.uninstall {
+        return Err("--verify and --uninstall are mutually exclusive".into());
+    }
+    let (report, code) = lifecycle::install(&request)?;
+    println!("{report}");
+    Ok(code)
+}
+
+fn update_command(args: Vec<OsString>) -> Result<u8> {
+    let mut options = release::Options::default();
+    let mut channel = None;
+    let mut check = false;
+    let mut apply = false;
+    let mut auto = false;
+    let mut window = None;
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--check") => check = true,
+            Some("--apply") => apply = true,
+            Some("--auto") => auto = true,
+            Some("--allow-downgrade") => options.allow_downgrade = true,
+            Some("--version") if options.version.is_none() => {
+                options.version = Some(text_argument(&mut args, "--version")?);
+            }
+            Some("--runtime") if options.runtime.is_none() => {
+                options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            Some("--channel") if channel.is_none() => {
+                channel = Some(release::Channel::parse(&text_argument(
+                    &mut args,
+                    "--channel",
+                )?)?);
+            }
+            Some("--maintenance-window") if window.is_none() => {
+                window = Some(update::Window::parse(&text_argument(
+                    &mut args,
+                    "--maintenance-window",
+                )?)?);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if check && (apply || auto) || apply && auto {
+        return Err("--check, --apply and --auto are mutually exclusive".into());
+    }
+    if window.is_some() && !auto {
+        return Err("--maintenance-window requires --auto".into());
+    }
+    let channel = channel.unwrap_or_default();
+    let mode = if check {
+        update::Mode::Check
+    } else if auto {
+        update::Mode::Auto
+    } else {
+        update::Mode::Apply
+    };
+    let request = update::Request {
+        release: options,
+        channel,
+        mode,
+        window,
+    };
+    match update::run(request) {
+        Ok((report, code)) => {
+            if json_output {
+                println!("{report}");
+            } else if report["outcome"] == "fail" {
+                eprintln!("update: {}", report["detail"].as_str().unwrap_or("failed"));
+            } else {
+                println!(
+                    "update: {} v{} ({})",
+                    report["outcome"].as_str().unwrap_or("ok"),
+                    report["version"].as_str().unwrap_or("?"),
+                    channel.name()
+                );
+            }
+            Ok(code)
+        }
+        Err(error) => {
+            if json_output {
+                println!(
+                    "{}",
+                    json!({"outcome": "fail", "command": "update", "detail": error.to_string()})
+                );
+            } else {
+                eprintln!("update: {error}");
+            }
+            Ok(1)
+        }
+    }
+}
+
+fn uninstall_command(args: Vec<OsString>) -> Result<u8> {
+    let mut harness = None;
+    let mut repo = None;
+    let mut user = false;
+    let mut runtime = None;
+    let mut dry_run = false;
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--dry-run") => dry_run = true,
+            Some("--user") => user = true,
+            Some("--harness") if harness.is_none() => {
+                harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--runtime") if runtime.is_none() => {
+                runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if repo.is_some() && user {
+        return Err("--repo and --user are mutually exclusive".into());
+    }
+    if harness.is_none() && (repo.is_some() || user) {
+        return Err("--repo and --user require --harness".into());
+    }
+    if let Some(selection) = harness.as_deref() {
+        lifecycle::expand_harness(selection)?;
+    }
+    let (report, code) = lifecycle::uninstall(&lifecycle::UninstallRequest {
+        harness,
+        repo,
+        user,
+        runtime,
+        dry_run,
+    })?;
+    if json_output {
+        println!("{report}");
+    } else {
+        println!(
+            "uninstall: {} (runtime={}, harnesses={})",
+            report["status"].as_str().unwrap_or_default(),
+            report["runtime"]["removed"],
+            report["harnesses"]
+                .as_object()
+                .map_or(0, serde_json::Map::len)
+        );
+    }
+    Ok(code)
+}
+
+fn package_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter();
+    let mut root = None;
+    let mut out = None;
+    let mut check = false;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--check") => check = true,
+            Some("--root") if root.is_none() => {
+                root = Some(PathBuf::from(argument(&mut args, "--root")?));
+            }
+            Some("--out") if out.is_none() => {
+                out = Some(PathBuf::from(argument(&mut args, "--out")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let root = root.unwrap_or(std::env::current_dir()?).canonicalize()?;
+    let out = std::path::absolute(out.ok_or(USAGE)?)?;
+    let report = if check {
+        packages::check(&root, &out)?
+    } else {
+        let manifest = packages::write(&root, &out)?;
+        let derived: Vec<Value> = manifest["skills"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|skill| {
+                json!({
+                    "name": skill["name"], "version": skill["version"],
+                    "archive": skill["archive"], "archive_sha256": skill["archive_sha256"],
+                    "digest": skill["digest"]
+                })
+            })
+            .collect();
+        json!({
+            "schema_version": packages::SCHEMA_VERSION, "outcome": "pass",
+            "skills": derived.len(), "out": out.clone(), "generated_from": manifest["generated_from"],
+            "packages": derived
+        })
+    };
+    let code = u8::from(report["outcome"] != "pass");
+    if json_output {
+        println!("{report}");
+    } else if code == 0 {
+        println!("package: {} skills -> {}", report["skills"], out.display());
+    } else {
+        for error in report["errors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            eprintln!("FAIL {error}");
+        }
+    }
+    Ok(code)
+}
+
+fn repair_command(command: &str, args: Vec<OsString>) -> Result<u8> {
+    let mut options = repair::Options::default();
+    let mut json_output = false;
+    let mut args = args.into_iter();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--json") => json_output = true,
+            Some("--dry-run") if command == "repair" && !options.dry_run => options.dry_run = true,
+            Some("--repo") if options.repo.is_none() => {
+                options.repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--harness") if options.harness.is_none() => {
+                options.harness = Some(text_argument(&mut args, "--harness")?);
+            }
+            Some("--source") if options.source.is_none() => {
+                options.source = Some(PathBuf::from(argument(&mut args, "--source")?));
+            }
+            Some("--runtime") if options.runtime.is_none() => {
+                options.runtime = Some(PathBuf::from(argument(&mut args, "--runtime")?));
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if !matches!(
+        options.harness.as_deref(),
+        None | Some("all" | "grok-build" | "codex" | "opencode")
+    ) {
+        return Err("unsupported harness: use all|grok-build|codex|opencode".into());
+    }
+    let (report, code) = match command {
+        "diagnose" => repair::diagnose(&options)?,
+        "repair" => repair::repair(&options)?,
+        "verify" => repair::verify(&options)?,
+        _ => return Err(USAGE.into()),
+    };
+    if json_output {
+        println!("{report}");
+    } else {
+        let summary = &report["summary"];
+        println!(
+            "{}: {} (ok={}, missing={}, corrupt={}, mode_drift={}, untracked={})",
+            command,
+            report["outcome"].as_str().unwrap_or_default(),
+            summary["ok"],
+            summary["missing"],
+            summary["corrupt"],
+            summary["mode_drift"],
+            summary["untracked"]
+        );
+        for item in report["files"].as_array().into_iter().flatten() {
+            let status = item["status"].as_str().unwrap_or_default();
+            if status != "ok" {
+                println!("{status} {}", item["path"].as_str().unwrap_or_default());
+            }
+        }
+        if let Some(reason) = report["reason"].as_str() {
+            println!("{reason}");
+        }
+    }
+    Ok(code)
 }
 
 fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
@@ -164,6 +473,10 @@ fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
     let mut root = None;
     let mut check_index = false;
     let mut json_output = false;
+    let mut print_index = false;
+    let mut print_table = false;
+    let mut write_index = false;
+    let mut sync_docs = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--root") if root.is_none() => {
@@ -171,11 +484,50 @@ fn catalog_validate(args: Vec<OsString>) -> Result<u8> {
             }
             Some("--check-index") => check_index = true,
             Some("--json") => json_output = true,
+            Some("--print-index") => print_index = true,
+            Some("--print-table") => print_table = true,
+            Some("--write-index") => write_index = true,
+            Some("--sync-docs") => sync_docs = true,
             _ => return Err(USAGE.into()),
         }
     }
+    let exclusive = [
+        print_index,
+        print_table,
+        write_index,
+        sync_docs,
+        check_index,
+    ];
+    if exclusive.iter().filter(|flag| **flag).count() > 1
+        || (print_index || print_table) && json_output
+    {
+        return Err(USAGE.into());
+    }
     let root = root.unwrap_or(std::env::current_dir()?);
-    let (result, code) = match catalog::validate(&root, check_index) {
+    if print_index || print_table {
+        let output = if print_index {
+            catalog::index_json(&root)?
+        } else {
+            catalog::table(&catalog::index(&root)?)
+        };
+        print!("{output}");
+        return Ok(0);
+    }
+    if write_index {
+        catalog::write_index(&root)?;
+        println!(
+            "Index OK: {} skills",
+            catalog::index(&root)?["skills"]
+                .as_array()
+                .map_or(0, Vec::len)
+        );
+        return Ok(0);
+    }
+    let (result, code) = match if sync_docs {
+        catalog::sync(&root)
+    } else {
+        catalog::validate(&root, check_index)
+    } {
         Ok(report) => {
             let code = u8::from(report["outcome"] != "pass");
             (report, code)
@@ -364,6 +716,14 @@ fn run() -> Result<u8> {
         println!("mr {}", env!("CARGO_PKG_VERSION"));
         return Ok(0);
     }
+    // `MR_CORE` was retired in 11.0.0: the native core is the only executor. Any
+    // defined value (including the historical `py`/`rs`) is a usage error, so an
+    // old script cannot silently keep driving a core that no longer exists.
+    if std::env::var_os("MR_CORE").is_some() {
+        return Err(
+            "MR_CORE was retired in 11.0.0; unset it and use the native mr (ADR-0025)".into(),
+        );
+    }
     let args: Vec<_> = args.collect();
     if command == "promote" {
         return promote_command(args);
@@ -376,11 +736,20 @@ fn run() -> Result<u8> {
             return Err(USAGE.into());
         }
         let params = registered::read_request(std::io::stdin().lock())?;
-        let result = registered::verify_review(
-            operation.to_str().ok_or("invalid operation")?,
-            &PathBuf::from(repo),
-            &params,
-        )?;
+        let result = match registered::profile(operation.to_str().ok_or("invalid operation")?)? {
+            Some(registered::Profile::Operator | registered::Profile::OperatorRead) => {
+                registered::verify_operator(
+                    operation.to_str().ok_or("invalid operation")?,
+                    &PathBuf::from(repo),
+                    &params,
+                )?
+            }
+            _ => registered::verify_review(
+                operation.to_str().ok_or("invalid operation")?,
+                &PathBuf::from(repo),
+                &params,
+            )?,
+        };
         println!("{result}");
         return Ok(0);
     }
@@ -439,10 +808,20 @@ fn run() -> Result<u8> {
     if command == "validate" && args.iter().any(|arg| arg == "--development") {
         return development_validate(args);
     }
-    match std::env::var("MR_CORE").as_deref() {
-        Ok("py") => return python(command, &args),
-        Ok("rs") | Err(std::env::VarError::NotPresent) => {}
-        _ => return Err("MR_CORE must be py or rs".into()),
+    if command == "update" {
+        return update_command(args);
+    }
+    if command == "uninstall" {
+        return uninstall_command(args);
+    }
+    if matches!(command, "diagnose" | "repair" | "verify") {
+        return repair_command(command, args);
+    }
+    if command == "install" && has_harness_flags(&args) {
+        return install_command(args);
+    }
+    if command == "package" {
+        return package_command(args);
     }
     if command == "doctor" && !args.iter().any(|arg| arg == "--fast") {
         return harness_doctor(args);

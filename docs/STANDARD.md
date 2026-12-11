@@ -51,6 +51,8 @@ skills/<name>/
 
 Forbidden in the repo: `__pycache__/`, `.pytest_cache/`, `.archivado-*` dirs, per-skill `LICENSE` files, loose `agents/`, `infrastructure/`, `languages/` dirs (flattened into `references/`). The validator only fails when those residues are tracked by git.
 
+`skills/registry.yaml` is the generated, committed registry of this catalog (name, skill version, description, domain, type, compatibility, keywords, entry and per-file `sha256`/`mode`). It is derived from every `SKILL.md` frontmatter plus the real skill trees: never edit it by hand, regenerate with `tools/skill-index/generate.py`. Schema and drift gate: [TAXONOMY.md](TAXONOMY.md#generated-registry-skillsregistryyaml).
+
 ## Procedures (scripts and logic)
 
 Structure: **Precondition → Action → Expected → Error → Recovery**.

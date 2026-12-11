@@ -423,7 +423,7 @@ Test surfaces: CLI de fase, scheduler, ruta de intención. Files: los seis citad
 
 **T15: Harness.** Tamaño M. Rol: `role-back`.
 
-Descripción: Igual en [tools/harness/doctor.py](../tools/harness/doctor.py), [tools/harness/cursor.py](../tools/harness/cursor.py), `tools/harness/pi.py`, [tools/harness/cursor_install.py](../tools/harness/cursor_install.py). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
+Descripción: Igual en [tools/harness/doctor.py](../tools/harness/doctor.py), [tools/harness/cursor.py](../tools/harness/cursor.py), `tools/harness/pi.py`, [runtime/src/harness/install.rs](../runtime/src/harness/install.rs). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
 
 Acceptance: los cuatro módulos no insertan `sys.path` para importar el repo. La plantilla emitida por `cursor.py` conserva su insert. Verify:
 

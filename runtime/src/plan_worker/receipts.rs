@@ -64,6 +64,16 @@ fn write_json(parent: &File, name: &str, value: &Value) -> Result<()> {
     )
 }
 
+fn write_json_replacing(parent: &File, name: &str, value: &Value) -> Result<()> {
+    let dir = fd_path(parent);
+    let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+    temp.write_all(format!("{}\n", serde_json::to_string_pretty(value)?).as_bytes())?;
+    temp.as_file().sync_all()?;
+    temp.persist(dir.join(name))?;
+    parent.sync_all()?;
+    Ok(())
+}
+
 pub(crate) fn uuid(value: &str) -> bool {
     value.len() == 36
         && value.bytes().enumerate().all(|(index, ch)| {
@@ -92,52 +102,147 @@ fn proposal_path(task: &Value) -> Result<&str> {
     Ok("propuesta-de-cambio.md")
 }
 
-fn verify_proposal(candidate: &Path, relative: &str) -> Result<()> {
-    let root = directory(candidate)?;
-    let document = artifact(&root, relative)?.ok_or("missing proposal")?;
-    let text = String::from_utf8(read_bounded(document, MAX_PROPOSAL)?)?;
-    let mut section = String::new();
-    let mut scope = false;
-    let mut tests = false;
-    for line in text.lines() {
-        if let Some(heading) = line.strip_prefix("## ") {
-            section = caseless::default_case_fold_str(heading.trim());
-        } else if !line.trim().is_empty() {
-            scope |= section == "alcance";
-            tests |= section == "casos de prueba";
+/// Declared deliverables of one task, sorted so they match Git's changed-file order.
+pub(crate) fn write_scope(task: &Value) -> Result<Vec<String>> {
+    let items = task["write_scope"]
+        .as_array()
+        .ok_or("missing task write scope")?;
+    if items.is_empty() {
+        return Err("the native plan executor requires a non-empty write_scope".into());
+    }
+    let mut files = Vec::with_capacity(items.len());
+    for item in items {
+        let path = item.as_str().ok_or("invalid task write scope")?;
+        if path.is_empty()
+            || path.starts_with('/')
+            || path.contains('\\')
+            || path
+                .split('/')
+                .any(|part| matches!(part, "" | "." | ".." | ".git"))
+        {
+            return Err(format!("invalid task write scope path: {path:?}").into());
+        }
+        if !files.contains(&path.to_owned()) {
+            files.push(path.to_owned());
         }
     }
-    if !text.trim_start().starts_with("# ") || !scope || !tests {
-        return Err("verification failed: proposal-review requires a title, Alcance and Casos de prueba with content".into());
+    files.sort();
+    Ok(files)
+}
+
+fn verify_proposal(root: &File, files: &[String]) -> Result<()> {
+    for relative in files {
+        let document =
+            artifact(root, relative)?.ok_or_else(|| format!("missing deliverable: {relative}"))?;
+        let text = String::from_utf8(read_bounded(document, MAX_PROPOSAL)?)?;
+        let mut section = String::new();
+        let mut scope = false;
+        let mut tests = false;
+        for line in text.lines() {
+            if let Some(heading) = line.strip_prefix("## ") {
+                section = caseless::default_case_fold_str(heading.trim());
+            } else if !line.trim().is_empty() {
+                scope |= section == "alcance";
+                tests |= section == "casos de prueba";
+            }
+        }
+        if !text.trim_start().starts_with("# ") || !scope || !tests {
+            return Err(format!(
+                "verification failed: proposal-review requires a title, Alcance and Casos de prueba with content in {relative}"
+            )
+            .into());
+        }
     }
     Ok(())
 }
 
+fn verify_staged_paths(root: &File, files: &[String]) -> Result<()> {
+    for relative in files {
+        let file =
+            artifact(root, relative)?.ok_or_else(|| format!("missing deliverable: {relative}"))?;
+        if file.metadata()?.len() == 0 {
+            return Err(format!("empty deliverable: {relative}").into());
+        }
+    }
+    Ok(())
+}
+
+fn proves(identifier: &str) -> &'static [&'static str] {
+    match identifier {
+        "proposal-review" => &["spec_deliverable"],
+        "staged-paths" => &["staged_paths"],
+        _ => &[],
+    }
+}
+
+/// Native verifier catalog. Anything outside it is rejected before any write happens.
+pub(crate) fn supported_verification(identifier: &str) -> bool {
+    matches!(identifier, "proposal-review" | "staged-paths")
+}
+
+pub(crate) fn checks(task: &Value, candidate: &Path) -> Result<Vec<Value>> {
+    let identifiers = task["verification"]
+        .as_array()
+        .ok_or("missing task verification")?
+        .iter()
+        .map(|item| item.as_str().ok_or("invalid task verification".into()))
+        .collect::<Result<Vec<_>>>()?;
+    let files = write_scope(task)?;
+    let root = directory(candidate)?;
+    let mut checks = Vec::new();
+    let mut proved: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for identifier in &identifiers {
+        match *identifier {
+            "proposal-review" => {
+                verify_proposal(&root, &files)?;
+                checks.push(json!({
+                    "kind": "proposal-review", "ok": true,
+                    "detail": "checked declared deliverable paths and document structure"
+                }));
+            }
+            "staged-paths" => {
+                verify_staged_paths(&root, &files)?;
+                checks.push(json!({
+                    "kind": "staged-paths", "ok": true,
+                    "detail": "checked declared deliverable paths"
+                }));
+            }
+            other => {
+                return Err(
+                    format!("verification {other} is not available on the native route").into(),
+                );
+            }
+        }
+        proved.extend(proves(identifier));
+    }
+    let (_, spec) = evidence::resolve_operation(string(task, "operation")?)?;
+    for required in spec["required_verifications"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        checks.push(json!({
+            "kind": required, "ok": proved.contains(required),
+            "detail": identifiers.join(", ")
+        }));
+    }
+    Ok(checks)
+}
+
 fn candidate_report(
     binding: &RunBinding<'_>,
-    temp_root: &Path,
+    candidate: &Path,
     patch: &Path,
     manifest: &Value,
-    relative: &str,
-) -> Result<String> {
-    let candidate = json!({
-        "repo": binding.repo, "temp_root": temp_root,
-        "name": "integration", "base_revision": binding.base_revision
-    });
-    let root = temp_root.join("integration");
-    worktrees::worktree(&candidate, true)?;
-    let result = (|| {
-        apply_patch(&json!({
-            "root": root, "patch": patch, "manifest": manifest, "base_revision": binding.base_revision
-        }))?;
-        verify_staging(&json!({"root": root, "manifest": manifest}))?;
-        verify_proposal(&root, relative)?;
-        tree::staging_digest(&root)
-    })();
-    let cleanup = worktrees::worktree(&candidate, false);
-    let result = result?;
-    cleanup?;
-    Ok(result)
+    task: &Value,
+) -> Result<(String, Vec<Value>)> {
+    apply_patch(&json!({
+        "root": candidate, "patch": patch, "manifest": manifest, "base_revision": binding.base_revision
+    }))?;
+    verify_staging(&json!({"root": candidate, "manifest": manifest}))?;
+    let checks = checks(task, candidate)?;
+    Ok((tree::staging_digest(candidate)?, checks))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -166,7 +271,21 @@ pub(crate) fn integrate(
     }))?;
     let patch = Path::new(string(&snapshot, "path")?);
     let manifest = &snapshot["manifest"];
-    let staging_digest = candidate_report(binding, temp_root, patch, manifest, relative)?;
+    let candidate = json!({
+        "repo": binding.repo, "temp_root": temp_root,
+        "name": "integration", "base_revision": binding.base_revision
+    });
+    worktrees::worktree(&candidate, true)?;
+    let result = candidate_report(
+        binding,
+        &temp_root.join("integration"),
+        patch,
+        manifest,
+        binding.task,
+    );
+    let cleanup = worktrees::worktree(&candidate, false);
+    let (staging_digest, checks) = result?;
+    cleanup?;
     let patch = read_bounded(
         OpenOptions::new()
             .read(true)
@@ -193,7 +312,7 @@ pub(crate) fn integrate(
         &json!({"harness": "GrokSubagentAdapter", "task_id": task_id}),
     )?;
     let staging_name = "integrated.manifest.json";
-    write_json(
+    write_json_replacing(
         &run,
         staging_name,
         &json!({
@@ -221,10 +340,7 @@ pub(crate) fn integrate(
         "artifacts": records, "input_digest": input_digest, "output_digest": output, "work_digest": output,
         "phase": binding.task["phase"], "skill": "plan-specification", "target": binding.repo,
         "plan_id": binding.plan_id, "task_id": task_id, "stored_at": now,
-        "verifications": [
-            {"kind": "proposal-review", "ok": true, "detail": "checked declared deliverable paths and document structure"},
-            {"kind": "spec_deliverable", "ok": true, "detail": "proposal-review"}
-        ],
+        "verifications": checks,
     });
     evidence::validate_completion(&receipt)?;
     let evidence_dir = ensure_directory(&state, c"evidence")?;
@@ -232,8 +348,132 @@ pub(crate) fn integrate(
     Ok(receipt)
 }
 
-pub(crate) fn resume(binding: &RunBinding<'_>, status: &Value) -> Result<()> {
-    let relative = proposal_path(binding.task)?;
+pub(crate) struct Integration {
+    pub(crate) receipt: Value,
+    pub(crate) patch: PathBuf,
+    pub(crate) manifest: Value,
+}
+
+/// Persist one independently verified task of an explicit plan.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn integrate_task(
+    binding: &RunBinding<'_>,
+    writer: &Path,
+    candidate: &Path,
+    temp_root: &Path,
+    operation_run: &str,
+    workspace_run: &str,
+    now: &str,
+    operation: &AdapterResult,
+    input_digest: &str,
+) -> Result<Integration> {
+    let task_id = string(binding.task, "id")?;
+    let files = write_scope(binding.task)?;
+    if !uuid(operation_run)
+        || !uuid(workspace_run)
+        || operation.outcome != "succeeded"
+        || operation.returncode != 0
+    {
+        return Err("invalid successful adapter result".into());
+    }
+    let snapshot = worktrees::capture(&json!({
+        "root": writer, "files": files, "task_id": task_id, "temp_root": temp_root,
+        "base_revision": binding.base_revision
+    }))?;
+    let patch = Path::new(string(&snapshot, "path")?);
+    let manifest = &snapshot["manifest"];
+    let (_, checks) = candidate_report(binding, candidate, patch, manifest, binding.task)?;
+    let bytes = read_bounded(
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(patch)?,
+        MAX_PROPOSAL * 2,
+    )?;
+    if manifest["patch_sha256"] != format!("{:x}", Sha256::digest(&bytes)) {
+        return Err("stale patch digest after task verification".into());
+    }
+
+    let repo = directory(binding.repo)?;
+    let state = open_at(&repo, c".machineroom", libc::O_DIRECTORY)?;
+    let runs = ensure_directory(&state, c"runs")?;
+    let run = ensure_directory(&runs, &CString::new(workspace_run)?)?;
+    let patch_name = format!("{task_id}.patch");
+    let manifest_name = format!("{task_id}.manifest.json");
+    let policy_name = format!("{task_id}.policy.json");
+    write_new(&run, &patch_name, &bytes)?;
+    write_json(&run, &manifest_name, manifest)?;
+    write_json(
+        &run,
+        &policy_name,
+        &json!({"harness": "GrokSubagentAdapter", "task_id": task_id}),
+    )?;
+    let artifacts: Vec<_> = [
+        patch_name.as_str(),
+        manifest_name.as_str(),
+        policy_name.as_str(),
+    ]
+    .into_iter()
+    .map(|name| json!({"path": format!(".machineroom/runs/{workspace_run}/{name}")}))
+    .collect();
+    let artifact_request = json!({"root": binding.repo, "artifacts": artifacts});
+    let records = artifact_records(&artifact_request)?;
+    let output = evidence::artifact_digest(&json!({"root": binding.repo, "artifacts": records}))?;
+    let (tool, _) = evidence::resolve_operation(string(binding.task, "operation")?)?;
+    let skill = tool["skill"]
+        .as_str()
+        .ok_or("operation skill missing")?
+        .to_owned();
+    let receipt = json!({
+        "schema_version": 1, "run_id": operation_run,
+        "operation_id": binding.task["operation"], "outcome": "succeeded",
+        "returncode": operation.returncode, "duration_ms": operation.duration_ms, "effect": operation.effect,
+        "plan_digest": operation.plan_digest, "detail": "task independently verified",
+        "artifacts": records, "input_digest": input_digest, "output_digest": output, "work_digest": output,
+        "phase": binding.task["phase"], "skill": skill, "target": binding.repo,
+        "plan_id": binding.plan_id, "task_id": task_id, "stored_at": now,
+        "verifications": checks,
+    });
+    evidence::validate_completion(&receipt)?;
+    let evidence_dir = ensure_directory(&state, c"evidence")?;
+    write_json(&evidence_dir, &format!("{operation_run}.json"), &receipt)?;
+    Ok(Integration {
+        receipt,
+        patch: binding
+            .repo
+            .join(format!(".machineroom/runs/{workspace_run}/{patch_name}")),
+        manifest: manifest.clone(),
+    })
+}
+
+/// Apply a verified patch to the cumulative staging worktree and re-check its digests.
+pub(crate) fn integrate_staging(
+    staging: &Path,
+    patch: &Path,
+    manifest: &Value,
+    base_revision: &str,
+) -> Result<()> {
+    apply_patch(&json!({
+        "root": staging, "patch": patch, "manifest": manifest, "base_revision": base_revision
+    }))?;
+    verify_staging(&json!({"root": staging, "manifest": manifest}))?;
+    Ok(())
+}
+
+/// Persist the cumulative integrated manifest of one workspace run.
+pub(crate) fn write_integrated(repo: &Path, workspace_run: &str, payload: &Value) -> Result<()> {
+    let root = directory(repo)?;
+    let state = open_at(&root, c".machineroom", libc::O_DIRECTORY)?;
+    let runs = ensure_directory(&state, c"runs")?;
+    let run = ensure_directory(&runs, &CString::new(workspace_run)?)?;
+    write_json_replacing(&run, "integrated.manifest.json", payload)
+}
+
+fn verify_succeeded(
+    binding: &RunBinding<'_>,
+    status: &Value,
+    files: &[String],
+) -> Result<(PathBuf, Value)> {
     let task_id = string(binding.task, "id")?;
     let task = &status["tasks"][task_id];
     let run_id = string(task, "run_id")?;
@@ -314,13 +554,25 @@ pub(crate) fn resume(binding: &RunBinding<'_>, status: &Value) -> Result<()> {
     let parsed: Value = serde_json::from_slice(&bytes)?;
     if parsed["base_revision"] != binding.base_revision
         || parsed["task_id"] != task_id
-        || parsed["files"] != json!([relative])
+        || parsed["files"] != json!(files)
         || parsed["patch_sha256"] != patch["sha256"]
-        || !digest(&parsed["sha256"][relative])
+        || files
+            .iter()
+            .any(|relative| !digest(&parsed["sha256"][relative.as_str()]))
     {
         return Err("receipt-bound patch manifest mismatch".into());
     }
-    Ok(())
+    Ok((binding.repo.join(string(patch, "path")?), parsed))
+}
+
+pub(crate) fn resume(binding: &RunBinding<'_>, status: &Value) -> Result<()> {
+    let files = vec![proposal_path(binding.task)?.to_owned()];
+    verify_succeeded(binding, status, &files).map(|_| ())
+}
+
+pub(crate) fn resume_task(binding: &RunBinding<'_>, status: &Value) -> Result<(PathBuf, Value)> {
+    let files = write_scope(binding.task)?;
+    verify_succeeded(binding, status, &files)
 }
 
 pub(crate) use tree::{input_digest, staging_digest};

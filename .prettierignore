@@ -2,6 +2,8 @@
 skill-index.json
 # generado por tools/skill-index/generate.py, validado en run-validation [5b].
 docs/architecture/skill-index-*.json
+# generado por tools/skill-index/generate.py, validado en run-validation [5].
+skills/registry.yaml
 
 # Untracked migration-pack scaffolding (source of the v3.0 migration).
 docs/NuevoPlan/

@@ -1,13 +1,18 @@
 //! Generate and verify the installed skill catalog without an interpreter.
 use crate::{Result, doctor::skills};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 
 const START: &str = "<!-- SKILL-INDEX:START -->";
 const END: &str = "<!-- SKILL-INDEX:END -->";
+const REGISTRY_PATH: &str = "skills/registry.yaml";
+const REGISTRY_SCHEMA_VERSION: i64 = 1;
+const RESIDUE_PARTS: [&str; 2] = ["__pycache__", ".pytest_cache"];
 
 fn python_string(value: &Value) -> String {
     match value {
@@ -65,7 +70,8 @@ fn triggers(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>> {
     Ok(result)
 }
 
-fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -> Result<Value> {
+/// Parsed frontmatter of `skills/<id>/SKILL.md`; validates name and description.
+fn frontmatter(root: &Path, id: &str) -> Result<Value> {
     let path = format!("skills/{id}/SKILL.md");
     let body = fs::read_to_string(root.join(&path))?;
     let raw = body
@@ -81,6 +87,12 @@ fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -
     {
         return Err(format!("{path}: invalid name or description").into());
     }
+    Ok(data)
+}
+
+fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -> Result<Value> {
+    let path = format!("skills/{id}/SKILL.md");
+    let data = frontmatter(root, id)?;
     let metadata = &data["metadata"];
     let empty = BTreeSet::new();
     let keywords = metadata
@@ -108,7 +120,29 @@ fn entry(root: &Path, id: &str, triggers: &BTreeMap<String, BTreeSet<String>>) -
     }))
 }
 
+const VERSION_SOURCE: &str = "package.json";
+
+/// Version del indice: la del producto en `package.json`, nunca un literal.
+///
+/// `package.json` es la fuente unica: el indice no puede quedarse atras respecto
+/// al manifiesto ni declarar una version distinta a la publicada.
+fn product_version(root: &Path) -> Result<String> {
+    let text = fs::read_to_string(root.join(VERSION_SOURCE)).map_err(|error| {
+        format!("{VERSION_SOURCE}: no se puede leer la fuente de version del indice ({error})")
+    })?;
+    let data: Value = serde_json::from_str(&text)
+        .map_err(|error| format!("{VERSION_SOURCE}: JSON invalido ({error})"))?;
+    let version = data["version"]
+        .as_str()
+        .ok_or_else(|| format!("{VERSION_SOURCE}: falta la cadena 'version'"))?
+        .trim();
+    semver::Version::parse(version)
+        .map_err(|error| format!("{VERSION_SOURCE}: '{version}' no es SemVer ({error})"))?;
+    Ok(version.to_owned())
+}
+
 pub fn index(root: &Path) -> Result<Value> {
+    let version = product_version(root)?;
     let names = skills(&root.join("skills"));
     if names.is_empty() {
         return Err("skill catalog is missing or empty".into());
@@ -118,10 +152,218 @@ pub fn index(root: &Path) -> Result<Value> {
         .into_iter()
         .map(|name| entry(root, &name, &triggers))
         .collect::<Result<_>>()?;
-    Ok(json!({"version": "9.0.0", "skills": entries}))
+    Ok(json!({"version": version, "skills": entries}))
 }
 
-fn table(index: &Value) -> String {
+/// Bytes canonicos de `skill-index.json` (JSON pretty + salto final).
+pub fn index_json(root: &Path) -> Result<String> {
+    Ok(format!(
+        "{}\n",
+        serde_json::to_string_pretty(&index(root)?)?
+    ))
+}
+
+/// Write only `skill-index.json`; docs and registry are checked elsewhere.
+pub fn write_index(root: &Path) -> Result<()> {
+    atomic_write(&root.join("skill-index.json"), &index_json(root)?)
+}
+
+fn registry_keywords(metadata: &Value) -> Vec<String> {
+    match metadata.get("keywords") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|item| item.trim().to_owned())
+            .filter(|item| !item.is_empty())
+            .collect(),
+        Some(Value::String(text)) => text
+            .split(',')
+            .map(|item| item.trim().to_owned())
+            .filter(|item| !item.is_empty())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn is_residue(rel: &str) -> bool {
+    // Mirrors tools/skill-index/generate.py: run-time residue stays out of the registry.
+    let parts: Vec<&str> = rel.split('/').collect();
+    let name = parts.last().copied().unwrap_or_default();
+    parts
+        .iter()
+        .any(|part| RESIDUE_PARTS.contains(part) || part.starts_with(".archivado"))
+        || [".pyc", ".log", ".tmp", ".bak"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+        || (name.starts_with("clean-routine-") && name.ends_with(".json"))
+        || (name.starts_with("audit-quick-") && name.ends_with(".json"))
+        || (name.starts_with("proteccion-") && (name.ends_with(".json") || name.ends_with(".zip")))
+}
+
+fn walk(dir: &Path, base: &Path, out: &mut Vec<(String, PathBuf)>) -> Result<()> {
+    let mut entries = fs::read_dir(dir)?.collect::<std::io::Result<Vec<_>>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for item in entries {
+        let path = item.path();
+        let rel = path
+            .strip_prefix(base)?
+            .to_string_lossy()
+            .replace('\\', "/");
+        if is_residue(&rel) {
+            continue;
+        }
+        let meta = item.metadata()?;
+        if meta.is_dir() {
+            walk(&path, base, out)?;
+        } else if meta.is_file() {
+            out.push((rel, path));
+        }
+    }
+    Ok(())
+}
+
+fn skill_files(skill_dir: &Path) -> Result<Vec<Value>> {
+    let mut files = Vec::new();
+    walk(skill_dir, skill_dir, &mut files)?;
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files
+        .into_iter()
+        .map(|(rel, path)| {
+            let mode = if fs::metadata(&path)?.permissions().mode() & 0o111 != 0 {
+                "100755"
+            } else {
+                "100644"
+            };
+            let digest = format!("{:x}", Sha256::digest(fs::read(&path)?));
+            Ok(json!({"path": rel, "sha256": digest, "mode": mode}))
+        })
+        .collect()
+}
+
+/// Registry derived from frontmatter plus the real skill trees.
+fn registry(root: &Path) -> Result<Value> {
+    let index = index(root)?;
+    let mut entries = Vec::new();
+    for row in index["skills"].as_array().into_iter().flatten() {
+        let name = row["name"].as_str().ok_or("skill entry without name")?;
+        let data = frontmatter(root, name)?;
+        let metadata = &data["metadata"];
+        entries.push(json!({
+            "name": name,
+            "version": metadata.get("version").and_then(Value::as_str).unwrap_or_default(),
+            "description": row["description"],
+            "domain": row["domain"],
+            "type": row["type"],
+            "compatibility": row["compatibility"],
+            "keywords": registry_keywords(metadata),
+            "entry": row["entry"],
+            "files": skill_files(&root.join("skills").join(name))?,
+        }));
+    }
+    Ok(json!({"schema_version": REGISTRY_SCHEMA_VERSION, "skills": entries}))
+}
+
+fn names(entries: &[Value]) -> Vec<String> {
+    entries
+        .iter()
+        .filter_map(|entry| entry["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+fn registry_drift(expected: &Value, observed: &Value) -> String {
+    if expected["schema_version"] != observed["schema_version"] {
+        return format!(
+            "schema_version esperado {}, encontrado {}",
+            expected["schema_version"], observed["schema_version"]
+        );
+    }
+    let empty = Vec::new();
+    let expected_skills = expected["skills"].as_array().unwrap_or(&empty);
+    let observed_skills = observed["skills"].as_array().unwrap_or(&empty);
+    let expected_names = names(expected_skills);
+    let observed_names = names(observed_skills);
+    if expected_names != observed_names {
+        let missing: Vec<_> = expected_names
+            .iter()
+            .filter(|name| !observed_names.contains(name))
+            .cloned()
+            .collect();
+        let extra: Vec<_> = observed_names
+            .iter()
+            .filter(|name| !expected_names.contains(name))
+            .cloned()
+            .collect();
+        return format!(
+            "skills esperadas {} y encontradas {} (faltan: [{}]; sobran: [{}])",
+            expected_names.len(),
+            observed_names.len(),
+            missing.join(", "),
+            extra.join(", ")
+        );
+    }
+    for (expected, observed) in expected_skills.iter().zip(observed_skills.iter()) {
+        let name = expected["name"].as_str().unwrap_or_default();
+        for key in [
+            "version",
+            "description",
+            "domain",
+            "type",
+            "compatibility",
+            "keywords",
+            "entry",
+        ] {
+            if expected[key] != observed[key] {
+                return format!("{name}: {key} distinto del derivado");
+            }
+        }
+        if expected["files"] != observed["files"] {
+            let none = Vec::new();
+            let expected_files = expected["files"].as_array().unwrap_or(&none);
+            let observed_files = observed["files"].as_array().unwrap_or(&none);
+            for file in expected_files {
+                if !observed_files.contains(file) {
+                    return format!(
+                        "{name}: fichero {} ausente o con digest/mode distinto",
+                        file["path"].as_str().unwrap_or_default()
+                    );
+                }
+            }
+            for file in observed_files {
+                if !expected_files.contains(file) {
+                    return format!(
+                        "{name}: fichero {} registrado y no derivado",
+                        file["path"].as_str().unwrap_or_default()
+                    );
+                }
+            }
+            return format!("{name}: files distinto del derivado");
+        }
+    }
+    "contenido distinto del derivado".to_owned()
+}
+
+fn registry_errors(root: &Path) -> Result<Vec<String>> {
+    let expected = registry(root)?;
+    let path = root.join(REGISTRY_PATH);
+    match fs::read_to_string(&path) {
+        Ok(text) => match yaml_serde::from_str::<Value>(&text) {
+            Ok(observed) if observed == expected => Ok(Vec::new()),
+            Ok(observed) => Ok(vec![format!(
+                "[catalog] registry desincronizado: {}",
+                registry_drift(&expected, &observed)
+            )]),
+            Err(error) => Ok(vec![format!(
+                "[catalog] registry desincronizado: {REGISTRY_PATH} ilegible ({error})"
+            )]),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(vec![format!(
+            "[catalog] registry desincronizado: falta {REGISTRY_PATH}"
+        )]),
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub fn table(index: &Value) -> String {
     let mut result = String::from("| Skill | Domain | Description |\n| --- | --- | --- |\n");
     for row in index["skills"].as_array().into_iter().flatten() {
         let name = row["name"].as_str().unwrap_or_default();
@@ -158,7 +400,42 @@ fn normalize_table(text: &str) -> Vec<String> {
         .collect()
 }
 
+fn atomic_write(path: &Path, text: &str) -> Result<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let mut staging = tempfile::NamedTempFile::new_in(parent)?;
+    staging.write_all(text.as_bytes())?;
+    staging.as_file().sync_all()?;
+    staging.persist(path)?;
+    Ok(())
+}
+
+/// Rewrite the marked catalog tables from the canonical index.
+pub fn write_docs(root: &Path) -> Result<()> {
+    let block = format!("{START}\n{}{END}", table(&index(root)?));
+    for name in ["README.md", "docs/TAXONOMY.md"] {
+        let path = root.join(name);
+        let doc = fs::read_to_string(&path).map_err(|error| format!("{name}: {error}"))?;
+        let (pre, rest) = doc
+            .split_once(START)
+            .ok_or_else(|| format!("{name} sin {START} / {END}"))?;
+        let (_, post) = rest
+            .split_once(END)
+            .ok_or_else(|| format!("{name} sin {START} / {END}"))?;
+        atomic_write(&path, &format!("{pre}{block}{post}"))?;
+    }
+    Ok(())
+}
+
 pub fn validate(root: &Path, existing_only: bool) -> Result<Value> {
+    validate_mode(root, existing_only, false)
+}
+
+/// Write the index and the doc tables, then validate the result.
+pub fn sync(root: &Path) -> Result<Value> {
+    validate_mode(root, false, true)
+}
+
+fn validate_mode(root: &Path, existing_only: bool, sync_docs: bool) -> Result<Value> {
     let generated = index(root)?;
     let path = root.join("skill-index.json");
     let text = format!("{}\n", serde_json::to_string_pretty(&generated)?);
@@ -175,12 +452,13 @@ pub fn validate(root: &Path, existing_only: bool) -> Result<Value> {
             Err(error) => return Err(error.into()),
         }
     } else {
-        let mut staging = tempfile::NamedTempFile::new_in(root)?;
-        staging.write_all(text.as_bytes())?;
-        staging.as_file().sync_all()?;
-        staging.persist(path)?;
+        atomic_write(&path, &text)?;
+    }
+    if sync_docs {
+        write_docs(root)?;
     }
     let expected = normalize_table(&table(&generated));
+    errors.extend(registry_errors(root)?);
     for name in ["README.md", "docs/TAXONOMY.md"] {
         let path = root.join(name);
         if !path.is_file() {

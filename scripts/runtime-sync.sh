@@ -54,6 +54,21 @@ if [[ "$CMD" != "sync" && "$CMD" != "install" && "$CMD" != "update" && "$CMD" !=
   exit 2
 fi
 
+case "$CMD" in
+  install) NEW="mr install --version ${VERSION:-VERSION}" ;;
+  update)
+    if [[ "$LATEST" == true ]]; then NEW="mr update"; else NEW="mr update --version ${VERSION:-VERSION}"; fi
+    if [[ "$DRY_RUN" == true ]]; then NEW+=" --check"; fi ;;
+  rollback) NEW="mr rollback" ;;
+  sync) NEW="mr install --source ${FROM}" ;;
+esac
+if [[ "$CMD" != "update" && "$DRY_RUN" == true ]]; then NEW+=" --dry-run"; fi
+printf "deprecated: use '%s' (legacy entry point; removed in v12)\n" "$NEW" >&2
+if [[ "${MR_SHIM_STRICT:-0}" == "1" ]]; then
+  printf "MR_SHIM_STRICT=1: run '%s' instead of this shim\n" "$NEW" >&2
+  exit 2
+fi
+
 if [[ "$CMD" == "sync" && -L "$RUNTIME" ]]; then
   echo "ERROR: runtime must be a real directory, not a symlink: $RUNTIME" >&2
   exit 1
@@ -85,23 +100,25 @@ if [[ "$CMD" == "rollback" ]]; then
     usage >&2
     exit 2
   fi
-  ARGS=(runtime-rollback)
+  ARGS=(rollback)
   if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
-  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+  MR=$(command -v mr || true)
+  [[ -n "$MR" ]] || { echo "not_run: native mr binary not found" >&2; exit 3; }
+  exec "$MR" "${ARGS[@]}"
 fi
 
-# install/update are implemented once in Python (tools/harness/installer_cli.py).
+# install/update are implemented once in the native runtime (`mr`).
 # Delegate instead of keeping a second download/verify/sync path.
 if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
-  for dependency in gh python3; do
-    if ! command -v "$dependency" >/dev/null 2>&1; then
-      echo "not_run: required dependency not found: $dependency" >&2
-      if [[ "$JSON_OUT" == true ]]; then
-        printf '{"status":"not_run","action":"%s","detail":"required dependency not found: %s"}\n' "$CMD" "$dependency"
-      fi
-      exit 3
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "not_run: required dependency not found: gh" >&2
+    if [[ "$JSON_OUT" == true ]]; then
+      printf '{"status":"not_run","action":"%s","detail":"required dependency not found: gh"}\n' "$CMD"
     fi
-  done
+    exit 3
+  fi
+  MR=$(command -v mr || true)
+  [[ -n "$MR" ]] || { echo "not_run: native mr binary not found" >&2; exit 3; }
   if [[ "$CMD" == "update" ]]; then
     if [[ "$LATEST" == true && -n "$VERSION" ]]; then
       echo "ERROR: use either --latest or --version, not both" >&2
@@ -112,14 +129,14 @@ if [[ "$CMD" == "install" || "$CMD" == "update" ]]; then
       usage
       exit 2
     fi
-    ARGS=(runtime-update)
+    ARGS=(runtime-sync)
     if [[ "$LATEST" == true ]]; then ARGS+=(--latest); else ARGS+=(--version "$VERSION"); fi
   else
-    ARGS=(runtime-install --version "$VERSION")
+    ARGS=(install --version "$VERSION")
   fi
   if [[ "$DRY_RUN" == true ]]; then ARGS+=(--dry-run); fi
   if [[ "$JSON_OUT" == true ]]; then ARGS+=(--json); fi
-  PYTHONPATH="$ROOT/tools" exec python3 "$ROOT/tools/harness/installer_cli.py" "${ARGS[@]}"
+  exec "$MR" "${ARGS[@]}"
 fi
 
 if [[ "$CMD" == "sync" ]]; then

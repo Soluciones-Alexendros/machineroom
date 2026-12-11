@@ -1,16 +1,16 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed links (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope links for Grok discovery and a temporary loopback OpenCode server.
+Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed packages and manifests (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope package installs for Grok discovery and a temporary loopback OpenCode server.
 
 Both matrices reuse their verified OpenCode and Grok Build executables to call the bundled `mr-mcp` tool `status` over stdio. The test drives the real clients with a scripted provider in a temporary loopback-only network namespace on the runner. The MCP artifacts record the resulting project phase and revision.
 
-| Harness    | Level | Evidence                                                                          |
-| ---------- | ----- | --------------------------------------------------------------------------------- |
-| Grok Build | A     | `bash scripts/install.sh --harness grok-build --target <dir>` symlinks each skill |
-| Codex CLI  | A     | `bash scripts/install.sh --harness codex --target <dir>` symlinks each skill      |
-| OpenCode   | A     | `bash scripts/install.sh --harness opencode --target <dir>` symlinks each skill   |
+| Harness    | Level | Evidence                                                                               |
+| ---------- | ----- | -------------------------------------------------------------------------------------- |
+| Grok Build | A     | `mr install --harness grok-build --repo <dir>` materializes packages + full components |
+| Codex CLI  | A     | `mr install --harness codex --repo <dir>` materializes skill packages                  |
+| OpenCode   | A     | `mr install --harness opencode --repo <dir>` materializes skill packages               |
 
-The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. `$HOME/.machineroom` remains a compatibility alias for existing harness links. `machineroom-install` materialises the runtime from a verified release.
+The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. `$HOME/.machineroom` remains a compatibility alias for existing installations. `mr install` materializes the runtime from a verified release and `runtime/src/harness/` materializes the harness packages.
 
 The pinned canary also boots the official signed Arch cloud image in QEMU to exercise the sandbox with a stock Arch kernel. It installs the static runtime in the guest, checks Landlock, namespaces and effective cgroup limits, and runs the `init` pilot through CLI and MCP as an unprivileged user. It then disables user namespaces inside the guest and checks that both entry points block without creating project state. The `arch-sandbox` artifact contains the serial log and SHA-256 digests of the image and the bubblewrap package.
 
@@ -25,42 +25,42 @@ bash scripts/tests/test_arch_sandbox_vm.sh \
 
 ## Level A
 
-- Symlinks are absolute in project scope and relative in user scope, and resolve to `$HOME/.machineroom/skills/<name>`.
-- `--target` does not write `$HOME`. `--user` is the only path that writes the user skills directory.
+- Each installed skill is a real directory with `SKILL.md`, its subtrees and `.machineroom-skill.json` (digest + per-file `sha256`/`mode`). The harness root records `.machineroom-install.json`.
+- `--repo`/`--target` do not write `$HOME`. `--user` is the only path that writes the user skills directory.
 - Dry-run creates neither the destination nor the manifest.
-- `scripts/tests/test_install.sh` and `scripts/tests/test_execution_e2e.sh` cover the gate. The lifecycle is `runtime-install` → `harness-install` → `diagnose` → `repair` → `verify`.
-- `doctor.py --harness grok-build|codex|opencode` verifies level A links; `machineroom-install verify` is the post-install gate with exit 0 only on pass.
+- `scripts/tests/test_install.sh`, `scripts/tests/test_install_journal_wa.sh` and `runtime/tests/harness_install.rs` cover the gate. The lifecycle is `mr install` → `mr doctor` → `mr repair` → `mr verify`.
+- `mr doctor --harness grok-build|codex|opencode` verifies level A manifests and package digests; `mr install --verify` is the post-install gate with exit 0 only on pass. Legacy symlink installs remain diagnosable.
 
 ## Codex contract surfaces
 
 - Project skills use `<project>/.agents/skills`. User skills use `~/.agents/skills`.
-- Reinstall moves links owned by Machineroom from the corresponding `.codex/skills`. A conflicting legacy entry without installer ownership aborts the migration.
-- Level A accepts legacy-only installations and flags catalog IDs present in both locations. `doctor.py --harness codex --native` also asks Codex App Server to list the enabled skills for the project.
+- Reinstall migrates links owned by Machineroom from the corresponding `.codex/skills` and materializes the package under `.agents/skills`. A conflicting legacy entry without installer ownership aborts the migration.
+- Level A accepts legacy-only installations and flags catalog IDs present in both locations. `mr doctor --harness codex --native` also asks Codex App Server to list the enabled skills for the project.
 
 ## OpenCode contract surfaces
 
-- Project skills: `<project>/.opencode/skills/<name>/SKILL.md` (absolute links).
-- User skills: `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/<name>/SKILL.md` (relative links from a verified `$HOME/.machineroom` runtime).
-- `scripts/install.sh --harness opencode` is the AI wrapper; `--components full` is rejected because OpenCode has no versioned hooks/rules/agents in this repository.
-- `uv run --project tools python3 tools/harness/doctor.py --harness opencode --json` verifies level A links plus `opencode-source-collision`. An explicit `skills` entry in `opencode.json` wins by precedence, so a second catalog with the same ids is a `fail`, never a silent shadow.
+- Project skills: `<project>/.opencode/skills/<name>/SKILL.md` (materialized package).
+- User skills: `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/<name>/SKILL.md` (materialized package from the verified runtime).
+- `mr install --harness opencode` is the canonical path; `--components full` is rejected because OpenCode has no versioned hooks/rules/agents in this repository.
+- `mr doctor --harness opencode --target DIR --json` verifies the install manifest, package digests and `opencode-source-collision`. An explicit `skills` entry in `opencode.json` wins by precedence, so a second catalog with the same ids is a `fail`, never a silent shadow.
 - OpenCode V2 ignores frontmatter `compatibility` and `allowed-tools`; it derives skill ids from paths. `disable-model-invocation: true` behaves as `opencode/autoinvoke: false` and is kept on host-mutating skills.
 - Level B is opt-in via `MR_OPENCODE_NATIVE_OPT_IN=1` and requires an OpenCode V2 binary. The check sends `location[directory]` to `opencode api get /api/skill` and requires all 18 catalog IDs. `MR_OPENCODE_NATIVE_SERVER` optionally selects an explicit server for an isolated test. Level A verifies link provenance. A missing binary or opt-in gives `not_run` (exit 3), and a V1 binary gives `blocked`.
 - Level C (permissions) is out of scope: loading a skill does not authorize Bash, network, secrets or paths outside the project. No permission widening is installed.
 
 ## Grok Build contract surfaces
 
-Versioned under `.cursor/` (Cursor-compatible layout; skills symlinks are **not** committed; run `install.sh --harness grok-build`):
+Versioned under `.cursor/` (Cursor-compatible layout; installed skills are **not** committed; run `mr install --harness grok-build`):
 
 - `.cursor/rules/machineroom.mdc` (`alwaysApply: true`)
-- `.cursor/hooks.json`, `.cursor/hooks/session_start.py`, `.cursor/hooks/shell_gate.py`
+- `.cursor/hooks.json`, `.cursor/hooks/session_start.py`, `.cursor/hooks/route_context.py`, `.cursor/hooks/shell_gate.py`
 - `.cursor/agents/mr-verifier.md`
 - `tools/validate/tests/test_shell_gate.py`
 
-Surfaces are scope-aware under `--user`: the catalog is `$HOME/.machineroom`, and every owned path under `~/.cursor` is a relative symlink into that runtime. The project rule is omitted because Cursor-compatible user rules live in Settings. Hook commands are materialised with absolute runtime paths, so one `hooks.json` serves project and user scope without mutating the runtime. `doctor.py --full` accepts both scopes.
+Surfaces are scope-aware under `--user`: the catalog is `$HOME/.machineroom`, and every owned path under `~/.cursor` is a materialized package or generated component recorded in the manifest. The project rule is omitted because Cursor-compatible user rules live in Settings. Hook commands are materialised with absolute runtime paths, so one `hooks.json` serves project and user scope without mutating the runtime. `mr doctor --full` accepts both scopes.
 
 Levels beyond A:
 
-- **B (native discovery/load):** `grok inspect` lists all 18 catalog skills. `grok_discovery_check` reports `not_run` when the binary is missing.
+- **B (native discovery/load):** `grok inspect` lists all 18 catalog skills. `mr doctor --native` reports `not_run` when the binary is missing.
 - **C (shell gate):** host-mutating shell (e.g. `apt-get upgrade`) is `deny` or `ask` through `beforeShellExecution`; ordinary commands stay open. Human verification only → **`not_run` in CI**.
 
 ## Permissions
@@ -113,10 +113,24 @@ To exercise the four recipes and MCP on a host with a working sandbox, run
 `bash scripts/tests/test_toolchain_scope.sh /path/to/bin/mr` with `mr-mcp` next to `mr`.
 
 `mr review OPERATION --repo DIR --params -` accepts a JSON request with `task_id` and
-`run_id`. It verifies the active plan, Git base, completion receipt and confined patch
-bytes and reports `authorized: false`. Use `mr plan-operation OPERATION` to inspect host
-or publication requirements without accessing project files or requesting credentials.
-It returns exit code 3 while no native executor can enforce the reported policy.
+`run_id` for reviewed workspace changes, or only `run_id` for native operator evidence.
+It verifies the active plan, Git base, completion receipt and confined patch bytes and
+reports `authorized: false`. Use `mr plan-operation OPERATION` to inspect host or
+publication requirements without accessing project files or requesting credentials. It
+returns exit code 3 because execution still needs an approval bound to the reported
+`plan_digest`; `mr run OPERATION --repo DIR` executes the approved native host handler
+(`create_snapshot`, `validate_snapshot`, `clean_userspace_caches`, `clean_temp`,
+`hygiene`, `publish`) when `MR_OPERATOR_APPROVAL` matches that digest. Operations without
+a native handler stay blocked with an explicit reason.
+
+## M12 shim pendiente (`installer_cli.py`)
+
+`tools/harness/installer_cli.py` is **blocked**, not retired. The `distro-smoke`
+job in `.github/workflows/ci.yml` invokes `python3 tools/harness/installer_cli.py
+runtime-install ...` from a checkout with no Rust binary. `.github/**` is outside
+the M12 write scope, so deleting the shim would break that lane. It can disappear
+once the workflow builds or downloads `mr` before the smoke step; until then it
+keeps delegating to `harness.runtime.sync_payload` and contains no harness logic.
 
 ## MCP servers (canonical list)
 

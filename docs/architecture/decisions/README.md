@@ -38,7 +38,10 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0022](./ADR-0022-machineroom-runtime-rust.md)             | Núcleo Rust para Machineroom en Linux           | Accepted                       | P0        |
 | [ADR-0023](./ADR-0023-readiness-contracts-pr-release.md)       | Readiness, contratos y PR de release            | Accepted                       | P0        |
 | [ADR-0024](./ADR-0024-equivalencia-p1-host.md)                 | Equivalencia P1 host                            | Accepted                       | P1        |
-| [ADR-0025](./ADR-0025-mr-core-py-vigente-hasta-paridad.md)     | `MR_CORE=py` vigente hasta paridad              | Accepted                       | P0        |
+| [ADR-0025](./ADR-0025-mr-core-py-vigente-hasta-paridad.md)     | `MR_CORE=py` vigente hasta paridad              | Superseded                     | P0        |
+| [ADR-0026](./ADR-0026-contrato-binario-unico-mr.md)            | Contrato del binario único `mr`                 | Proposed                       | P0        |
+| [ADR-0027](./ADR-0027-formato-artefacto-skills.md)             | Formato de artefacto de skills                  | Proposed                       | P0        |
+| [ADR-0028](./ADR-0028-migraciones-estado-versionadas.md)       | Migraciones de estado versionadas               | Proposed                       | P1        |
 
 > **Hueco ADR-0015:** el número quedó reservado para «flujo plan/* en dos fases» y
 > nunca se escribió el fichero. No se perdió ni se renumeró: el flujo sigue vivo en

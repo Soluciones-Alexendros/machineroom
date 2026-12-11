@@ -3,7 +3,7 @@
 #
 # Usage: bash run-validation.sh [--pytest-only] [--smoke-only] [--check-index] [--skip-pytest]
 #   default: full gate. --pytest-only: tests only. --smoke-only: router smoke.
-#   --check-index: compare skill-index.json without rewriting it.
+#   --check-index: compare skill-index.json and skills/registry.yaml without rewriting them.
 #   --skip-pytest: full gate without the pytest block (CI: coverage lives in pipeline-python).
 set -euo pipefail
 
@@ -62,8 +62,20 @@ if [ "${MR_PREFLIGHT_SKIP:-0}" != "1" ]; then
   fi
 fi
 
-INDEX_MODE=--check
-if [ "$CHECK_INDEX" = 1 ]; then INDEX_MODE=--check-existing; fi
+# The Rust runtime is the canonical catalog generator: build it once and let
+# generate.py delegate to it (the shim never reimplements the index).
+echo "[0] native runtime (canonical catalog generator)"
+if [ -z "${MR_BIN:-}" ] && [ -f "$ROOT/runtime/Cargo.toml" ]; then
+  cargo build --locked --quiet --manifest-path "$ROOT/runtime/Cargo.toml" --bin mr
+  export MR_BIN="$ROOT/runtime/target/debug/mr"
+fi
+if [ "$CHECK_INDEX" = 1 ]; then
+  uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
+elif [ -n "${MR_BIN:-}" ]; then
+  "$MR_BIN" validate --root "$ROOT"
+else
+  uv run --project tools python3 tools/skill-index/generate.py --root "$ROOT"
+fi
 
 if [ "$FULL" = 1 ]; then
   echo "[1] skill_spec.py (catalog + frontmatter + domain)"
@@ -87,6 +99,9 @@ if [ "$FULL" = 1 ]; then
   echo "[3d] project_stack.py (declared stack vs code)"
   uv run --project tools python3 tools/validate/project_stack.py --root "$ROOT"
 
+  echo "[3e] agents.py (single agent profile registry + generated .cursor/agents)"
+  uv run --project tools python3 tools/validate/agents.py --root "$ROOT"
+
   echo "[4] hygiene.py"
   uv run --project tools python3 tools/validate/hygiene.py --root "$ROOT"
 
@@ -95,15 +110,14 @@ if [ "$FULL" = 1 ]; then
     uv run --project tools python3 -m execution.registry --check --root "$ROOT"
   uv run --project tools python3 tools/contracts/validate_contracts.py --root "$ROOT"
 
-  echo "[5] skill-index.json generate + marker check"
-  uv run --project tools python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
+  echo "[5] skills/registry.yaml drift (read-only, never rewritten)"
+  uv run --project tools python3 tools/skill-index/generate.py --check-registry --root "$ROOT"
 
-  echo "[5b] frozen catalog snapshot"
-  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-10.1.0.json
-fi
+  echo "[5b] skill-index.json shim check (delegates to mr)"
+  uv run --project tools python3 tools/skill-index/generate.py --check-existing --root "$ROOT"
 
-if [ "$CHECK_INDEX" = 1 ] && [ "$FULL" = 0 ]; then
-  python3 tools/skill-index/generate.py "$INDEX_MODE" --root "$ROOT"
+  echo "[5c] frozen catalog snapshot"
+  uv run --project tools python3 tools/skill-index/generate.py --json --root "$ROOT" | diff -q - docs/architecture/skill-index-11.0.0.json
 fi
 
 if [ "$FULL" = 1 ] || [ "$ONLY_SMOKE" = 1 ]; then
@@ -142,6 +156,13 @@ if [ "$FULL" = 1 ]; then
     bash scripts/tests/test_bootstrap_native.sh
   else
     echo "[8e] not_run: cargo not found (preflight should have caught this)"
+  fi
+
+  echo "[8f] Parity matrix (Rust vs available Python references)"
+  if command -v cargo >/dev/null 2>&1; then
+    cargo test --locked --quiet --manifest-path runtime/Cargo.toml --test parity
+  else
+    echo "[8f] not_run: cargo not found (preflight should have caught this)"
   fi
 
   echo "[9] Bash syntax (scripts/ + root wrappers)"

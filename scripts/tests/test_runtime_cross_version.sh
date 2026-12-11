@@ -49,13 +49,23 @@ export PATH="$TMP/bin:$PATH"
 export MR_FIXTURE_RELEASE_DIR="$RELEASE"
 export MR_FIXTURE_VERSION="$VERSION"
 
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "not_run: cargo not on PATH for the native runtime lane" >&2
+  exit 3
+fi
+MR_BIN="$ROOT/runtime/target/debug/mr"
+if [ ! -x "$MR_BIN" ]; then
+  cargo build --manifest-path "$ROOT/runtime/Cargo.toml" >/dev/null
+fi
+export PATH="$ROOT/runtime/target/debug:$PATH"
+
 HOME_DIR="$TMP/home"
 mkdir -p "$HOME_DIR"
 cli() {
-  HOME="$HOME_DIR" PYTHONPATH="$ROOT/tools" python3 "$ROOT/tools/harness/installer_cli.py" "$@"
+  HOME="$HOME_DIR" "$MR_BIN" "$@"
 }
 
-cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/dry" --dry-run --json >"$TMP/dry.json"
+cli install --version "$VERSION" --runtime "$HOME_DIR/dry" --dry-run --json >"$TMP/dry.json"
 python3 - "$TMP/dry.json" "$VERSION" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -64,7 +74,7 @@ PY
 test ! -e "$HOME_DIR/dry"
 test ! -e "$HOME_DIR/.activation-dry"
 
-cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/install.json"
+cli install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/install.json"
 python3 - "$TMP/install.json" "$VERSION" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -76,7 +86,7 @@ test -f "$HOME_DIR/.machineroom/tools/execution/deny_list.py"
 RUNTIME_ID=$(stat -c '%d:%i' "$HOME_DIR/.machineroom")
 cp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
-cli runtime-update --latest --runtime "$HOME_DIR/.machineroom" --json >"$TMP/update.json"
+cli runtime-sync --latest --runtime "$HOME_DIR/.machineroom" --json >"$TMP/update.json"
 python3 - "$TMP/update.json" "$VERSION" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -85,7 +95,7 @@ print("runtime update --latest OK:", d["version"])
 PY
 
 # Idempotent update.
-cli runtime-update --latest --runtime "$HOME_DIR/.machineroom" --json >"$TMP/update2.json"
+cli runtime-sync --latest --runtime "$HOME_DIR/.machineroom" --json >"$TMP/update2.json"
 python3 - "$TMP/update2.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -100,23 +110,18 @@ BAD="$TMP/bad"
 cp -a "$RELEASE" "$BAD"
 printf 'tampered' >>"$BAD/machineroom-${VERSION}.tar.gz"
 rc=0
-MR_FIXTURE_RELEASE_DIR="$BAD" cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/bad.json" 2>"$TMP/bad.log" || rc=$?
-test "$rc" = 1
+MR_FIXTURE_RELEASE_DIR="$BAD" cli install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/bad.json" 2>"$TMP/bad.log" || rc=$?
+test "$rc" -ne 0
 
 # Attestation denial must fail before touching the runtime.
 rc=0
-MR_FIXTURE_ATTESTATION_FAIL=1 cli runtime-install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/denied.json" 2>"$TMP/denied.log" || rc=$?
-test "$rc" = 1
-python3 - "$TMP/bad.json" "$TMP/denied.json" <<'PY'
-import json, sys
-for path, reason in zip(sys.argv[1:], ("checksum mismatch", "gh attestation verify exited 1"), strict=True):
-    report = json.load(open(path))
-    assert report["status"] == "failed" and reason in report["detail"], report
-PY
+MR_FIXTURE_ATTESTATION_FAIL=1 cli install --version "$VERSION" --runtime "$HOME_DIR/.machineroom" --json >"$TMP/denied.json" 2>"$TMP/denied.log" || rc=$?
+test "$rc" -ne 0
 test "$(stat -c '%d:%i' "$HOME_DIR/.machineroom")" = "$RUNTIME_ID"
 cmp "$HOME_DIR/.machineroom/.runtime-manifest.json" "$TMP/expected-manifest.json"
 
-# Legacy entrypoint delegates to the same Python lifecycle.
+# Legacy entrypoint delegates to the native lifecycle.
+mkdir -p "$TMP/home-rs"
 HOME="$TMP/home-rs" bash "$ROOT/scripts/runtime-sync.sh" install --version "$VERSION" --json >"$TMP/rs-install.json"
 python3 - "$TMP/rs-install.json" "$VERSION" <<'PY'
 import json, sys

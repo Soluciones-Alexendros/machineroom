@@ -6,6 +6,59 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [11.0.0] - 2026-12-10
+
+### Added
+
+- Monolito Rust: `mr` es la única entrada de operación (`install`, `update`, `uninstall`,
+  `doctor`, `diagnose`, `repair`, `verify`, `rollback`, `validate`, `status`, `plan`,
+  `run`, `promote`, `review`, `route`, `plan-operation`) y `mr-mcp` expone el servidor MCP.
+- Host-ops nativas con aprobación ligada al `plan_digest`, snapshot verificado, alcance
+  confinado y evidencia revisable con `mr review`: `create_snapshot`, `validate_snapshot`,
+  `clean_userspace_caches`, `clean_temp`, `hygiene`, `clean_package_cache`, `clean_journal`,
+  `clean_orphans`, `clean_needrestart` y `publish`. Las operaciones que reescriben el host
+  físico (`update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) y la rutina
+  compuesta `clean_routine` quedan `blocked` con `requires_real_host` y motivo verificable.
+- Ejecución nativa de planes guardados: grafo de tareas, worktrees aislados, parches
+  binarios con `write_scope` exacto, recibos, evidencia `verified-execution`, reanudación
+  idempotente y cancelación por señal, sin Python ni `uv` (PR #196).
+- Instalación nativa de los tres arneses (`grok-build`, `codex`, `opencode`) desde el
+  monolito, sin Python ni `uv`, con manifiesto por archivo y digests (cierra #179).
+- Registro único de skills (`skills/registry.yaml`) y seis perfiles de agente generados a
+  los arneses; `mr package` produce paquetes de skill reproducibles con manifiesto y
+  digest, sin symlinks al checkout.
+- `mr update` con delta por digest, migraciones de estado versionadas y canales
+  `stable`/`beta`; `mr update --check` no escribe.
+- Snapshot `docs/architecture/skill-index-11.0.0.json` del catálogo de 18 skills.
+
+### Changed
+
+- Producto 10.1.7 → 11.0.0. Los siete entrypoints legacy (`machineroom`,
+  `machineroom-install`, `scripts/install*.sh`, `scripts/bootstrap.sh`,
+  `scripts/runtime-sync.sh`) son shims con aviso por stderr y delegación en `mr`.
+- Verificación de instalación fail-closed: checksum, atestación e inventario deben pasar y
+  el digest queda registrado antes de activar; `mr rollback` es atómico, con journal y test
+  de interrupción que recupera la versión anterior.
+- `mr doctor` único con esquema JSON congelado (`schema_version`) y autorreparación
+  `diagnose → repair → verify` con manifiesto por archivo.
+- El runtime Rust es la única fuente del índice de skills: `mr validate
+--print-index|--print-table|--write-index|--sync-docs` y `tools/skill-index/generate.py`
+  como shim; la versión sale de `package.json` (#194).
+
+### Removed
+
+- **Breaking:** `MR_CORE` retirado. Definir la variable (cualquier valor, también `py` o
+  `rs`) es un error de uso con mensaje explícito y exit 2. Se eliminó el ejecutor Python de
+  `mr run PLAN` y la resolución de bundle/`MR_SOURCE` que solo él usaba; los planes que no
+  puede completar el núcleo nativo salen `blocked` (exit 3) con motivo.
+- El lane Python de compatibilidad deja de seleccionar un ejecutor nativo por entorno:
+  `tools/execution/ops.py` ejecuta sus propios handlers tras la puerta de aprobación y
+  `tools/plan_runtime.py` solo consulta `MR_PLAN_CORE`. Las rutinas `diagnosticar` y
+  `auditar` no tienen generador nativo y quedan `blocked` (exit 3).
+- `ADR-0025` pasa a **Superseded** y se cierra #171 con la matriz de paridad sin filas
+  `py` (`docs/architecture/mr-core-parity.md`). Sin ADR sucesor: el contrato vigente del
+  binario único es ADR-0026.
+
 ## [10.1.7] - 2026-12-10
 
 ### Fixed

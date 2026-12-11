@@ -120,6 +120,11 @@ impl Store {
         Ok(())
     }
 
+    pub(super) fn load(&self) -> Result<Value> {
+        self.ensure_attached()?;
+        status_from_directory(&self.dir)
+    }
+
     pub(super) fn update(&self, transform: impl FnOnce(Value) -> Result<Value>) -> Result<Value> {
         self.ensure_attached()?;
         let lock = lock(&self.dir, c"status.yaml.lock", libc::LOCK_EX)?;
