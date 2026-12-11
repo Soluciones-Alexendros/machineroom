@@ -460,6 +460,7 @@ jobs:
             # Minimal distro images have no Rust toolchain. The shims are still
             # checked: a stub records the canonical command each one delegates to.
             mkdir -p "$tmp/stub"
+            # shellcheck disable=SC2016  # literal script body, expanded by the stub
             printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$MR_STUB_LOG"' 'exit 0' >"$tmp/stub/mr"
             chmod 0755 "$tmp/stub/mr"
             mr_path="$tmp/stub"
