@@ -89,6 +89,8 @@ Son informativas y no entran en `ci-gate`:
    `package.json`. El mismo gate (`gates` → `cut_tag --check-repo`) exige que la versión
    del manifiesto esté por delante del último tag cuando el PR toca
    `.github/workflows/**` o ficheros del circuito de release.
+   El detalle del circuito (readiness antes del tag, ruta idempotente para tags manuales y estado de release-please) está en [release.md](release.md).
+
 2. **Provenance.** El job `provenance` archiva `HEAD`, añade `bin/mr`, `bin/mr-mcp` y
    `machineroom.lock`, calcula `SHA256SUMS`, firma con cosign keyless, genera SBOM y
    aplica la license gate antes de publicar los assets.

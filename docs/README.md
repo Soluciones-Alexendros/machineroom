@@ -16,6 +16,7 @@
 | [package-format.md](package-format.md) | Artefactos de skill: `mr package`, esquema y garantías    |
 | [plan-execution.md](plan-execution.md) | Ejecutor nativo de `mr run PLAN` y matriz frente a Python |
 | [ci.md](ci.md)                         | CI: `ci-gate`, release y matriz e2e                       |
+| [release.md](release.md)               | Circuito único de release, readiness y release-please     |
 
 ## Canon de flota
 
