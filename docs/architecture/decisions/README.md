@@ -43,6 +43,7 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0027](./ADR-0027-formato-artefacto-skills.md)                  | Formato de artefacto de skills                    | Proposed                       | P0        |
 | [ADR-0028](./ADR-0028-migraciones-estado-versionadas.md)            | Migraciones de estado versionadas                 | Proposed                       | P1        |
 | [ADR-0029](./ADR-0029-orquestador-python-herramienta-desarrollo.md) | Orquestador Python como herramienta de desarrollo | Proposed                       | P2        |
+| [ADR-0030](./ADR-0030-canal-distribucion-github-releases.md)        | GitHub Releases como único canal de distribución  | Accepted                       | P2        |
 
 > **Hueco ADR-0015:** el número quedó reservado para «flujo plan/* en dos fases» y
 > nunca se escribió el fichero. No se perdió ni se renumeró: el flujo sigue vivo en
