@@ -645,10 +645,10 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
         value["status"] = json!("not_run");
         return Ok((value, 3));
     }
-    let harness_repairs = repair_harnesses(options, &inspection.runtime)?;
-    value["harnesses_repaired"] = json!(harness_repairs);
     let deviations = repairable(&inspection);
     if deviations.is_empty() && inspection.mismatched.is_empty() {
+        // A consistent runtime still owns the harness re-materialization.
+        value["harnesses_repaired"] = json!(repair_harnesses(options, &inspection.runtime)?);
         value["status"] = json!("ok");
         value["repaired"] = json!([]);
         return Ok((value, 0));
@@ -667,6 +667,7 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
         return Ok((value, 3));
     }
     if options.dry_run {
+        value["harnesses_repaired"] = json!(repair_harnesses(options, &inspection.runtime)?);
         value["status"] = json!("simulated");
         value["planned"] = json!(deviations);
         value["repaired"] = json!([]);
@@ -689,6 +690,7 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
     }
     let deviations = repairable(&inspection);
     if deviations.is_empty() {
+        value["harnesses_repaired"] = json!(repair_harnesses(options, &inspection.runtime)?);
         value["status"] = json!("ok");
         value["repaired"] = json!([]);
         return Ok((value, 0));
@@ -716,6 +718,9 @@ pub fn repair(options: &Options) -> Result<(Value, u8)> {
 
     let final_state = inspect(options)?;
     let mut value = report("repair", options, &final_state)?;
+    // Harness adapters are materialized *from the restored runtime*: repairing
+    // them first would propagate the very corruption this run just fixed.
+    value["harnesses_repaired"] = json!(repair_harnesses(options, &inspection.runtime)?);
     value["status"] = json!(if final_state.outcome == "pass" {
         "ok"
     } else {

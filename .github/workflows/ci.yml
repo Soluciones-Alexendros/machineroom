@@ -515,6 +515,128 @@ jobs:
             tools/execution/tests/test_verifiable_closure.py \
             tools/orchestrator/tests/test_worktrees.py
 
+  # #175: install matrix (OS × harness) on clean homes; corruption/repair, offline
+  # update and rollback. Runs the same script the release smoke uses.
+  e2e-install-matrix:
+    name: e2e-install-matrix (${{ matrix.distro }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu-native
+            image: ""
+          - distro: debian-12-slim
+            # debian 12-slim linux/amd64 (hub digest 2026-11)
+            image: debian@sha256:c67e92c8099ba22853ab4cfda7cfb494d253d6012ca82dee98ba8976772af018
+          - distro: archlinux
+            # archlinux:latest linux/amd64 (hub digest 2026-11)
+            image: archlinux@sha256:fcee73ea1b96e236248f53a213f71276cc9072d9025b58bce9915e32f19963ae
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build static runtime for the matrix
+        run: |
+          set -euo pipefail
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --locked --release --manifest-path runtime/Cargo.toml \
+            --target x86_64-unknown-linux-musl --bin mr --bin mr-mcp
+      - name: Prepare release payloads A and B
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          stage="$RUNNER_TEMP/e2e"
+          rm -rf "$stage"
+          mkdir -p "$stage/bin" "$stage/payload-a"
+          cp "runtime/target/$target/release/mr" "$stage/bin/mr"
+          cp "runtime/target/$target/release/mr-mcp" "$stage/bin/mr-mcp"
+          chmod 0755 "$stage/bin/mr" "$stage/bin/mr-mcp"
+          git archive HEAD | tar -x -C "$stage/payload-a"
+          mkdir -p "$stage/payload-a/bin"
+          cp "$stage/bin/mr" "$stage/bin/mr-mcp" "$stage/payload-a/bin/"
+          PYTHONPATH="$PWD/tools" python3 - "$stage" <<'PY'
+          import json, re, shutil, sys
+          from pathlib import Path
+          from harness.bootstrap import write_release_lock
+
+          stage = Path(sys.argv[1])
+          base = stage / "payload-a"
+          version_a = json.loads((base / "package.json").read_text())["version"]
+          write_release_lock(base)
+
+          newer = stage / "payload-b"
+          shutil.copytree(base, newer)
+          major, minor, patch = (int(part) for part in version_a.split("."))
+          version_b = f"{major}.{minor}.{patch + 1}"
+          for name in ("package.json", ".cursor-plugin/plugin.json"):
+              path = newer / name
+              data = json.loads(path.read_text())
+              data["version"] = version_b
+              path.write_text(json.dumps(data, indent=2) + "\n")
+          manifest = newer / "runtime/Cargo.toml"
+          text = re.sub(r'(?m)^version = "[^"]+"', f'version = "{version_b}"', manifest.read_text(), count=1)
+          manifest.write_text(text)
+          lock = newer / "runtime/Cargo.lock"
+          text = re.sub(
+              r'(name = "machineroom-runtime"\nversion = ")[^"]+(")',
+              rf"\g<1>{version_b}\g<2>",
+              lock.read_text(),
+              count=1,
+          )
+          lock.write_text(text)
+          write_release_lock(newer)
+          print(f"payload A={version_a} payload B={version_b}")
+          PY
+      - name: Run matrix on the runner (ubuntu-native)
+        if: matrix.image == ''
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/e2e"
+          for harness in grok-build codex opencode; do
+            work="$RUNNER_TEMP/e2e-work/$DISTRO/$harness"
+            rm -rf "$work"
+            mkdir -p "$work"
+            E2E_DISTRO="$DISTRO" bash scripts/tests/test_e2e_install_matrix.sh \
+              --binaries "$stage/bin" \
+              --payload-a "$stage/payload-a" \
+              --payload-b "$stage/payload-b" \
+              --harness "$harness" \
+              --work "$work"
+          done
+      - name: Run matrix in the distro container
+        if: matrix.image != ''
+        env:
+          DISTRO: ${{ matrix.distro }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/e2e"
+          for harness in grok-build codex opencode; do
+            work="$RUNNER_TEMP/e2e-work/$DISTRO/$harness"
+            rm -rf "$work"
+            mkdir -p "$work"
+            docker run --rm \
+              --user "$(id -u):$(id -g)" \
+              --env E2E_DISTRO="$DISTRO" \
+              --volume "$stage/bin:/e2e/bin:ro" \
+              --volume "$stage/payload-a:/e2e/payload-a:ro" \
+              --volume "$stage/payload-b:/e2e/payload-b:ro" \
+              --volume "$PWD/scripts/tests/test_e2e_install_matrix.sh:/e2e/matrix.sh:ro" \
+              --volume "$work:/e2e/work" \
+              "$IMAGE" bash /e2e/matrix.sh \
+              --binaries /e2e/bin \
+              --payload-a /e2e/payload-a \
+              --payload-b /e2e/payload-b \
+              --harness "$harness" \
+              --work /e2e/work/run
+          done
+
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'
     strategy:
@@ -564,6 +686,7 @@ jobs:
         semgrep,
         distro-smoke,
         runtime-rust,
+        e2e-install-matrix,
       ]
     if: always()
     permissions: {}
@@ -580,6 +703,7 @@ jobs:
             pipeline-python pipeline-node canon caller-reusable-path gates zizmor
             private-denylist validate changes diagrams readiness secret-scan
             license-gate codeql semgrep distro-smoke runtime-rust
+            e2e-install-matrix
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
           ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams readiness' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}
