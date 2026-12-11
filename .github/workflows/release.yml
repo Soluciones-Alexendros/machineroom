@@ -56,13 +56,20 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           uv run --project tools python3 tools/validate/release_coherence.py --release-gate
           uv run --project tools python3 tools/version/cut_tag.py --extract-notes "$VERSION" --notes-file notes.md
-          gh release create "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+          # Idempotent: the main-push path already created this release.
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "release ${GITHUB_REF_NAME} already exists; assets are attested by the provenance job"
+          else
+            gh release create "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+          fi
       - name: Cut annotated tag on main
         id: cut
         if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Never cut a tag without changelog notes for the manifest version.
+          uv run --project tools python3 tools/version/cut_tag.py --check-readiness
           uv run --project tools python3 tools/version/cut_tag.py --apply --notes-file notes.md
       - name: Push tag and create GitHub Release
         if: github.ref == 'refs/heads/main' && steps.cut.outputs.tagged == 'true'

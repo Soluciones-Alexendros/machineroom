@@ -34,6 +34,11 @@ Correcciones del primer release del monolito:
   requerido, lanes bloqueantes e informativas, construcción y verificación de releases y
   alcance de la matriz e2e.
 
+## [11.2.1] - 2026-12-11
+
+- Circuito de release único: `cut_tag --check-readiness` impide cortar un tag sin sección de changelog, la creación de release en pushes de tag manuales es idempotente y `docs/release.md` describe el flujo completo.
+- Documentado que release-please sigue bloqueado por la GitHub App de flota (ADR-0014): no hay automatización de PR de release.
+
 ## [Unreleased]
 
 - `local-maintenance` 9.0.1 -> 9.0.2 (patch)
