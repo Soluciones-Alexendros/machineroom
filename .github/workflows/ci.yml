@@ -14,7 +14,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # E10: shared first job. Every lane that consumes uv, cargo, node or gh waits
+  # for this instead of discovering a missing tool minutes into setup.
+  preflight:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-preflight.yml
+
   pipeline-python:
+    needs: preflight
     permissions:
       contents: read
       pull-requests: read
@@ -26,6 +34,7 @@ jobs:
       uv-project: tools
 
   pipeline-node:
+    needs: preflight
     permissions:
       contents: read
       pull-requests: read
@@ -39,6 +48,7 @@ jobs:
       e2e: false
 
   canon:
+    needs: preflight
     permissions:
       contents: read
       pull-requests: read
@@ -57,32 +67,12 @@ jobs:
       test-command: make -f templates/product/Makefile test
       smoke-command: MR_SMOKE_FIXTURE=1 bash scripts/smoke.sh
 
-  # Callers pin reusable-static.yml by full SHA; one runner proves that object exists.
-  caller-reusable-path:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Verify pinned reusable-static SHA resolves
-        env:
-          # Keep in sync with stacks/*/ci.yml fleet pins when bumped.
-          PINNED_SHA: 676be757002f5208a1201a72e4f61e5081a540d4
-        run: |
-          set -euo pipefail
-          git fetch --depth=1 origin "${PINNED_SHA}"
-          git cat-file -e "${PINNED_SHA}^{commit}"
-          git ls-tree -r --name-only "${PINNED_SHA}" -- .github/workflows/reusable-static.yml \
-            | grep -qx '.github/workflows/reusable-static.yml'
-          echo "caller-path-ok ${PINNED_SHA}"
-
+  # Consolidated lane: repository gates, workflow linting, pinned caller path and
+  # run-validation used to be four jobs with four checkouts. They run once here.
   gates:
+    needs: preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -132,16 +122,18 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
         run: uv run --project tools python3 tools/version/cut_tag.py --check-repo --base "origin/${BASE_REF}"
-
-  zizmor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      # Callers pin reusable-static.yml by full SHA; one runner proves that object exists.
+      - name: Verify pinned reusable-static SHA resolves
+        env:
+          # Keep in sync with stacks/*/ci.yml fleet pins when bumped.
+          PINNED_SHA: 676be757002f5208a1201a72e4f61e5081a540d4
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "${PINNED_SHA}"
+          git cat-file -e "${PINNED_SHA}^{commit}"
+          git ls-tree -r --name-only "${PINNED_SHA}" -- .github/workflows/reusable-static.yml \
+            | grep -qx '.github/workflows/reusable-static.yml'
+          echo "caller-path-ok ${PINNED_SHA}"
       - name: Install zizmor v1.31.1 (pinned checksum)
         env:
           ZIZMOR_VERSION: "1.31.1"
@@ -158,9 +150,14 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: zizmor offline
         run: zizmor --offline --min-severity=medium .github/workflows
+      - name: Canonical validation (preflight already ran)
+        env:
+          MR_PREFLIGHT_SKIP: "1"
+        run: uv run --project tools bash run-validation.sh --skip-pytest
 
   private-denylist:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -179,22 +176,6 @@ jobs:
           HYGIENE_DENYLIST: ${{ secrets.HYGIENE_DENYLIST }}
           MACHINEROOM_PRIVATE_PATTERNS: ${{ secrets.HYGIENE_DENYLIST }}
         run: uv run --project tools python3 tools/validate/private_denylist.py
-
-  validate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
-        with:
-          python-version: "3.12"
-      - run: uv sync --frozen --project tools
-      - run: uv run --project tools bash run-validation.sh --skip-pytest
 
   changes:
     runs-on: ubuntu-latest
@@ -237,7 +218,7 @@ jobs:
           fi
 
   diagrams:
-    needs: [changes]
+    needs: [preflight, changes]
     if: needs.changes.outputs.diagrams == 'true'
     permissions:
       contents: read
@@ -265,9 +246,10 @@ jobs:
           path: docs/architecture/diagrams/rendered/
           retention-days: 14
 
-  secret-scan:
+  # Consolidated security lane: secret scan + license gate shared one checkout.
+  security:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -275,16 +257,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./skills/project-status/actions/secret-scan
-
-  license-gate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Install Syft v1.57.2 (pinned checksum)
         env:
           SYFT_VERSION: "1.57.2"
@@ -316,6 +288,9 @@ jobs:
             --sbom "$SBOM" \
             --allowlist tools/validate/license_allowlist.txt
 
+  # CodeQL keeps the exact job id `codeql`: code scanning identifies this
+  # configuration as `ci.yml:codeql`. Renaming it leaves the configuration in
+  # `main` unresolvable and the PR check reports NEUTRAL.
   codeql:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -334,7 +309,8 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
 
-  semgrep:
+  # Semgrep stays separate: it does not own a code-scanning configuration.
+  sast:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -480,6 +456,7 @@ jobs:
           unset MR_STUB_LOG
 
   runtime-rust:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -507,18 +484,13 @@ jobs:
         run: |
           set -euo pipefail
           export MR_TEST_RUST_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
-          uv run --frozen --project tools pytest -q \
-            tools/orchestrator/tests/test_operator_flow.py tools/harness/tests/test_doctor.py
-          MR_PLAN_CORE="$MR_TEST_RUST_BIN" uv run --frozen --project tools pytest -q \
-            tools/execution/tests/test_product_closure_evidence.py \
-            tools/execution/tests/test_run_verified.py \
-            tools/execution/tests/test_verifiable_closure.py \
-            tools/orchestrator/tests/test_worktrees.py
+          uv run --frozen --project tools pytest -q tools/harness/tests/test_doctor.py
 
   # #175: install matrix (OS × harness) on clean homes; corruption/repair, offline
   # update and rollback. Runs the same script the release smoke uses.
   e2e-install-matrix:
     name: e2e-install-matrix (${{ matrix.distro }})
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -652,7 +624,7 @@ jobs:
   # F6.1: required when path filter matches; hard-fail on auditor crash / missing
   # evidence or blocking findings (fail-on-blocking=true; Wave C GO 2026-12-06).
   readiness:
-    needs: [changes]
+    needs: [preflight, changes]
     if: needs.changes.outputs.readiness == 'true'
     permissions:
       contents: read
@@ -669,21 +641,18 @@ jobs:
     name: ci-gate
     needs:
       [
+        preflight,
         pipeline-python,
         pipeline-node,
         canon,
-        caller-reusable-path,
         gates,
-        zizmor,
         private-denylist,
-        validate,
         changes,
         diagrams,
         readiness,
-        secret-scan,
-        license-gate,
+        security,
         codeql,
-        semgrep,
+        sast,
         distro-smoke,
         runtime-rust,
         e2e-install-matrix,
@@ -700,9 +669,8 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           REQUIRED_JOBS: >-
-            pipeline-python pipeline-node canon caller-reusable-path gates zizmor
-            private-denylist validate changes diagrams readiness secret-scan
-            license-gate codeql semgrep distro-smoke runtime-rust
+            preflight pipeline-python pipeline-node canon gates private-denylist
+            changes diagrams readiness security codeql sast distro-smoke runtime-rust
             e2e-install-matrix
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).

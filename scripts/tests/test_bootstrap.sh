@@ -16,10 +16,9 @@ cp -a "$ROOT/tools/harness/." "$PACKAGE/tools/harness/"
 cp -a "$ROOT/tools/structured_failure.py" "$PACKAGE/tools/structured_failure.py"
 mkdir -p "$PACKAGE/scripts"
 cp "$ROOT/tools/contracts/plan.py" "$PACKAGE/tools/contracts/"
-cp "$ROOT/tools/orchestrator/"{runner,verifiers,worktrees}.py "$PACKAGE/tools/orchestrator/"
 cp "$ROOT/machineroom" "$PACKAGE/"
 cp "$ROOT/machineroom-install" "$PACKAGE/"
-cp "$ROOT/tools/"{operator_cli.py,operator_routines.py,pyproject.toml,uv.lock} "$PACKAGE/tools/"
+cp "$ROOT/tools/"{operator_routines.py,pyproject.toml,uv.lock} "$PACKAGE/tools/"
 cp -a "$ROOT/scripts/runtime-sync.sh" "$PACKAGE/scripts/runtime-sync.sh"
 if ! command -v cargo >/dev/null 2>&1; then
   echo "not_run: cargo not on PATH for the native bootstrap lane" >&2

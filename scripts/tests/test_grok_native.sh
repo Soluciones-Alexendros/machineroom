@@ -1,5 +1,6 @@
 #!/bin/bash
-# Grok Build native discovery (level B): grok inspect must list the catalog.
+# Grok Build native discovery (level B) through `mr doctor --native`:
+# `grok inspect` must list the catalog installed in an isolated home.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 if ! command -v grok >/dev/null 2>&1; then
@@ -57,21 +58,23 @@ PY
 HOME="$HOME_DIR" "$MR_BIN" install --harness grok-build --user --runtime "$RUNTIME" --json >"$TMP/install.json"
 
 # The user-scope fixture isolates Grok discovery from the host account and project trust.
-HOME="$HOME_DIR" XDG_CONFIG_HOME="$HOME_DIR/.config" PYTHONPATH="$ROOT/tools" python3 - "$PROJECT" "$ROOT" <<'PY'
-import os
-import sys
-from pathlib import Path
-
-catalog = Path(sys.argv[2])
-from harness.grok import grok_discovery_check
-
-project = Path(sys.argv[1])
-expected = {p.name for p in (catalog / "skills").iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
-check = grok_discovery_check(project, expected)
-if check.outcome != "pass":
-    print(f"FAIL grok_discovery_check: {check.outcome} {check.detail}", file=sys.stderr)
-    raise SystemExit(3 if check.outcome in {"blocked", "not_run"} else 1)
-print(check.detail)
+set +e
+HOME="$HOME_DIR" XDG_CONFIG_HOME="$HOME_DIR/.config" \
+  "$MR_BIN" doctor --harness grok-build --target "$PROJECT" --source "$ROOT" --native --json \
+  >"$TMP/doctor.json"
+doctor_rc=$?
+set -e
+echo "mr doctor --native exit=${doctor_rc}"
+python3 - "$TMP/doctor.json" "$doctor_rc" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+by_id = {check["id"]: check for check in report["checks"]}
+native = by_id["grok-build-native-discovery"]
+assert native["level"] == "B", native
+assert native["outcome"] == "pass", native
+assert report["capabilities"].get("B") == "pass", report
+assert int(sys.argv[2]) == 0, sys.argv[2]
+print(native["detail"])
 PY
 
 echo "test_grok_native: PASS"

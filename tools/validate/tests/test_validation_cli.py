@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +47,9 @@ def test_check_index_reports_drift_without_writing(tmp_path: Path, index_exists:
         "---\nname: demo\ndescription: Fixture skill\nmetadata:\n  domain: role\n---\n# Demo\n",
         encoding="utf-8",
     )
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copy2(ROOT / "scripts" / "preflight.sh", scripts / "preflight.sh")
     tools = tmp_path / "tools"
     tools.mkdir()
     (tools / "skill-index").symlink_to(ROOT / "tools/skill-index", target_is_directory=True)

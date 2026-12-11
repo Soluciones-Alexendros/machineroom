@@ -58,7 +58,7 @@ def test_diagrams_job_feeds_ci_gate() -> None:
     assert "diagrams" in needs
     assert "changes" in needs
     diagrams = _workflow()["jobs"]["diagrams"]
-    assert diagrams.get("needs") == ["changes"]
+    assert diagrams.get("needs") == ["preflight", "changes"]
     assert "needs.changes.outputs.diagrams" in str(diagrams.get("if", ""))
 
 

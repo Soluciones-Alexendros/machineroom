@@ -259,6 +259,30 @@ fn opencode_checks_are_registered_including_native_discovery() {
 }
 
 #[test]
+fn cursor_diagnostics_reuse_the_grok_layout_without_being_an_install_target() {
+    let scratch = Scratch::new();
+    scratch.healthy();
+    let mut options = scratch.options();
+    options.harness = "cursor".into();
+    let (report, _) = doctor::report(&options).unwrap();
+    let static_install = by_id(&report, "cursor-static-install");
+    assert_eq!(static_install["level"], "A");
+    assert_eq!(static_install["outcome"], "fail");
+    assert!(
+        static_install["detail"]
+            .as_str()
+            .unwrap()
+            .contains("rules/machineroom.mdc missing")
+    );
+    assert_eq!(report["capabilities"]["A"], "fail");
+    assert!(
+        !checks(&report)
+            .iter()
+            .any(|check| check["id"].as_str().unwrap().starts_with("grok-build-"))
+    );
+}
+
+#[test]
 fn native_package_manifest_is_the_doctor_gate_and_tampering_fails() {
     let scratch = Scratch::new();
     checkout(&scratch.source(), "1.2.3");

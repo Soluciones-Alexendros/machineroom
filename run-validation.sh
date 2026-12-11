@@ -39,28 +39,9 @@ cd "$ROOT"
 
 echo "=== Machineroom validation (canonical) ==="
 
-# Preflight (E10): falla rápido y con remediación si falta toolchain.
-if [ "${MR_PREFLIGHT_SKIP:-0}" != "1" ]; then
-  missing_tools=()
-  check_tool() {
-    local cmd="$1" hint="$2"
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-      missing_tools+=("$cmd — $hint")
-    fi
-  }
-  check_tool uv "instala uv: https://docs.astral.sh/uv/getting-started/installation/"
-  check_tool cargo "instala Rust: https://rustup.rs"
-  check_tool node "instala Node 22+ (nvm o el paquete de tu distro)"
-  check_tool gh "instala GitHub CLI: https://cli.github.com"
-  if [ "${#missing_tools[@]}" -gt 0 ]; then
-    echo "ERROR: preflight de toolchain incompleto:" >&2
-    for item in "${missing_tools[@]}"; do
-      echo "  - $item" >&2
-    done
-    echo "Instálalos o ejecuta con MR_PREFLIGHT_SKIP=1 si sabes lo que haces." >&2
-    exit 2
-  fi
-fi
+# Preflight (E10): falla rápido y con remediación si falta toolchain. En CI lo
+# ejecuta el job `preflight`; aquí queda para `make validate` y uso local.
+bash "$ROOT/scripts/preflight.sh"
 
 # The Rust runtime is the canonical catalog generator: build it once and let
 # generate.py delegate to it (the shim never reimplements the index).

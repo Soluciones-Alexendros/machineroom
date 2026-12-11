@@ -126,12 +126,6 @@ ALLOWED_FILES = {
     "tools/contracts/tests/test_plan.py",
     "tools/skill-router/tests/test_catalog_14.py",
     "templates/harness/plan.md",
-    "tools/orchestrator/run.py",
-    "tools/orchestrator/tests/test_full_flow.py",
-    "tools/orchestrator/tests/test_orchestration_red.py",
-    "tools/orchestrator/tests/test_scheduler.py",
-    "scripts/tests/test_cursor_orchestration.sh",
-    "scripts/tests/test_orchestration_core.sh",
     "tools/workspace-router/tests/test_task_lifecycle.py",
     # Bootstrap keeps a documented fallback to the pre-8.0 repository variable.
     "scripts/bootstrap.sh",
