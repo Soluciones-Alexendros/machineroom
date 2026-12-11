@@ -4,6 +4,10 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [11.3.1] - 2026-12-11
+
+- `web-owasp` 8.0.0 -> 8.0.1 (patch): sus referencias `supply-chain`, `modern-threats`, `dependency-audit-pipeline` y `dependency-audit-ecosystems` pasan a stubs con `canonical: skills/role-linux/references/<nombre>.md`, para que exista una sola fuente y no deriven copias.
+
 ## [11.3.0] - 2026-12-11
 
 - Retirado el orquestador Python de desarrollo (#207): `tools/orchestrator/`,
