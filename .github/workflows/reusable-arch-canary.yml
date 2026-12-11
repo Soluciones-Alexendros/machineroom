@@ -30,10 +30,15 @@ jobs:
           evidence="$RUNNER_TEMP/arch-canary-$MODE"
           clients="$RUNNER_TEMP/arch-mcp-clients-$MODE"
           mkdir -p "$evidence" "$clients"
+          target=x86_64-unknown-linux-musl
+          rustup target add "$target"
+          cargo build --locked --release --manifest-path runtime/Cargo.toml --target "$target" --bin mr --bin mr-mcp
           docker pull "$image"
           resolved=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
           docker run --rm --init \
+            -e "MR_CANARY_BIN_DIR=/canary" \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/src,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/runtime/target/$target/release,target=/canary,readonly" \
             --mount "type=bind,source=$evidence,target=/evidence" \
             --mount "type=bind,source=$clients,target=/mcp-clients" \
             "$resolved" bash /src/scripts/tests/test_arch_canary.sh "$MODE" "$resolved" /evidence /mcp-clients

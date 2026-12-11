@@ -40,7 +40,14 @@ def _call(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedP
 
 def _mr(source: Path, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     binary = source / "bin/mr"
-    command = str(binary) if binary.is_file() else shutil.which("mr", path=env["PATH"]) or "mr"
+    command = str(binary) if binary.is_file() else shutil.which("mr", path=env["PATH"])
+    if command is None:
+        return subprocess.CompletedProcess(
+            ["mr", *args],
+            127,
+            "",
+            "mr binary not found: expected bin/mr in the source payload or mr on PATH",
+        )
     return subprocess.run(
         [command, *args],
         capture_output=True,

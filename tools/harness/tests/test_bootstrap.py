@@ -12,7 +12,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from harness.bootstrap import append_release_lock, safe_extract, verify_release_lock  # noqa: E402
+from harness.bootstrap import (  # noqa: E402
+    append_release_lock,
+    safe_extract,
+    verify_release_lock,
+    write_release_lock,
+)
 
 
 def _archive(root: Path, members: list[tuple[str, bytes]], *, compressed: bool = True) -> Path:
@@ -45,6 +50,27 @@ def test_release_lock_is_reproducible_and_rejects_drift(tmp_path: Path) -> None:
         with pytest.raises(ValueError, match=r"machineroom\.lock does not match"):
             verify_release_lock(package, required=True)
     assert locks[0] == locks[1]
+
+
+def test_write_release_lock_matches_the_archive_generator(tmp_path: Path) -> None:
+    version = "10.0.2"
+    prefix = f"machineroom-{version}"
+    members = [(f"{prefix}/package.json", b'{"version":"10.0.2"}'), (f"{prefix}/skills/a/SKILL.md", b"skill")]
+    work = tmp_path / "archive"
+    work.mkdir()
+    archive = _archive(work, members, compressed=False)
+    append_release_lock(archive, version)
+    extracted = work / "extracted"
+    safe_extract(archive, extracted)
+    packaged = (extracted / prefix / "machineroom.lock").read_bytes()
+
+    tree = extracted / prefix
+    packaged = (tree / "machineroom.lock").read_bytes()
+    (tree / "machineroom.lock").unlink()
+
+    write_release_lock(tree)
+    assert (tree / "machineroom.lock").read_bytes() == packaged
+    verify_release_lock(tree, required=True)
 
 
 def test_valid_archive_extracts_private_files(tmp_path: Path) -> None:

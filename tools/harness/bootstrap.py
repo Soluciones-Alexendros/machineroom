@@ -124,6 +124,16 @@ def _lock_bytes(root: Path) -> bytes:
     return (json.dumps({"schema_version": 1, "files": files}, sort_keys=True, indent=2) + "\n").encode()
 
 
+def write_release_lock(root: Path) -> Path:
+    """Write the deterministic inventory of a release-shaped tree in place."""
+    root = Path(root)
+    target = root / LOCK_NAME
+    if target.is_symlink():
+        raise ValueError(f"{LOCK_NAME} must not be a symlink: {target}")
+    target.write_bytes(_lock_bytes(root))
+    return target
+
+
 def verify_release_lock(root: Path, *, required: bool = False) -> None:
     lock = root / LOCK_NAME
     if not required and not lock.exists() and not lock.is_symlink():
