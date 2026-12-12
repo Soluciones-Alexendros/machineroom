@@ -55,6 +55,41 @@ Este informe cierra la verificación que dejó abierta la auditoría remota del 
 - **N18 (bajo).** `gh attestation verify` no fija `--signer-workflow` (`release.rs:165`), y `MR_BOOTSTRAP_REPOSITORY` cambia el repositorio contra el que se verifica (`release.rs:172-175`).
 - **N19 (bajo).** `tools/orchestrator/`, `tools/site_catalog/` y `tools/email/` no tienen ficheros versionados; solo quedan `__pycache__` locales.
 
+## Hallazgos durante la implementación (2026-12-12)
+
+Los verificadores independientes revisaron las correcciones y encontraron estos
+fallos, que se corrigieron en la misma pila de PRs (#219 → #220 → #221):
+
+- **N20 (alto, regresión confirmada).** El rebase de #138 (`886e0d2`) sacó
+  `pub mod router;` y `pub(crate) mod native_audit;` de `runtime/src/lib.rs`, junto
+  con el subcomando `route` y el despacho de `plan_run`. Desde entonces esos ficheros
+  no se compilaban y sus tests no se ejecutaban. Consecuencias: **N3 era una
+  regresión** y no una carencia (las rutinas `auditar` y `diagnosticar` ya tenían
+  código nativo), y N16 tenía la misma causa. Se corrige en #220 y lo cubre
+  `runtime/tests/routines.rs`.
+- **N21 (alto).** Con la primera corrección de N10, un árbol `--source` colocado
+  junto a un `.tar.gz` y un `SHA256SUMS` auténticos se instalaba como `release`
+  aunque se hubiera modificado y se hubiera regenerado su lock: el archivo
+  autenticado nunca se comparaba con el árbol. Corrección: `bind_tree`. Tiene test de
+  regresión con comprobación de mutación.
+- **N22 (medio, carrera reproducida).** El árbol se lee dos veces, una para verificar
+  y otra para copiar, y `write_installed_inventory` volvía a sellar la copia. Un árbol
+  reescrito entre las dos lecturas quedaba instalado con la procedencia del
+  verificado, y la carrera se ganó en el intento 31. Corrección: `check_stage`. Tras
+  ella, 0 instalaciones manipuladas en 80 intentos.
+- **N23 (bajo).** Las versiones 1.0.229 de `serde`, `serde_core` y `serde_derive`
+  estaban _yanked_, y el runtime no tenía auditoría de dependencias. Se añade
+  `dependency-audit.yml` (#221).
+- **N13 reclasificado.** El test de UID ya corría en CI con `--ignored`. El del
+  sandbox necesita el build `musl` estático, porque el invitado de bwrap no monta
+  `/usr`; con ese build pasa en local.
+- **Consumidores rotos por la retirada de shims, detectados en revisión:** el paso de
+  CI que llamaba al `test_doctor.py` borrado, el canary de Arch (sin
+  `--allow-unauthenticated` y con llamadas a `doctor.py`), y el smoke post-release
+  (`HOME` inexistente y versión `latest` en lugar de la publicada).
+- **`repair --source` no necesita el opt-in.** Repara anclado a los digests del
+  manifiesto instalado, así que un árbol sin autenticar no puede inyectar contenido.
+
 ## Estado E1–E14
 
 | Id  | Estado    | Evidencia                                                                                             |
@@ -103,4 +138,6 @@ Este informe cierra la verificación que dejó abierta la auditoría remota del 
 2. Se añade N10 como alto. La ruta `--source` falla cerrada salvo con `--allow-unauthenticated`, por decisión del operador del 2026-12-11.
 3. Los shims se retiran ya, no en «la siguiente major». La próxima versión es **12.0.0**.
 4. N2 y N7 se rebajan por falsos positivos parciales.
-5. La matriz e2e de CI usa `--source` sin `SHA256SUMS`. Tras corregir N10 tendrá que pasar `--allow-unauthenticated` de forma explícita, o generar `SHA256SUMS` con un `gh` stub.
+5. La matriz e2e de CI usa `--source` sin `SHA256SUMS`, así que tras N10 pasa `--allow-unauthenticated` de forma explícita. El camino autenticado lo cubre `test_install_snippet.sh` con un `gh` simulado.
+6. El repo exige subir `package.json` cuando un PR toca workflows o el CHANGELOG, y cada push a `main` por delante del tag publica una release. Por eso la 12.0.0 se prepara en #219 y las fases 2-4 se apilan sobre él: el merge final corta una sola release.
+7. N3 deja de ser «generador nativo o retirada»: se restaura el código existente (N20).
