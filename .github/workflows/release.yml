@@ -353,8 +353,9 @@ jobs:
           status=0
           for harness in grok-build codex opencode; do
             rc=0
+            mkdir -p "$TMP/home-$harness"
             HOME="$TMP/home-$harness" bash scripts/tests/install_snippet.sh \
-              --harness "$harness" --repo "$TMP/$harness" || rc=$?
+              --version "${VERSION}" --harness "$harness" --repo "$TMP/$harness" || rc=$?
             case "$rc" in
               0) echo "${harness}: pass" ;;
               3) echo "${harness}: not_run (harness dependency unavailable on this runner)" ;;

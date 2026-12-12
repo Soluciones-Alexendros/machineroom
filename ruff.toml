@@ -21,7 +21,6 @@ max-complexity = 10
 "tools/skill-index/load.py" = ["PLW0603"]
 "tools/structured_failure.py" = ["N818"]
 "tools/execution/registry.py" = ["E402"]
-"tools/harness/tests/test_doctor.py" = ["E402"]
 "tools/harness/tests/test_cursor_install.py" = ["E402"]
 "tools/harness/tests/test_cursor_plugin.py" = ["E402"]
 "tools/harness/tests/test_pi_catalog_discovery.py" = ["E402"]

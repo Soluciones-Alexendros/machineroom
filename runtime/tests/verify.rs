@@ -490,3 +490,42 @@ fn rewritten_manifest_cannot_hide_a_tampered_local_runtime() {
     let error = doctor_fast(&current).unwrap_err().to_string();
     assert!(error.contains("deny_list.py"), "{error}");
 }
+
+/// A tree next to an authentic archive is a release only if it is that archive's
+/// payload: a tampered tree with a regenerated lock must not ride on the
+/// authenticated artifact.
+#[test]
+fn source_tree_must_match_its_authenticated_sibling_archive() {
+    let release = Release::new();
+    let digest = archive_digest(&release.archive);
+    sums(release.root.path(), &format!("{digest}  {ARCHIVE}\n"));
+    let install = || {
+        release
+            .mr()
+            .env("FIXTURE", release.root.path())
+            .env("APPROVED", "true")
+            .args(["install", "--source"])
+            .arg(&release.source)
+            .output()
+            .unwrap()
+    };
+    let output = install();
+    assert!(output.status.success(), "{}", combined(&output));
+    assert_eq!(release.manifest()["verified"]["source"], "release");
+    assert_eq!(release.manifest()["origin"], "release:1.0.0");
+
+    file(&release.source.join("skills/example/SKILL.md"), "tampered");
+    write_inventory(&release.source);
+    let output = install();
+    assert!(!output.status.success(), "{}", combined(&output));
+    assert!(
+        combined(&output).contains("does not match the authenticated archive"),
+        "{}",
+        combined(&output)
+    );
+    let installed = fs::read_to_string(release.current().join("skills/example/SKILL.md")).unwrap();
+    assert_eq!(
+        installed, VERSION,
+        "the tampered tree reached the active runtime"
+    );
+}

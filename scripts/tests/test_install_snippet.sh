@@ -96,12 +96,13 @@ chmod 0755 "$TMP/fakebin/gh"
 
 run_block() {
   local assets=$1 attest=$2 home=$3
+  shift 3
   mkdir -p "$home"
   env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u MR_BOOTSTRAP_REPOSITORY -u MR_GH_BIN \
     HOME="$home" PATH="$TMP/fakebin:$PATH" TMPDIR="$TMP" \
     FAKE_VERSION="$VERSION" FAKE_ASSETS="$assets" FAKE_ATTEST="$attest" \
     FAKE_LOG="$TMP/attestation.log" FAKE_SIGNER="$SIGNER" \
-    bash "$ROOT/scripts/tests/install_snippet.sh" --harness codex --repo "$home/Work/mi-proyecto"
+    bash "$ROOT/scripts/tests/install_snippet.sh" "$@" --harness codex --repo "$home/Work/mi-proyecto"
 }
 
 expect_refused() {
@@ -134,7 +135,10 @@ grep -q "attestation verify" "$TMP/attestation.log"
 
 HOME_OK="$TMP/home-ok"
 for attempt in first rerun; do
-  if ! run_block "$TMP/assets/good" ok "$HOME_OK" >"$TMP/ok-$attempt.log" 2>&1; then
+  # The rerun pins the version as the post-release smoke does (--version).
+  pin=()
+  if [[ "$attempt" == rerun ]]; then pin=(--version "$VERSION"); fi
+  if ! run_block "$TMP/assets/good" ok "$HOME_OK" "${pin[@]}" >"$TMP/ok-$attempt.log" 2>&1; then
     cat "$TMP/ok-$attempt.log" >&2
     echo "FAIL: authentic release ($attempt) was not installed" >&2
     exit 1

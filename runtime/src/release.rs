@@ -520,12 +520,47 @@ fn sibling_artifact(root: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
     Ok(None)
 }
 
+/// Unpack a release archive into `work` and return its single top-level directory.
+fn unpack(archive: &Path, work: &Path) -> Result<PathBuf> {
+    let unpack = work.join("extract");
+    fs::create_dir(&unpack)?;
+    extract(File::open(archive)?, &unpack)?;
+    let roots = fs::read_dir(&unpack)?.collect::<io::Result<Vec<_>>>()?;
+    match roots.as_slice() {
+        [entry] if entry.file_type()?.is_dir() => Ok(entry.path()),
+        _ => Err("release archive must contain a single top-level directory".into()),
+    }
+}
+
+/// Bind an unpacked tree to the authenticated archive next to it. Authenticating the
+/// sibling artifact proves nothing about the tree unless both carry the same lock:
+/// `payload_inventory` already holds the tree to exactly the files of its own lock.
+fn bind_tree(root: &Path, archive: &Path) -> Result<()> {
+    let work = tempfile::tempdir()?;
+    let published = unpack(archive, work.path())?;
+    let read_lock = |dir: &Path| -> Result<Vec<u8>> {
+        read_bounded(File::open(dir.join(LOCK))?, crate::LOCK_LIMIT)
+    };
+    let expected = read_lock(&published).map_err(
+        |_| "the authenticated release archive has no machineroom.lock to bind the tree to",
+    )?;
+    if read_lock(root)? != expected {
+        return Err(format!(
+            "release tree does not match the authenticated archive {}",
+            archive.display()
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// Verify an unpacked release tree, authenticating the sibling artifact when published.
 fn verify_tree(root: &Path) -> Result<Value> {
     let payload = payload_inventory(root, &[])?;
     match sibling_artifact(root)? {
         Some((archive, sums)) => {
             let authentication = authenticate_archive(&archive, &sums, &repository())?;
+            bind_tree(root, &archive)?;
             Ok(compose(Some(&payload), Some(&authentication)))
         }
         None => Ok(compose(Some(&payload), None)),
@@ -543,14 +578,7 @@ fn verify_archive(path: &Path) -> Result<Value> {
     }
     let authentication = authenticate_archive(path, &sums, &repository())?;
     let work = tempfile::tempdir()?;
-    let unpack = work.path().join("extract");
-    fs::create_dir(&unpack)?;
-    extract(File::open(path)?, &unpack)?;
-    let roots = fs::read_dir(&unpack)?.collect::<io::Result<Vec<_>>>()?;
-    let root = match roots.as_slice() {
-        [entry] if entry.file_type()?.is_dir() => entry.path(),
-        _ => return Err("release archive must contain a single top-level directory".into()),
-    };
+    let root = unpack(path, work.path())?;
     let payload = payload_inventory(&root, &[])?;
     Ok(compose(Some(&payload), Some(&authentication)))
 }

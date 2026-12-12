@@ -466,11 +466,11 @@ jobs:
           cargo test --locked --manifest-path runtime/Cargo.toml --target "$target" \
             --test runtime mcp_rejects_connected_peer_with_different_uid -- --ignored
           cargo build --locked --manifest-path runtime/Cargo.toml --target "$target"
-      - name: Check plan execution through the native binary
+      - name: Documented install block with the static binary (N1)
         run: |
           set -euo pipefail
-          export MR_TEST_RUST_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
-          uv run --frozen --project tools pytest -q tools/harness/tests/test_doctor.py
+          export MR_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
+          uv run --frozen --project tools bash scripts/tests/test_install_snippet.sh
 
   # #175: install matrix (OS × harness) on clean homes; corruption/repair, offline
   # update and rollback. Runs the same script the release smoke uses.

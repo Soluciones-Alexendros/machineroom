@@ -106,8 +106,9 @@ def _doctor_result(result: subprocess.CompletedProcess[str], level: str) -> dict
 
 
 def _check_native(harness: Harness, project: Path, source: Path, env: dict[str, str]) -> dict[str, Any]:
-    result = _call(
-        "doctor.py",
+    result = _mr(
+        source,
+        "doctor",
         "--harness",
         harness.value,
         "--target",
@@ -206,12 +207,24 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
         }
         binary = source / "bin" / "mr"
         if binary.is_file():
-            # The doctor shim resolves the native CLI through MR_BIN.
+            # Native CLI resolution for tools that read MR_BIN.
             env["MR_BIN"] = str(binary)
         Path(env["CODEX_HOME"]).mkdir(parents=True)
         Path(env["XDG_RUNTIME_DIR"]).mkdir(mode=0o700)
         version = json.loads((source / "package.json").read_text(encoding="utf-8"))["version"]
-        installed = _mr(source, "install", "--version", version, "--source", str(source), "--json", env=env)
+        # The canary payload is a local git archive with no SHA256SUMS next to it:
+        # installing it is an explicit unauthenticated opt-in (12.0.0).
+        installed = _mr(
+            source,
+            "install",
+            "--version",
+            version,
+            "--source",
+            str(source),
+            "--allow-unauthenticated",
+            "--json",
+            env=env,
+        )
         report: dict[str, Any] = {
             "schema_version": 1,
             "image": image,
@@ -244,8 +257,9 @@ def run_canary(source: Path, image: str, pins: dict[str, str], *, benchmark_hook
                 entry["level_a"] = {"outcome": "fail", "detail": linked.stderr.strip()}
                 continue
             checks = ["--full"] if spec.full_components else []
-            doctor = _call(
-                "doctor.py",
+            doctor = _mr(
+                source,
+                "doctor",
                 "--harness",
                 harness.value,
                 "--target",

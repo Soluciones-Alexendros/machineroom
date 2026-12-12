@@ -80,6 +80,15 @@ points `MR_GH_BIN` at a shell fixture that copies the local archive and `SHA256S
 records each attestation call and exits non-zero when `APPROVED` is not `true`. No test
 needs network access or a real GitHub CLI.
 
+## Trees next to an authenticated archive
+
+When `SHA256SUMS` and the archive sit next to a `--source` tree, `verify_tree`
+authenticates the archive and then **binds** the tree to it: the tree's
+`machineroom.lock` must be byte-identical to the one inside the authenticated archive,
+and `payload_inventory` already holds the tree to exactly the files of that lock. A tree
+edited after extraction, even with a regenerated lock, fails with "release tree does not
+match the authenticated archive".
+
 ## Unauthenticated local sources
 
 A `--source` tree with no `SHA256SUMS` and artifact next to it is only consistent with its
