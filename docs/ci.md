@@ -90,7 +90,7 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `security`           | Escaneo de secretos + SBOM CycloneDX y allowlist de licencias                                                |
 | `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning       |
 | `sast`               | Semgrep (`p/python`, `r/bash`) con severidad ERROR                                                           |
-| `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: shims e instalación mínima                                             |
+| `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: `bash -n` y `mr install --dry-run`                                     |
 | `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests y build estático (`musl`)                                           |
 | `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
 
@@ -147,7 +147,7 @@ en un `HOME` limpio y desechable:
 
 Dentro de cada celda (SO × `grok-build`/`codex`/`opencode`):
 
-1. `mr install --version A --source A` instala el runtime desde un payload release-shaped
+1. `mr install --version A --source A --allow-unauthenticated` instala el runtime desde un payload release-shaped
    con `machineroom.lock`.
 2. `mr install --harness X --repo DIR` materializa los paquetes de skill y su manifiesto,
    sin symlinks.
@@ -156,7 +156,7 @@ Dentro de cada celda (SO × `grok-build`/`codex`/`opencode`):
    lista como `corrupt`.
 5. `mr repair --source A --repo DIR` restaura por digest; `mr doctor` y `mr verify` vuelven
    a pasar.
-6. `mr update --version B --source B --apply` sube a la versión siguiente (payload B con
+6. `mr update --version B --source B --allow-unauthenticated --apply` sube a la versión siguiente (payload B con
    `package.json`/`Cargo.toml` incrementados y lock regenerado) sin usar red; `mr doctor`
    valida el runtime nuevo.
 7. `mr rollback` vuelve a A con su manifiesto; `mr doctor` sigue pasando.

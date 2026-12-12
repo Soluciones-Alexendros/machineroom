@@ -154,7 +154,7 @@ def require_runtime(home: Path | None = None) -> Path:
         raise InstallFailure(
             "runtime",
             "require_runtime",
-            f"runtime missing: {root} (run scripts/runtime-sync.sh install --version X.Y.Z)",
+            f"runtime missing: {root} (run mr install --version X.Y.Z)",
         )
     if not (root / "skills").is_dir() or not (root / "package.json").is_file():
         raise InstallFailure("runtime", "require_runtime", f"runtime incomplete: {root}")
@@ -268,7 +268,7 @@ def _require_home_release(source: Path, origin: str) -> str:
             "runtime",
             "sync_payload",
             "home runtime only accepts a verified release "
-            "(bash scripts/runtime-sync.sh install --version X.Y.Z); "
+            "(mr install --version X.Y.Z); "
             "the development checkout stays in the working tree",
         )
     version = match.group(1)

@@ -34,22 +34,20 @@ def test_client_probe(tmp_path: Path, program: str | None, pin: str | None, expe
     assert arch_canary._probe_client("opencode", pin, {"PATH": str(tmp_path)}) == expected
 
 
+def _fake_mr(source: Path, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Native `mr`: `doctor` reports level A, every other subcommand succeeds."""
+    if args and args[0] == "doctor":
+        return subprocess.CompletedProcess(args, 0, json.dumps({"capabilities": {"A": "pass"}}), "")
+    return subprocess.CompletedProcess(args, 0, "{}", "")
+
+
 @pytest.mark.parametrize("native_outcome", ["pass", "fail", "not_run", "blocked"])
 def test_canary_requires_native_discovery_from_each_client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, native_outcome: str
 ) -> None:
     (tmp_path / "package.json").write_text('{"version":"9.1.0"}', encoding="utf-8")
     monkeypatch.setattr(arch_canary, "_probe_client", lambda *_: {"outcome": "pass"})
-    monkeypatch.setattr(
-        arch_canary,
-        "_call",
-        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, json.dumps({"capabilities": {"A": "pass"}}), ""),
-    )
-    monkeypatch.setattr(
-        arch_canary,
-        "_mr",
-        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, "{}", ""),
-    )
+    monkeypatch.setattr(arch_canary, "_mr", _fake_mr)
     targets = {}
 
     def native(harness: Harness, project: Path, source: Path, env: dict[str, str]) -> dict[str, str]:
@@ -86,14 +84,10 @@ def test_optional_benchmark_does_not_change_client_promotion_verdict(
             return subprocess.CompletedProcess(
                 args, 1, "", "sessionStart: command does not point to the installed hook"
             )
-        return subprocess.CompletedProcess(args, 0, '{"capabilities":{"A":"pass"}}', "")
+        raise AssertionError(f"unexpected tools/harness script: {script}")
 
     monkeypatch.setattr(arch_canary, "_call", call)
-    monkeypatch.setattr(
-        arch_canary,
-        "_mr",
-        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, "{}", ""),
-    )
+    monkeypatch.setattr(arch_canary, "_mr", _fake_mr)
     report = arch_canary.run_canary(tmp_path, "local-test", {}, benchmark_hooks=True)
     assert report["hook_benchmark"]["outcome"] == "fail"
     assert report["outcome"] == "pass"

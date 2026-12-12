@@ -4,6 +4,38 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
+## [Unreleased]
+
+## [12.0.0] - 2026-12-12
+
+### Breaking
+
+- Retirados los entry points legacy de la v11: `machineroom`, `machineroom-install`, `scripts/install.sh`, `scripts/install-cursor.sh`, `scripts/install-opencode.sh`, `scripts/bootstrap.sh`, `scripts/runtime-sync.sh` y `tools/harness/doctor.py`. `mr` es el único comando; la tabla de equivalencias está en `docs/install.md`. El paquete de Arch deja de instalar `/usr/bin/machineroom-install`. El test `legacy_entry_points_stay_retired` impide que vuelvan.
+- `mr install --source` y `mr update --source` fallan cerrados ante un árbol sin `SHA256SUMS` y artefacto autenticados al lado (N10). Para instalar a propósito un payload propio hay que pasar `--allow-unauthenticated`; el manifiesto registra `verified.source = "local-unauthenticated"` y `origin` `local-unauthenticated:<versión>`, y `mr doctor --fast` lo avisa en `warnings`.
+- El guard de downgrade se aplica también a `--source`: un árbol local más antiguo que el runtime activo se rechaza salvo con `--allow-downgrade`, que `mr install` acepta ahora también sin `--harness`.
+
+### Security
+
+- El bloque de instalación en un comando de `docs/install.md` comprueba `SHA256SUMS` y `gh attestation verify --signer-workflow` **antes** de extraer o ejecutar el `bin/mr` de la release, en un directorio de `mktemp -d` y con nombres exactos (N1, N15). Antes ejecutaba el binario sin verificar desde un `/tmp/mr-release` fijo con un glob.
+- `mr` exige que la atestación la firme `.github/workflows/release.yml` (`--signer-workflow`), también en el smoke post-release (N18).
+- Un árbol `--source` junto a un `.tar.gz` y `SHA256SUMS` auténticos solo cuenta como release si su `machineroom.lock` es idéntico al del archivo autenticado. Antes bastaba con modificar el árbol y regenerar su lock para instalarlo como `release` aprovechando la autenticación del archivo vecino.
+- La copia instalada se contrasta con el `machineroom.lock` verificado (fichero a fichero y digest del propio lock) antes de sellar el inventario. Antes, un árbol `--source` reescrito entre la verificación y la copia quedaba instalado con la procedencia del verificado (carrera reproducida: 31 intentos).
+- `mr doctor --fast` compara contra `machineroom.lock` todo runtime que lo traiga, incluidos los instalados desde `--source`: reescribir solo el manifiesto ya no oculta un payload manipulado (N11).
+
+### Tests
+
+- `scripts/tests/test_install_snippet.sh` ejecuta el bloque exacto de `docs/install.md` (extraído por `scripts/tests/install_snippet.sh`) con el `mr` real y un `gh` simulado: un archivo manipulado y uno falsificado con atestación rechazada fallan sin que su `bin/mr` llegue a ejecutarse; la release auténtica se instala y una segunda ejecución es idempotente. Sustituye a `test_bootstrap.sh` y `test_bootstrap_native.sh`.
+- El smoke post-release de `release.yml` ejecuta ese mismo bloque contra la release publicada.
+- Nuevos tests Rust: rechazo de `--source` sin autenticar, downgrade local, manifiesto reescrito con payload manipulado y `--signer-workflow` en la llamada de atestación.
+
+- `local-maintenance` 9.0.1 -> 9.0.2 (patch)
+
+  audit_quick PKG-03 ignora el epoch de pacman al comparar el kernel en ejecución con el instalado (falso positivo en linux-omarchy 1:7.3.6-17)
+
+- `local-security` 8.0.0 -> 8.0.1 (patch)
+
+  postura_seguridad.sh no invoca sudo salvo como root o con MR_ALLOW_SUDO=1; silencia el error de lectura de IMA sin privilegios
+
 ## [11.3.1] - 2026-12-11
 
 - `web-owasp` 8.0.0 -> 8.0.1 (patch): sus referencias `supply-chain`, `modern-threats`, `dependency-audit-pipeline` y `dependency-audit-ecosystems` pasan a stubs con `canonical: skills/role-linux/references/<nombre>.md`, para que exista una sola fuente y no deriven copias.
@@ -31,22 +63,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `docs/ci.md` documenta el mapa nuevo, el preflight y la consolidación; enlaza el
   circuito de release de `docs/release.md`.
 
-## [11.0.1] - 2026-12-11
+## [11.2.1] - 2026-12-11
 
-Correcciones del primer release del monolito:
-
-- Canary de Arch: instala el payload nativo con `bin/mr`, `bin/mr-mcp` y `machineroom.lock`; el shim `doctor.py` recibe `MR_BIN` y el benchmark tolera varios hooks (`session_start` + `route_context`).
-- Release: el job `publish` compila `mr` antes de validar el catálogo, que desde la fuente única de índice exige el binario.
-- CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
-- Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
-
-## [11.1.0] - 2026-12-11
-
-- OpenCode recibe los perfiles de agente: `.opencode/agents/mr-<perfil>.md` derivados de los `.cursor/agents` del payload, con `mode: subagent` y permisos deny `edit`/`shell` en perfiles de solo lectura. Codex no tiene superficie de agentes. Cierra #168.
-- Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
-- El snapshot congelado del catálogo compara contenido, no la versión de producto.
+- Circuito de release único: `cut_tag --check-readiness` impide cortar un tag sin sección de changelog, la creación de release en pushes de tag manuales es idempotente y `docs/release.md` describe el flujo completo.
+- Documentado que release-please sigue bloqueado por la GitHub App de flota (ADR-0014): no hay automatización de PR de release.
 
 ## [11.2.0] - 2026-12-11
+
+> Sin tag ni release publicada: el contenido salió en `v11.2.1`, que se cortó directamente con el circuito único de release. No se crean tags retroactivos.
 
 - Matriz e2e de instalación (SO × arnés) en CI (#175): job `e2e-install-matrix` sobre
   Ubuntu nativo, Debian 12 slim y Arch Linux que instala runtime y arnés en un `HOME`
@@ -61,20 +85,20 @@ Correcciones del primer release del monolito:
   requerido, lanes bloqueantes e informativas, construcción y verificación de releases y
   alcance de la matriz e2e.
 
-## [11.2.1] - 2026-12-11
+## [11.1.0] - 2026-12-11
 
-- Circuito de release único: `cut_tag --check-readiness` impide cortar un tag sin sección de changelog, la creación de release en pushes de tag manuales es idempotente y `docs/release.md` describe el flujo completo.
-- Documentado que release-please sigue bloqueado por la GitHub App de flota (ADR-0014): no hay automatización de PR de release.
+- OpenCode recibe los perfiles de agente: `.opencode/agents/mr-<perfil>.md` derivados de los `.cursor/agents` del payload, con `mode: subagent` y permisos deny `edit`/`shell` en perfiles de solo lectura. Codex no tiene superficie de agentes. Cierra #168.
+- Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
+- El snapshot congelado del catálogo compara contenido, no la versión de producto.
 
-## [Unreleased]
+## [11.0.1] - 2026-12-11
 
-- `local-maintenance` 9.0.1 -> 9.0.2 (patch)
+Correcciones del primer release del monolito:
 
-  audit_quick PKG-03 ignora el epoch de pacman al comparar el kernel en ejecución con el instalado (falso positivo en linux-omarchy 1:7.3.6-17)
-
-- `local-security` 8.0.0 -> 8.0.1 (patch)
-
-  postura_seguridad.sh no invoca sudo salvo como root o con MR_ALLOW_SUDO=1; silencia el error de lectura de IMA sin privilegios
+- Canary de Arch: instala el payload nativo con `bin/mr`, `bin/mr-mcp` y `machineroom.lock`; el shim `doctor.py` recibe `MR_BIN` y el benchmark tolera varios hooks (`session_start` + `route_context`).
+- Release: el job `publish` compila `mr` antes de validar el catálogo, que desde la fuente única de índice exige el binario.
+- CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
+- Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
 
 ## [11.0.0] - 2026-12-10
 
@@ -915,7 +939,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.2.1...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...HEAD
+[12.0.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v11.3.1...v12.0.0
 [9.2.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.2.0...v9.2.1
 [9.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.1.0...v9.2.0
 [9.1.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.0.2...v9.1.0

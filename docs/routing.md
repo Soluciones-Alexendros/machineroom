@@ -9,7 +9,7 @@ Fluidez en invocación automatizada por agentes de código sin depender solo del
 1. `skill-index.json` — índice machine-readable con keywords, triggers, routes
 2. `tools/skill-router/intent-map.yaml` — patrones ES/EN
 3. `tools/skill-router/route.py` — scoring TF + trigger boost (0 dependencias)
-4. `scripts/install.sh` (o `machineroom-install harness-install`) — publican el catálogo; el agente lee `SKILL.md` desde el symlink
+4. `mr install --harness <arnés>` — materializa el catálogo como paquetes verificados; el agente lee `SKILL.md` desde el paquete instalado
 
 ## Flujo
 

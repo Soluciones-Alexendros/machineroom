@@ -10,13 +10,9 @@ install -d "$destination"
 cp -a --no-preserve=ownership "$source_dir/." "$destination/"
 install -d "$package_root/usr/bin" "$package_root/usr/share"
 ln -sT "../lib/machineroom/runtime" "$package_root/usr/share/machineroom"
-for command in mr mr-mcp machineroom-install; do
-  payload_path=$command
-  if [[ "$command" != machineroom-install ]]; then
-    payload_path="bin/$command"
-  fi
-  test -x "$destination/$payload_path"
-  ln -s "../lib/machineroom/runtime/$payload_path" "$package_root/usr/bin/$command"
+for command in mr mr-mcp; do
+  test -x "$destination/bin/$command"
+  ln -s "../lib/machineroom/runtime/bin/$command" "$package_root/usr/bin/$command"
 done
 
 arch="$source_dir/packaging/arch"

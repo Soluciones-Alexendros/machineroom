@@ -131,4 +131,4 @@ Rules:
 
 `tools/workspace-router/run.py` refuses to route when `.machineroom/project.yaml`
 declares a `handoff` that no longer resolves, and reports the documented
-replacement. `tools/harness/doctor.py` reports the same as a `handoffs` check.
+replacement. `mr doctor` reports the same as a `handoffs` check.

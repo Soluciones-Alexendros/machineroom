@@ -96,10 +96,7 @@ ALLOWED_FILES = {
     "tools/execution/tests/test_deny_list.py",
     "tools/execution/tests/test_env_legacy.py",
     # Installers and gates must recognise the pre-8.0 runtime and prefixes.
-    "scripts/runtime-sync.sh",
     "tools/harness/installer.py",
-    "scripts/install-cursor.sh",
-    "scripts/tests/test_bootstrap.sh",
     "scripts/tests/test_install.sh",
     "scripts/tests/test_install_journal_wa.sh",
     "scripts/tests/test_standalone_package.sh",
@@ -117,8 +114,6 @@ ALLOWED_FILES = {
     "tools/harness/runtime.py",
     # 9.2.0 legacy cut: living docs and doctor name the old path on purpose.
     "ARCHITECTURE.md",
-    "tools/harness/doctor.py",
-    "tools/harness/tests/test_doctor.py",
     "tools/workspace-router/project_load.py",
     # The embedded plan-block keyword of historical plans: renaming it would
     # invalidate every committed plan, so the parser keeps accepting it.
@@ -127,8 +122,6 @@ ALLOWED_FILES = {
     "tools/skill-router/tests/test_catalog_14.py",
     "templates/harness/plan.md",
     "tools/workspace-router/tests/test_task_lifecycle.py",
-    # Bootstrap keeps a documented fallback to the pre-8.0 repository variable.
-    "scripts/bootstrap.sh",
 }
 
 # The ADR-0016 filename is immutable history: links to it may keep the old name.

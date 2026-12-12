@@ -85,7 +85,7 @@ fn installed_run_records_the_bundle_and_rejects_mr_core_after_retirement() {
     write_inventory(&source);
     let installed = json_success(
         mr(home)
-            .args(["install", "--source"])
+            .args(["install", "--allow-unauthenticated", "--source"])
             .arg(&source)
             .output()
             .unwrap(),
@@ -149,7 +149,7 @@ fn install_dry_run_repeat_upgrade_rollback_and_reject_drift_without_python() {
     let install = |source: &Path, dry| {
         let mut cmd = mr(home);
         cmd.env("XDG_DATA_HOME", &data)
-            .args(["install", "--source"])
+            .args(["install", "--allow-unauthenticated", "--source"])
             .arg(source);
         if dry {
             cmd.arg("--dry-run");
@@ -245,7 +245,7 @@ esac
     assert_eq!(
         json_success(
             mr(root)
-                .args(["install", "--source"])
+                .args(["install", "--allow-unauthenticated", "--source"])
                 .arg(newer)
                 .output()
                 .unwrap()
@@ -366,7 +366,7 @@ fn validate_catalog_reports_registry_drift_without_rewriting_it() {
 fn install_source(home: &Path, data: &Path, source: &Path) -> Output {
     mr(home)
         .env("XDG_DATA_HOME", data)
-        .args(["install", "--source"])
+        .args(["install", "--allow-unauthenticated", "--source"])
         .arg(source)
         .output()
         .unwrap()
@@ -443,7 +443,7 @@ impl Interrupted {
         let mut child = mr(home)
             .env("XDG_DATA_HOME", data)
             .env("MR_TEST_ACTIVATION_BARRIER", barrier)
-            .args(["install", "--source"])
+            .args(["install", "--allow-unauthenticated", "--source"])
             .arg(source)
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -575,13 +575,13 @@ fn interrupted_activation_before_the_swap_keeps_the_previous_runtime() {
             .unwrap(),
     );
     assert_eq!(report["version"], "1.0.0");
-    assert_eq!(report["origin"], "release:1.0.0");
+    assert_eq!(report["origin"], "local-unauthenticated:1.0.0");
     assert_eq!(report["digest_matches"], true);
     assert_version(home, &current, "1.0.0");
     let manifest: Value =
         serde_json::from_slice(&fs::read(current.join(".runtime-manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["version"], "1.0.0");
-    assert_eq!(manifest["origin"], "release:1.0.0");
+    assert_eq!(manifest["origin"], "local-unauthenticated:1.0.0");
     let state = journal(&current);
     assert!(state["pending"].is_null(), "{state}");
     assert_eq!(state["retained"].as_array().unwrap().len(), 1);

@@ -403,7 +403,7 @@ skills:
         sha256: eeda3dff49ca75f5ef166ed1f4c9688fc2f320adf1f138df144f26097188f040
         mode: '100755'
   - name: project-machineroom
-    version: 4.0.0
+    version: 4.0.1
     description: 'Audit and improve the machineroom system itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom, checking harness A/B/C drift, or planning an approved change to the pipeline. Not for generic architecture reviews (→ project-architecture); not for product status, hygiene or release closure (→ project-status).'
     domain: project
     type: orchestrator
@@ -419,7 +419,7 @@ skills:
     entry: skills/project-machineroom/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 436d75ca70d1b61fc26b4a56365b2b3a2396867390cd70df6d777399066577af
+        sha256: f2251590c353ab4665964addbbf586173d5391288abe90e8ab1cf253926291d1
         mode: '100644'
       - path: references/canon-map.md
         sha256: 74f60fdd988c7b544c48dc2bc60fb79464551ebeda3a1edf0db05f8ba34f894c
@@ -434,7 +434,7 @@ skills:
         sha256: 01cc709075ee6ee688417e95ef733f3395d02b6dd743fdc75c85d85d12f13360
         mode: '100644'
       - path: references/upgrade-and-migration.md
-        sha256: 839bf0b5503b2a53bddc2710de654ba43696a05a2c7c0153017e0ade8397c3b2
+        sha256: 5db17c07f03ac8f336278783092248453e51c478a92fe2d7fd0e747463673ec3
         mode: '100644'
   - name: project-status
     version: 10.0.1

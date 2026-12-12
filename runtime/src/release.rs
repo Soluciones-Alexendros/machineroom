@@ -5,6 +5,11 @@
 //! mismatch, a missing or duplicated `SHA256SUMS` entry, a rejected attestation or a
 //! payload that differs from `machineroom.lock`.
 //!
+//! `mr install` and `mr update` refuse a `--source` tree that is not authenticated
+//! (no `SHA256SUMS` and artifact next to it) unless the operator passes
+//! `--allow-unauthenticated`; such an install is recorded as `local-unauthenticated`
+//! and `mr doctor --fast` reports it as a warning.
+//!
 //! The `gh` executable is resolved from `MR_GH_BIN` when set and from `PATH` otherwise,
 //! so tests can inject a fixture without network access or a real GitHub CLI.
 use crate::{Result, activation, files, plan_run, read_bounded, read_json, runtime_digest};
@@ -27,6 +32,10 @@ const BINARIES: &[&str] = &["bin/mr", "bin/mr-mcp"];
 const ATTESTATION: &str = "gh-attestation-verify";
 const MANIFEST: &str = ".runtime-manifest.json";
 const LOCK: &str = "machineroom.lock";
+/// Workflow that signs the release provenance (`actions/attest-build-provenance`).
+const SIGNER_WORKFLOW: &str = ".github/workflows/release.yml";
+/// Verified source recorded for a `--source` install accepted without authentication.
+pub const UNAUTHENTICATED: &str = "local-unauthenticated";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Channel {
@@ -60,6 +69,8 @@ pub struct Options {
     pub latest: bool,
     pub dry_run: bool,
     pub allow_downgrade: bool,
+    /// Accept a `--source` tree with no authenticated artifact next to it.
+    pub allow_unauthenticated: bool,
     pub channel: Channel,
     pub update: bool,
 }
@@ -162,7 +173,16 @@ fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value
         return Err(format!("release archive checksum mismatch: {name}").into());
     }
     let path = archive.to_str().ok_or("archive path must be UTF-8")?;
-    gh(&["attestation", "verify", path, "-R", repo])?;
+    let signer = format!("{repo}/{SIGNER_WORKFLOW}");
+    gh(&[
+        "attestation",
+        "verify",
+        path,
+        "-R",
+        repo,
+        "--signer-workflow",
+        &signer,
+    ])?;
     Ok(json!({
         "source": "release", "archive_sha256": observed,
         "attestation": ATTESTATION, "at": timestamp()
@@ -500,12 +520,47 @@ fn sibling_artifact(root: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
     Ok(None)
 }
 
+/// Unpack a release archive into `work` and return its single top-level directory.
+fn unpack(archive: &Path, work: &Path) -> Result<PathBuf> {
+    let unpack = work.join("extract");
+    fs::create_dir(&unpack)?;
+    extract(File::open(archive)?, &unpack)?;
+    let roots = fs::read_dir(&unpack)?.collect::<io::Result<Vec<_>>>()?;
+    match roots.as_slice() {
+        [entry] if entry.file_type()?.is_dir() => Ok(entry.path()),
+        _ => Err("release archive must contain a single top-level directory".into()),
+    }
+}
+
+/// Bind an unpacked tree to the authenticated archive next to it. Authenticating the
+/// sibling artifact proves nothing about the tree unless both carry the same lock:
+/// `payload_inventory` already holds the tree to exactly the files of its own lock.
+fn bind_tree(root: &Path, archive: &Path) -> Result<()> {
+    let work = tempfile::tempdir()?;
+    let published = unpack(archive, work.path())?;
+    let read_lock = |dir: &Path| -> Result<Vec<u8>> {
+        read_bounded(File::open(dir.join(LOCK))?, crate::LOCK_LIMIT)
+    };
+    let expected = read_lock(&published).map_err(
+        |_| "the authenticated release archive has no machineroom.lock to bind the tree to",
+    )?;
+    if read_lock(root)? != expected {
+        return Err(format!(
+            "release tree does not match the authenticated archive {}",
+            archive.display()
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// Verify an unpacked release tree, authenticating the sibling artifact when published.
 fn verify_tree(root: &Path) -> Result<Value> {
     let payload = payload_inventory(root, &[])?;
     match sibling_artifact(root)? {
         Some((archive, sums)) => {
             let authentication = authenticate_archive(&archive, &sums, &repository())?;
+            bind_tree(root, &archive)?;
             Ok(compose(Some(&payload), Some(&authentication)))
         }
         None => Ok(compose(Some(&payload), None)),
@@ -523,14 +578,7 @@ fn verify_archive(path: &Path) -> Result<Value> {
     }
     let authentication = authenticate_archive(path, &sums, &repository())?;
     let work = tempfile::tempdir()?;
-    let unpack = work.path().join("extract");
-    fs::create_dir(&unpack)?;
-    extract(File::open(path)?, &unpack)?;
-    let roots = fs::read_dir(&unpack)?.collect::<io::Result<Vec<_>>>()?;
-    let root = match roots.as_slice() {
-        [entry] if entry.file_type()?.is_dir() => entry.path(),
-        _ => return Err("release archive must contain a single top-level directory".into()),
-    };
+    let root = unpack(path, work.path())?;
     let payload = payload_inventory(&root, &[])?;
     Ok(compose(Some(&payload), Some(&authentication)))
 }
@@ -557,14 +605,12 @@ pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
         .as_object()
         .ok_or("runtime manifest verified block must be an object")?;
     if let Some(source) = object.get("source").and_then(Value::as_str)
-        && !matches!(source, "release" | "local")
+        && !matches!(source, "release" | "local" | UNAUTHENTICATED)
     {
         return Err(format!("unsupported verified source: {source}").into());
     }
-    let Some(archive) = object.get("archive_sha256").and_then(Value::as_str) else {
-        return Ok(());
-    };
-    if !is_sha256(archive) {
+    let archive = object.get("archive_sha256").and_then(Value::as_str);
+    if archive.is_some_and(|archive| !is_sha256(archive)) {
         return Err("invalid verified.archive_sha256".into());
     }
     let lock = root.join(LOCK);
@@ -572,11 +618,15 @@ pub(crate) fn check_verified(root: &Path, verified: &Value) -> Result<()> {
         // Historical releases authenticated by gh had no inventory to compare against.
         return Ok(());
     }
+    // Every install that shipped a lock is bound to it, local sources included, so a
+    // rewritten runtime manifest alone cannot hide a tampered payload.
+    let Some(inventory) = object.get("inventory_sha256").and_then(Value::as_str) else {
+        if archive.is_some() {
+            return Err("verified archive is not bound to the installed inventory".into());
+        }
+        return Ok(());
+    };
     let bytes = read_bounded(File::open(&lock)?, crate::LOCK_LIMIT)?;
-    let inventory = object
-        .get("inventory_sha256")
-        .and_then(Value::as_str)
-        .ok_or("verified archive is not bound to the installed inventory")?;
     if format!("{:x}", Sha256::digest(&bytes)) != inventory {
         return Err("runtime inventory digest does not match the verified manifest".into());
     }
@@ -815,6 +865,37 @@ fn write_installed_inventory(stage: &Path) -> Result<String> {
     Ok(format!("{:x}", Sha256::digest(&bytes)))
 }
 
+/// Hold the staged copy to the inventory that was verified. The source tree is read
+/// twice (verify, then copy): without this check a tree rewritten in between would be
+/// sealed by `write_installed_inventory` with the provenance of the verified one.
+fn check_stage(source: &Path, stage: &Path, verification: &Value) -> Result<()> {
+    let Some(verified) = verification["inventory_sha256"].as_str() else {
+        return Err("verified payload has no inventory digest to hold the copy to".into());
+    };
+    let bytes = read_bounded(File::open(source.join(LOCK))?, crate::LOCK_LIMIT)?;
+    if format!("{:x}", Sha256::digest(&bytes)) != verified {
+        return Err("machineroom.lock changed after verification".into());
+    }
+    let lock: Value = serde_json::from_slice(&bytes)?;
+    let expected = lock["files"]
+        .as_object()
+        .ok_or("missing lock file inventory")?;
+    let mut inventory = BTreeMap::new();
+    files(stage, Path::new(""), &mut inventory)?;
+    for (name, mode) in &inventory {
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        let entry = expected
+            .get(path)
+            .ok_or_else(|| format!("staged file not in the verified lock: {path}"))?;
+        if entry[0].as_u64() != Some((*mode).into())
+            || entry[1].as_str() != Some(&hash_file(&stage.join(name))?)
+        {
+            return Err(format!("{path} changed after verification").into());
+        }
+    }
+    Ok(())
+}
+
 fn manifest_verified(verification: &Value) -> Value {
     let mut verified = json!({"source": verification["source"], "at": verification["at"]});
     for key in ["archive_sha256", "attestation", "inventory_sha256"] {
@@ -839,13 +920,22 @@ fn materialize(
     for relative in activation::FILES.iter().chain(binaries) {
         copy_file(&source.join(relative), &stage.join(relative))?;
     }
+    let locked = source.join(LOCK).is_file();
+    if locked {
+        check_stage(source, stage, verification)?;
+    }
     absolute_hooks(stage, current)?;
     let mut verification = verification.clone();
-    if source.join(LOCK).is_file() {
+    if locked {
         let inventory = write_installed_inventory(stage)?;
         verification["inventory_sha256"] = json!(inventory);
     }
-    let origin = format!("release:{version}");
+    // The origin names what was authenticated: a release, or a local tree accepted as is.
+    let origin = if verification["source"] == UNAUTHENTICATED {
+        format!("{UNAUTHENTICATED}:{version}")
+    } else {
+        format!("release:{version}")
+    };
     let mut manifest = json!({
         "schema_version": 1, "version": version.to_string(), "digest": runtime_digest(stage)?,
         "origin": origin, "source": origin, "verified": manifest_verified(&verification),
@@ -1021,6 +1111,18 @@ pub fn install(options: &Options) -> Result<Value> {
         };
         compose(payload.as_ref(), Some(&authentication))
     };
+    let mut verification = verification;
+    if verification["archive_sha256"].is_null() {
+        if !options.allow_unauthenticated {
+            return Err(format!(
+                "release source is not authenticated: {} has no SHA256SUMS and release \
+                 artifact next to it; publish them or pass --allow-unauthenticated",
+                source.display()
+            )
+            .into());
+        }
+        verification["source"] = json!(UNAUTHENTICATED);
+    }
     payload(&source)?;
     let (alias, current) = match &options.runtime {
         Some(path) => {
@@ -1044,8 +1146,9 @@ pub fn install(options: &Options) -> Result<Value> {
     activation::directory(&current)?;
     // `mr update` resolves the target explicitly, so the downgrade guard must key
     // off the update flag rather than only on "no explicit version".
-    let guard_downgrade =
-        work.is_some() && !options.allow_downgrade && (options.version.is_none() || options.update);
+    // Local sources are guarded too: an older `--source` tree must not replace the
+    // active runtime silently.
+    let guard_downgrade = !options.allow_downgrade && (options.version.is_none() || options.update);
     let previous = read_json(&current.join(MANIFEST)).ok();
     let update = if options.update {
         let downloaded = work.is_some();
@@ -1110,4 +1213,56 @@ fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
         || ["/", "/etc", "/usr", "/var", "/root"]
             .iter()
             .any(|path| current == Path::new(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tree(root: &Path, content: &str) {
+        fs::create_dir_all(root.join("tools")).unwrap();
+        fs::write(root.join("tools/deny_list.py"), content).unwrap();
+    }
+
+    /// TOCTOU regression: the tree is verified, then rewritten before the copy. The
+    /// staged copy must be held to the verified lock instead of being re-sealed.
+    #[test]
+    fn stage_rewritten_after_verification_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        tree(&source, "safe\n");
+        let digest = write_installed_inventory(&source).unwrap();
+        let verification = json!({"inventory_sha256": digest});
+
+        let stage = temp.path().join("stage");
+        tree(&stage, "safe\n");
+        check_stage(&source, &stage, &verification).unwrap();
+
+        tree(&stage, "import os  # rewritten\n");
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error.to_string().contains("changed after verification"),
+            "{error}"
+        );
+
+        tree(&stage, "safe\n");
+        fs::write(stage.join("tools/extra.py"), "x").unwrap();
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error.to_string().contains("not in the verified lock"),
+            "{error}"
+        );
+
+        // A lock swapped together with the payload no longer matches the verified digest.
+        fs::remove_file(stage.join("tools/extra.py")).unwrap();
+        tree(&source, "import os  # rewritten\n");
+        write_installed_inventory(&source).unwrap();
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("lock changed after verification"),
+            "{error}"
+        );
+    }
 }

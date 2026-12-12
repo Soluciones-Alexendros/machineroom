@@ -197,7 +197,7 @@ file_digest() {
 # --- 1. runtime A + harness -------------------------------------------------
 step "install runtime $VERSION_A"
 run "mr install --version $VERSION_A" 0 \
-  "$MR" install --version "$VERSION_A" --source "$PAYLOAD_A" --json
+  "$MR" install --version "$VERSION_A" --source "$PAYLOAD_A" --allow-unauthenticated --json
 expect '"status":"ok"'
 [ -f "$MANIFEST" ] || fail "runtime manifest missing at $MANIFEST"
 grep -qF "\"version\": \"$VERSION_A\"" "$MANIFEST" ||
@@ -272,7 +272,7 @@ expect '"outcome":"pass"'
 # --- 3. offline update A -> B ----------------------------------------------
 step "update to $VERSION_B from the local payload"
 run "mr update --version $VERSION_B --apply" 0 \
-  "$MR" update --version "$VERSION_B" --source "$PAYLOAD_B" --apply --json
+  "$MR" update --version "$VERSION_B" --source "$PAYLOAD_B" --allow-unauthenticated --apply --json
 expect '"outcome":"applied"'
 expect "\"to\":\"$VERSION_B\""
 grep -qF "\"version\": \"$VERSION_B\"" "$MANIFEST" ||
