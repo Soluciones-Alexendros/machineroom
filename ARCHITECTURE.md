@@ -51,7 +51,7 @@ Phase routing:
 python tools/workspace-router/run.py --phase DEFINE --repo . --json
 ```
 
-Three control-plane routers: `workspace-router` selects the phase handoff skill; the native `mr route` (and MCP `route_context`) selects a skill by intent plus Git/state context; `orchestrator` runs the active plan DAG. `mr plan`/`mr run` execute `preparar`, `diagnosticar` and `auditar` without Python. Per-task role selection (`role-back`, `role-front`, `role-clean-code`, `role-linux`; visual direction via the external Impeccable skill) is mandatory when the surface matches; the phase router skill is only a fallback.
+Three control-plane routers: `workspace-router` selects the phase handoff skill; the native `mr route` (wrapped by the grok-build `route_context` hook) selects a skill by intent plus Git/state context; `mr run` executes a saved plan natively (the Python orchestrator was retired in 11.3.0). `mr plan`/`mr run` execute `preparar`, `diagnosticar` and `auditar` without Python. Per-task role selection (`role-back`, `role-front`, `role-clean-code`, `role-linux`; visual direction via the external Impeccable skill) is mandatory when the surface matches; the phase router skill is only a fallback.
 
 ## Capas canon / CI
 

@@ -194,23 +194,25 @@ fn executable(path: &Path) -> std::io::Result<()> {
 }
 
 /// Level B: Cursor must load `sessionStart`; the static tree alone is not proof.
-fn discovery(root: &Path, names: &Skills, binary: &Path) -> (bool, String) {
+/// Level-B discovery: `pass`, `fail`, or `blocked` when the remote agent exited with an
+/// error and left no `sessionStart` marker (N17): that run proves nothing either way.
+fn discovery(root: &Path, names: &Skills, binary: &Path) -> (&'static str, String) {
     let (static_ok, static_detail) = static_install(root, names);
     if !static_ok {
-        return (false, format!("static precheck failed: {static_detail}"));
+        return ("fail", format!("static precheck failed: {static_detail}"));
     }
     let marker = root.join(".machineroom-cursor-session-marker");
     let _ = fs::remove_file(&marker);
     let hooks = root.join(".cursor/hooks.json");
     if !hooks.exists() {
-        return (false, "hooks.json missing".into());
+        return ("fail", "hooks.json missing".into());
     }
     let Ok(original) = fs::read_to_string(&hooks) else {
-        return (false, "hooks.json unreadable".into());
+        return ("fail", "hooks.json unreadable".into());
     };
     let hooks_dir = root.join(".cursor/hooks");
     if fs::create_dir_all(&hooks_dir).is_err() {
-        return (false, "cannot create .cursor/hooks".into());
+        return ("fail", "cannot create .cursor/hooks".into());
     }
     let session = hooks_dir.join("session_start.py");
     let probe = root.join(".machineroom-session-probe.py");
@@ -240,7 +242,7 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (bool, String) {
     {
         let _ = fs::remove_file(&probe);
         let _ = fs::write(&hooks, &original);
-        return (false, "cannot install sessionStart probe".into());
+        return ("fail", "cannot install sessionStart probe".into());
     }
     let result = {
         let _restore = Restore {
@@ -265,11 +267,24 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (bool, String) {
     };
     let output = match result {
         Ok(output) => output,
-        Err(error) => return (false, format!("agent invocation failed: {error}")),
+        Err(error) => return ("fail", format!("agent invocation failed: {error}")),
     };
     if !marker.is_file() {
+        let exit = output.status.code().unwrap_or(-1);
+        if exit != 0 {
+            return (
+                "blocked",
+                format!(
+                    "agent exited with {exit} before sessionStart; no discovery evidence (remote agent failure, not a hook verdict) stderr={}",
+                    String::from_utf8_lossy(&output.stderr)
+                        .chars()
+                        .take(200)
+                        .collect::<String>()
+                ),
+            );
+        }
         return (
-            false,
+            "fail",
             format!(
                 "sessionStart marker missing after agent run (static paths alone are insufficient); agent_exit={} stderr={}",
                 output.status.code().unwrap_or(-1),
@@ -281,7 +296,7 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (bool, String) {
         );
     }
     (
-        true,
+        "pass",
         format!(
             "sessionStart observed via Cursor; agent_exit={}",
             output.status.code().unwrap_or(-1)
@@ -516,13 +531,8 @@ pub(super) fn checks(root: &Path, names: &Skills, native: bool) -> Vec<Value> {
     ));
     let auth = authenticated(&binary);
     if native {
-        let (ok, detail) = discovery(root, names, &binary);
-        checks.push(check(
-            "cursor-native-discovery",
-            "B",
-            if ok { "pass" } else { "fail" },
-            detail,
-        ));
+        let (outcome, detail) = discovery(root, names, &binary);
+        checks.push(check("cursor-native-discovery", "B", outcome, detail));
         if auth {
             let (outcome, detail) = policy(root, &binary);
             checks.push(check("cursor-native-policy", "C", outcome, detail));
@@ -688,16 +698,27 @@ mod tests {
             temp.path(),
             "import sys\nprint('PONG')\nraise SystemExit(0)\n",
         );
-        let (ok, detail) = discovery(temp.path(), &expected, &silent);
-        assert!(!ok);
+        let (outcome, detail) = discovery(temp.path(), &expected, &silent);
+        assert_eq!(outcome, "fail", "{detail}");
         assert!(detail.contains("sessionStart marker missing"), "{detail}");
+
+        // N17: a remote agent that dies before sessionStart is no evidence either way.
+        let crashed = agent(
+            temp.path(),
+            "import sys
+raise SystemExit(124)
+",
+        );
+        let (outcome, detail) = discovery(temp.path(), &expected, &crashed);
+        assert_eq!(outcome, "blocked", "{detail}");
+        assert!(detail.contains("not a hook verdict"), "{detail}");
 
         let hook = agent(
             temp.path(),
             "import json, subprocess, sys\nif sys.argv[1] == '--version':\n    print('agent 9.9.9')\n    raise SystemExit(0)\nif sys.argv[1] == '--list-models':\n    print('auto')\n    raise SystemExit(0)\ndata = json.load(open('.cursor/hooks.json'))\nfor item in data.get('hooks', {}).get('sessionStart', []):\n    subprocess.run(item['command'], shell=True, check=False)\nprint('PONG')\n",
         );
-        let (ok, detail) = discovery(temp.path(), &expected, &hook);
-        assert!(ok, "{detail}");
+        let (outcome, detail) = discovery(temp.path(), &expected, &hook);
+        assert_eq!(outcome, "pass", "{detail}");
         assert!(detail.contains("sessionStart observed"), "{detail}");
         // The original hooks file and probe are restored on every path.
         assert_eq!(

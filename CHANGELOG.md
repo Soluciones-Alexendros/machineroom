@@ -27,6 +27,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `mr route` vuelve a existir (N16). El rebase de #138 sacó del árbol de módulos `router.rs` y `native_audit.rs`, y el hook `route_context` de grok-build nunca encontraba catálogo. Ahora lee el catálogo del checkout o, desde un proyecto consumidor, el del runtime instalado (`--catalog DIR` lo fija).
 - Las rutinas `auditar` y `diagnosticar` vuelven a planificarse y ejecutarse en nativo (N3/N20). El mismo rebase las había dejado en `blocked`.
 - El README y `runtime/src/harness/mod.rs` dejan de afirmar que no hace falta Python: los hooks de grok-build (`--components full`, valor por defecto) lo usan.
+- Cursor nativo (N17): si el agente remoto sale con error antes de producir evidencia, el descubrimiento B y la política C dan `blocked` en lugar de `fail`, y `test_cursor_native.sh` termina con exit 3. Si el agente se ejecutó sin invocar los hooks, el resultado sigue siendo `fail`.
 - `release_coherence` exige `[Unreleased]` primero, secciones en SemVer descendente y ninguna sección posterior a la versión de los manifiestos (M14/N2).
 
 ### Tests
