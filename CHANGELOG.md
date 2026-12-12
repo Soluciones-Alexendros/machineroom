@@ -31,6 +31,9 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Tests
 
+- `dependency-audit.yml`: `cargo audit --deny warnings` (RustSec) sobre `runtime/Cargo.lock`, semanal y en los PRs que cambian dependencias del runtime. La primera ejecución detectó `serde`/`serde_core`/`serde_derive` 1.0.229 yanked; actualizadas a 1.0.230.
+- N13: `docs/ci.md` documenta los dos tests `#[ignore]`. El de UID ya corría en CI; el del sandbox exige además el build estático `musl` (el invitado no monta `/usr`), y su motivo lo dice.
+
 - `scripts/tests/test_install_snippet.sh` ejecuta el bloque exacto de `docs/install.md` (extraído por `scripts/tests/install_snippet.sh`) con el `mr` real y un `gh` simulado: un archivo manipulado y uno falsificado con atestación rechazada fallan sin que su `bin/mr` llegue a ejecutarse; la release auténtica se instala y una segunda ejecución es idempotente. Sustituye a `test_bootstrap.sh` y `test_bootstrap_native.sh`.
 - El smoke post-release de `release.yml` ejecuta ese mismo bloque contra la release publicada.
 - Nuevos tests Rust: rechazo de `--source` sin autenticar, downgrade local, manifiesto reescrito con payload manipulado y `--signer-workflow` en la llamada de atestación.

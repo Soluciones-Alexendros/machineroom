@@ -345,7 +345,7 @@ fn registered_init_fails_closed_without_a_user_scope() {
 }
 
 #[test]
-#[ignore = "requires bubblewrap, Landlock and an effective systemd user scope"]
+#[ignore = "requires bubblewrap, Landlock, a systemd user scope and the static musl build (the guest has no /usr, so a glibc binary cannot exec)"]
 fn registered_init_stays_in_workspace_across_cli_and_mcp() {
     let temp = Scratch::new();
     let project = temp.0.join("project");
