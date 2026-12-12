@@ -1,6 +1,6 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, lifecycle, packages, plan_run, plan_worker,
-    promote, registered, release, repair, sandbox, status, update, validate_release,
+    promote, registered, release, repair, router, sandbox, status, update, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -29,6 +29,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
+       mr route [TEXT] [--repo DIR] [--catalog DIR] [--context] [--top N] [--json]
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
@@ -627,6 +628,93 @@ fn native(command: &str, args: Vec<OsString>) -> Result<Result<Value>> {
     }
 }
 
+/// Catalog root for `mr route`: the explicit `--catalog`, the project when it is a
+/// machineroom checkout, or the runtime this binary belongs to (`<runtime>/bin/mr`).
+fn route_catalog(explicit: Option<PathBuf>, repo: &std::path::Path) -> Result<Option<PathBuf>> {
+    if explicit.is_some() {
+        return Ok(explicit);
+    }
+    if repo.join("skills").is_dir() {
+        return Ok(None);
+    }
+    let runtime = std::env::current_exe()?
+        .parent()
+        .and_then(std::path::Path::parent)
+        .map(std::path::Path::to_path_buf);
+    match runtime {
+        Some(root) if root.join("skills").is_dir() => Ok(Some(root)),
+        _ => Err("no skill catalog: pass --catalog DIR or run from a checkout or runtime".into()),
+    }
+}
+
+/// `mr route`: deterministic skill routing (restored after the #138 rebase dropped it;
+/// the grok-build `route_context` hook depends on it).
+fn route_command(args: Vec<OsString>) -> Result<u8> {
+    let mut args = args.into_iter().peekable();
+    let mut words = Vec::new();
+    while let Some(next) = args.peek() {
+        if next.to_str().is_some_and(|value| value.starts_with("--")) {
+            break;
+        }
+        words.push(
+            args.next()
+                .and_then(|value| value.into_string().ok())
+                .ok_or("route text must be UTF-8")?,
+        );
+    }
+    let text = words.join(" ");
+    let mut repo = None;
+    let mut catalog = None;
+    let mut context = false;
+    let mut top = 3usize;
+    let mut json_output = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--context") => context = true,
+            Some("--json") => json_output = true,
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(argument(&mut args, "--repo")?));
+            }
+            Some("--catalog") if catalog.is_none() => {
+                catalog = Some(PathBuf::from(argument(&mut args, "--catalog")?));
+            }
+            Some("--top") => {
+                top = text_argument(&mut args, "--top")?
+                    .parse()
+                    .map_err(|_| "--top must be a positive integer")?;
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    if text.is_empty() && !context {
+        return Err(USAGE.into());
+    }
+    let repo = repo.map_or_else(std::env::current_dir, Ok)?;
+    let catalog = route_catalog(catalog, &repo)?;
+    let report = router::route(
+        &text,
+        &router::Options {
+            repo,
+            catalog,
+            context,
+            top,
+        },
+    )?;
+    if json_output {
+        println!("{report}");
+    } else {
+        for row in report["results"].as_array().into_iter().flatten() {
+            println!(
+                "{:.2} {} [{}]",
+                row["score"].as_f64().unwrap_or_default(),
+                row["name"].as_str().unwrap_or_default(),
+                row["score_kind"].as_str().unwrap_or_default()
+            );
+        }
+    }
+    Ok(0)
+}
+
 fn promote_command(args: Vec<OsString>) -> Result<u8> {
     let mut args = args.into_iter();
     let mut repo = None;
@@ -735,6 +823,9 @@ fn run() -> Result<u8> {
         );
     }
     let args: Vec<_> = args.collect();
+    if command == "route" {
+        return route_command(args);
+    }
     if command == "promote" {
         return promote_command(args);
     }
