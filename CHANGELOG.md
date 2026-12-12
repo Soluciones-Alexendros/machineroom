@@ -4,69 +4,9 @@ Todas las versiones notables de este repositorio se documentan aquí. Formato: [
 
 La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de changelog). Su contenido queda absorbido en 2.2.0.
 
-## [11.3.1] - 2026-12-11
-
-- `web-owasp` 8.0.0 -> 8.0.1 (patch): sus referencias `supply-chain`, `modern-threats`, `dependency-audit-pipeline` y `dependency-audit-ecosystems` pasan a stubs con `canonical: skills/role-linux/references/<nombre>.md`, para que exista una sola fuente y no deriven copias.
-
-## [11.3.0] - 2026-12-11
-
-- Retirado el orquestador Python de desarrollo (#207): `tools/orchestrator/`,
-  `tools/operator_cli.py`, `tools/harness/grok.py`, `tools/harness/cursor.py` y sus
-  tests. `mr run PLAN` sigue siendo la única ruta de ejecución y se conserva
-  `tools/operator_routines.py` para el router de skills.
-- El descubrimiento y la política de Cursor pasan a `mr doctor --harness cursor
---native` en Rust (`runtime/src/doctor/cursor.rs`): layout A, versión y
-  `sessionStart` B, `beforeShellExecution` allow/deny/ask C, con abstenciones
-  `not_run`/`blocked` y sin `--force`/`--yolo`. Las lanes `test_grok_native.sh` y
-  `test_cursor_native.sh` usan el binario nativo; `make e2e-orchestration` cubre
-  `plan_exec` y Cursor nativo.
-- CI consolidada (#211): `caller-reusable-path`, `gates`, `zizmor` y `validate` pasan a
-  un solo job `gates`; `secret-scan` + `license-gate` a `security`; Semgrep queda en
-  `sast`. El job `codeql` conserva su id exacto porque la configuración de code scanning
-  de `main` se identifica como `ci.yml:codeql`. Se eliminan cuatro checkouts y tres jobs
-  netos sin perder ninguna comprobación.
-- Preflight de toolchain E10 como primer job compartido (`reusable-preflight.yml` +
-  `scripts/preflight.sh`), exigido por `ci-gate`, en lugar de vivir solo dentro de
-  `run-validation.sh`.
-- `docs/ci.md` documenta el mapa nuevo, el preflight y la consolidación; enlaza el
-  circuito de release de `docs/release.md`.
-
-## [11.0.1] - 2026-12-11
-
-Correcciones del primer release del monolito:
-
-- Canary de Arch: instala el payload nativo con `bin/mr`, `bin/mr-mcp` y `machineroom.lock`; el shim `doctor.py` recibe `MR_BIN` y el benchmark tolera varios hooks (`session_start` + `route_context`).
-- Release: el job `publish` compila `mr` antes de validar el catálogo, que desde la fuente única de índice exige el binario.
-- CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
-- Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
-
-## [11.1.0] - 2026-12-11
-
-- OpenCode recibe los perfiles de agente: `.opencode/agents/mr-<perfil>.md` derivados de los `.cursor/agents` del payload, con `mode: subagent` y permisos deny `edit`/`shell` en perfiles de solo lectura. Codex no tiene superficie de agentes. Cierra #168.
-- Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
-- El snapshot congelado del catálogo compara contenido, no la versión de producto.
-
-## [11.2.0] - 2026-12-11
-
-- Matriz e2e de instalación (SO × arnés) en CI (#175): job `e2e-install-matrix` sobre
-  Ubuntu nativo, Debian 12 slim y Arch Linux que instala runtime y arnés en un `HOME`
-  limpio, corrompe un `SKILL.md`, comprueba `mr doctor`/`mr diagnose`, repara por digest,
-  actualiza a la versión siguiente, hace rollback y desinstala sin restos. El job es
-  bloqueante en `ci-gate`.
-- `mr update --source DIR` permite actualizar desde un payload local verificado, sin `gh`
-  ni red, con las mismas garantías de checksum e inventario.
-- `mr repair` restaura el runtime antes de rematerializar los arneses: una corrupción
-  detectada no se propaga a las copias instaladas.
-- Nuevo [`docs/ci.md`](docs/ci.md): mapa de workflows, `ci-gate` como único check
-  requerido, lanes bloqueantes e informativas, construcción y verificación de releases y
-  alcance de la matriz e2e.
-
-## [11.2.1] - 2026-12-11
-
-- Circuito de release único: `cut_tag --check-readiness` impide cortar un tag sin sección de changelog, la creación de release en pushes de tag manuales es idempotente y `docs/release.md` describe el flujo completo.
-- Documentado que release-please sigue bloqueado por la GitHub App de flota (ADR-0014): no hay automatización de PR de release.
-
 ## [Unreleased]
+
+## [12.0.0] - 2026-12-12
 
 ### Breaking
 
@@ -95,6 +35,70 @@ Correcciones del primer release del monolito:
 - `local-security` 8.0.0 -> 8.0.1 (patch)
 
   postura_seguridad.sh no invoca sudo salvo como root o con MR_ALLOW_SUDO=1; silencia el error de lectura de IMA sin privilegios
+
+## [11.3.1] - 2026-12-11
+
+- `web-owasp` 8.0.0 -> 8.0.1 (patch): sus referencias `supply-chain`, `modern-threats`, `dependency-audit-pipeline` y `dependency-audit-ecosystems` pasan a stubs con `canonical: skills/role-linux/references/<nombre>.md`, para que exista una sola fuente y no deriven copias.
+
+## [11.3.0] - 2026-12-11
+
+- Retirado el orquestador Python de desarrollo (#207): `tools/orchestrator/`,
+  `tools/operator_cli.py`, `tools/harness/grok.py`, `tools/harness/cursor.py` y sus
+  tests. `mr run PLAN` sigue siendo la única ruta de ejecución y se conserva
+  `tools/operator_routines.py` para el router de skills.
+- El descubrimiento y la política de Cursor pasan a `mr doctor --harness cursor
+--native` en Rust (`runtime/src/doctor/cursor.rs`): layout A, versión y
+  `sessionStart` B, `beforeShellExecution` allow/deny/ask C, con abstenciones
+  `not_run`/`blocked` y sin `--force`/`--yolo`. Las lanes `test_grok_native.sh` y
+  `test_cursor_native.sh` usan el binario nativo; `make e2e-orchestration` cubre
+  `plan_exec` y Cursor nativo.
+- CI consolidada (#211): `caller-reusable-path`, `gates`, `zizmor` y `validate` pasan a
+  un solo job `gates`; `secret-scan` + `license-gate` a `security`; Semgrep queda en
+  `sast`. El job `codeql` conserva su id exacto porque la configuración de code scanning
+  de `main` se identifica como `ci.yml:codeql`. Se eliminan cuatro checkouts y tres jobs
+  netos sin perder ninguna comprobación.
+- Preflight de toolchain E10 como primer job compartido (`reusable-preflight.yml` +
+  `scripts/preflight.sh`), exigido por `ci-gate`, en lugar de vivir solo dentro de
+  `run-validation.sh`.
+- `docs/ci.md` documenta el mapa nuevo, el preflight y la consolidación; enlaza el
+  circuito de release de `docs/release.md`.
+
+## [11.2.1] - 2026-12-11
+
+- Circuito de release único: `cut_tag --check-readiness` impide cortar un tag sin sección de changelog, la creación de release en pushes de tag manuales es idempotente y `docs/release.md` describe el flujo completo.
+- Documentado que release-please sigue bloqueado por la GitHub App de flota (ADR-0014): no hay automatización de PR de release.
+
+## [11.2.0] - 2026-12-11
+
+> Sin tag ni release publicada: el contenido salió en `v11.2.1`, que se cortó directamente con el circuito único de release. No se crean tags retroactivos.
+
+- Matriz e2e de instalación (SO × arnés) en CI (#175): job `e2e-install-matrix` sobre
+  Ubuntu nativo, Debian 12 slim y Arch Linux que instala runtime y arnés en un `HOME`
+  limpio, corrompe un `SKILL.md`, comprueba `mr doctor`/`mr diagnose`, repara por digest,
+  actualiza a la versión siguiente, hace rollback y desinstala sin restos. El job es
+  bloqueante en `ci-gate`.
+- `mr update --source DIR` permite actualizar desde un payload local verificado, sin `gh`
+  ni red, con las mismas garantías de checksum e inventario.
+- `mr repair` restaura el runtime antes de rematerializar los arneses: una corrupción
+  detectada no se propaga a las copias instaladas.
+- Nuevo [`docs/ci.md`](docs/ci.md): mapa de workflows, `ci-gate` como único check
+  requerido, lanes bloqueantes e informativas, construcción y verificación de releases y
+  alcance de la matriz e2e.
+
+## [11.1.0] - 2026-12-11
+
+- OpenCode recibe los perfiles de agente: `.opencode/agents/mr-<perfil>.md` derivados de los `.cursor/agents` del payload, con `mode: subagent` y permisos deny `edit`/`shell` en perfiles de solo lectura. Codex no tiene superficie de agentes. Cierra #168.
+- Retirado `tools/harness/installer_cli.py`: el lane `distro-smoke` construye `mr`/`mr-mcp` o valida la delegación de los shims contra un stub en imágenes sin Rust.
+- El snapshot congelado del catálogo compara contenido, no la versión de producto.
+
+## [11.0.1] - 2026-12-11
+
+Correcciones del primer release del monolito:
+
+- Canary de Arch: instala el payload nativo con `bin/mr`, `bin/mr-mcp` y `machineroom.lock`; el shim `doctor.py` recibe `MR_BIN` y el benchmark tolera varios hooks (`session_start` + `route_context`).
+- Release: el job `publish` compila `mr` antes de validar el catálogo, que desde la fuente única de índice exige el binario.
+- CLI: `mr` y `mr-mcp` restauran `SIGPIPE`, así `mr ... --json | head` termina sin pánico.
+- Incluye el fix de `local-security` (sin sudo implícito en `postura_seguridad`) y `local-maintenance` (PKG-03 ignora el epoch de pacman).
 
 ## [11.0.0] - 2026-12-10
 
@@ -935,7 +939,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.2.1...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...HEAD
+[12.0.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v11.3.1...v12.0.0
 [9.2.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.2.0...v9.2.1
 [9.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.1.0...v9.2.0
 [9.1.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.0.2...v9.1.0
