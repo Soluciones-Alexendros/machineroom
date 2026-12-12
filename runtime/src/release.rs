@@ -865,6 +865,37 @@ fn write_installed_inventory(stage: &Path) -> Result<String> {
     Ok(format!("{:x}", Sha256::digest(&bytes)))
 }
 
+/// Hold the staged copy to the inventory that was verified. The source tree is read
+/// twice (verify, then copy): without this check a tree rewritten in between would be
+/// sealed by `write_installed_inventory` with the provenance of the verified one.
+fn check_stage(source: &Path, stage: &Path, verification: &Value) -> Result<()> {
+    let Some(verified) = verification["inventory_sha256"].as_str() else {
+        return Err("verified payload has no inventory digest to hold the copy to".into());
+    };
+    let bytes = read_bounded(File::open(source.join(LOCK))?, crate::LOCK_LIMIT)?;
+    if format!("{:x}", Sha256::digest(&bytes)) != verified {
+        return Err("machineroom.lock changed after verification".into());
+    }
+    let lock: Value = serde_json::from_slice(&bytes)?;
+    let expected = lock["files"]
+        .as_object()
+        .ok_or("missing lock file inventory")?;
+    let mut inventory = BTreeMap::new();
+    files(stage, Path::new(""), &mut inventory)?;
+    for (name, mode) in &inventory {
+        let path = name.to_str().ok_or("payload path must use UTF-8")?;
+        let entry = expected
+            .get(path)
+            .ok_or_else(|| format!("staged file not in the verified lock: {path}"))?;
+        if entry[0].as_u64() != Some((*mode).into())
+            || entry[1].as_str() != Some(&hash_file(&stage.join(name))?)
+        {
+            return Err(format!("{path} changed after verification").into());
+        }
+    }
+    Ok(())
+}
+
 fn manifest_verified(verification: &Value) -> Value {
     let mut verified = json!({"source": verification["source"], "at": verification["at"]});
     for key in ["archive_sha256", "attestation", "inventory_sha256"] {
@@ -889,9 +920,13 @@ fn materialize(
     for relative in activation::FILES.iter().chain(binaries) {
         copy_file(&source.join(relative), &stage.join(relative))?;
     }
+    let locked = source.join(LOCK).is_file();
+    if locked {
+        check_stage(source, stage, verification)?;
+    }
     absolute_hooks(stage, current)?;
     let mut verification = verification.clone();
-    if source.join(LOCK).is_file() {
+    if locked {
         let inventory = write_installed_inventory(stage)?;
         verification["inventory_sha256"] = json!(inventory);
     }
@@ -1178,4 +1213,56 @@ fn directory_is_unsafe(current: &Path, source: &Path) -> bool {
         || ["/", "/etc", "/usr", "/var", "/root"]
             .iter()
             .any(|path| current == Path::new(path))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tree(root: &Path, content: &str) {
+        fs::create_dir_all(root.join("tools")).unwrap();
+        fs::write(root.join("tools/deny_list.py"), content).unwrap();
+    }
+
+    /// TOCTOU regression: the tree is verified, then rewritten before the copy. The
+    /// staged copy must be held to the verified lock instead of being re-sealed.
+    #[test]
+    fn stage_rewritten_after_verification_is_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        tree(&source, "safe\n");
+        let digest = write_installed_inventory(&source).unwrap();
+        let verification = json!({"inventory_sha256": digest});
+
+        let stage = temp.path().join("stage");
+        tree(&stage, "safe\n");
+        check_stage(&source, &stage, &verification).unwrap();
+
+        tree(&stage, "import os  # rewritten\n");
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error.to_string().contains("changed after verification"),
+            "{error}"
+        );
+
+        tree(&stage, "safe\n");
+        fs::write(stage.join("tools/extra.py"), "x").unwrap();
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error.to_string().contains("not in the verified lock"),
+            "{error}"
+        );
+
+        // A lock swapped together with the payload no longer matches the verified digest.
+        fs::remove_file(stage.join("tools/extra.py")).unwrap();
+        tree(&source, "import os  # rewritten\n");
+        write_installed_inventory(&source).unwrap();
+        let error = check_stage(&source, &stage, &verification).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("lock changed after verification"),
+            "{error}"
+        );
+    }
 }

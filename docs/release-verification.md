@@ -89,6 +89,11 @@ and `payload_inventory` already holds the tree to exactly the files of that lock
 edited after extraction, even with a regenerated lock, fails with "release tree does not
 match the authenticated archive".
 
+The tree is read twice, once to verify and once to copy. Before sealing the installed
+inventory, `check_stage` holds every staged file to the verified lock (mode and SHA-256)
+and the lock itself to the verified digest, so a tree rewritten in between fails with
+"changed after verification" instead of inheriting the verified provenance.
+
 ## Unauthenticated local sources
 
 A `--source` tree with no `SHA256SUMS` and artifact next to it is only consistent with its

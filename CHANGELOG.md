@@ -79,6 +79,7 @@ Correcciones del primer release del monolito:
 - El bloque de instalación en un comando de `docs/install.md` comprueba `SHA256SUMS` y `gh attestation verify --signer-workflow` **antes** de extraer o ejecutar el `bin/mr` de la release, en un directorio de `mktemp -d` y con nombres exactos (N1, N15). Antes ejecutaba el binario sin verificar desde un `/tmp/mr-release` fijo con un glob.
 - `mr` exige que la atestación la firme `.github/workflows/release.yml` (`--signer-workflow`), también en el smoke post-release (N18).
 - Un árbol `--source` junto a un `.tar.gz` y `SHA256SUMS` auténticos solo cuenta como release si su `machineroom.lock` es idéntico al del archivo autenticado. Antes bastaba con modificar el árbol y regenerar su lock para instalarlo como `release` aprovechando la autenticación del archivo vecino.
+- La copia instalada se contrasta con el `machineroom.lock` verificado (fichero a fichero y digest del propio lock) antes de sellar el inventario. Antes, un árbol `--source` reescrito entre la verificación y la copia quedaba instalado con la procedencia del verificado (carrera reproducida: 31 intentos).
 - `mr doctor --fast` compara contra `machineroom.lock` todo runtime que lo traiga, incluidos los instalados desde `--source`: reescribir solo el manifiesto ya no oculta un payload manipulado (N11).
 
 ### Tests
