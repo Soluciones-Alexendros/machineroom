@@ -25,7 +25,11 @@ const ROUTINES: &[(&str, &str)] = &[
 ];
 
 pub struct Options {
+    /// Project whose state feeds the context boosts (`--context`).
     pub repo: PathBuf,
+    /// Root that holds the skill catalog (`skills/` + `package.json`). `None` means
+    /// the project itself, as in a machineroom checkout.
+    pub catalog: Option<PathBuf>,
     pub context: bool,
     pub top: usize,
 }
@@ -34,6 +38,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             repo: PathBuf::from("."),
+            catalog: None,
             context: false,
             top: 3,
         }
@@ -299,8 +304,12 @@ fn context_boosts(repo: &Path) -> (BTreeMap<String, f64>, Vec<String>) {
 
 pub fn route(text: &str, options: &Options) -> Result<Value> {
     let repo = options.repo.canonicalize()?;
-    let index = crate::catalog::index(&repo)?;
-    let intent = triggers(&repo);
+    let catalog = match &options.catalog {
+        Some(path) => path.canonicalize()?,
+        None => repo.clone(),
+    };
+    let index = crate::catalog::index(&catalog)?;
+    let intent = triggers(&catalog);
     let query = query_tokens(text);
     let mut results = Vec::new();
     let mut matched: BTreeMap<String, f64> = BTreeMap::new();
@@ -412,6 +421,7 @@ mod tests {
             text,
             &Options {
                 repo: root(),
+                catalog: None,
                 context,
                 top: 5,
             },
@@ -449,6 +459,7 @@ mod tests {
             "previsión meteorológica para mañana",
             &Options {
                 repo: root(),
+                catalog: None,
                 context: false,
                 top: 3,
             },

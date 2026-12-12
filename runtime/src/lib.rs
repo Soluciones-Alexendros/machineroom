@@ -16,6 +16,7 @@ pub mod lifecycle;
 pub mod mcp;
 pub mod migrations;
 pub(crate) mod native_adapter;
+pub(crate) mod native_audit;
 pub(crate) mod native_plan;
 pub mod packages;
 pub mod plan_run;
@@ -24,6 +25,7 @@ pub mod promote;
 pub mod registered;
 pub mod release;
 pub mod repair;
+pub mod router;
 pub mod sandbox;
 pub mod update;
 
