@@ -29,6 +29,11 @@ if [[ -z "${MR_BIN:-}" ]]; then
   MR_BIN="$ROOT/runtime/target/debug/mr"
 fi
 MR_MCP_BIN="${MR_MCP_BIN:-$(dirname "$MR_BIN")/mr-mcp}"
+if [[ ! -x "$MR_MCP_BIN" ]]; then
+  # run-validation.sh builds only `mr`; the payload also ships `mr-mcp`.
+  cargo build --locked --quiet --manifest-path "$ROOT/runtime/Cargo.toml" --bin mr-mcp
+  MR_MCP_BIN="$ROOT/runtime/target/debug/mr-mcp"
+fi
 
 # --- release fixtures ---------------------------------------------------------
 stage() {
