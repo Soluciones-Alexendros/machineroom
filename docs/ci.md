@@ -8,23 +8,24 @@
 
 ## Mapa de workflows
 
-Hay doce ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
+Hay trece ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
 `ci-gate`, dentro de [`ci.yml`](../.github/workflows/ci.yml).
 
-| Workflow                   | Disparo                                             | Papel                                                            | ¿Bloquea merge?                   |
-| -------------------------- | --------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------- |
-| `ci.yml`                   | PR, push a `main`, manual                           | Validación del producto; contiene `ci-gate`                      | **Sí**                            |
-| `release.yml`              | push a `main` y tags `v*.*.*`                       | Corte de tag, publicación, atestación, SBOM y smoke post-release | No (gobierna release)             |
-| `security.yml`             | cron semanal, manual, PR sobre sus propios ficheros | Piloto de mutación (mutmut) sobre `ci_gate.py` y el router       | No                                |
-| `arch-canary.yml`          | cron diario, manual                                 | Canary de Arch (paquete y latest) y apertura de issue si falla   | No                                |
-| `readiness-weekly.yml`     | cron semanal (lunes), manual                        | Auditoría de readiness offline y propuestas de roadmap           | No                                |
-| `reusable-preflight.yml`   | `workflow_call`                                     | Preflight E10 de toolchain (`uv`, `cargo`, `node`, `gh`)         | Solo si se invoca dentro del gate |
-| `reusable-python.yml`      | `workflow_call`                                     | Lanes quality/test/build/smoke de Python con `uv`                | Solo si se invoca dentro del gate |
-| `reusable-node.yml`        | `workflow_call`                                     | Lanes de Node/npm                                                | Solo si se invoca dentro del gate |
-| `reusable-rust.yml`        | `workflow_call`                                     | Lanes de Rust (fmt, clippy, test, build)                         | Solo si se invoca dentro del gate |
-| `reusable-static.yml`      | `workflow_call`                                     | Calidad estática, tests, smoke, link-check                       | Solo si se invoca dentro del gate |
-| `reusable-readiness.yml`   | `workflow_call`                                     | Auditoría de readiness reutilizable                              | Solo si se invoca dentro del gate |
-| `reusable-arch-canary.yml` | `workflow_call`                                     | Canary de Arch reutilizable                                      | No                                |
+| Workflow                   | Disparo                                                         | Papel                                                                | ¿Bloquea merge?                   |
+| -------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------- |
+| `ci.yml`                   | PR, push a `main`, manual                                       | Validación del producto; contiene `ci-gate`                          | **Sí**                            |
+| `release.yml`              | push a `main` y tags `v*.*.*`                                   | Corte de tag, publicación, atestación, SBOM y smoke post-release     | No (gobierna release)             |
+| `security.yml`             | cron semanal, manual, PR sobre sus propios ficheros             | Piloto de mutación (mutmut) sobre `ci_gate.py` y el router           | No                                |
+| `dependency-audit.yml`     | cron semanal, manual, PR que cambia `runtime/Cargo.{toml,lock}` | `cargo audit --deny warnings` (RustSec) sobre el runtime distribuido | No                                |
+| `arch-canary.yml`          | cron diario, manual                                             | Canary de Arch (paquete y latest) y apertura de issue si falla       | No                                |
+| `readiness-weekly.yml`     | cron semanal (lunes), manual                                    | Auditoría de readiness offline y propuestas de roadmap               | No                                |
+| `reusable-preflight.yml`   | `workflow_call`                                                 | Preflight E10 de toolchain (`uv`, `cargo`, `node`, `gh`)             | Solo si se invoca dentro del gate |
+| `reusable-python.yml`      | `workflow_call`                                                 | Lanes quality/test/build/smoke de Python con `uv`                    | Solo si se invoca dentro del gate |
+| `reusable-node.yml`        | `workflow_call`                                                 | Lanes de Node/npm                                                    | Solo si se invoca dentro del gate |
+| `reusable-rust.yml`        | `workflow_call`                                                 | Lanes de Rust (fmt, clippy, test, build)                             | Solo si se invoca dentro del gate |
+| `reusable-static.yml`      | `workflow_call`                                                 | Calidad estática, tests, smoke, link-check                           | Solo si se invoca dentro del gate |
+| `reusable-readiness.yml`   | `workflow_call`                                                 | Auditoría de readiness reutilizable                                  | Solo si se invoca dentro del gate |
+| `reusable-arch-canary.yml` | `workflow_call`                                                 | Canary de Arch reutilizable                                          | No                                |
 
 Los workflows `reusable-*` no se disparan solos: siempre son llamados por un caller
 (`ci.yml`, `release.yml`, `arch-canary.yml` o `readiness-weekly.yml`). Un caller fija el
@@ -91,7 +92,7 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning       |
 | `sast`               | Semgrep (`p/python`, `r/bash`) con severidad ERROR                                                           |
 | `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: `bash -n` y `mr install --dry-run`                                     |
-| `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests y build estático (`musl`)                                           |
+| `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)  |
 | `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
 
 Son informativas y no entran en `ci-gate`:
@@ -100,6 +101,10 @@ Son informativas y no entran en `ci-gate`:
   mergear. Sus jobs son `publish`, `provenance` y `post-release-smoke`.
 - `security.yml`: el piloto de mutación corre en PR solo cuando se tocan sus ficheros y
   siempre en el cron semanal.
+- `dependency-audit.yml`: audita `runtime/Cargo.lock` con RustSec y falla ante
+  vulnerabilidades, crates unsound, unmaintained o yanked. No está en `ci.yml` a
+  propósito, para que un aviso nuevo de RustSec no rompa PRs ajenos; un cambio del lock
+  sí pasa por él.
 - `arch-canary.yml` y `readiness-weekly.yml`: cron; abren issues o dejan artefactos.
 - Los `reusable-*`: nunca se evalúan por sí solos.
 
@@ -193,3 +198,12 @@ bash scripts/tests/test_e2e_install_matrix.sh \
 La consolidación de workflows y el preflight E10 se completaron en 11.3.0 (#211). No
 quedan lanes pendientes de unificar; cualquier lane nuevo debe entrar por `needs` y
 `REQUIRED_JOBS` de `ci-gate` en el mismo PR.
+
+## Tests Rust ignorados
+
+`cargo test` deja dos tests con `#[ignore]`, y cada uno declara el motivo:
+
+| Test                                                                | Requisito                                                                       | Dónde corre                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runtime.rs::mcp_rejects_connected_peer_with_different_uid`         | `sudo` sin contraseña para cambiar de UID                                       | En `runtime-rust` de `ci.yml` con `--ignored`: los runners de GitHub tienen `sudo`.                                                                                                                                                                                                                                                                        |
+| `runtime.rs::registered_init_stays_in_workspace_across_cli_and_mcp` | bubblewrap, Landlock, un scope de usuario de systemd y el build estático `musl` | Solo en local: `cargo test --target x86_64-unknown-linux-musl --test runtime -- --ignored`. El invitado del sandbox no monta `/usr`, así que un binario glibc no puede ejecutarse dentro (`execvp /mr`); por eso la release es estática. Los runners no tienen scope de usuario de systemd, y esta exclusión se declara aquí en vez de contarla como PASS. |
