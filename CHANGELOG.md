@@ -22,6 +22,13 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - La copia instalada se contrasta con el `machineroom.lock` verificado (fichero a fichero y digest del propio lock) antes de sellar el inventario. Antes, un árbol `--source` reescrito entre la verificación y la copia quedaba instalado con la procedencia del verificado (carrera reproducida: 31 intentos).
 - `mr doctor --fast` compara contra `machineroom.lock` todo runtime que lo traiga, incluidos los instalados desde `--source`: reescribir solo el manifiesto ya no oculta un payload manipulado (N11).
 
+### Fixed
+
+- `mr route` vuelve a existir (N16). El rebase de #138 sacó del árbol de módulos `router.rs` y `native_audit.rs`, y el hook `route_context` de grok-build nunca encontraba catálogo. Ahora lee el catálogo del checkout o, desde un proyecto consumidor, el del runtime instalado (`--catalog DIR` lo fija).
+- Las rutinas `auditar` y `diagnosticar` vuelven a planificarse y ejecutarse en nativo (N3/N20). El mismo rebase las había dejado en `blocked`.
+- El README y `runtime/src/harness/mod.rs` dejan de afirmar que no hace falta Python: los hooks de grok-build (`--components full`, valor por defecto) lo usan.
+- `release_coherence` exige `[Unreleased]` primero, secciones en SemVer descendente y ninguna sección posterior a la versión de los manifiestos (M14/N2).
+
 ### Tests
 
 - `scripts/tests/test_install_snippet.sh` ejecuta el bloque exacto de `docs/install.md` (extraído por `scripts/tests/install_snippet.sh`) con el `mr` real y un `gh` simulado: un archivo manipulado y uno falsificado con atestación rechazada fallan sin que su `bin/mr` llegue a ejecutarse; la release auténtica se instala y una segunda ejecución es idempotente. Sustituye a `test_bootstrap.sh` y `test_bootstrap_native.sh`.

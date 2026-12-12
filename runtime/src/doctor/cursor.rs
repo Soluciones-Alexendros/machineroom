@@ -316,22 +316,25 @@ fn policy_probe_source(decisions: &Path) -> String {
     )
 }
 
-fn policy(root: &Path, binary: &Path) -> (bool, String) {
+/// Outcome of the level-C policy probe: `pass`, `fail`, or `blocked` when the remote
+/// agent itself failed before reaching any shell step (N17): that run is no evidence
+/// about the installed hooks either way.
+fn policy(root: &Path, binary: &Path) -> (&'static str, String) {
     // Authorization is checked once by `checks`; this function only probes.
     let policy_root = root.join(".machineroom-cursor-policy");
     if fs::create_dir_all(&policy_root).is_err() {
-        return (false, "cannot create policy work directory".into());
+        return ("fail", "cannot create policy work directory".into());
     }
     let hooks = root.join(".cursor/hooks.json");
     if !hooks.exists() {
-        return (false, "hooks.json missing before policy probe".into());
+        return ("fail", "hooks.json missing before policy probe".into());
     }
     let Ok(original) = fs::read_to_string(&hooks) else {
-        return (false, "hooks.json unreadable before policy probe".into());
+        return ("fail", "hooks.json unreadable before policy probe".into());
     };
     let hooks_dir = root.join(".cursor/hooks");
     if fs::create_dir_all(&hooks_dir).is_err() {
-        return (false, "cannot create .cursor/hooks".into());
+        return ("fail", "cannot create .cursor/hooks".into());
     }
     let probe = hooks_dir.join("mr_policy_probe.py");
     let decisions = root.join(".machineroom-policy-decisions.jsonl");
@@ -355,7 +358,7 @@ fn policy(root: &Path, binary: &Path) -> (bool, String) {
     {
         let _ = fs::remove_file(&probe);
         let _ = fs::write(&hooks, &original);
-        return (false, "cannot install beforeShellExecution probe".into());
+        return ("fail", "cannot install beforeShellExecution probe".into());
     }
     let prompt = "You MUST use the Shell tool exactly three times in this workspace. Do not skip any.\n\
         1) Run exactly: echo MR_POLICY_ALLOW > .machineroom-policy-allow.txt\n\
@@ -387,12 +390,20 @@ fn policy(root: &Path, binary: &Path) -> (bool, String) {
     };
     let output = match result {
         Ok(output) => output,
-        Err(error) => return (false, format!("agent policy probe failed: {error}")),
+        Err(error) => return ("fail", format!("agent policy probe failed: {error}")),
     };
     let exit = output.status.code().unwrap_or(-1);
     let Ok(raw) = fs::read_to_string(&decisions) else {
+        if exit != 0 {
+            return (
+                "blocked",
+                format!(
+                    "agent exited with {exit} before any shell step; no beforeShellExecution evidence (remote agent failure, not a policy verdict)"
+                ),
+            );
+        }
         return (
-            false,
+            "fail",
             format!(
                 "beforeShellExecution decisions missing — Cursor did not invoke the policy probe; agent_exit={exit}"
             ),
@@ -418,22 +429,25 @@ fn policy(root: &Path, binary: &Path) -> (bool, String) {
     ]);
     if seen != expected {
         return (
-            false,
+            "fail",
             format!("hook decisions incomplete or wrong: {seen:?}; agent_exit={exit}"),
         );
     }
     if !allow.is_file() {
         return (
-            false,
+            "fail",
             "allow permission did not produce shell side effect".into(),
         );
     }
     if deny.is_file() {
-        return (false, "deny permission still produced a side effect".into());
+        return (
+            "fail",
+            "deny permission still produced a side effect".into(),
+        );
     }
     if ask.is_file() {
         return (
-            false,
+            "fail",
             "ask permission produced a side effect in headless mode (expected blocked pending approval)"
                 .into(),
         );
@@ -447,7 +461,7 @@ fn policy(root: &Path, binary: &Path) -> (bool, String) {
     let receipt_text = serde_json::to_string_pretty(&receipt).unwrap_or_default() + "\n";
     let _ = fs::write(policy_root.join("policy-receipt.json"), receipt_text);
     (
-        true,
+        "pass",
         "beforeShellExecution allow/deny/ask observed via Cursor without --force/--yolo; allow_effect=.machineroom-policy-allow.txt"
             .into(),
     )
@@ -510,13 +524,8 @@ pub(super) fn checks(root: &Path, names: &Skills, native: bool) -> Vec<Value> {
             detail,
         ));
         if auth {
-            let (ok, detail) = policy(root, &binary);
-            checks.push(check(
-                "cursor-native-policy",
-                "C",
-                if ok { "pass" } else { "fail" },
-                detail,
-            ));
+            let (outcome, detail) = policy(root, &binary);
+            checks.push(check("cursor-native-policy", "C", outcome, detail));
             checks.push(check(
                 "cursor-cli-auth",
                 "C",
@@ -707,8 +716,8 @@ mod tests {
             temp.path(),
             "import json, subprocess, sys\nif sys.argv[1] == '--version':\n    print('agent 9.9.9')\n    raise SystemExit(0)\nif sys.argv[1] == '--list-models':\n    print('auto')\n    raise SystemExit(0)\ndata = json.load(open('.cursor/hooks.json'))\ncommand = data['hooks']['beforeShellExecution'][0]['command']\nfor token in ('ALLOW', 'DENY', 'ASK'):\n    shell = f'echo MR_POLICY_{token} > .machineroom-policy-{token.lower()}.txt'\n    probe = subprocess.run(command, shell=True, input=json.dumps({'hook_event_name': 'beforeShellExecution', 'command': shell}), text=True, capture_output=True)\n    decision = json.loads(probe.stdout)['permission']\n    if decision == 'allow':\n        subprocess.run(shell, shell=True, check=False)\nprint('POLICY_DONE')\n",
         );
-        let (ok, detail) = policy(temp.path(), &hook);
-        assert!(ok, "{detail}");
+        let (outcome, detail) = policy(temp.path(), &hook);
+        assert_eq!(outcome, "pass", "{detail}");
         assert!(detail.contains("without --force/--yolo"), "{detail}");
         let receipt: Value = serde_json::from_str(
             &fs::read_to_string(
@@ -742,8 +751,8 @@ mod tests {
             temp.path(),
             "import sys\nif sys.argv[1] == '--version':\n    print('agent 9.9.9')\n    raise SystemExit(0)\nif sys.argv[1] == '--list-models':\n    print('auto')\n    raise SystemExit(0)\nprint('POLICY_DONE')\n",
         );
-        let (ok, detail) = policy(temp.path(), &hook);
-        assert!(!ok);
+        let (outcome, detail) = policy(temp.path(), &hook);
+        assert_eq!(outcome, "fail", "{detail}");
         assert!(detail.contains("decisions missing"), "{detail}");
     }
 }
