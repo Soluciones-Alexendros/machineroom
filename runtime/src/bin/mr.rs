@@ -946,6 +946,11 @@ fn run() -> Result<u8> {
 }
 
 fn main() -> ExitCode {
+    // Helpers the runtime spawns (skill scripts, hooks) must not write `__pycache__` into
+    // the installed runtime tree, which is covered by its digest.
+    unsafe {
+        std::env::set_var("PYTHONDONTWRITEBYTECODE", "1");
+    }
     // Rust ignores SIGPIPE by default; restore the default so `mr ... | head`
     // terminates quietly instead of panicking on a closed stdout.
     unsafe {
