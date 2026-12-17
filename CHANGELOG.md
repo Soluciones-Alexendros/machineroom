@@ -6,6 +6,22 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Breaking
+
+- La aprobación de operaciones de host ya no acepta el `plan_digest`. `MR_OPERATOR_APPROVAL` debe ser el HMAC-SHA256 del digest con la clave del operador en `${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key` (modo 0600). Pasos en `docs/host-operations.md`.
+
+### Security
+
+- El gate de shell deniega siempre antes que la excepción de `rm -rf` bajo /tmp. Ya no aprueban `rm -rf /tmp/ai-x && sudo reboot`, rutas con `..`, `~` ni comandos encadenados. El `--help`/`--version` no autoriza comandos encadenados.
+- `rm -r`, `rm -fr` y `--recursive` fuera de /tmp se deniegan. El agente no puede leer `approval.key`.
+- Los informes de auditoría son privados (0700/0600, sin seguir enlaces).
+- `mr` y `mr-mcp` no escriben `__pycache__` en el runtime instalado.
+- Las variables `MR_BOOTSTRAP_REPOSITORY` y `MR_GH_BIN` solo se leen en builds de depuración.
+
+### Fixed
+
+- `mr install` vuelve a funcionar con las releases: el archivo se genera desde `HEAD^{tree}` y `extract()` descarta la cabecera pax global de `git archive`.
+
 ## [12.0.0] - 2026-12-12
 
 ### Breaking
