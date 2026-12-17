@@ -4,7 +4,6 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, IsTerminal};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -16,6 +15,7 @@ pub(super) const APPROVAL_ENV: &str = "MR_OPERATOR_APPROVAL";
 /// approval token is HMAC-SHA256(key, plan_digest), so a published digest is never consent.
 const APPROVAL_KEY_FILE: &str = "machineroom/approval.key";
 const APPROVAL_KEY_MIN_BYTES: usize = 32;
+const APPROVAL_KEY_MAX_BYTES: u64 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Scope {
@@ -157,6 +157,8 @@ pub(super) fn preflight(operation: &str, profile: &str, spec: &Value) -> Result<
     report["policy_digest"] = json!(format!("{digest:x}"));
     report["outcome"] = json!("blocked");
     report["executor_available"] = json!(handlers::available(operation));
+    // Outside the policy digest: it describes this host's setup, not the policy.
+    report["approval_key"] = json!(approval_key_status());
     Ok(report)
 }
 
@@ -243,27 +245,53 @@ fn approval_key_path() -> Result<PathBuf> {
     Ok(base.join(APPROVAL_KEY_FILE))
 }
 
-/// Read the operator key. A missing, symlinked, group/world-accessible or short key
-/// is an error, so no approval can be verified against it.
-fn load_approval_key() -> Result<Option<Vec<u8>>> {
-    let path = approval_key_path()?;
-    let info = match path.symlink_metadata() {
-        Ok(info) => info,
+/// Read the operator key. Missing is `None`; a symlink, a non-regular file, a file
+/// another user owns, group/world access or fewer than 32 bytes is an error, so no
+/// approval can be verified against it. Opened once with `O_NOFOLLOW` and checked
+/// through the same descriptor, so the file cannot be swapped between check and read.
+fn read_approval_key(path: &Path) -> Result<Option<Vec<u8>>> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let file = match fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+    {
+        Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
+            return Err(format!("approval key must not be a symlink: {}", path.display()).into());
+        }
         Err(error) => return Err(error.into()),
     };
-    if !info.is_file() || info.permissions().mode() & 0o077 != 0 {
+    let info = file.metadata()?;
+    // SAFETY: geteuid has no preconditions and cannot fail.
+    let owner = unsafe { libc::geteuid() };
+    if !info.is_file() || info.mode() & 0o077 != 0 || info.uid() != owner {
         return Err(format!(
-            "approval key must be a regular file with mode 0600: {}",
+            "approval key must be a regular file you own with mode 0600: {}",
             path.display()
         )
         .into());
     }
-    let key = fs::read(&path)?;
+    let key = crate::read_bounded(file, APPROVAL_KEY_MAX_BYTES)?;
     if key.len() < APPROVAL_KEY_MIN_BYTES {
-        return Err("approval key is too short".into());
+        return Err("approval key is too short (32 bytes minimum)".into());
     }
     Ok(Some(key))
+}
+
+fn load_approval_key() -> Result<Option<Vec<u8>>> {
+    read_approval_key(&approval_key_path()?)
+}
+
+/// Setup state of the operator key, without revealing it: `configured`, `missing` or
+/// `unusable`. Reported by `mr plan-operation` so the operator can fix it beforehand.
+fn approval_key_status() -> &'static str {
+    match load_approval_key() {
+        Ok(Some(_)) => "configured",
+        Ok(None) => "missing",
+        Err(_) => "unusable",
+    }
 }
 
 /// HMAC-SHA256 (RFC 2104) over `sha2`, lowercase hex.
@@ -507,6 +535,7 @@ pub(super) fn verify(operation: &str, repo: &Path, params: &Value) -> Result<Val
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn a_registry_entry_cannot_disable_operator_approval() {
@@ -574,6 +603,43 @@ mod tests {
             &digest,
             &key
         ));
+    }
+
+    fn key_file(dir: &Path, body: &[u8], mode: u32) -> std::path::PathBuf {
+        let path = dir.join("approval.key");
+        fs::write(&path, body).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+        path
+    }
+
+    #[test]
+    fn approval_key_must_be_private_long_and_not_a_link() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(
+            read_approval_key(&temp.path().join("absent"))
+                .unwrap()
+                .is_none()
+        );
+
+        let good = key_file(temp.path(), &[1u8; 32], 0o600);
+        assert_eq!(read_approval_key(&good).unwrap().unwrap(), vec![1u8; 32]);
+
+        fs::set_permissions(&good, fs::Permissions::from_mode(0o640)).unwrap();
+        assert!(
+            read_approval_key(&good).is_err(),
+            "group-readable key accepted"
+        );
+
+        fs::set_permissions(&good, fs::Permissions::from_mode(0o600)).unwrap();
+        let link = temp.path().join("link.key");
+        std::os::unix::fs::symlink(&good, &link).unwrap();
+        let error = read_approval_key(&link).unwrap_err().to_string();
+        assert!(error.contains("symlink"), "{error}");
+
+        let short_dir = temp.path().join("short");
+        fs::create_dir(&short_dir).unwrap();
+        let short = key_file(&short_dir, b"too-short", 0o600);
+        assert!(read_approval_key(&short).is_err(), "short key accepted");
     }
 
     #[test]
