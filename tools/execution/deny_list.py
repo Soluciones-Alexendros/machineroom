@@ -2,9 +2,14 @@
 
 The policy lives in ``extensions/machineroom/deny-list.json`` so the same file
 ships with the Pi runtime payload and is read by the Cursor hook. Decision order
-is deterministic: explicit ``rm -rf`` under approved ``/tmp`` prefixes allows,
-otherwise the first deny rule wins, then outbound network asks, then anything the
-hook matcher forwarded asks.
+is deterministic and deny always wins:
+
+1. Every deny rule except ``rm-rf`` (any match denies).
+2. A single, plain ``rm -rf``/``rm -fr`` whose absolute paths normalise inside an
+   approved ``/tmp`` prefix allows. Shell metacharacters, globs, variables, ``~`` and
+   ``..`` disqualify the exception.
+3. The ``rm-rf`` deny rule.
+4. Outbound network asks, then anything the hook matcher forwarded asks.
 
 Failure modes (``DenyListError`` with ``component``/``function``/``detail``):
 missing file, unreadable file, invalid JSON, wrong shape, and invalid regexes.
@@ -14,7 +19,9 @@ Every failure is fail-closed: ``decide`` raises and the caller must answer deny.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +33,11 @@ DENY_LIST_NAME = Path("extensions") / "machineroom" / "deny-list.json"
 PERMISSION_DENY = "deny"
 PERMISSION_ASK = "ask"
 PERMISSION_ALLOW = "allow"
+RM_RF_RULE = "rm-rf"
+# Characters that let a shell compose, expand or redirect a command: any of them
+# disqualifies the rm -rf exception, so the decision matches what sh will run.
+SHELL_COMPOSITION = re.compile(r"[;&|`\n\r<>$()*?\[\]{}~\\]")
+RM_RF_FLAGS = ("-rf", "-fr")
 
 
 class DenyListError(StructuredFailure):
@@ -131,17 +143,29 @@ def _allow_message() -> str:
 
 
 def _rm_rf_only_allowed_tmp(command: str, policy: Policy) -> bool:
-    """True when every absolute path after ``rm -rf`` sits under an approved prefix."""
-    if not policy.rm_rf.search(command):
+    """True only for one plain ``rm -rf``/``rm -fr`` confined to approved /tmp prefixes."""
+    if SHELL_COMPOSITION.search(command):
         return False
-    paths = re.findall(r"(?:^|\s)(/[^\s;|&]+)", command)
-    if not paths:
+    try:
+        tokens = shlex.split(command, posix=True)
+    except ValueError:
         return False
-    return all(path.startswith(policy.tmp_prefixes) for path in paths)
+    if len(tokens) < 3 or tokens[0] != "rm" or tokens[1] not in RM_RF_FLAGS:
+        return False
+    for raw in tokens[2:]:
+        if not raw.startswith("/") or ".." in raw.split("/"):
+            return False
+        normalized = posixpath.normpath(raw)
+        if not normalized.startswith(policy.tmp_prefixes):
+            return False
+    return True
 
 
 def decide_command(command: str, policy: Policy) -> dict[str, str]:
     """Return ``{permission, user_message, agent_message}`` for one shell command."""
+    for rule in policy.deny:
+        if rule.rule_id != RM_RF_RULE and rule.pattern.search(command):
+            return _deny(command, rule.message)
     if _rm_rf_only_allowed_tmp(command, policy):
         return {
             "permission": PERMISSION_ALLOW,
@@ -149,14 +173,10 @@ def decide_command(command: str, policy: Policy) -> dict[str, str]:
             "agent_message": _allow_message(),
         }
     for rule in policy.deny:
-        if rule.pattern.search(command):
-            return {
-                "permission": PERMISSION_DENY,
-                "user_message": f"Blocked host-mutating or privileged shell: {command[:120]}",
-                "agent_message": rule.message,
-            }
+        if rule.rule_id == RM_RF_RULE and rule.pattern.search(command):
+            return _deny(command, rule.message)
     if policy.network.pattern.search(command):
-        if policy.help_or_version.search(command):
+        if policy.help_or_version.search(command) and not SHELL_COMPOSITION.search(command):
             return {
                 "permission": PERMISSION_ALLOW,
                 "user_message": _allow_message(),
@@ -171,4 +191,12 @@ def decide_command(command: str, policy: Policy) -> dict[str, str]:
         "permission": PERMISSION_ASK,
         "user_message": f"Shell gate matched; confirm: {command[:120]}",
         "agent_message": "Command matched the host/network matcher. Prefer run_registered; ask the operator.",
+    }
+
+
+def _deny(command: str, message: str) -> dict[str, str]:
+    return {
+        "permission": PERMISSION_DENY,
+        "user_message": f"Blocked host-mutating or privileged shell: {command[:120]}",
+        "agent_message": message,
     }
