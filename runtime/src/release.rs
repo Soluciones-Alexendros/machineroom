@@ -76,7 +76,7 @@ pub struct Options {
 }
 
 fn gh_binary() -> PathBuf {
-    std::env::var_os("MR_GH_BIN")
+    test_override("MR_GH_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("gh"))
 }
@@ -189,10 +189,21 @@ fn authenticate_archive(archive: &Path, sums: &Path, repo: &str) -> Result<Value
     }))
 }
 
+/// Test-only override. Release binaries never read it: the repository that signs the
+/// release and the `gh` that verifies it are fixed at build time.
+fn test_override(name: &str) -> Option<std::ffi::OsString> {
+    if cfg!(debug_assertions) {
+        std::env::var_os(name)
+    } else {
+        None
+    }
+}
+
 pub fn repository() -> String {
-    std::env::var("MR_BOOTSTRAP_REPOSITORY")
-        .or_else(|_| std::env::var("AW_BOOTSTRAP_REPOSITORY"))
-        .unwrap_or_else(|_| "Soluciones-Alexendros/machineroom".into())
+    test_override("MR_BOOTSTRAP_REPOSITORY")
+        .or_else(|| test_override("AW_BOOTSTRAP_REPOSITORY"))
+        .and_then(|value| value.into_string().ok())
+        .unwrap_or_else(|| "Soluciones-Alexendros/machineroom".into())
 }
 
 /// Highest release tag of a channel. `stable` ignores prereleases and drafts;
@@ -261,6 +272,11 @@ fn extract(archive: File, root: &Path) -> Result<()> {
     let mut bytes = 0u64;
     for raw in archive.entries()? {
         let mut entry = raw?;
+        // `git archive` writes a pax global header (the commit id). It carries no file, so
+        // it is dropped before any path or size check; every other non-file kind still fails.
+        if entry.header().entry_type().is_pax_global_extensions() {
+            continue;
+        }
         let path = entry.path()?.into_owned();
         if path.as_os_str().is_empty()
             || !path
@@ -1222,6 +1238,78 @@ mod tests {
     fn tree(root: &Path, content: &str) {
         fs::create_dir_all(root.join("tools")).unwrap();
         fs::write(root.join("tools/deny_list.py"), content).unwrap();
+    }
+
+    /// `git archive` output starts with a pax global header; extraction must accept it.
+    #[test]
+    fn archive_with_a_pax_global_header_extracts() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut builder = tar::Builder::new(Vec::new());
+        for (name, kind, body) in [
+            (
+                "pax_global_header",
+                tar::EntryType::XGlobalHeader,
+                &b"52 comment=abc\n"[..],
+            ),
+            (
+                "machineroom-1.0.0/AGENTS.md",
+                tar::EntryType::Regular,
+                &b"contract\n"[..],
+            ),
+        ] {
+            let mut header = tar::Header::new_ustar();
+            header.set_entry_type(kind);
+            header.set_mode(0o644);
+            header.set_size(body.len() as u64);
+            header.set_cksum();
+            builder.append_data(&mut header, name, body).unwrap();
+        }
+        let tar_bytes = builder.into_inner().unwrap();
+        let gz_path = temp.path().join("archive.tar.gz");
+        let mut encoder = flate2::write::GzEncoder::new(
+            File::create(&gz_path).unwrap(),
+            flate2::Compression::default(),
+        );
+        encoder.write_all(&tar_bytes).unwrap();
+        encoder.finish().unwrap();
+
+        let out = temp.path().join("out");
+        fs::create_dir(&out).unwrap();
+        extract(File::open(&gz_path).unwrap(), &out).unwrap();
+        assert_eq!(
+            fs::read(out.join("machineroom-1.0.0/AGENTS.md")).unwrap(),
+            b"contract\n"
+        );
+        assert!(!out.join("pax_global_header").exists());
+    }
+
+    /// Links stay rejected: only regular files and directories may be extracted.
+    #[test]
+    fn archive_with_a_symlink_is_still_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut builder = tar::Builder::new(Vec::new());
+        let mut header = tar::Header::new_ustar();
+        header.set_entry_type(tar::EntryType::Symlink);
+        header.set_size(0);
+        header.set_cksum();
+        builder
+            .append_link(&mut header, "machineroom-1.0.0/escape", "/etc/passwd")
+            .unwrap();
+        let tar_bytes = builder.into_inner().unwrap();
+        let gz_path = temp.path().join("link.tar.gz");
+        let mut encoder = flate2::write::GzEncoder::new(
+            File::create(&gz_path).unwrap(),
+            flate2::Compression::default(),
+        );
+        encoder.write_all(&tar_bytes).unwrap();
+        encoder.finish().unwrap();
+        let out = temp.path().join("out");
+        fs::create_dir(&out).unwrap();
+        let error = extract(File::open(&gz_path).unwrap(), &out).unwrap_err();
+        assert!(
+            error.to_string().contains("link or special file"),
+            "{error}"
+        );
     }
 
     /// TOCTOU regression: the tree is verified, then rewritten before the copy. The

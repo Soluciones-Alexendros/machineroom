@@ -276,7 +276,7 @@ jobs:
         run: |
           set -euo pipefail
           git archive --format=tar.gz --prefix="machineroom-SNAPSHOT/" \
-            -o machineroom-SNAPSHOT.tar.gz HEAD
+            -o machineroom-SNAPSHOT.tar.gz "HEAD^{tree}"
           EXTRACT=$(mktemp -d)
           tar -xzf machineroom-SNAPSHOT.tar.gz -C "$EXTRACT"
           PACKAGE="$EXTRACT/machineroom-SNAPSHOT"
