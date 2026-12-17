@@ -6,29 +6,26 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-### Breaking
-
-- La aprobación de operaciones de host ya no acepta el `plan_digest`. `MR_OPERATOR_APPROVAL` debe ser el HMAC-SHA256 del digest con la clave del operador en `${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key` (modo 0600). Pasos en `docs/host-operations.md`.
-
 ### Security
 
-- El gate de shell deniega siempre antes que la excepción de `rm -rf` bajo /tmp. Ya no aprueban `rm -rf /tmp/ai-x && sudo reboot`, rutas con `..`, `~` ni comandos encadenados. El `--help`/`--version` no autoriza comandos encadenados.
-- `rm -r`, `rm -fr` y `--recursive` fuera de /tmp se deniegan. El agente no puede leer `approval.key`.
-- Los informes de auditoría son privados (0700/0600, sin seguir enlaces).
-- `mr` y `mr-mcp` no escriben `__pycache__` en el runtime instalado.
-- Las variables `MR_BOOTSTRAP_REPOSITORY` y `MR_GH_BIN` solo se leen en builds de depuración.
+- El gate de shell detecta `rm` recursivo con flags separados (`rm -f -r`, `rm -v -rf`, `rm -i -R`), que antes no pasaban por el matcher. El `--recursive` de un comando posterior ya no dispara la regla de `rm`.
+- La clave de aprobación se abre una sola vez con `O_NOFOLLOW` y se valida sobre el mismo descriptor: rechaza enlaces simbólicos, ficheros de otro usuario, permisos de grupo u otros y tamaños fuera de 32–4096 bytes.
+- Los hooks de grok-build (`shell_gate.py`, `route_context.py`, `session_start.py`) no escriben `__pycache__` junto al runtime instalado.
+- `release_coherence` exige que `release.yml` archive el árbol (`HEAD^{tree}`); un archivo del commit vuelve a fallar en CI antes de publicar.
 
-### Fixed
+### Added
 
-- `mr install` vuelve a funcionar con las releases: el archivo se genera desde `HEAD^{tree}` y `extract()` descarta la cabecera pax global de `git archive`.
+- `mr plan-operation` informa `approval_key: configured|missing|unusable`, sin revelar la clave y fuera del `policy_digest`.
+- `mr doctor --fast` explica un digest discordante: lista ficheros cambiados, sobrantes y ausentes, y avisa cuando solo difieren cachés `__pycache__`.
 
-## [12.0.0] - 2026-12-12
+## [12.0.0] - 2026-12-17
 
 ### Breaking
 
 - Retirados los entry points legacy de la v11: `machineroom`, `machineroom-install`, `scripts/install.sh`, `scripts/install-cursor.sh`, `scripts/install-opencode.sh`, `scripts/bootstrap.sh`, `scripts/runtime-sync.sh` y `tools/harness/doctor.py`. `mr` es el único comando; la tabla de equivalencias está en `docs/install.md`. El paquete de Arch deja de instalar `/usr/bin/machineroom-install`. El test `legacy_entry_points_stay_retired` impide que vuelvan.
 - `mr install --source` y `mr update --source` fallan cerrados ante un árbol sin `SHA256SUMS` y artefacto autenticados al lado (N10). Para instalar a propósito un payload propio hay que pasar `--allow-unauthenticated`; el manifiesto registra `verified.source = "local-unauthenticated"` y `origin` `local-unauthenticated:<versión>`, y `mr doctor --fast` lo avisa en `warnings`.
 - El guard de downgrade se aplica también a `--source`: un árbol local más antiguo que el runtime activo se rechaza salvo con `--allow-downgrade`, que `mr install` acepta ahora también sin `--harness`.
+- La aprobación de operaciones de host ya no acepta el `plan_digest`. `MR_OPERATOR_APPROVAL` debe ser el HMAC-SHA256 del digest con la clave del operador en `${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key` (modo 0600). Pasos en `docs/host-operations.md`.
 
 ### Security
 
@@ -37,6 +34,11 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - Un árbol `--source` junto a un `.tar.gz` y `SHA256SUMS` auténticos solo cuenta como release si su `machineroom.lock` es idéntico al del archivo autenticado. Antes bastaba con modificar el árbol y regenerar su lock para instalarlo como `release` aprovechando la autenticación del archivo vecino.
 - La copia instalada se contrasta con el `machineroom.lock` verificado (fichero a fichero y digest del propio lock) antes de sellar el inventario. Antes, un árbol `--source` reescrito entre la verificación y la copia quedaba instalado con la procedencia del verificado (carrera reproducida: 31 intentos).
 - `mr doctor --fast` compara contra `machineroom.lock` todo runtime que lo traiga, incluidos los instalados desde `--source`: reescribir solo el manifiesto ya no oculta un payload manipulado (N11).
+- El gate de shell deniega siempre antes que la excepción de `rm -rf` bajo /tmp. Ya no aprueban `rm -rf /tmp/ai-x && sudo reboot`, rutas con `..`, `~` ni comandos encadenados. El `--help`/`--version` no autoriza comandos encadenados.
+- `rm -r`, `rm -fr` y `--recursive` fuera de /tmp se deniegan. El agente no puede leer `approval.key`.
+- Los informes de auditoría son privados (0700/0600, sin seguir enlaces).
+- `mr` y `mr-mcp` no escriben `__pycache__` en el runtime instalado.
+- Las variables `MR_BOOTSTRAP_REPOSITORY` y `MR_GH_BIN` solo se leen en builds de depuración.
 
 ### Fixed
 
@@ -45,6 +47,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - El README y `runtime/src/harness/mod.rs` dejan de afirmar que no hace falta Python: los hooks de grok-build (`--components full`, valor por defecto) lo usan.
 - Cursor nativo (N17): si el agente remoto sale con error antes de producir evidencia, el descubrimiento B y la política C dan `blocked` en lugar de `fail`, y `test_cursor_native.sh` termina con exit 3. Si el agente se ejecutó sin invocar los hooks, el resultado sigue siendo `fail`.
 - `release_coherence` exige `[Unreleased]` primero, secciones en SemVer descendente y ninguna sección posterior a la versión de los manifiestos (M14/N2).
+- `mr install` vuelve a funcionar con las releases: el archivo se genera desde `HEAD^{tree}` y `extract()` descarta la cabecera pax global de `git archive`.
 
 ### Tests
 
