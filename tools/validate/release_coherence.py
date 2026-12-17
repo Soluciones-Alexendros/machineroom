@@ -397,6 +397,10 @@ def release_asset_errors(
         None,
     )
     upload = next((i for i, step in enumerate(steps) if "gh release upload" in _run(step)), None)
+    if archive is not None and "^{tree}" not in _run(steps[archive]):
+        # A commit archive starts with a pax_global_header (the commit id) and `mr install`
+        # refuses any entry that is not a file or directory.
+        errors.append('release archive must come from the tree: git archive ... "HEAD^{tree}"')
     positions = {
         "archive": archive,
         "checksum": checksum,
