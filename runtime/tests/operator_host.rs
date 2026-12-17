@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -7,6 +8,26 @@ use std::process::{Command, Stdio};
 use tempfile::TempDir;
 
 const MR: &str = env!("CARGO_BIN_EXE_mr");
+const APPROVAL_KEY: &[u8] = b"operator-test-key-0123456789abcdef";
+
+/// Operator approval token: HMAC-SHA256(approval key, plan digest), as the runtime expects.
+fn approval_token(digest: &str) -> String {
+    let mut block = [0u8; 64];
+    block[..APPROVAL_KEY.len()].copy_from_slice(APPROVAL_KEY);
+    let inner_pad: Vec<u8> = block.iter().map(|byte| byte ^ 0x36).collect();
+    let outer_pad: Vec<u8> = block.iter().map(|byte| byte ^ 0x5c).collect();
+    let inner = Sha256::new()
+        .chain_update(&inner_pad)
+        .chain_update(digest.as_bytes())
+        .finalize();
+    format!(
+        "{:x}",
+        Sha256::new()
+            .chain_update(&outer_pad)
+            .chain_update(inner)
+            .finalize()
+    )
+}
 
 struct Fixture {
     temp: TempDir,
@@ -39,6 +60,11 @@ impl Fixture {
         fs::create_dir_all(self.repo()).unwrap();
         fs::create_dir_all(self.home()).unwrap();
         fs::create_dir_all(self.host_root()).unwrap();
+        let config = self.home().join(".config/machineroom");
+        fs::create_dir_all(&config).unwrap();
+        let key = config.join("approval.key");
+        fs::write(&key, APPROVAL_KEY).unwrap();
+        fs::set_permissions(&key, fs::Permissions::from_mode(0o600)).unwrap();
         self
     }
 
@@ -97,7 +123,7 @@ impl Fixture {
     ) -> (i32, Value) {
         let mut command = self.command();
         command
-            .env("MR_OPERATOR_APPROVAL", digest)
+            .env("MR_OPERATOR_APPROVAL", approval_token(digest))
             .envs(env.iter().cloned());
         self.run_command(command, operation, params)
     }
@@ -105,7 +131,7 @@ impl Fixture {
     fn approved_unfenced(&self, operation: &str, params: &Value, digest: &str) -> (i32, Value) {
         let mut command = self.command();
         command
-            .env("MR_OPERATOR_APPROVAL", digest)
+            .env("MR_OPERATOR_APPROVAL", approval_token(digest))
             .env_remove("MR_HOST_ROOT");
         self.run_command(command, operation, params)
     }
@@ -226,7 +252,7 @@ fn snapshot_is_required_before_a_host_mutation() {
     let (code, blocked) = {
         let mut command = fixture.command();
         command
-            .env("MR_OPERATOR_APPROVAL", &digest)
+            .env("MR_OPERATOR_APPROVAL", approval_token(&digest))
             .args(["run", "clean_userspace_caches", "--repo"])
             .arg(fixture.repo())
             .args(["--params", "-"])
@@ -331,7 +357,7 @@ fn publication_binds_files_and_destination_to_the_approved_plan() {
     let mut command = fixture.command();
     command
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
-        .env("MR_OPERATOR_APPROVAL", digest)
+        .env("MR_OPERATOR_APPROVAL", approval_token(&digest))
         .args(["run", "publish", "--repo"])
         .arg(fixture.repo())
         .args(["--params", "-"])
@@ -637,4 +663,30 @@ fn real_host_operations_stay_blocked_with_a_verifiable_reason() {
             "{operation}: {blocked}"
         );
     }
+}
+
+#[test]
+fn published_plan_digest_is_not_operator_approval() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let cache = fixture.home().join(".cache/mr-scope-test");
+    fs::create_dir_all(&cache).unwrap();
+    let stale = cache.join("stale.bin");
+    fs::write(&stale, b"stale").unwrap();
+    let clean = json!({"directory": cache, "max_age_days": 0});
+    let digest = fixture.digest("clean_userspace_caches", &clean);
+
+    let mut command = fixture.command();
+    command.env("MR_OPERATOR_APPROVAL", &digest);
+    let (code, blocked) = fixture.run_command(command, "clean_userspace_caches", &clean);
+
+    assert_eq!(code, 3, "{blocked}");
+    assert!(
+        blocked["detail"]
+            .as_str()
+            .unwrap()
+            .contains("does not match"),
+        "{blocked}"
+    );
+    assert!(stale.exists(), "the host must not change without consent");
 }
