@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.0] - 2026-12-17
+
 ### Security
 
 - El gate de shell detecta `rm` recursivo con flags separados (`rm -f -r`, `rm -v -rf`, `rm -i -R`), que antes no pasaban por el matcher. El `--recursive` de un comando posterior ya no dispara la regla de `rm`.
