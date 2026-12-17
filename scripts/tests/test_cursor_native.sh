@@ -54,6 +54,20 @@ report_rc=$?
 set -e
 echo "mr doctor --harness cursor --native exit=${report_rc}"
 
+# N17: a remote agent failure (crash, timeout, quota) yields `blocked` for B/C. That is
+# an abstention, not a verdict on the installed hooks: report it as exit 3, never PASS.
+blocked=$(python3 - "$TMP/report.json" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+print("; ".join(f"{c['id']}: {c['detail']}" for c in report["checks"]
+                if c["id"] in {"cursor-native-discovery", "cursor-native-policy"} and c["outcome"] == "blocked"))
+PY
+)
+if [[ -n "$blocked" ]]; then
+  echo "blocked: remote Cursor agent unavailable — $blocked" >&2
+  exit 3
+fi
+
 python3 - "$TMP/report.json" "$report_rc" "$TMP/project" <<'PY'
 import json, sys
 from pathlib import Path

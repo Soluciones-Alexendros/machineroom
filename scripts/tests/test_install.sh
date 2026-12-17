@@ -228,27 +228,10 @@ PY
 cli uninstall --harness codex --repo "$LEGACY" --json >/dev/null
 test ! -e "$LEGACY/.agents/skills/project-status"
 
-# --- flat legacy shims map to the harness project root ---
-FLAT="$TMP/flat-cursor"
-MR_BIN="$MR_BIN" bash "$ROOT/scripts/install-cursor.sh" --target "$FLAT" --yes --json >"$TMP/flat-cursor.json"
-test -d "$FLAT/.cursor/skills/project-status"
-test -f "$FLAT/.cursor/.machineroom-install.json"
-
-FLAT_O="$TMP/flat-opencode"
-MR_BIN="$MR_BIN" bash "$ROOT/scripts/install-opencode.sh" --target "$FLAT_O" --yes --json >"$TMP/flat-opencode.json"
-test -d "$FLAT_O/.opencode/skills/project-status"
-
-WRAP_DRY=$(HOME="$HOME_DIR" MR_BIN="$MR_BIN" bash "$ROOT/scripts/install.sh" --harness codex --target "$REPO/.codex/skills" --dry-run --json)
-printf '%s' "$WRAP_DRY" >"$TMP/wrap-dry.json"
-python3 - "$TMP/wrap-dry.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-assert d["status"] == "simulated" and d["runtime"]["reused"] is True, d
-PY
-
-# --- Pi is rejected by the unified installer ---
-if bash "$ROOT/scripts/install.sh" --harness pi --target "$TMP/pi" --yes --json >/dev/null 2>&1; then
+# --- Pi is rejected by the native installer ---
+if cli install --harness pi --repo "$TMP/pi" --runtime "$RUNTIME" --json >/dev/null 2>&1; then
   echo "FAIL: Pi should be rejected"; exit 1
 fi
+test ! -e "$TMP/pi/.pi"
 
 echo "install tests OK"

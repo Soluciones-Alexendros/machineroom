@@ -202,6 +202,7 @@ fn parity_matrix_compares_available_python_references_and_reports_blocked_rows()
     let native_install = native(
         &[
             "install",
+            "--allow-unauthenticated",
             "--source",
             source.to_str().unwrap(),
             "--runtime",
@@ -276,7 +277,7 @@ fn parity_matrix_compares_available_python_references_and_reports_blocked_rows()
     for (subcommand, reason) in [
         (
             "doctor",
-            "tools/harness/doctor.py is a deprecated delegate to `mr doctor`; no independent reference",
+            "the Python doctor delegate was retired in 12.0.0; `mr doctor` has no independent reference",
         ),
         (
             "validate",

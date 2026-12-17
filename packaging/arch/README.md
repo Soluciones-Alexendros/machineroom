@@ -13,7 +13,7 @@ makepkg
 
 Use the version of an archive that contains the Rust binaries and these packaging files. The development recipe in `git/PKGBUILD` builds from the upstream default branch with the musl target and generates a local inventory. Its output follows the development checkout.
 
-Either package provides `mr`, `mr-mcp`, and the transitional `machineroom-install` wrapper. Run `mr install --source /usr/share/machineroom` to provision a separate rollback-capable user runtime from the packaged release. The runtime installer manages user data separately from pacman. Python compatibility commands and skill scripts can use the optional `uv` dependency.
+Either package provides `mr` and `mr-mcp` (the legacy `machineroom-install` wrapper was retired in 12.0.0). The package tree was already authenticated by makepkg/pacman, but it carries no `SHA256SUMS` next to it, so the runtime installer needs the explicit opt-in: run `mr install --source /usr/share/machineroom --allow-unauthenticated` to provision a separate rollback-capable user runtime from the packaged release. If your user runtime is newer than the packaged release, that install is refused as a downgrade unless you also pass `--allow-downgrade`. The runtime installer manages user data separately from pacman. Python compatibility commands and skill scripts can use the optional `uv` dependency.
 
 ## Diagnostics
 

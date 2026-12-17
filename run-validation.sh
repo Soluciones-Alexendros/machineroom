@@ -143,14 +143,11 @@ if [ "$FULL" = 1 ]; then
   echo "[8c] Cross-version runtime install"
   bash scripts/tests/test_runtime_cross_version.sh
 
-  echo "[8d] Bootstrap fixture (git archive)"
-  bash scripts/tests/test_bootstrap.sh
-
-  echo "[8e] Native bootstrap lane (real mr, fixture release)"
+  echo "[8d] Documented install block verifies before it runs (N1, fake gh)"
   if command -v cargo >/dev/null 2>&1; then
-    bash scripts/tests/test_bootstrap_native.sh
+    bash scripts/tests/test_install_snippet.sh
   else
-    echo "[8e] not_run: cargo not found (preflight should have caught this)"
+    echo "[8d] not_run: cargo not found (preflight should have caught this)"
   fi
 
   echo "[8f] Parity matrix (Rust vs available Python references)"
@@ -160,10 +157,10 @@ if [ "$FULL" = 1 ]; then
     echo "[8f] not_run: cargo not found (preflight should have caught this)"
   fi
 
-  echo "[9] Bash syntax (scripts/ + root wrappers)"
+  echo "[9] Bash syntax (scripts/ + run-validation.sh)"
   while IFS= read -r -d '' f; do
     bash -n "$f"
-  done < <(find scripts skills tools -name '*.sh' -print0 2>/dev/null; printf '%s\0' run-validation.sh machineroom)
+  done < <(find scripts skills tools -name '*.sh' -print0 2>/dev/null; printf '%s\0' run-validation.sh)
 fi
 
 echo "=== All checks passed ==="

@@ -9,6 +9,7 @@ Exit 0 si cumple; 1 si hay fallos.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import subprocess
@@ -245,12 +246,43 @@ def changelog_sections(text: str) -> dict[str, dict[str, object]]:
     return sections
 
 
+def semver_key(ver: str) -> tuple[object, ...]:
+    """SemVer 2.0.0 precedence: a prerelease sorts below its release."""
+    core, _, pre = ver.partition("-")
+    numbers = tuple(int(part) for part in core.split("."))
+    if not pre:
+        return (*numbers, (1,))
+    idents = tuple((0, int(tok), "") if tok.isdigit() else (1, 0, tok) for tok in pre.split("."))
+    return (*numbers, (0, *idents))
+
+
+def check_changelog_order(text: str, version: str | None) -> None:
+    """M14/N2: `[Unreleased]` first, released sections in strictly descending SemVer."""
+    headings: list[str] = []
+    for line in text.splitlines():
+        found = CHANGELOG_H2.match(line)
+        if found:
+            headings.append(found.group(1))
+        elif line.startswith("## [Unreleased]"):
+            if headings:
+                err("CHANGELOG.md: [Unreleased] debe ser la primera sección")
+            headings.append("Unreleased")
+    released = [name for name in headings if name != "Unreleased"]
+    for newer, older in itertools.pairwise(released):
+        if semver_key(newer) <= semver_key(older):
+            err(f"CHANGELOG.md desordenado: [{newer}] aparece antes que [{older}]")
+    if version and SEMVER_RE.match(version) and released and semver_key(released[0]) > semver_key(version):
+        err(f"CHANGELOG.md documenta [{released[0]}], posterior a la versión de los manifiestos {version}")
+
+
 def check_changelog(root: Path, version: str | None, release_gate: bool) -> None:
     path = root / "CHANGELOG.md"
     if not path.is_file():
         err("falta CHANGELOG.md")
         return
-    sections = changelog_sections(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    check_changelog_order(text, version)
+    sections = changelog_sections(text)
     if version is None:
         return
     if release_gate and not STABLE_RE.match(version):
@@ -429,8 +461,10 @@ def release_asset_errors(
             errors.append("post-release-smoke must verify cosign signatures with verify-blob")
         if ".cdx.json" not in smoke_text and "sbom" not in smoke_text.lower():
             errors.append("post-release-smoke must verify SBOM asset presence")
-        if "bootstrap.sh" not in smoke_text:
-            errors.append("post-release-smoke must run bootstrap without models")
+        if "scripts/tests/install_snippet.sh" not in smoke_text:
+            errors.append("post-release-smoke must run the documented install block without models")
+        if "--signer-workflow" not in smoke_text:
+            errors.append("post-release-smoke must pin the attestation signer workflow")
         smoke_compact = "".join(smoke_text.split()).replace('"', "").replace("'", "")
         if "VERSION=${VERSION:-${GITHUB_REF_NAME#v}}" in smoke_compact:
             errors.append("post-release-smoke must not fall back VERSION to GITHUB_REF_NAME alone")
@@ -484,10 +518,6 @@ def check_installer_contract(root: Path) -> None:
             err(f"runtime payload path missing: {relative}")
     if (root / "scripts" / "install-pi.sh").exists():
         err("installer surface must not ship scripts/install-pi.sh")
-    for relative in ("scripts/install.sh", "scripts/bootstrap.sh"):
-        path = root / relative
-        if path.is_file() and "--harness pi" in path.read_text(encoding="utf-8"):
-            err(f"{relative} must not offer --harness pi")
 
 
 def _tracked_files(root: Path) -> set[str]:

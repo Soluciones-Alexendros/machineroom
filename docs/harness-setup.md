@@ -66,12 +66,12 @@ viajan en el payload. Los perfiles de solo lectura niegan `edit` y `shell`; los 
 registran en el manifiesto y se verifican como cualquier otro componente. Codex no tiene
 superficie de agentes y no recibe ninguno.
 
-## Shims legacy
+## Entry points retirados
 
-`machineroom`, `machineroom-install`, `scripts/install.sh`, `scripts/install-cursor.sh`,
-`scripts/install-opencode.sh`, `scripts/bootstrap.sh` y `scripts/runtime-sync.sh` son
-**shims** deprecados que delegan en `mr install`, `mr update` o `mr uninstall`. Avisan por
-stderr y salen con código 2 con `MR_SHIM_STRICT=1`; se retiran en la v12.
+Los shims de la v11 (`machineroom`, `machineroom-install`, `scripts/install*.sh`,
+`scripts/bootstrap.sh`, `scripts/runtime-sync.sh`) se retiraron en la 12.0.0. Las
+equivalencias con `mr` están en
+[install.md](install.md#entry-points-retirados-en-1200).
 
 `cursor` es un alias de `grok-build` y `pi` se rechaza. `tools/harness/installer_cli.py` se
 retiró: ningún paso de la instalación necesita Python.

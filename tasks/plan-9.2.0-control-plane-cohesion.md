@@ -331,7 +331,7 @@ Test surfaces: constantes de naming y `state_dir`. Files: [tools/state_paths.py]
 
 **T10: Doctor avisa el runtime de hogar.** Tamaño M. Rol: `role-back`.
 
-Descripción: Si el home bajo prueba tiene `~/.autoworkspace` y no tiene `~/.machineroom`, la salida JSON de [tools/harness/doctor.py](../tools/harness/doctor.py) incluye un fallo cuyo detalle nombra `migrate_legacy_runtime`. Doctor no llama a esa función. El test usa `tmp_path`, nunca el hogar real.
+Descripción: Si el home bajo prueba tiene `~/.autoworkspace` y no tiene `~/.machineroom`, la salida JSON de `tools/harness/doctor.py` (retirado en 12.0.0) incluye un fallo cuyo detalle nombra `migrate_legacy_runtime`. Doctor no llama a esa función. El test usa `tmp_path`, nunca el hogar real.
 
 Acceptance:
 
@@ -347,7 +347,7 @@ uv run --project tools --frozen pytest tools/harness/tests/test_doctor.py tools/
 
 Checkpoint de fase: `make validate`.
 
-Test surfaces: doctor JSON y `migrate_legacy_runtime` existente, sin invocarlo desde doctor. Files: [tools/harness/doctor.py](../tools/harness/doctor.py), [tools/harness/tests/test_doctor.py](../tools/harness/tests/test_doctor.py). Dependencies: T9.
+Test surfaces: doctor JSON y `migrate_legacy_runtime` existente, sin invocarlo desde doctor. Files: `tools/harness/doctor.py` (retirado en 12.0.0), `tools/harness/tests/test_doctor.py` (retirado en 12.0.0). Dependencies: T9.
 
 ### Checkpoint: Estado legacy
 
@@ -423,7 +423,7 @@ Test surfaces: CLI de fase, scheduler, ruta de intención. Files: los seis citad
 
 **T15: Harness.** Tamaño M. Rol: `role-back`.
 
-Descripción: Igual en [tools/harness/doctor.py](../tools/harness/doctor.py), `tools/harness/cursor.py` (retirado en 11.3.0), `tools/harness/pi.py`, [runtime/src/harness/install.rs](../runtime/src/harness/install.rs). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
+Descripción: Igual en `tools/harness/doctor.py` (retirado en 12.0.0), `tools/harness/cursor.py` (retirado en 11.3.0), `tools/harness/pi.py`, [runtime/src/harness/install.rs](../runtime/src/harness/install.rs). No cambiar la cadena que `cursor.py` escribe dentro de un fichero generado para otra sesión (el `sys.path.insert` que aparece en una f-string de plantilla no es el import del proceso actual: se queda).
 
 Acceptance: los cuatro módulos no insertan `sys.path` para importar el repo. La plantilla emitida por `cursor.py` conserva su insert. Verify:
 

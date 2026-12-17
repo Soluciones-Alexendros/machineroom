@@ -41,12 +41,16 @@ fn load_plan(path: &Path) -> Result<Vec<u8>> {
 pub fn execute(path: &Path) -> Result<u8> {
     let plan = load_plan(path)?;
     let document: Value = serde_json::from_slice(&plan)?;
-    // The reviewed `preparar` plan keeps its reconstruction check; every other saved
-    // plan is executed natively or refused, never handed to an interpreter.
-    if document["routine"] == "preparar" {
-        crate::native_plan::execute(&document)
-    } else {
-        crate::native_plan::execute_explicit(&document)
+    // The reviewed `preparar` plan keeps its reconstruction check; `auditar` and
+    // `diagnosticar` run natively (restored after the #138 rebase orphaned
+    // native_audit); every other saved plan is executed natively or refused, never
+    // handed to an interpreter.
+    match document["routine"].as_str() {
+        Some("preparar") => crate::native_plan::execute(&document),
+        Some("auditar" | "diagnosticar") if document["execution"] == "native" => {
+            crate::native_audit::execute(&document)
+        }
+        _ => crate::native_plan::execute_explicit(&document),
     }
 }
 
@@ -74,7 +78,12 @@ pub fn generate(args: &[OsString]) -> Result<u8> {
         }
     }
     let repo = repo.map_or_else(std::env::current_dir, Ok)?;
-    crate::native_plan::generate(intention, harness, &repo, out.as_deref())
+    match crate::router::routine(intention) {
+        Some("repo_scan" | "self_audit") => {
+            crate::native_audit::generate(intention, harness, &repo, out.as_deref())
+        }
+        _ => crate::native_plan::generate(intention, harness, &repo, out.as_deref()),
+    }
 }
 
 pub fn exec_grok(args: &[OsString]) -> Result<u8> {

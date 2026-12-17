@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **11.3.1**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.0.0**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -18,7 +18,9 @@ Versión **11.3.1**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`,
 materializa el runtime único (activo en
 `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con `~/.machineroom` como
 alias) y los paquetes de skill de cada arnés con su manifiesto y digests; no crea
-symlinks al checkout ni necesita Python/`uv` (#179 cerrado). El comando copiable, los
+symlinks al checkout ni necesita `uv`. Python solo hace falta para los hooks de
+grok-build (`--components full`, su valor por defecto); `--components skills` y los demás
+arneses no lo usan. El comando copiable, los
 requisitos, la instalación por arnés, la verificación (`mr doctor`/`mr verify`), la
 actualización (`mr update`), el rollback y la desinstalación están, solo, en
 **[docs/install.md](docs/install.md)**.
@@ -33,12 +35,13 @@ mr plan "prepara un cambio con pruebas" --repo ~/Work/mi-proyecto --out /tmp/pla
 mr run /tmp/plan-cambio.json
 ```
 
-| Intención                                                | Qué obtienes                                                                                                                                                                                                                                               |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `mr run` usa Grok Build para producir un parche y guardar la evidencia.                                                                                                              |
-| «Audita el repositorio» o «instala las skills en Grok»   | Bloqueado (exit 3): el generador nativo solo cubre la rutina `preparar`. `diagnosticar` y `auditar` no tienen generador nativo y el ejecutor Python se retiró en 11.0.0 ([#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171) cerrada). |
+| Intención                                                | Qué obtienes                                                                                                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| «Prepara un cambio con pruebas para el inicio de sesión» | Propuesta de alcance y casos de prueba vinculada al commit observado. `mr run` usa Grok Build para producir un parche y guardar la evidencia.                                                    |
+| «Audita el repositorio»                                  | Rutina nativa `auditar`: inventario y comprobación estructural P1 del proyecto sin modificarlo. `mr run` deja `scan.json` y `scan.md` en `${XDG_STATE_HOME:-~/.local/state}/machineroom/audit/`. |
+| «Diagnostica la instalación de skills en Grok»           | Rutina nativa `diagnosticar`: digest del runtime instalado y validación de su catálogo.                                                                                                          |
 
-Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona; si mencionas dos, pide aclaración. El valor predeterminado es Grok Build. Una intención que no sea de preparación termina con código 3 y un motivo.
+Elige el agente con `--harness grok-build|codex|opencode`. Si mencionas uno en la intención, el CLI lo selecciona; si mencionas dos, pide aclaración. El valor predeterminado es Grok Build. Una intención que no sea de preparación, auditoría o diagnóstico termina con código 3 y un motivo.
 
 El núcleo Rust es el único ejecutor: `install`, `update`, `doctor`, `diagnose`, `repair`,
 `verify`, `validate`, `status`, `runtime-sync`, `rollback` y `mr run PLAN` no leen
@@ -54,9 +57,7 @@ revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Buil
 Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
 inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
 en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
-sus archivos. El plan nativo solo genera `preparar`: las rutinas `diagnosticar` y `auditar`
-no tienen generador nativo y terminan `blocked` (exit 3) con motivo; el ejecutor Python que
-las cubría también se retiró en 11.0.0.
+sus archivos. Las rutinas `auditar` y `diagnosticar` también tienen generador y ejecutor nativos (`mr plan "audita el repositorio"`); ninguna necesita un agente ni Python. Las operaciones de host bloqueadas a propósito se explican más abajo y en [docs/host-operations.md](docs/host-operations.md).
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia
@@ -71,7 +72,7 @@ host. `mr plan-operation` describe los requisitos de las operaciones de host y p
 externa. `mr run` ejecuta las operaciones de host nativas (`create_snapshot`,
 `validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `clean_package_cache`,
 `clean_journal`, `clean_orphans`, `clean_needrestart`, `publish`) cuando el operador aprueba
-el `plan_digest` con `MR_OPERATOR_APPROVAL`; las que reescriben el host físico
+el token HMAC del `plan_digest` en `MR_OPERATOR_APPROVAL` (clave del operador, ver [docs/host-operations.md](docs/host-operations.md)); las que reescriben el host físico
 (`update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) y la rutina compuesta
 `clean_routine` siguen bloqueadas con motivo (`requires_real_host`, aprobación o handler
 nativo ausente). `mr promote --apply` solo integra un parche verificado: no publica ni
@@ -95,14 +96,11 @@ por archivo: no hay symlinks al checkout.
 
 ### Puntos de entrada
 
-`mr` es la única entrada operativa; `mr --help` es la fuente de verdad de flags. Los entry
-points legacy (`./machineroom`, `./machineroom-install`, `scripts/install*.sh`,
-`scripts/bootstrap.sh`, `scripts/runtime-sync.sh`) son **shims** de la v11: avisan en
-stderr, delegan en `mr` y propagan su código de salida. Se retiran en la siguiente major
-(decisión D3 del [plan del monolito](tasks/plan-v11-monolito-rust-mr.md)); la lista y su
-delegación están en
-[docs/install.md](docs/install.md#entry-points-legacy) y
-[docs/harness-setup.md](docs/harness-setup.md#shims-legacy).
+`mr` es la única entrada operativa; `mr --help` es la fuente de verdad de flags. Los
+shims de la v11 (`./machineroom`, `./machineroom-install`, `scripts/install*.sh`,
+`scripts/bootstrap.sh`, `scripts/runtime-sync.sh`) se retiraron en la 12.0.0; la tabla de
+equivalencias está en
+[docs/install.md](docs/install.md#entry-points-retirados-en-1200).
 
 Retirada de `MR_CORE` (completa en 11.0.0): ningún subcomando, incluido `mr run PLAN`,
 lee la variable; definirla falla con exit 2. [#171](https://github.com/Soluciones-Alexendros/machineroom/issues/171)
@@ -127,10 +125,15 @@ symlinks al checkout. Detalle completo en
 Comprueba el enrutado con:
 
 ```bash
-python tools/skill-router/route.py "limpia mi sistema Arch" --top 3
-python tools/workspace-router/run.py --init --repo .   # scaffold once
+mr route "limpia mi sistema Arch" --top 3            # enrutado nativo por intención
+mr route --context --repo . --json                   # con señales del estado del proyecto
+python tools/workspace-router/run.py --init --repo .   # scaffold once (herramienta de desarrollo)
 python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route
 ```
+
+`mr route` lee el catálogo del checkout o, desde un proyecto consumidor, el del runtime
+instalado (`--catalog DIR` lo fija). `tools/skill-router/route.py` y el enrutador de fases
+siguen en Python como herramientas de desarrollo del checkout.
 
 La ejecución mutadora se declara en `tools/execution/registry.yaml` (schema validado). Las skills enlazan con `metadata.execution: <tool_id>` cuando aplica; las de tipo `audit` no tienen entrada. Mutación solo vía `run_registered` + aprobación. Migraciones del cierre verificable: `docs/verifiable-closure-migrations.md`. Autorreparación del runtime (`mr diagnose/repair/verify`): `docs/repair-contract.md`. Harnesses: `docs/harness-integration.md` (Grok Build, Codex y OpenCode, nivel A). [ADR-0017](docs/architecture/decisions/ADR-0017-centralizacion-execution-min-priv.md).
 

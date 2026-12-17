@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "Shared shell gate data (Cursor hook + Pi extension). Deny beats ask beats allow. matcher is the single prefilter; .cursor/hooks.json copies it.",
-  "matcher": "\\b(?:apt-get|sshd|apt|dnf|pacman|systemctl|mkfs|shutdown|reboot|iptables|nft|ufw|curl|wget|nc|sudo)\\b|(?:^|[^\\.\\w])(?:ssh|scp)\\b|\\brm\\s+-rf\\b|\\bdd\\s+if=",
+  "matcher": "\\b(?:apt-get|sshd|apt|dnf|pacman|systemctl|mkfs|shutdown|reboot|iptables|nft|ufw|curl|wget|nc|sudo)\\b|(?:^|[^\\.\\w])(?:ssh|scp)\\b|\\brm\\s+(?:-[a-zA-Z]*[rR]|.*--recursive)|\\bdd\\s+if=|approval\\.key",
   "deny": [
     {
       "id": "package-manager",
@@ -15,7 +15,7 @@
     },
     {
       "id": "rm-rf",
-      "pattern": "\\brm\\s+-rf\\b",
+      "pattern": "\\brm\\s+(?:-[a-zA-Z]*[rR]|.*--recursive)",
       "message": "rm -rf is denied outside the approved /tmp prefixes. Use run_registered with the matching local-* skill."
     },
     {
@@ -27,6 +27,11 @@
       "id": "dd",
       "pattern": "\\bdd\\s+if=",
       "message": "dd if= is denied. Host storage mutation requires run_registered (local-*)."
+    },
+    {
+      "id": "approval-key",
+      "pattern": "approval\\.key",
+      "message": "The operator approval key is never readable by the agent. Ask the operator to approve out of band."
     },
     {
       "id": "power",

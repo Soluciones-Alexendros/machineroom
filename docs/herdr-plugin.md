@@ -23,7 +23,7 @@ envoltorio: **no reimplementa nada**, conduce las herramientas que ya existen.
 | `status`    | workspace | git, fase, contenido de `.machineroom/`                 | —                                     |
 | `phase`     | workspace | menú DEFINE→SCHEMAS→IMPLEMENT→VALIDATE→INTEGRATE→STATUS | `tools/workspace-router/run.py`       |
 | `validate`  | workspace | gate completo en panel dividido                         | `make validate` / `run-validation.sh` |
-| `doctor`    | global    | doctores + enlaces de skills en Pi y Cursor             | `tools/harness/doctor.py`             |
+| `doctor`    | global    | doctores + enlaces de skills en Pi y Cursor             | `mr doctor`                           |
 
 Paneles: `dashboard`, `skills`, `route`, `status`, `phase`, `doctor` (overlay) y
 `validate` (split). El puente es `herdr/bin/mmctl.py` (Python stdlib, sin

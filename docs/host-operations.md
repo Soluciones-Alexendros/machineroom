@@ -11,9 +11,31 @@ Toda operación `operator-host` con `effect: mutate-host` sigue este orden y fal
 1. **Plan y digest.** `mr run OPERACION --repo DIR --params -` calcula un `plan_digest`
    SHA-256 sobre operación, destino, parámetros, efecto, alcance y timeout. El digest se
    devuelve en la respuesta `blocked`.
-2. **Aprobación.** Sin `MR_OPERATOR_APPROVAL` igual al `plan_digest` la operación no se
-   ejecuta (exit 3). Los tokens débiles (`true`, `1`, `yes`, `approved`, vacío) nunca
-   cuentan como consentimiento. En terminal interactiva se exige teclear el id exacto.
+2. **Aprobación.** El `plan_digest` no es consentimiento: se publica en la respuesta
+   `blocked` y cualquiera puede leerlo. La aprobación es
+   `MR_OPERATOR_APPROVAL = HMAC-SHA256(clave, plan_digest)` en hexadecimal, con la clave
+   del operador en `${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key` (modo 0600,
+   al menos 32 bytes). Sin clave, con modo abierto o con un token que no corresponde al
+   digest, la operación no se ejecuta (exit 3). Los tokens débiles (`true`, `1`, `yes`,
+   `approved`, vacío) nunca cuentan. En terminal interactiva se exige teclear el id exacto.
+   El shell gate deniega cualquier comando que mencione `approval.key`.
+
+   Crear la clave (una vez):
+
+   ```sh
+   install -d -m 0700 "${XDG_CONFIG_HOME:-$HOME/.config}/machineroom"
+   head -c 32 /dev/urandom > "${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key"
+   chmod 600 "${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key"
+   ```
+
+   Calcular el token para un digest (lo hace el operador, no el agente):
+
+   ```sh
+   KEY="${XDG_CONFIG_HOME:-$HOME/.config}/machineroom/approval.key"
+   HEX=$(od -An -tx1 -v "$KEY" | tr -d ' \n')
+   printf %s "<digest>" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$HEX" | awk '{print $NF}'
+   ```
+
 3. **Ejecutor disponible.** Si no hay handler nativo, `mr run` devuelve `blocked` con
    `executor_available=false` y el motivo de `requires_real_host`.
 4. **Snapshot.** Si el registro marca `snapshot_required: true`, el parámetro
@@ -82,12 +104,12 @@ mr run clean_package_cache --repo . --params - <<'JSON'
 JSON
 
 # 2. Snapshot verificado previo
-MR_OPERATOR_APPROVAL=<digest-snapshot> mr run create_snapshot --repo . --params - <<'JSON'
+MR_OPERATOR_APPROVAL=<token-snapshot> mr run create_snapshot --repo . --params - <<'JSON'
 {"snapshot_id": "snap-pre-cache", "sources": ["/var/cache/pacman/pkg"]}
 JSON
 
 # 3. Simulación y ejecución aprobadas
-MR_OPERATOR_APPROVAL=<digest-dry> mr run clean_package_cache --repo . --params - <<'JSON'
+MR_OPERATOR_APPROVAL=<token-dry> mr run clean_package_cache --repo . --params - <<'JSON'
 {"directory": "/var/cache/pacman/pkg", "max_age_days": 30, "snapshot_id": "snap-pre-cache", "dry_run": true}
 JSON
 
@@ -113,3 +135,13 @@ JSON
 `runtime/tests/operator_preflight.rs` fija `executor_available` y el motivo reportado por
 `mr plan-operation` (exit 3). La matriz de paridad con el núcleo anterior se mantiene en
 `docs/architecture/mr-core-parity.md`.
+
+## Alcance del aislamiento
+
+- `mr run` de operaciones registradas, `init` y las recetas de toolchain se ejecutan dentro
+  de bubblewrap, Landlock y un scope cgroup (`runtime/src/sandbox.rs`).
+- El ejecutor de planes (`mr run PLAN`) lanza el agente con su propio `--sandbox enabled`
+  (`runtime/src/plan_run.rs`). `mr` no envuelve ese proceso en bubblewrap: el aislamiento
+  depende del CLI externo. Para un control del host, usa `run_registered`.
+- El gate de shell (`extensions/machineroom/deny-list.json`) es una barrera adicional. Solo
+  evalúa los comandos que coinciden con su `matcher`; no sustituye al sandbox.

@@ -15,40 +15,61 @@
 
 ## Requisitos
 
-| Necesario        | Para qué                                                                        |
-| ---------------- | ------------------------------------------------------------------------------- |
-| Linux x86_64     | La release es `x86_64-unknown-linux-musl`: binario estático.                    |
-| `gh` autenticado | Descargar la release y ejecutar `gh attestation verify`.                        |
-| `tar` y `gzip`   | Extraer `machineroom-<versión>.tar.gz` para obtener el `mr` inicial.            |
-| Nada más         | Checksum, atestación e inventario los verifica `mr`; no hay que hacerlo a mano. |
+| Necesario        | Para qué                                                                 |
+| ---------------- | ------------------------------------------------------------------------ |
+| Linux x86_64     | La release es `x86_64-unknown-linux-musl`: binario estático.             |
+| `gh` autenticado | Descargar la release y ejecutar `gh attestation verify`.                 |
+| `sha256sum`      | Comprobar el archivo contra `SHA256SUMS` antes de extraerlo (coreutils). |
+| `tar` y `gzip`   | Extraer `machineroom-<versión>.tar.gz` para obtener el `mr` inicial.     |
+| `python3`        | Hooks de grok-build (`full` por defecto); no con `--components skills`.  |
 
+No hay builds para ARM ni macOS: es un límite aceptado en
+[ADR-0030](architecture/decisions/ADR-0030-canal-distribucion-github-releases.md).
 Sin red ni `gh` puedes instalar desde un payload local con `--source DIR` (ver
 [instalación desde un payload local](#instalación-desde-un-payload-local)).
 
 ## Instalación en un comando
 
 En una máquina limpia el único paso previo es obtener el `mr` que trae la propia release.
-Este bloque lo descarga, y ese `mr` instala el runtime y el arnés del proyecto con la
-verificación posterior:
+El bloque verifica el archivo **antes** de extraerlo o ejecutar nada de él, y después ese
+`mr` instala el runtime y el arnés del proyecto con su propia verificación:
 
 ```bash
-tag=$(gh release view --repo Soluciones-Alexendros/machineroom --json tagName --jq .tagName)
-mkdir -p /tmp/mr-release
-gh release download "v${tag#v}" --repo Soluciones-Alexendros/machineroom \
-  --pattern "machineroom-*.tar.gz" --pattern SHA256SUMS --dir /tmp/mr-release
-tar -xzf /tmp/mr-release/machineroom-*.tar.gz -C /tmp/mr-release
-/tmp/mr-release/machineroom-*/bin/mr install --version "${tag#v}" \
-  --harness codex --repo ~/Work/mi-proyecto --verify
+(
+  set -euo pipefail
+  repo=Soluciones-Alexendros/machineroom
+  tag=$(gh release view --repo "$repo" --json tagName --jq .tagName)
+  version=${tag#v}
+  work=$(mktemp -d)
+  archive="$work/machineroom-$version.tar.gz"
+  gh release download "v$version" --repo "$repo" \
+    --pattern "machineroom-$version.tar.gz" --pattern SHA256SUMS --dir "$work"
+  (cd "$work" && sha256sum --check --strict --ignore-missing SHA256SUMS)
+  gh attestation verify "$archive" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml"
+  tar -xzf "$archive" -C "$work"
+  "$work/machineroom-$version/bin/mr" install --version "$version" \
+    --harness codex --repo ~/Work/mi-proyecto --verify
+)
 ```
 
 Qué hace cada paso:
 
 1. `gh release view` resuelve el tag publicado más reciente.
-2. `gh release download` trae el archivo y su `SHA256SUMS`.
-3. `tar` extrae el payload; `bin/mr` es el runtime de esa release.
-4. `mr install` descarga la release otra vez, comprueba el checksum, la atestación y el
+2. `mktemp -d` crea un directorio privado y nuevo: nada sembrado de antes puede colarse.
+3. `gh release download` trae el archivo con su nombre exacto y su `SHA256SUMS`.
+4. `sha256sum --check` comprueba el archivo; `gh attestation verify` exige que lo firmara
+   el workflow de release de este repositorio. Si cualquiera falla, el bloque se detiene
+   sin extraer ni ejecutar nada.
+5. `tar` extrae el payload ya verificado; `bin/mr` es el runtime de esa release.
+6. `mr install` descarga la release otra vez, repite checksum y atestación, comprueba el
    inventario `machineroom.lock`, extrae con límites de tamaño y rutas, activa el runtime
    de forma atómica y materializa los paquetes del arnés.
+
+El paréntesis aísla `set -euo pipefail` en un subshell: un fallo detiene el bloque sin
+cerrar tu terminal. La CI ejecuta este mismo bloque, extraído de este documento, con un
+`gh` simulado (`scripts/tests/test_install_snippet.sh`) y contra la release publicada
+(smoke post-release de `release.yml`).
 
 Sustituye `codex` por `grok-build` u `opencode`, o usa `--harness all` para los tres.
 `--verify` convierte la instalación en su propio gate: sale distinto de 0 si algún digest
@@ -62,19 +83,32 @@ release del canal `stable`.
 ### Instalación desde un payload local
 
 `--source DIR` instala desde un árbol con forma de release, útil sin red o para probar un
-payload antes de publicarlo:
+payload antes de publicarlo. Si junto al árbol están `machineroom-<versión>.tar.gz` y
+`SHA256SUMS` (por ejemplo, el directorio donde descargaste y extrajiste la release), `mr`
+los autentica con checksum y atestación como en una descarga:
 
 ```bash
-mr install --source /tmp/machineroom-11.2.1 --harness codex --repo ~/Work/mi-proyecto --verify
+mr install --source "$work/machineroom-<versión>" --harness codex --repo ~/Work/mi-proyecto --verify
 ```
+
+Sin ese artefacto el árbol no está autenticado y `mr install` falla cerrado. Para instalar
+a propósito un payload propio (pruebas, una build local) hay que pedirlo con
+`--allow-unauthenticated`:
+
+```bash
+mr install --source ./machineroom-<versión> --allow-unauthenticated --harness codex --repo ~/Work/mi-proyecto
+```
+
+Entonces `mr` solo comprueba el árbol contra su propio `machineroom.lock`, registra
+`verified.source = "local-unauthenticated"` y un `origin` `local-unauthenticated:<versión>`
+en el manifiesto, y `mr doctor --fast` lo avisa en `warnings`. Un árbol local más antiguo
+que el runtime activo se rechaza salvo con `--allow-downgrade`.
 
 El árbol debe tener forma de release: `package.json` con la versión, `skills/`, `.cursor/`,
 `tools/execution/` y `machineroom.lock`; `bin/mr` y `bin/mr-mcp` si quieres que el runtime
 instalado traiga los binarios. Un `git archive` del checkout más `bin/` y el lock generado
 sirve como payload. No se acepta un checkout con `.git`, y sin `--version` se usa la
-versión de `package.json`. Si junto al árbol existen `machineroom-<versión>.tar.gz` y
-`SHA256SUMS`, se autentican también con `gh`; si no, `mr` verifica el inventario local y
-no usa red.
+versión de `package.json`.
 
 ## Instalación de cada arnés
 
@@ -135,7 +169,7 @@ mr update           # aplica (valor por defecto)
 `mr update` es el alias canónico de `mr runtime-sync --latest`. Resuelve la última release
 del canal, no descarga si ya está al día (`up_to_date`), activa con backup y ejecuta las
 migraciones de estado del proyecto. Opciones: `--channel stable|beta`, `--version X`,
-`--source DIR` (sin red), `--allow-downgrade` para bajar de versión a propósito y
+`--source DIR` (sin red; con las mismas reglas de autenticación que `mr install --source`, incluido `--allow-unauthenticated`), `--allow-downgrade` para bajar de versión a propósito y
 `--auto --maintenance-window HH:MM-HH:MM` para diferir la aplicación fuera de la ventana.
 
 ## Rollback
@@ -176,10 +210,22 @@ runtime. `--repo` y `--user` exigen `--harness`.
 - **`git` ni clonar el repo.** La release trae el runtime completo; el clon es solo para
   contribuir.
 
-## Entry points legacy
+## Entry points retirados en 12.0.0
 
-`machineroom`, `machineroom-install`, `scripts/install*.sh`, `scripts/bootstrap.sh` y
-`scripts/runtime-sync.sh` son **shims**: avisan por stderr, delegan en `mr` y propagan su
-código de salida; se retiran en la v12. `MR_SHIM_STRICT=1` imprime el comando nuevo y sale
-con código 2 sin ejecutar. La lista y su delegación están en
-[harness-setup.md](harness-setup.md#shims-legacy).
+Los shims de la v11 ya no existen; `mr` es el único comando. Equivalencias:
+
+| Antes (≤ 11.x)                                      | Ahora                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------- |
+| `machineroom <subcomando>`                          | `mr <subcomando>`                                                    |
+| `machineroom-install runtime-install`               | `mr install`                                                         |
+| `machineroom-install runtime-update`                | `mr runtime-sync` o `mr update`                                      |
+| `machineroom-install runtime-rollback`              | `mr rollback`                                                        |
+| `machineroom-install harness-install --harness H`   | `mr install --harness H`                                             |
+| `machineroom-install harness-uninstall --harness H` | `mr uninstall --harness H`                                           |
+| `machineroom-install diagnose --repo DIR`           | `mr doctor --target DIR`                                             |
+| `machineroom-install repair\|verify\|status`        | `mr repair\|verify\|status`                                          |
+| `scripts/install.sh --harness H --target DIR`       | `mr install --harness H --repo DIR`                                  |
+| `scripts/install-cursor.sh` / `install-opencode.sh` | `mr install --harness grok-build\|opencode`                          |
+| `scripts/bootstrap.sh --version V --harness H ...`  | El bloque de [instalación en un comando](#instalación-en-un-comando) |
+| `scripts/runtime-sync.sh install\|update`           | `mr install` / `mr update`                                           |
+| `python3 tools/harness/doctor.py`                   | `mr doctor`                                                          |

@@ -325,3 +325,33 @@ def test_template_sync_literal_divergence_fails(tmp_path: Path) -> None:
     _template(root, ["README.md"], [])
     assert coh.run_coherence(root) == 1
     assert any("literal diverge" in e for e in coh.ERRORS), coh.ERRORS
+
+
+def _changelog(root: Path, *headings: str) -> None:
+    sections = "".join(f"## [{name}]{'' if name == 'Unreleased' else ' - 2026-10-26'}\n\n- x\n\n" for name in headings)
+    (root / "CHANGELOG.md").write_text(f"# Changelog\n\n{sections}", encoding="utf-8")
+
+
+def test_changelog_out_of_order_fails(tmp_path: Path) -> None:
+    """M14/N2: the shape 11.3.1 shipped with (11.0.1 above 11.1.0, Unreleased mid-file)."""
+    coh = load(COH, "release_coherence")
+    root = fixture_root(tmp_path, "11.3.1", "11.3.1")
+    _changelog(root, "11.3.1", "11.0.1", "11.1.0", "Unreleased", "11.0.0")
+    errors = run_coherence(coh, root)
+    assert any("[Unreleased] debe ser la primera" in e for e in errors), errors
+    assert any("[11.0.1] aparece antes que [11.1.0]" in e for e in errors), errors
+
+
+def test_changelog_descending_semver_with_prereleases_passes(tmp_path: Path) -> None:
+    coh = load(COH, "release_coherence")
+    root = fixture_root(tmp_path, "7.0.0", "7.0.0")
+    _changelog(root, "Unreleased", "7.0.0", "7.0.0-alpha.1", "7.0.0-alpha.0", "6.10.0", "6.9.0")
+    assert run_coherence(coh, root) == []
+
+
+def test_changelog_section_newer_than_manifests_fails(tmp_path: Path) -> None:
+    coh = load(COH, "release_coherence")
+    root = fixture_root(tmp_path, "11.3.1", "11.3.1")
+    _changelog(root, "Unreleased", "12.0.0", "11.3.1")
+    errors = run_coherence(coh, root)
+    assert any("posterior a la versión de los manifiestos 11.3.1" in e for e in errors), errors
