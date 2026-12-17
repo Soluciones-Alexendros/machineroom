@@ -8,10 +8,10 @@
 
 ## Canonical archive command
 
-The release provenance job builds the public source archive with `git archive` against the release commit (`HEAD` after checkout of that tag/commit):
+The release provenance job builds the public source archive with `git archive` from the release tree (`HEAD^{tree}` after checkout of that tag/commit). Archiving the tree, not the commit, avoids the `pax_global_header` entry (the commit id) that `mr` refuses to extract:
 
 ```bash
-git archive --format=tar.gz --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar.gz" HEAD
+git archive --format=tar.gz --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar.gz" "HEAD^{tree}"
 ```
 
 `${VERSION}` is the release version without the leading `v` (for example `9.1.0`). The same job writes `SHA256SUMS` with `sha256sum` over that archive, signs both the archive and `SHA256SUMS` with cosign keyless `sign-blob` into `*.sigstore.json` bundles, then attaches GitHub build provenance before upload.

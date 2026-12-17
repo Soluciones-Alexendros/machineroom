@@ -120,7 +120,7 @@ publication requirements without accessing project files or requesting credentia
 returns exit code 3 because execution still needs an approval bound to the reported
 `plan_digest`; `mr run OPERATION --repo DIR` executes the approved native host handler
 (`create_snapshot`, `validate_snapshot`, `clean_userspace_caches`, `clean_temp`,
-`hygiene`, `publish`) when `MR_OPERATOR_APPROVAL` matches that digest. Operations without
+`hygiene`, `publish`) when `MR_OPERATOR_APPROVAL` carries the HMAC of that digest under the operator key (see [host-operations](host-operations.md)). Operations without
 a native handler stay blocked with an explicit reason.
 
 ## Python harness shims

@@ -48,6 +48,7 @@ const CHILD_ENV: &[&str] = &[
     "PYTHONNOUSERSITE",
     "PYTHONUTF8",
     "PYTHONIOENCODING",
+    "PYTHONDONTWRITEBYTECODE",
 ];
 
 pub(crate) struct AdapterResult {

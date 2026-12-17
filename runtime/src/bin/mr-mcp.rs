@@ -129,6 +129,11 @@ fn serve_socket(tools: mcp::Tools) -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    // Helpers the runtime spawns (skill scripts, hooks) must not write `__pycache__` into
+    // the installed runtime tree, which is covered by its digest.
+    unsafe {
+        std::env::set_var("PYTHONDONTWRITEBYTECODE", "1");
+    }
     // A closed client stream must end the process, not panic inside a write.
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);

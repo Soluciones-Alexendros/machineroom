@@ -72,7 +72,7 @@ host. `mr plan-operation` describe los requisitos de las operaciones de host y p
 externa. `mr run` ejecuta las operaciones de host nativas (`create_snapshot`,
 `validate_snapshot`, `clean_userspace_caches`, `clean_temp`, `hygiene`, `clean_package_cache`,
 `clean_journal`, `clean_orphans`, `clean_needrestart`, `publish`) cuando el operador aprueba
-el `plan_digest` con `MR_OPERATOR_APPROVAL`; las que reescriben el host físico
+el token HMAC del `plan_digest` en `MR_OPERATOR_APPROVAL` (clave del operador, ver [docs/host-operations.md](docs/host-operations.md)); las que reescriben el host físico
 (`update_firmware`, `restore_snapshot`, `apply_hardening`, `install`) y la rutina compuesta
 `clean_routine` siguen bloqueadas con motivo (`requires_real_host`, aprobación o handler
 nativo ausente). `mr promote --apply` solo integra un parche verificado: no publica ni

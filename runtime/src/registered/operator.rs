@@ -2,14 +2,20 @@ use crate::Result;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::fs;
 use std::io::{self, IsTerminal};
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod evidence;
 mod handlers;
 
 pub(super) const APPROVAL_ENV: &str = "MR_OPERATOR_APPROVAL";
+/// Operator-owned secret, created 0600 under `$XDG_CONFIG_HOME/machineroom/`. The
+/// approval token is HMAC-SHA256(key, plan_digest), so a published digest is never consent.
+const APPROVAL_KEY_FILE: &str = "machineroom/approval.key";
+const APPROVAL_KEY_MIN_BYTES: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Scope {
@@ -229,15 +235,88 @@ fn insufficient(token: &str) -> bool {
     )
 }
 
+fn approval_key_path() -> Result<PathBuf> {
+    let base = match std::env::var_os("XDG_CONFIG_HOME").filter(|value| !value.is_empty()) {
+        Some(dir) => PathBuf::from(dir),
+        None => PathBuf::from(std::env::var_os("HOME").ok_or("HOME is required")?).join(".config"),
+    };
+    Ok(base.join(APPROVAL_KEY_FILE))
+}
+
+/// Read the operator key. A missing, symlinked, group/world-accessible or short key
+/// is an error, so no approval can be verified against it.
+fn load_approval_key() -> Result<Option<Vec<u8>>> {
+    let path = approval_key_path()?;
+    let info = match path.symlink_metadata() {
+        Ok(info) => info,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if !info.is_file() || info.permissions().mode() & 0o077 != 0 {
+        return Err(format!(
+            "approval key must be a regular file with mode 0600: {}",
+            path.display()
+        )
+        .into());
+    }
+    let key = fs::read(&path)?;
+    if key.len() < APPROVAL_KEY_MIN_BYTES {
+        return Err("approval key is too short".into());
+    }
+    Ok(Some(key))
+}
+
+/// HMAC-SHA256 (RFC 2104) over `sha2`, lowercase hex.
+pub(crate) fn hmac_sha256(key: &[u8], message: &[u8]) -> String {
+    let mut block = [0u8; 64];
+    if key.len() > block.len() {
+        block[..32].copy_from_slice(&Sha256::digest(key));
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let inner_pad: Vec<u8> = block.iter().map(|byte| byte ^ 0x36).collect();
+    let outer_pad: Vec<u8> = block.iter().map(|byte| byte ^ 0x5c).collect();
+    let inner = Sha256::new()
+        .chain_update(&inner_pad)
+        .chain_update(message)
+        .finalize();
+    format!(
+        "{:x}",
+        Sha256::new()
+            .chain_update(&outer_pad)
+            .chain_update(inner)
+            .finalize()
+    )
+}
+
+/// True when `token` is the HMAC of this plan digest under the operator key.
+fn consent(token: &str, digest: &str, key: &[u8]) -> bool {
+    let expected = hmac_sha256(key, digest.as_bytes());
+    let token = token.trim().as_bytes();
+    token.len() == expected.len()
+        && token
+            .iter()
+            .zip(expected.as_bytes())
+            .fold(0u8, |acc, (left, right)| acc | (left ^ right))
+            == 0
+}
+
 fn approval(operation: &str, digest: &str) -> Result<Option<String>> {
     match std::env::var(APPROVAL_ENV) {
-        Ok(token) if token == digest => Ok(None),
         Ok(token) if insufficient(&token) => Ok(Some(format!(
-            "operator approval required: {APPROVAL_ENV} must equal the plan digest"
+            "operator approval required: {APPROVAL_ENV} must be the operator approval token"
         ))),
-        Ok(_) => Ok(Some(
-            "operator approval token does not match the execution plan".into(),
-        )),
+        Ok(token) => match load_approval_key() {
+            Ok(Some(key)) if consent(&token, digest, &key) => Ok(None),
+            Ok(Some(_)) => Ok(Some(
+                "operator approval token does not match the execution plan".into(),
+            )),
+            Ok(None) => Ok(Some(format!(
+                "operator approval key is not configured: create {} (mode 0600, 32+ random bytes)",
+                approval_key_path()?.display()
+            ))),
+            Err(error) => Ok(Some(format!("operator approval key unusable: {error}"))),
+        },
         Err(std::env::VarError::NotPresent) if io::stdin().is_terminal() => {
             use std::io::Write as _;
             eprint!(
@@ -253,7 +332,7 @@ fn approval(operation: &str, digest: &str) -> Result<Option<String>> {
             }
         }
         Err(std::env::VarError::NotPresent) => Ok(Some(format!(
-            "operator approval required: set {APPROVAL_ENV} to the reported plan_digest"
+            "operator approval required: an interactive operator confirmation, or {APPROVAL_ENV} set to the operator approval token"
         ))),
         Err(_) => Ok(Some("operator approval token is not valid UTF-8".into())),
     }
@@ -469,6 +548,32 @@ mod tests {
             Scope::PublicationDestination
         );
         assert!(Scope::classify("init", "workspace-init", "write-workspace").is_err());
+    }
+
+    #[test]
+    fn hmac_matches_rfc_4231_vector() {
+        assert_eq!(
+            hmac_sha256(&[0x0b; 20], b"Hi There"),
+            "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+        );
+    }
+
+    #[test]
+    fn a_published_digest_is_never_consent() {
+        let key = [7u8; 32];
+        let digest = "a".repeat(64);
+        assert!(!consent(&digest, &digest, &key));
+        assert!(!consent(&hmac_sha256(&key, b"other-plan"), &digest, &key));
+        assert!(!consent(
+            &hmac_sha256(&[8u8; 32], digest.as_bytes()),
+            &digest,
+            &key
+        ));
+        assert!(consent(
+            &hmac_sha256(&key, digest.as_bytes()),
+            &digest,
+            &key
+        ));
     }
 
     #[test]

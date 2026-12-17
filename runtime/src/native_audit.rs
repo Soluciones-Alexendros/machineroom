@@ -2,8 +2,9 @@
 use crate::{Result, catalog, doctor_fast, router};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -165,8 +166,27 @@ fn state_dir(repo: &Path) -> Result<PathBuf> {
         .unwrap_or_else(|| home.join(".local/state"));
     let name = &digest(repo.to_string_lossy().as_bytes())[..16];
     let directory = base.join("machineroom/audit").join(name);
-    fs::create_dir_all(&directory)?;
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&directory)?;
+    fs::set_permissions(&directory, Permissions::from_mode(0o700))?;
     Ok(directory)
+}
+
+/// Host findings are private: owner-only, created without following a symlink.
+fn private_file(path: &Path, body: &[u8]) -> Result<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)?;
+    file.set_permissions(Permissions::from_mode(0o600))?;
+    file.write_all(body)?;
+    file.sync_all()?;
+    Ok(())
 }
 
 fn audit(repo: &Path) -> Result<u8> {
@@ -180,9 +200,10 @@ fn audit(repo: &Path) -> Result<u8> {
         "files": files.len(), "checks": checks, "outcome": if pass { "pass" } else { "fail" }
     });
     let json_path = directory.join("scan.json");
-    let mut file = File::create(&json_path)?;
-    writeln!(file, "{}", serde_json::to_string_pretty(&report)?)?;
-    file.sync_all()?;
+    private_file(
+        &json_path,
+        format!("{}\n", serde_json::to_string_pretty(&report)?).as_bytes(),
+    )?;
     let mut markdown = format!(
         "# Audit scan\n\nRepo: `{}`\n\nProfile: **{}**\n\n| Check | Outcome | Detail |\n| --- | --- | --- |\n",
         repo.display(),
@@ -197,7 +218,7 @@ fn audit(repo: &Path) -> Result<u8> {
         ));
     }
     let md_path = directory.join("scan.md");
-    fs::write(&md_path, markdown)?;
+    private_file(&md_path, markdown.as_bytes())?;
     println!(
         "{}",
         json!({"outcome": report["outcome"], "scan_json": json_path, "scan_md": md_path, "checks": report["checks"]})

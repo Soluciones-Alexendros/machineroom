@@ -119,7 +119,7 @@ jobs:
       - name: Archive source
         run: |
           set -euo pipefail
-          git archive --format=tar --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar" HEAD
+          git archive --format=tar --prefix="machineroom-${VERSION}/" -o "machineroom-${VERSION}.tar" "HEAD^{tree}"
           echo "ARCHIVE=machineroom-${VERSION}.tar.gz" >> "$GITHUB_ENV"
       - name: Build and include static runtime
         run: |
