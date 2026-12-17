@@ -512,3 +512,39 @@ with socket.socket(socket.AF_UNIX) as peer:
         String::from_utf8_lossy(&result.stderr)
     );
 }
+
+#[test]
+fn doctor_fast_names_the_files_behind_a_digest_mismatch() {
+    let temp = Scratch::new();
+    fs::write(temp.0.join("SKILL.md"), "payload").unwrap();
+    let sha = format!("{:x}", Sha256::digest(b"payload"));
+    let manifest = json!({
+        "schema_version": 1, "version": "1.0.0",
+        "digest": format!("{:x}", Sha256::digest(b"SKILL.md\0payload\0")),
+        "files": {"SKILL.md": {"sha256": sha, "mode": 420}}
+    });
+    fs::write(temp.0.join(".runtime-manifest.json"), manifest.to_string()).unwrap();
+    assert_eq!(doctor_fast(&temp.0).unwrap()["outcome"], "pass");
+
+    let cache = temp.0.join("scripts/__pycache__");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("common.cpython-315.pyc"), "bytecode").unwrap();
+    let detail = doctor_fast(&temp.0).unwrap_err().to_string();
+    assert!(
+        detail.starts_with("installed runtime digest mismatch"),
+        "{detail}"
+    );
+    assert!(
+        detail.contains("extra (1): scripts/__pycache__/common.cpython-315.pyc"),
+        "{detail}"
+    );
+    assert!(
+        detail.contains("only Python bytecode caches differ"),
+        "{detail}"
+    );
+
+    fs::write(temp.0.join("SKILL.md"), "tampered").unwrap();
+    let detail = doctor_fast(&temp.0).unwrap_err().to_string();
+    assert!(detail.contains("changed (1): SKILL.md"), "{detail}");
+    assert!(!detail.contains("only Python bytecode"), "{detail}");
+}
