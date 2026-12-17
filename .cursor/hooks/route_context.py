@@ -15,6 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Hooks run from the installed runtime, whose files are digest-verified: never
+# write __pycache__ next to them.
+sys.dont_write_bytecode = True
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
