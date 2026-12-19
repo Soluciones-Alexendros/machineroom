@@ -6,6 +6,17 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.1] - 2026-12-19
+
+### Fixed
+
+- `local-maintenance` 9.0.3: los informes JSON por defecto (`clean_routine`, `audit_quick`, `audit_full`, `probe_system`) se escriben en `${XDG_STATE_HOME:-~/.local/state}/mantenimiento-linux/informes/` en lugar del directorio de trabajo (#228, #227).
+
+### Changed
+
+- Dependencias de tooling y runtime actualizadas (`uv.lock`, `runtime/Cargo.lock`, `package-lock.json`) vía Renovate (#223).
+- Informe `docs/release/reauditoria-2026-12-11.md` con addendum de cierre 12.0.0/12.1.0 (#229).
+
 ## [12.1.0] - 2026-12-19
 
 ### Security
@@ -971,7 +982,9 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.1...HEAD
+[12.1.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.0...v12.1.1
+[12.1.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...v12.1.0
 [12.0.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v11.3.1...v12.0.0
 [9.2.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.2.0...v9.2.1
 [9.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v9.1.0...v9.2.0

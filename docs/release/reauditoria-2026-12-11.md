@@ -158,4 +158,4 @@ Publicación **v12.0.0** (PR #225) y endurecimiento **v12.1.0** (PR #226, squash
 
 **v12.1.0 (PR #226):** gate de shell más estricto (variantes `rm -f -r` bajo `/tmp` siguen en deny), límite de clave de aprobación >4096 bytes, aviso de digest solo con componente de ruta `__pycache__`, tests de regresión asociados.
 
-**Pendiente operativo (fuera de este informe histórico):** issue #227 (informes JSON de `local-maintenance` en XDG state), Renovate #223 tras tag estable, y deuda M9/M11/M17 sin cambio de severidad.
+**Pendiente operativo (fuera de este informe histórico):** deuda M9/M11/M17 sin cambio de severidad. #227 y #223 quedaron absorbidos en `main` (publicación **v12.1.1**).
