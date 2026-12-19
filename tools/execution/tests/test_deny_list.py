@@ -19,24 +19,26 @@ from execution.deny_list import (  # noqa: E402
     deny_list_path,
     load_policy,
 )
-from native_hook import cursor_gate  # noqa: E402
+from native_hook import cursor_gate, run_hook  # noqa: E402
 
 POLICY = deny_list_path(ROOT)
+
+
+def _as_gate(payload: object) -> dict[str, str]:
+    if not isinstance(payload, dict):
+        raise AssertionError("shell-gate stdout is not a JSON object")
+    return {key: str(payload[key]) for key in ("permission", "user_message", "agent_message")}
 
 
 def _hook(payload: object) -> dict[str, str]:
     if not isinstance(payload, dict) or "command" not in payload:
         proc_payload = json.dumps(payload)
-        from native_hook import run_hook
-
         proc = run_hook("shell-gate", "cursor", proc_payload, root=ROOT)
-        return json.loads(proc.stdout)
+        return _as_gate(json.loads(proc.stdout))
     command = payload["command"]
     if not isinstance(command, str):
-        from native_hook import run_hook
-
         proc = run_hook("shell-gate", "cursor", json.dumps(payload), root=ROOT)
-        return json.loads(proc.stdout)
+        return _as_gate(json.loads(proc.stdout))
     decision = cursor_gate(command, root=ROOT)
     return {key: str(decision[key]) for key in ("permission", "user_message", "agent_message")}
 

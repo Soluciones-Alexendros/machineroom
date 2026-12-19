@@ -431,10 +431,7 @@ def write_user_hooks_config(runtime: Path) -> Path:
             command = str(entry.get("command", ""))
             argv = shlex.split(command)
             absolute = (
-                len(argv) >= 3
-                and argv[0].startswith(("/", "~/"))
-                and argv[0].endswith("/bin/mr")
-                and argv[1] == "hook"
+                len(argv) >= 3 and argv[0].startswith(("/", "~/")) and argv[0].endswith("/bin/mr") and argv[1] == "hook"
             )
             if not absolute:
                 raise InstallFailure(

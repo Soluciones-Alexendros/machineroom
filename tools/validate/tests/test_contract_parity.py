@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "validate"))
 
+from native_hook import run_hook  # noqa: E402
+
 
 def _parity() -> ModuleType:
     spec = importlib.util.spec_from_file_location("contract_parity", ROOT / "tools" / "validate" / "contract_parity.py")
@@ -74,8 +76,6 @@ def test_cli_is_green_and_reports_the_digest() -> None:
 
 
 def test_hook_payload_is_valid_json_contract() -> None:
-    from native_hook import run_hook
-
     proc = run_hook("session-start", "cursor", "{}", root=ROOT)
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)

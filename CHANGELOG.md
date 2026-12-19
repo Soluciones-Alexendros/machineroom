@@ -6,9 +6,11 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.4] - 2026-12-19
+
 ### Changed
 
-- Los hooks de grok-build `full` pasan a `mr hook` nativo (`session-start`, `route-context`, `shell-gate`) con protocolos `cursor`, `claude` y `grok-tui`. El payload deja de exigir `python3` en el camino de hooks; la política sigue en `extensions/machineroom/deny-list.json`. Esta fase no instala adaptadores `.grok` (#234).
+- Los hooks de grok-build `full` pasan a `mr hook` nativo (`session-start`, `route-context`, `shell-gate`) con protocolos `cursor`, `claude` y `grok-tui`. El payload deja de exigir `python3` en el camino de hooks; la política sigue en `extensions/machineroom/deny-list.json`. Esta fase no instala adaptadores `.grok` (#234). Repo `12.1.4` porque el PR toca `CHANGELOG.md` y `runtime/Cargo.lock`.
 
 ## [12.1.3] - 2026-12-19
 
@@ -998,7 +1000,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.3...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.4...HEAD
+[12.1.4]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.3...v12.1.4
 [12.1.3]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.2...v12.1.3
 [12.1.2]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.1...v12.1.2
 [12.1.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.0...v12.1.1

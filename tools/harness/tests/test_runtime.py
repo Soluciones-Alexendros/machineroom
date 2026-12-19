@@ -12,8 +12,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
 
 from harness.runtime import make_relative_symlink, sync_payload  # noqa: E402
+from native_hook import mr_bin  # noqa: E402
 
 
 def _runtime(home: Path) -> Path:
@@ -48,9 +50,6 @@ def test_sync_payload_copies_harness_payload(tmp_path: Path) -> None:
 
 
 def _mr_bin() -> Path:
-    sys.path.insert(0, str(ROOT / "tools" / "validate"))
-    from native_hook import mr_bin
-
     return mr_bin(ROOT)
 
 

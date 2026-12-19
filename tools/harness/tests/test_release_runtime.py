@@ -13,6 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
 
 from harness.runtime import (  # noqa: E402
     PAYLOAD_CURSOR,
@@ -22,6 +23,7 @@ from harness.runtime import (  # noqa: E402
     install_verified_runtime,
     sync_payload,
 )
+from native_hook import mr_bin  # noqa: E402
 
 
 def _package_version() -> str:
@@ -53,9 +55,6 @@ def test_home_sync_command_refuses_development_checkout(tmp_path: Path) -> None:
     env["HOME"] = str(home)
     # The legacy runtime-sync.sh shim was retired in 12.0.0: the native `mr` owns the
     # rule. Even the explicit unauthenticated opt-in must not accept a checkout.
-    sys.path.insert(0, str(ROOT / "tools" / "validate"))
-    from native_hook import mr_bin
-
     try:
         mr = mr_bin(ROOT)
     except FileNotFoundError:
