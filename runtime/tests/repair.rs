@@ -59,6 +59,7 @@ fn fixture(root: &Path, version: &str) {
         "tools/execution/__init__.py",
         "tools/execution/deny_list.py",
         "tools/structured_failure.py",
+        "rendered/.machineroom-payload",
     ] {
         file(&root.join(name), version);
     }
@@ -334,6 +335,7 @@ fn harness_fixture(root: &Path) -> PathBuf {
         "tools/execution/__init__.py",
         "tools/execution/deny_list.py",
         "tools/structured_failure.py",
+        "rendered/.machineroom-payload",
     ] {
         file(&source.join(name), "# fixture\n");
     }

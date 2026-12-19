@@ -132,6 +132,51 @@ fn collect(
     Ok(())
 }
 
+/// Package as installed for one harness. Claude Code keeps catalog scripts and
+/// substitutes the surface `SKILL.md` rendered for that client.
+pub fn build_installed(root: &Path, name: &str, harness: &str) -> Result<Package> {
+    let mut package = build(root, name)?;
+    if harness != "claude-code" {
+        return Ok(package);
+    }
+    let rendered = root
+        .join("rendered/claude-code/skills")
+        .join(name)
+        .join(ENTRY);
+    let metadata = fs::symlink_metadata(&rendered)
+        .map_err(|_| format!("rendered Claude skill missing: {}", rendered.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!(
+            "rendered Claude skill is not a regular file: {}",
+            rendered.display()
+        )
+        .into());
+    }
+    let bytes = fs::read(&rendered)?;
+    let version = crate::doctor::version_of(&rendered)
+        .ok_or_else(|| format!("{}: metadata.version is required", rendered.display()))?;
+    for file in &mut package.files {
+        if file.path == ENTRY {
+            file.sha256 = hash(&bytes);
+            file.mode = metadata.mode() & 0o777;
+        }
+    }
+    package.version = version;
+    Ok(package)
+}
+
+/// Bytes installed for one package file.
+pub fn installed_bytes(root: &Path, name: &str, relative: &str, harness: &str) -> Result<Vec<u8>> {
+    if harness == "claude-code" && relative == ENTRY {
+        let rendered = root
+            .join("rendered/claude-code/skills")
+            .join(name)
+            .join(ENTRY);
+        return Ok(fs::read(rendered)?);
+    }
+    Ok(fs::read(root.join("skills").join(name).join(relative))?)
+}
+
 /// Derive one skill package from the checkout.
 pub fn build(root: &Path, name: &str) -> Result<Package> {
     if !valid_name(name) {

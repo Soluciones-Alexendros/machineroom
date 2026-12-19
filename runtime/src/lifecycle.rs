@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
+pub const HARNESSES: [&str; 4] = ["grok-build", "codex", "opencode", "claude-code"];
 pub const INSTALL_MANIFEST: &str = harness::install::MANIFEST;
 pub const FULL_MANIFEST: &str = harness::install::MANIFEST;
 const RUNTIME_MANIFEST: &str = ".runtime-manifest.json";
@@ -42,7 +42,10 @@ pub fn expand_harness(value: &str) -> Result<Vec<String>> {
     if HARNESSES.contains(&value) {
         return Ok(vec![value.to_owned()]);
     }
-    Err(format!("unsupported harness '{value}': use all|grok-build|codex|opencode").into())
+    Err(
+        format!("unsupported harness '{value}': use all|grok-build|codex|opencode|claude-code")
+            .into(),
+    )
 }
 
 fn home() -> Result<PathBuf> {

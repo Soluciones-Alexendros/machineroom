@@ -413,9 +413,9 @@ fn copy_tree(source: &Path, destination: &Path) {
 }
 
 #[test]
-fn layout_matches_the_three_supported_harnesses() {
+fn layout_matches_the_supported_harnesses() {
     let names: Vec<_> = layout::SPECS.iter().map(|spec| spec.harness).collect();
-    assert_eq!(names, ["grok-build", "codex", "opencode"]);
+    assert_eq!(names, ["grok-build", "codex", "opencode", "claude-code"]);
     assert_eq!(
         harness::layout::spec("grok-build").unwrap().project_root,
         ".cursor"
@@ -427,6 +427,15 @@ fn layout_matches_the_three_supported_harnesses() {
     assert_eq!(
         harness::layout::spec("opencode").unwrap().project_root,
         ".opencode"
+    );
+    assert_eq!(
+        harness::layout::spec("claude-code").unwrap().project_root,
+        ".claude"
+    );
+    assert!(
+        !harness::layout::spec("claude-code")
+            .unwrap()
+            .full_components
     );
 }
 
@@ -485,4 +494,165 @@ fn tampered_opencode_agent_fails_native_verification() {
             .iter()
             .any(|error| error.contains("mr-reviewer.md"))
     );
+}
+
+fn claude_fixture(root: &Path) -> PathBuf {
+    let source = fixture(root);
+    file(
+        &source.join("skills/alpha/scripts/run.sh"),
+        "#!/bin/sh\necho alpha\n",
+    );
+    file(
+        &source.join("rendered/claude-code/skills/alpha/SKILL.md"),
+        "---\nname: alpha\nmetadata:\n  version: \"1.0.0\"\n---\n# Alpha Claude\n",
+    );
+    file(
+        &source.join("rendered/claude-code/skills/beta/SKILL.md"),
+        "---\nname: beta\nmetadata:\n  version: \"2.0.0\"\n---\n# Beta Claude\n",
+    );
+    file(
+        &source.join("rendered/claude-code/agents/mr-verifier.md"),
+        "---\nname: mr-verifier\n---\n# claude verifier\n",
+    );
+    file(
+        &source.join("rendered/claude-code/rules/machineroom.md"),
+        "# machineroom\n",
+    );
+    file(
+        &source.join("rendered/claude-code/mcp.json"),
+        r#"{"mcpServers":{"machineroom":{"command":"mr-mcp","args":["--repo","."]}}}"#,
+    );
+    source
+}
+
+fn home_names(home: &Path) -> Vec<String> {
+    let mut names = fs::read_dir(home)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+#[test]
+fn claude_project_install_keeps_scripts_and_leaves_home_untouched() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let before = home_names(&home);
+
+    let report = install_harness(&source, &repo, "claude-code", false, Some(&home), false);
+    assert_eq!(report["status"], "ok", "{report}");
+    assert_eq!(home_names(&home), before);
+    assert!(!home.join(".claude").exists());
+    assert!(!home.join(".claude.json").exists());
+
+    let skill = repo.join(".claude/skills/alpha");
+    assert!(skill.join("scripts/run.sh").is_file());
+    assert!(skill.join(".machineroom-skill.json").is_file());
+    let installed = fs::read_to_string(skill.join("SKILL.md")).unwrap();
+    assert!(installed.contains("# Alpha Claude"), "{installed}");
+    assert!(!installed.contains("# Alpha\n"));
+    assert!(repo.join(".claude/agents/mr-verifier.md").is_file());
+    assert!(repo.join(".claude/rules/machineroom.md").is_file());
+    let mcp = fs::read_to_string(repo.join(".mcp.json")).unwrap();
+    assert!(mcp.contains("\"machineroom\""), "{mcp}");
+
+    let verified = verify::report(&source, &repo.join(".claude"), "claude-code").unwrap();
+    assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
+
+    fs::write(skill.join("SKILL.md"), "tampered\n").unwrap();
+    let broken = verify::report(&source, &repo.join(".claude"), "claude-code").unwrap();
+    assert_eq!(broken.outcome(), "fail", "{:?}", broken.errors);
+}
+
+#[test]
+fn claude_user_install_omits_the_project_rule() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+
+    let report = install_harness(&source, &repo, "claude-code", true, Some(&home), false);
+    assert_eq!(
+        report["omitted"],
+        json!(["rules/machineroom.md"]),
+        "{report}"
+    );
+    assert!(home.join(".claude/skills/alpha/scripts/run.sh").is_file());
+    assert!(!home.join(".claude/rules/machineroom.md").exists());
+    assert!(home.join(".claude.json").is_file());
+    assert!(!repo.join(".claude").exists());
+    assert!(!repo.join(".mcp.json").exists());
+    let verified = verify::report(&source, &home.join(".claude"), "claude-code").unwrap();
+    assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
+}
+
+#[test]
+fn claude_uninstall_preserves_other_harnesses_and_restores_mcp() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    install_harness(&source, &repo, "codex", false, None, false);
+    file(
+        &repo.join(".mcp.json"),
+        "{\n  \"mcpServers\": {\n    \"other\": {\"command\": \"keep\"}\n  }\n}\n",
+    );
+    install_harness(&source, &repo, "claude-code", false, None, false);
+    let report = install::uninstall("claude-code", &repo, false, None, false).unwrap();
+    assert_eq!(report["status"], "ok", "{report}");
+    assert!(!repo.join(".claude/skills/alpha").exists());
+    assert!(repo.join(".agents/skills/alpha/SKILL.md").is_file());
+    let mcp = fs::read_to_string(repo.join(".mcp.json")).unwrap();
+    assert!(mcp.contains("\"other\""), "{mcp}");
+    assert!(!mcp.contains("machineroom"), "{mcp}");
+}
+
+#[test]
+fn claude_mcp_conflict_aborts_without_rewriting_settings() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let foreign =
+        "{\n  \"mcpServers\": {\n    \"machineroom\": {\"command\": \"foreign\"}\n  }\n}\n";
+    file(&repo.join(".mcp.json"), foreign);
+    let error = install::install(&install::Request {
+        harness: "claude-code".into(),
+        source: source.clone(),
+        repo: repo.clone(),
+        user: false,
+        home: None,
+        components: install::Components::Skills,
+        dry_run: false,
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("settings conflict"), "{error}");
+    assert_eq!(fs::read_to_string(repo.join(".mcp.json")).unwrap(), foreign);
+    assert!(!repo.join(".claude/.machineroom-install.json").exists());
+}
+
+#[test]
+fn claude_rejects_full_components_until_hooks_land() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let error = install::install(&install::Request {
+        harness: "claude-code".into(),
+        source,
+        repo,
+        user: false,
+        home: None,
+        components: install::Components::Full,
+        dry_run: false,
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("grok-build"), "{error}");
 }

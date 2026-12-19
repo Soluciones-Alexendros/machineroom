@@ -19,14 +19,14 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr package [--root DIR] --out DIR [--check] [--json]
        mr install [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade]
                   [--runtime DIR] [--dry-run] [--json]
-                  [--harness all|grok-build|codex|opencode] [--repo DIR|--user]
+                  [--harness all|grok-build|codex|opencode|claude-code] [--repo DIR|--user]
                   [--components skills|full] [--verify] [--uninstall]
        mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
                  [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade] [--runtime DIR] [--json]
-       mr uninstall [--harness all|grok-build|codex|opencode] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
-       mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
-       mr repair [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--dry-run] [--json]
-       mr verify [--repo DIR] [--harness all|grok-build|codex|opencode] [--source DIR] [--runtime DIR] [--json]
+       mr uninstall [--harness all|grok-build|codex|opencode|claude-code] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
+       mr diagnose [--repo DIR] [--harness all|grok-build|codex|opencode|claude-code] [--source DIR] [--runtime DIR] [--json]
+       mr repair [--repo DIR] [--harness all|grok-build|codex|opencode|claude-code] [--source DIR] [--runtime DIR] [--dry-run] [--json]
+       mr verify [--repo DIR] [--harness all|grok-build|codex|opencode|claude-code] [--source DIR] [--runtime DIR] [--json]
        mr runtime-sync [--version VERSION | --latest] [--allow-downgrade] [--runtime DIR] [--dry-run] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
@@ -386,9 +386,9 @@ fn repair_command(command: &str, args: Vec<OsString>) -> Result<u8> {
     }
     if !matches!(
         options.harness.as_deref(),
-        None | Some("all" | "grok-build" | "codex" | "opencode")
+        None | Some("all" | "grok-build" | "codex" | "opencode" | "claude-code")
     ) {
-        return Err("unsupported harness: use all|grok-build|codex|opencode".into());
+        return Err("unsupported harness: use all|grok-build|codex|opencode|claude-code".into());
     }
     let (report, code) = match command {
         "diagnose" => repair::diagnose(&options)?,

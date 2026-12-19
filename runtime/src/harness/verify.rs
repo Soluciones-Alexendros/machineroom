@@ -260,7 +260,7 @@ pub fn report(source: &Path, target: &Path, harness: &str) -> Result<Report> {
     }
     let expected: Vec<packages::Package> = packages::names(source)
         .into_iter()
-        .map(|name| packages::build(source, &name))
+        .map(|name| packages::build_installed(source, &name, harness))
         .collect::<Result<Vec<_>>>()?;
     let expected_names: BTreeSet<&str> = expected
         .iter()

@@ -14,7 +14,7 @@ from enum import StrEnum
 from pathlib import Path
 
 # Payload copied from a verified release into ``$HOME/.machineroom``.
-RUNTIME_PAYLOAD_DIRS = ("skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules")
+RUNTIME_PAYLOAD_DIRS = ("skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules", "rendered")
 RUST_PAYLOAD_FILES = ("bin/mr", "bin/mr-mcp")
 RUNTIME_PAYLOAD_FILES = (
     "package.json",

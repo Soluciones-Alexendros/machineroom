@@ -131,6 +131,7 @@ fn write_installed_runtime(root: &Path, version: &str) {
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "package.json",
+        "rendered/.machineroom-payload",
         "skills/fixture/SKILL.md",
         "tools/execution/__init__.py",
         "tools/execution/deny_list.py",

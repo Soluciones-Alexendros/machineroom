@@ -107,6 +107,7 @@ fn install_fixture(root: &Path) {
         "tools/execution/__init__.py",
         "tools/execution/deny_list.py",
         "tools/structured_failure.py",
+        "rendered/.machineroom-payload",
     ] {
         file(&root.join(name), "fixture");
     }
