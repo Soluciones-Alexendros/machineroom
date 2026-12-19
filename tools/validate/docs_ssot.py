@@ -21,13 +21,20 @@ ROOT = Path(__file__).resolve().parents[2]
 STANDARD = "docs/STANDARD.md"
 INSTRUCTION_FILES = (
     "AGENTS.md",
-    ".cursor/rules/machineroom.mdc",
+    "docs/contracts/execution-contract.md",
     "docs/STANDARD.md",
     "docs/TAXONOMY.md",
     "docs/GLOSARIO.md",
     "docs/install.md",
     "docs/harness-setup.md",
     "templates/product/AGENTS.md",
+)
+# Generated copies of the execution contract. They restate the owner on purpose
+# and are excluded from the restatement check; drift is a render --check failure.
+DERIVED_FILES = (
+    ".cursor/rules/machineroom.mdc",
+    ".claude/rules/machineroom.md",
+    ".grok/rules/machineroom.md",
 )
 SECTION_START = "## Instruction sources (SSOT)"
 ROW = re.compile(r"^\|\s*(?P<name>[a-z][a-z-]+)\s*\|\s*`(?P<owner>[^`]+)`\s*\|\s*$")
@@ -43,7 +50,11 @@ class Concept:
 
 
 CONCEPTS = (
-    Concept("execution-contract", ".cursor/rules/machineroom.mdc", ("run_registered", "run_operation(", "write_scope")),
+    Concept(
+        "execution-contract",
+        "docs/contracts/execution-contract.md",
+        ("run_registered", "run_operation(", "write_scope"),
+    ),
     Concept("lifecycle", "AGENTS.md", ("--bump", "→ role-back", "DEFINE (plan-specification)")),
     Concept("skill-standard", "docs/STANDARD.md", ("≤ 500 lines", "5000 tokens")),
     Concept("taxonomy-count", "docs/TAXONOMY.md", ("18 skills",)),
@@ -106,7 +117,7 @@ def check_concepts(root: Path) -> None:
         if not any(marker in owner_text for marker in concept.markers):
             ERRORS.append(f"FAIL docs_ssot {concept.name}: {concept.owner} ya no enuncia el concepto")
         for rel in INSTRUCTION_FILES:
-            if rel == concept.owner:
+            if rel == concept.owner or rel in DERIVED_FILES:
                 continue
             text = _read(root, rel)
             for marker in concept.markers:

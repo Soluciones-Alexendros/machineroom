@@ -48,7 +48,7 @@ def test_missing_table_row_fails(tmp_path: Path) -> None:
     standard = tmp_path / "docs" / "STANDARD.md"
     text = standard.read_text(encoding="utf-8")
     standard.write_text(
-        text.replace("| lifecycle          | `AGENTS.md`                     |\n", ""),
+        text.replace("| lifecycle          | `AGENTS.md`                            |\n", ""),
         encoding="utf-8",
     )
     assert mod.run(tmp_path) == 1
@@ -59,9 +59,9 @@ def test_unregistered_table_row_fails(tmp_path: Path) -> None:
     mod = _copy_repo_docs(tmp_path)
     standard = tmp_path / "docs" / "STANDARD.md"
     text = standard.read_text(encoding="utf-8")
-    marker = "| fleet-contract     | `templates/product/AGENTS.md`   |"
+    marker = "| fleet-contract     | `templates/product/AGENTS.md`          |"
     standard.write_text(
-        text.replace(marker, marker + "\n| invented           | `AGENTS.md`                     |"),
+        text.replace(marker, marker + "\n| invented           | `AGENTS.md`                            |"),
         encoding="utf-8",
     )
     assert mod.run(tmp_path) == 1
@@ -82,3 +82,13 @@ def test_missing_owner_file_fails(tmp_path: Path) -> None:
     (tmp_path / "docs" / "install.md").unlink()
     assert mod.run(tmp_path) == 1
     assert any("falta la fuente docs/install.md" in error for error in mod.ERRORS)
+
+
+def test_generated_rule_may_restate_the_contract(tmp_path: Path) -> None:
+    """Derived surface files copy the owner; that is not a second SSOT."""
+    mod = _copy_repo_docs(tmp_path)
+    derived = tmp_path / ".cursor" / "rules" / "machineroom.mdc"
+    derived.parent.mkdir(parents=True, exist_ok=True)
+    derived.write_text("run_registered is required.\n", encoding="utf-8")
+    assert ".cursor/rules/machineroom.mdc" in mod.DERIVED_FILES
+    assert mod.run(tmp_path) == 0, "\n".join(mod.ERRORS)

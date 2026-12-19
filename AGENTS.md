@@ -10,7 +10,7 @@ One concept, one file. The normative map is
 - Taxonomy, domains, types, roles and catalog size: [`docs/TAXONOMY.md`](docs/TAXONOMY.md).
 - Language rule and canonical vocabulary: [`docs/GLOSARIO.md`](docs/GLOSARIO.md).
 - Install, update, rollback and verify commands per harness: [`docs/install.md`](docs/install.md); materialized format and native discovery: [`docs/harness-setup.md`](docs/harness-setup.md) and [`docs/harness-integration.md`](docs/harness-integration.md).
-- Execution contract (mutation path, evidence gates, `allowed-tools`): [`.cursor/rules/machineroom.mdc`](.cursor/rules/machineroom.mdc).
+- Execution contract (mutation path, evidence gates, `allowed-tools`): [`docs/contracts/execution-contract.md`](docs/contracts/execution-contract.md).
 - Fleet contract (`ci-gate`, squash auto-merge, `plan/*` flow, dependency policy): [`templates/product/AGENTS.md`](templates/product/AGENTS.md) §1–8.
 
 This repository **complies with the fleet contract**; do not restate it here.

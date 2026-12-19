@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """sessionStart hook: inject a pointer to the SSOT rule, not a copy of it.
 
-The execution contract lives in `.cursor/rules/machineroom.mdc` (alwaysApply).
-Duplicating its prose here drifted once already, so this hook emits a short
-summary bound to the rule digest: `tools/validate/contract_parity.py` recomputes
-the digest and fails when the hook and the rule disagree.
+The execution contract lives in `docs/contracts/execution-contract.md`.
+`.cursor/rules/machineroom.mdc` is the generated Cursor surface of that source
+(alwaysApply). Duplicating its prose here drifted once already, so this hook
+emits a short summary bound to the generated rule digest:
+`tools/validate/contract_parity.py` recomputes the digest and fails when the
+hook and the rule disagree.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ def rule_digest(path: Path) -> str:
 
 def summary(digest: str) -> str:
     return (
-        "Machineroom Cursor contract (SSOT: .cursor/rules/machineroom.mdc): "
+        "Machineroom Cursor contract (SSOT: docs/contracts/execution-contract.md): "
         "Spanish with the operator, technical ids in English. Product mutation only via "
         "tools/execution run_registered; allowed-tools is not authorization. Never call a "
         "skip, missing dependency or not_run a PASS. Routing and phases: repo AGENTS.md. "
