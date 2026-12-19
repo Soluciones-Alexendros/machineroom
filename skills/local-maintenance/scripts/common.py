@@ -152,6 +152,31 @@ def hostname() -> str:
     return socket.gethostname()
 
 
+def mantenimiento_state_root() -> Path:
+    """Directorio de estado del usuario para informes (XDG_STATE_HOME)."""
+    custom = os.environ.get("XDG_STATE_HOME", "").strip()
+    base = Path(custom) if custom else Path.home() / ".local" / "state"
+    return base / "mantenimiento-linux"
+
+
+def report_informes_dir() -> Path:
+    """Crea y devuelve el directorio de informes JSON fuera del árbol de fuentes."""
+    path = mantenimiento_state_root() / "informes"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def default_report_json_path(prefix: str) -> Path:
+    """Ruta por defecto para un informe JSON con marca temporal."""
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    return report_informes_dir() / f"{prefix}-{stamp}.json"
+
+
+def default_system_profile_path() -> Path:
+    """Perfil de fingerprint compartido entre probe_system y las auditorías."""
+    return report_informes_dir() / "system-profile.json"
+
+
 def which(cmd: str) -> str | None:
     return shutil.which(cmd)
 
