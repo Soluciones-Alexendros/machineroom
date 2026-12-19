@@ -6,6 +6,16 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.8] - 2026-12-19
+
+### Added
+
+- El manifiesto de render pasa a schema 2: cada fichero declara capacidad (`imposed`, `instructed`, `not_expressible`) y la pérdida con motivo. `mr surface install|uninstall` materializa una superficie, fusiona solo las claves MCP registradas y desinstala sin tocar las demás. `mr doctor` falla ante un duplicado sembrado y ante settings ajenos pisados. La matriz `coexistence-matrix` prueba `.claude` + `.grok` + `.cursor` a la vez (#237). ADR-0033 sigue fuera del repo; esta entrada registra esa deuda.
+
+### Changed
+
+- `mr install --harness grok-build` sigue en el layout `.cursor`. Repo `12.1.8` porque el PR toca `CHANGELOG.md` y `.github/workflows/**` después de `v12.1.6`.
+
 ## [12.1.7] - 2026-12-19
 
 ### Added
@@ -1026,7 +1036,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.7...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.8...HEAD
+[12.1.8]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.7...v12.1.8
 [12.1.7]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.6...v12.1.7
 [12.1.6]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.5...v12.1.6
 [12.1.5]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.4...v12.1.5

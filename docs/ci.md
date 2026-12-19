@@ -94,6 +94,7 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: `bash -n` y `mr install --dry-run`                                     |
 | `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)  |
 | `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
+| `coexistence-matrix` | `.claude` + `.grok` + `.cursor` a la vez, duplicado sembrado, settings ajenos y uninstall quirúrgico         |
 
 Son informativas y no entran en `ci-gate`:
 

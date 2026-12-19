@@ -198,11 +198,14 @@ fn manifest_bytes(bundle: &Bundle) -> Result<Vec<u8>> {
         .artifacts
         .iter()
         .map(|artifact| {
+            let (capability, loss) = file_capability(artifact, &bundle.losses);
             json!({
                 "path": artifact.path,
                 "surface": artifact.surface,
                 "component": artifact.component,
                 "sha256": sha256(&artifact.bytes),
+                "capability": capability,
+                "loss": loss,
             })
         })
         .collect();
@@ -227,7 +230,7 @@ fn manifest_bytes(bundle: &Bundle) -> Result<Vec<u8>> {
         coverage.insert(surface, fields);
     }
     let document = json!({
-        "schema_version": 1,
+        "schema_version": 2,
         "generator": "mr render",
         "sources": {
             "skills": "skills/",
@@ -248,6 +251,34 @@ fn manifest_bytes(bundle: &Bundle) -> Result<Vec<u8>> {
 
 pub fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
+}
+
+fn file_capability(artifact: &Artifact, losses: &[Loss]) -> (&'static str, Vec<Value>) {
+    let related: Vec<Value> = losses
+        .iter()
+        .filter(|loss| loss.surface == artifact.surface && loss.component == artifact.component)
+        .map(|loss| {
+            json!({
+                "field": loss.field,
+                "reason": loss.reason,
+            })
+        })
+        .collect();
+    let capability = match artifact.component.as_str() {
+        "mcp" => "not_expressible",
+        "profiles" => profile_capability(&artifact.surface),
+        "skills" | "rules" => "instructed",
+        _ => "instructed",
+    };
+    (capability, related)
+}
+
+fn profile_capability(surface: &str) -> &'static str {
+    match surface {
+        "codex" => "not_expressible",
+        "cursor" | "opencode" => "instructed",
+        _ => "imposed",
+    }
 }
 
 pub(crate) fn push_artifact(

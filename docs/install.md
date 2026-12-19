@@ -136,6 +136,16 @@ mr install --harness opencode --user
 El detalle de componentes, manifiestos y migración de `~/.codex/skills` está en
 [harness-setup.md](harness-setup.md).
 
+Convivencia de superficies (no sustituye a `mr install`):
+
+```bash
+mr surface install --surface claude-code --repo ~/Work/mi-proyecto --source ~/.local/share/machineroom/current
+mr surface install --surface grok-tui --repo ~/Work/mi-proyecto --source ~/.local/share/machineroom/current
+mr surface uninstall --surface grok-tui --repo ~/Work/mi-proyecto
+```
+
+`grok-build` sigue instalándose en `.cursor`. `mr surface` materializa el árbol renderizado de una superficie, fusiona solo las claves MCP registradas y aborta si esa clave ya existe con otro valor.
+
 ## Verificación
 
 ```bash

@@ -95,6 +95,13 @@ fn render_twice_is_idempotent_and_covers_six_profiles() {
     let manifest: Value =
         serde_json::from_slice(&fs::read(dir.path().join("rendered/manifest.json")).unwrap())
             .unwrap();
+    assert_eq!(manifest["schema_version"], 2);
+    let files = manifest["files"].as_array().unwrap();
+    assert!(!files.is_empty());
+    for file in files {
+        assert!(file["capability"].as_str().is_some());
+        assert!(file["loss"].as_array().is_some());
+    }
     let translation = manifest["profile_translation"].as_object().unwrap();
     assert_eq!(translation.len(), 6);
     for surface in [

@@ -9,6 +9,7 @@ mod cursor;
 mod integrity;
 mod native;
 mod skills;
+mod surface;
 
 pub(crate) use skills::version_of;
 
@@ -50,7 +51,7 @@ fn severity(outcome: &str, required: bool) -> &'static str {
     }
 }
 
-fn check(id: &str, level: &str, outcome: &str, detail: impl AsRef<str>) -> Value {
+pub(crate) fn check(id: &str, level: &str, outcome: &str, detail: impl AsRef<str>) -> Value {
     json!({
         "id": id, "level": level, "outcome": outcome, "detail": detail.as_ref(),
         "required": true, "severity": severity(outcome, true)
@@ -550,6 +551,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             checks.push(native::native_discovery(harness, &target, &names));
         }
     }
+    checks.extend(surface::checks(&target, options.native));
     let (user_config, config_check) = config::user_config(&home, &config_home, &config_before);
     checks.push(config_check);
     finalize(&mut checks);

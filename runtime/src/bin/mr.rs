@@ -1,7 +1,7 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, hook, lifecycle, packages, plan_run,
     plan_worker, promote, registered, release, release_lock, render, repair, router, sandbox,
-    status, update, validate_release,
+    status, surface, update, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -33,6 +33,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr route [TEXT] [--repo DIR] [--catalog DIR] [--context] [--top N] [--json]
        mr hook session-start|route-context|shell-gate --protocol claude|grok-tui|cursor
        mr render [--root DIR] [--check] [--json]
+       mr surface install|uninstall --surface NAME [--repo DIR] [--source DIR] [--json]
        mr release lock [--root DIR] [--check] [--json]
        mr release lock --append --archive TAR --version VERSION
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
@@ -866,6 +867,18 @@ fn run() -> Result<u8> {
             );
         }
         return render::run(render::parse_args(&parsed)?);
+    }
+    if command == "surface" {
+        let mut parsed = Vec::new();
+        for value in &args {
+            parsed.push(
+                value
+                    .to_str()
+                    .ok_or("surface arguments must be UTF-8")?
+                    .to_owned(),
+            );
+        }
+        return surface::run(surface::parse_args(&parsed)?);
     }
     if command == "promote" {
         return promote_command(args);
