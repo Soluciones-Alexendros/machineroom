@@ -6,6 +6,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Changed
+
+- El contrato de ejecución pasa a `docs/contracts/execution-contract.md`. `.cursor/rules/machineroom.mdc` se genera desde esa fuente; `.claude/rules/machineroom.md` y `.grok/rules/machineroom.md` quedan preparados para las fases 2 y 3. El gate `--check` falla si la fuente cambia sin regenerar (#233).
+
 ## [12.1.3] - 2026-12-19
 
 ### Removed

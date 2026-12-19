@@ -71,7 +71,10 @@ if [ "$FULL" = 1 ]; then
   echo "[3a] naming_gate.py (pre-8.0 name only where it is load-bearing)"
   uv run --project tools python3 tools/validate/naming_gate.py
 
-  echo "[3b] contract_parity.py (rule SSOT vs sessionStart pointer)"
+  echo "[3b] render_execution_contract.py --check (generated surface rules)"
+  uv run --project tools python3 tools/contracts/render_execution_contract.py --check --root "$ROOT"
+
+  echo "[3b2] contract_parity.py (neutral SSOT vs generated Cursor rule vs sessionStart pointer)"
   uv run --project tools python3 tools/validate/contract_parity.py
 
   echo "[3c] adr_index.py (ADR sequence and index)"
