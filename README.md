@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **12.1.5**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.1.6**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -178,7 +178,7 @@ roles.
 
 - Estructura plana: `skills/<nombre-de-la-skill>/SKILL.md`.
 - El campo `name` es idéntico al nombre del directorio: `<dominio>-<slug>` en kebab-case. El prefijo es el dominio (normativo, no orientativo).
-- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "grok-build, codex, opencode"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central de `tools/execution/registry.yaml`).
+- El frontmatter lleva exactamente 6 claves: `name`, `description` (alcance y límites), `license: MIT`, `compatibility: "grok-build, claude-code, codex, opencode"`, `allowed-tools` y `metadata` con `author`, `version` (semver), `domain`, `type`, `keywords` y `language: en`. Opcional en metadata: `execution: <tool_id>` (referencia al registry central de `tools/execution/registry.yaml`).
 - Conjunto cerrado de tipos: `atomic` (una sola capacidad) · `orchestrator` (flujo de varios pasos) · `router` (deriva a otras skills) · `audit` (evaluación de solo lectura con informe).
 - Máximo de `allowed-tools` por tipo (mínimo privilegio; gate en `skill_spec.py`): `audit` → Read, Grep, Glob; `atomic` → Read, Write, Grep, Glob (+ Bash si muta); `orchestrator` → Read, Grep, Glob, Bash, Write; `router` → Read, Glob.
 
@@ -198,7 +198,7 @@ name: <nombre-de-la-skill>
 description: >-
   Qué hace. Use when the operator requests it. Not for other families.
 license: MIT
-compatibility: "grok-build, codex, opencode"
+compatibility: "grok-build, claude-code, codex, opencode"
 allowed-tools: "Read, Grep, Glob"
 metadata:
   author: Soluciones-Alexendros

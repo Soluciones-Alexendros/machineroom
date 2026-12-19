@@ -1,0 +1,25 @@
+{
+  "skill": "web-design-system-audit",
+  "test_cases": [
+    {
+      "input": "/web-design-system-audit owner/repo",
+      "should_trigger": true
+    },
+    {
+      "input": "auditoría de diseño del repositorio",
+      "should_trigger": true
+    },
+    {
+      "input": "haz un design audit de mi UI",
+      "should_trigger": true
+    },
+    {
+      "input": "explica qué es un design system",
+      "should_trigger": false
+    },
+    {
+      "input": "implementa un botón",
+      "should_trigger": false
+    }
+  ]
+}

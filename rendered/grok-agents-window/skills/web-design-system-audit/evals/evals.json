@@ -1,0 +1,33 @@
+{
+  "skill": "web-design-system-audit",
+  "test_cases": [
+    {
+      "name": "audit_repo_with_url",
+      "input": "/web-design-system-audit owner/repo https://example.com",
+      "assertions": [
+        "activates skill",
+        "follows tool order",
+        "produces findings table",
+        "recommends one mode",
+        "includes handoff and plan-markdown"
+      ]
+    },
+    {
+      "name": "audit_without_url",
+      "input": "Haz una auditoría de design system de owner/repo",
+      "assertions": [
+        "requests owner/repo if missing",
+        "analyzes tokens and components",
+        "outputs structured report in Spanish"
+      ]
+    },
+    {
+      "name": "mode_recommendation",
+      "input": "Audita el design system y recomienda modo de actuación",
+      "assertions": [
+        "chooses one of correcciones / mejora-incremental / migracion-framework / creacion-design-system",
+        "justifies with evidence"
+      ]
+    }
+  ]
+}

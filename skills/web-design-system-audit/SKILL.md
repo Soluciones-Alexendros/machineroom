@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "1.0.0"
+  version: "1.0.1"
   domain: web
   type: audit
   language: en
@@ -16,7 +16,7 @@ metadata:
     - tokens
     - components
     - style-audit
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

@@ -26,6 +26,7 @@ pub mod plan_worker;
 pub mod promote;
 pub mod registered;
 pub mod release;
+pub mod render;
 pub mod repair;
 pub mod router;
 pub mod sandbox;

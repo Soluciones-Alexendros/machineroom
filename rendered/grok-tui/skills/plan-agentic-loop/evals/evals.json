@@ -1,0 +1,43 @@
+{
+  "skill": "plan-agentic-loop",
+  "test_cases": [
+    {
+      "name": "industrial_context_to_specs",
+      "input": "Pon este repositorio en loop industrial autónomo: toma contexto y genera automáticamente el roadmap y las especificaciones profesionales hasta DoD",
+      "assertions": [
+        "skill activates",
+        "performs context intake",
+        "auto-generates roadmap.md and specs",
+        "then enters ReAct loop",
+        "does not self-declare done"
+      ]
+    },
+    {
+      "name": "continue_until_dod",
+      "input": "Sigue con el loop hasta que los tests y métricas pasen",
+      "assertions": [
+        "continues iterations",
+        "executes external verification",
+        "publishes only if checks pass"
+      ]
+    },
+    {
+      "name": "respect_hard_limits",
+      "input": "Ejecuta el loop agentic pero para si llegas a 5 iteraciones sin DoD",
+      "assertions": [
+        "enforces max iterations",
+        "stops with explicit reason",
+        "does not merge if DoD not met"
+      ]
+    },
+    {
+      "name": "auto_spec_after_context",
+      "input": "Tras analizar el repo, redacta automáticamente las especificaciones y el plan de construcción profesional",
+      "assertions": [
+        "writes brief/spec/design/tasks",
+        "maps to DoD criteria and professional standards",
+        "proceeds autonomously to implementation"
+      ]
+    }
+  ]
+}

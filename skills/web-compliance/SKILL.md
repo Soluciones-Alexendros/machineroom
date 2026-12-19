@@ -10,7 +10,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.1.0"
+  version: "8.1.1"
   domain: web
   type: audit
   language: en
@@ -22,7 +22,7 @@ metadata:
     - gdpr
     - seo
     - remediation
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
 ---
 

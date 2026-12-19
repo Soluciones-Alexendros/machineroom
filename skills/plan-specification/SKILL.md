@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.0"
+  version: "8.0.1"
   domain: plan
   type: orchestrator
   language: en
@@ -21,7 +21,7 @@ metadata:
     - acceptance-criteria
     - capability-map
   execution: plan-specification
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

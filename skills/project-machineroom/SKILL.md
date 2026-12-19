@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "4.0.1"
+  version: "4.0.2"
   domain: project
   type: orchestrator
   language: en
@@ -22,7 +22,7 @@ metadata:
     - control-plane
     - doctor
   execution: project-machineroom
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash
 ---
 

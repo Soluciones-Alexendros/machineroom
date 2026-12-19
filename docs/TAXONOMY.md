@@ -102,7 +102,7 @@ skills:
     description: ... # same description as skill-index.json
     domain: plan # metadata.domain
     type: orchestrator # metadata.type
-    compatibility: grok-build, codex, opencode
+    compatibility: grok-build, claude-code, codex, opencode
     keywords: # clean list of metadata.keywords
       - plan-specification
     entry: skills/plan-specification/SKILL.md

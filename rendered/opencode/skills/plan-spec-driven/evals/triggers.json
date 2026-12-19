@@ -1,0 +1,25 @@
+{
+  "skill": "plan-spec-driven",
+  "test_cases": [
+    {
+      "input": "haz una spec para esta idea",
+      "should_trigger": true
+    },
+    {
+      "input": "/plan-spec-driven login feature",
+      "should_trigger": true
+    },
+    {
+      "input": "exprime esta idea hasta una especificación aprobada",
+      "should_trigger": true
+    },
+    {
+      "input": "implementa el feature ahora",
+      "should_trigger": false
+    },
+    {
+      "input": "qué es SDD",
+      "should_trigger": false
+    }
+  ]
+}
