@@ -127,8 +127,7 @@ Comprueba el enrutado con:
 ```bash
 mr route "limpia mi sistema Arch" --top 3            # enrutado nativo por intención
 mr route --context --repo . --json                   # con señales del estado del proyecto
-python tools/workspace-router/run.py --init --repo .   # scaffold once (herramienta de desarrollo)
-python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route
+python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route (canon: config/project.yaml)
 ```
 
 `mr route` lee el catálogo del checkout o, desde un proyecto consumidor, el del runtime

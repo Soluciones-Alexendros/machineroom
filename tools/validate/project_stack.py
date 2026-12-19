@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Comprueba que el stack declarado en ``.machineroom/project.yaml`` coincide
+"""Comprueba que el stack declarado en project.yaml coincide
 con los lenguajes y gestores de paquetes que existen en el árbol.
+
+Productos: ``.machineroom/project.yaml``. Canon fuente: ``config/project.yaml``.
 
 Reglas:
 * Todo lenguaje detectado por artefactos (Cargo.toml, *.py, *.md, package.json
@@ -19,6 +21,12 @@ import sys
 from pathlib import Path
 
 import yaml
+
+_CANON_MARKERS = (
+    Path("skills") / "registry.yaml",
+    Path("runtime") / "Cargo.toml",
+    Path("tools") / "workspace-router" / "run.py",
+)
 
 ROOT = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", "node_modules", "target", ".venv", "venv", "__pycache__", "dist", "build"}
@@ -86,11 +94,17 @@ def _sequence(value: object) -> list[str]:
     return [str(item).strip().lower() for item in value if str(item).strip()]
 
 
+def project_file(root: Path) -> Path:
+    if all((root / marker).is_file() for marker in _CANON_MARKERS):
+        return root / "config" / "project.yaml"
+    return root / ".machineroom" / "project.yaml"
+
+
 def run(root: Path) -> int:
     ERRORS.clear()
-    project = root / ".machineroom" / "project.yaml"
+    project = project_file(root)
     if not project.is_file():
-        err("falta .machineroom/project.yaml")
+        err(f"falta {project.relative_to(root).as_posix()}")
         return 1
     try:
         data = yaml.safe_load(project.read_text(encoding="utf-8")) or {}

@@ -54,9 +54,12 @@ proteccion-*.zip
 !templates/product/.pi/
 !templates/product/.pi/skills/
 !templates/product/.pi/skills/**
-# Estado local del pipeline (generado por `mr status`/skills). La plantilla
-# vacía vive en templates/harness/status.yaml; no se commitea en la raíz.
-/.machineroom/status.yaml
+# Estado de pipeline del canon: el checkout fuente no versiona .machineroom/.
+# Productos sí versionan .machineroom/project.yaml; aquí vive en config/project.yaml.
+/.machineroom/
+/.husky/
+.mypy_cache/
+.ruff_cache/
 skill-index.json
 
 # Env local (P11 T4)

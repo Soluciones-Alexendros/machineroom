@@ -161,12 +161,25 @@ def check_host_reports(root: Path, tracked: list[str]) -> Outcome:
     return worst
 
 
+def _canon_source() -> bool:
+    return (ROOT / "skills" / "registry.yaml").is_file() and (ROOT / "runtime" / "Cargo.toml").is_file()
+
+
 def check_tracked(tracked: list[str]) -> Outcome:
     worst: Outcome = "clear"
     for rel in tracked:
         path = Path(rel)
         if path.as_posix() == ".machineroom/status.yaml":
             ERRORS.append("estado local versionado: .machineroom/status.yaml (usa templates/harness/status.yaml)")
+            worst = "match"
+            continue
+        if _canon_source() and (
+            path.as_posix() == ".machineroom"
+            or path.as_posix().startswith(".machineroom/")
+            or path.as_posix() == ".husky"
+            or path.as_posix().startswith(".husky/")
+        ):
+            ERRORS.append(f"residuo de instalación o hook local versionado: {rel}")
             worst = "match"
             continue
         if path.name in RESIDUE_NAMES or path.suffix in RESIDUE_SUFFIXES:

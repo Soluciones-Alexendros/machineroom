@@ -6,6 +6,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Removed
+
+- El checkout fuente deja de versionar `.machineroom/` y Husky (`.husky/`, `prepare`, `lint-staged`). El manifiesto del canon pasa a `config/project.yaml`; los productos siguen copiando `.machineroom/` desde `templates/harness/`.
+
 ## [12.1.2] - 2026-12-19
 
 ### Changed

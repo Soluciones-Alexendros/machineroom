@@ -58,6 +58,28 @@ def test_declared_without_artifacts_fails(tmp_path: Path) -> None:
     assert any("sin artefactos" in e for e in mod.ERRORS)
 
 
+def test_canon_reads_config_project_yaml(tmp_path: Path) -> None:
+    mod = load()
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "registry.yaml").write_text("skills: []\n", encoding="utf-8")
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
+    (tmp_path / "runtime" / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
+    (tmp_path / "tools" / "workspace-router").mkdir(parents=True)
+    (tmp_path / "tools" / "workspace-router" / "run.py").write_text("#\n", encoding="utf-8")
+    (tmp_path / "tools" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# x\n", encoding="utf-8")
+    (tmp_path / "package.json").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "tools" / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "project.yaml").write_text(
+        "stack:\n  languages: [python, rust, markdown]\n  package_managers: [npm, pip, cargo]\n",
+        encoding="utf-8",
+    )
+    assert mod.run(tmp_path) == 0
+    assert not (tmp_path / ".machineroom").exists()
+
+
 def test_undeclared_package_manager_fails(tmp_path: Path) -> None:
     mod = load()
     (tmp_path / "tools").mkdir()

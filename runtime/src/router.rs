@@ -280,7 +280,7 @@ fn context_boosts(repo: &Path) -> (BTreeMap<String, f64>, Vec<String>) {
             add(&mut boosts, "web-compliance", 2.0);
         }
     }
-    if repo.join(".machineroom/project.yaml").is_file() {
+    if repo.join(".machineroom/project.yaml").is_file() || repo.join("config/project.yaml").is_file() {
         signals.push("state:project.yaml".into());
         if repo.join(".machineroom/status.yaml").is_file() {
             add(&mut boosts, "project-status", 1.0);

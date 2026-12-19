@@ -33,10 +33,12 @@ entornos controlados: `MR_PREFLIGHT_SKIP=1`.
 
 ### Estado local vs plantilla
 
-- `.machineroom/project.yaml` describe el producto y **se versiona**.
-- `.machineroom/status.yaml` es **estado local generado** por `mr status` y las
-  skills de pipeline; no se commitea en la raíz del canon. La plantilla vacía vive
-  en [`templates/harness/status.yaml`](../../templates/harness/status.yaml).
+- Este checkout fuente **no versiona** `.machineroom/`. Las variables del canon
+  viven en [`config/project.yaml`](../../config/project.yaml).
+- En un **repo de producto**, `.machineroom/project.yaml` describe el producto y
+  **se versiona**. `.machineroom/status.yaml` es estado local generado por
+  `mr status` y las skills de pipeline. La plantilla vacía vive en
+  [`templates/harness/status.yaml`](../../templates/harness/status.yaml).
 
 ## Repo de producto (cuando copies el estándar)
 

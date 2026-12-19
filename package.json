@@ -9,7 +9,6 @@
     "opencode"
   ],
   "scripts": {
-    "prepare": "node scripts/prepare.mjs",
     "syntax-check": "python3 -m py_compile tools/validate/skill_spec.py tools/validate/skill_links.py tools/validate/release_coherence.py tools/validate/hygiene.py tools/validate/private_denylist.py tools/validate/g1_run_expressions.py tools/validate/ci_gate.py tools/validate/license_gate.py tools/contracts/loader.py tools/contracts/result.py tools/version/bump.py tools/version/cut_tag.py && echo 'syntax-check: OK'",
     "typecheck": "uv run --project tools --frozen mypy --config-file mypy.ini --strict .",
     "test": "uv run --project tools --frozen bash run-validation.sh --pytest-only --smoke-only",
@@ -18,8 +17,6 @@
     "format:check": "prettier --config config/prettierrc.json --check ."
   },
   "devDependencies": {
-    "husky": "^9.1.6",
-    "lint-staged": "^17.6.0",
     "prettier": "^3.3.3"
   }
 }

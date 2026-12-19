@@ -9,7 +9,6 @@
     ".github/ISSUE_TEMPLATE/feature.yml",
     ".github/renovate.json",
     ".gitignore",
-    ".machineroom/project.yaml",
     "AGENTS.md",
     "ARCHITECTURE.md",
     "CHANGELOG.md",

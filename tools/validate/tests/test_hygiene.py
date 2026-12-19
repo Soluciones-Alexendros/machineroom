@@ -452,6 +452,37 @@ def test_absolute_and_anchor_links_ignored(tmp_path: Path) -> None:
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def _canon_markers(tmp_path: Path) -> None:
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "registry.yaml").write_text("skills: []\n", encoding="utf-8")
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
+    _add(tmp_path, "skills/registry.yaml")
+    _add(tmp_path, "runtime/Cargo.toml")
+
+
+def test_canon_tracked_machineroom_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    _canon_markers(tmp_path)
+    (tmp_path / ".machineroom").mkdir()
+    (tmp_path / ".machineroom" / "project.yaml").write_text("name: x\n", encoding="utf-8")
+    _add(tmp_path, ".machineroom/project.yaml")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "residuo de instalación o hook local versionado" in r.stdout
+
+
+def test_canon_tracked_husky_fails(tmp_path: Path) -> None:
+    _init_git(tmp_path)
+    _canon_markers(tmp_path)
+    (tmp_path / ".husky").mkdir()
+    (tmp_path / ".husky" / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
+    _add(tmp_path, ".husky/pre-commit")
+    r = _run(tmp_path)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "residuo de instalación o hook local versionado" in r.stdout
+
+
 def test_root_status_yaml_tracked_fails(tmp_path: Path) -> None:
     _init_git(tmp_path)
     (tmp_path / ".machineroom").mkdir()

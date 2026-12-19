@@ -80,6 +80,24 @@ class TestProjectLoad(unittest.TestCase):
             data = load_project(tmp)
             self.assertEqual(data["profile"], "P0")
 
+    def test_load_canon_config_without_machineroom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "skills").mkdir()
+            (root / "skills" / "registry.yaml").write_text("skills: []\n", encoding="utf-8")
+            (root / "runtime").mkdir()
+            (root / "runtime" / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
+            (root / "tools" / "workspace-router").mkdir(parents=True)
+            (root / "tools" / "workspace-router" / "run.py").write_text("#\n", encoding="utf-8")
+            (root / "config").mkdir()
+            (root / "config" / "project.yaml").write_text(
+                "schema_version: 1\nname: canon\nprofile: P1\n",
+                encoding="utf-8",
+            )
+            data = load_project(root)
+            self.assertEqual(data["name"], "canon")
+            self.assertFalse((root / ".machineroom").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
