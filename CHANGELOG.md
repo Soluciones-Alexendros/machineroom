@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.12] - 2026-12-19
+
+### Removed
+
+- Las ramas no mergeadas `plan/sitio-publico`, `plan/integrate-new-skills`, `fix/audit-router-dod-probes` y `feat/herdr-plugin-14` se descartaron. ADR-0020 y `docs/herdr-plugin.md` dejan de apuntar a un árbol conservado del plugin de Herdr.
+
 ## [12.1.11] - 2026-12-19
 
 ### Added
@@ -1058,7 +1064,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...HEAD
+[12.1.12]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...v12.1.12
 [12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11
 [12.1.10]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...v12.1.10
 [12.1.9]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.8...v12.1.9

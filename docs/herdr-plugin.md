@@ -2,8 +2,8 @@
 
 ### Propósito de este documento
 
-- **Objetivos:** Explicar qué es el plugin de [Herdr](https://herdr.dev) para machineroom, qué expone, qué aporta y dónde vive hoy. Es la referencia que se consulta antes de proponerlo de nuevo.
-- **Estructura:** Esta meta-sección → qué es → superficie → estado → cómo probarlo → límites.
+- **Objetivos:** Explicar qué es el plugin de [Herdr](https://herdr.dev) para machineroom, qué expone, qué aporta y por qué no está en el árbol. Es la referencia que se consulta antes de proponerlo de nuevo.
+- **Estructura:** Esta meta-sección → qué es → superficie → estado → límites.
 - **Contenido a integrar según contexto:** Si un producto quiere una superficie equivalente, usa el patrón (manifiesto + puente que invoca el CLI del repo) y su propio ADR; no copia este plugin.
 
 ## Qué es
@@ -37,26 +37,11 @@ sirve al árbol de desarrollo, no al runtime `~/.machineroom`.
 `Proposed`):
 
 - `main` no contiene `herdr/` ni el paso `[10]` de `run-validation.sh`.
-- El trabajo se conserva en la rama `feat/herdr-plugin-14` y en un PR draft;
-  al retomarlo hay que alinearlo al catálogo vivo de 18 skills.
+- La rama `feat/herdr-plugin-14` se descartó al purgar el trabajo no mergeado.
+  Retomar el plugin exige reescribirlo contra el catálogo vivo de 18 skills.
 - El PR #72 original quedó cerrado por estar construido sobre el catálogo
   anterior (17–18 skills, snapshot `skill-index-8.0.0.json`, pytest con
-  `tools/email/`).
-
-## Cómo probarlo sin mergear
-
-```bash
-git fetch origin feat/herdr-plugin-14
-git checkout feat/herdr-plugin-14
-herdr plugin link "$PWD/herdr"
-herdr plugin action list --plugin machineroom
-herdr plugin pane open --plugin machineroom --entrypoint skills-pane
-herdr plugin unlink machineroom      # lo retira sin tocar ficheros
-```
-
-El gate de esa rama comprueba el manifiesto, que cada acción apunte a un panel
-existente y que el panel de skills liste todas las entradas de
-`skill-index.json`.
+  `tools/email/`). El PR #84 también quedó cerrado sin merge.
 
 ## Límites
 
