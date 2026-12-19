@@ -48,11 +48,11 @@ fn fixture(root: &Path, version: &str) {
     );
     file(
         &root.join(".cursor/hooks.json"),
-        "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
+        "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}]}}",
     );
     for name in [
         ".cursor/agents/example.md",
-        ".cursor/hooks/start.py",
+        ".cursor/hooks/.gitkeep",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "skills/example/SKILL.md",
@@ -324,11 +324,11 @@ fn harness_fixture(root: &Path) -> PathBuf {
     );
     file(
         &source.join(".cursor/hooks.json"),
-        "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
+        "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}]}}",
     );
     for name in [
         ".cursor/agents/example.md",
-        ".cursor/hooks/start.py",
+        ".cursor/hooks/.gitkeep",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "tools/execution/__init__.py",

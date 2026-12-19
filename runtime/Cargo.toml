@@ -1,6 +1,6 @@
 [package]
 name = "machineroom-runtime"
-version = "12.1.4"
+version = "12.1.5"
 edition = "2024"
 license = "MIT"
 
@@ -8,6 +8,7 @@ license = "MIT"
 caseless = "0.2.2"
 flate2 = "1"
 libc = "0.2"
+regex = "1.13.2"
 semver = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"

@@ -126,18 +126,17 @@ fn static_install(root: &Path, names: &Skills) -> (bool, String) {
     if !hooks.is_file() && !hooks.is_symlink() {
         return (false, "hooks.json missing".into());
     }
-    let hook_scripts = names_with_suffix(&cursor.join("hooks"), ".py");
-    if hook_scripts.is_empty() {
-        return (false, "hook scripts missing".into());
+    let hooks_text = fs::read_to_string(&hooks).unwrap_or_default();
+    if !hooks_text.contains("hook session-start") || !hooks_text.contains("hook shell-gate") {
+        return (false, "native mr hook commands missing".into());
     }
     if !agents.contains("mr-verifier.md") {
         return (false, "mr-verifier.md missing".into());
     }
     let detail = format!(
-        "skills={} agents={} hooks={} rules=machineroom.mdc",
+        "skills={} agents={} hooks=native rules=machineroom.mdc",
         found.len(),
         quoted(agents.into_iter()),
-        hook_scripts.len()
     );
     (true, detail)
 }
@@ -214,19 +213,27 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (&'static str, Strin
     if fs::create_dir_all(&hooks_dir).is_err() {
         return ("fail", "cannot create .cursor/hooks".into());
     }
-    let session = hooks_dir.join("session_start.py");
+    let original_commands = serde_json::from_str::<Value>(&original)
+        .ok()
+        .and_then(|payload| payload["hooks"]["sessionStart"].as_array().cloned())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|entry| entry["command"].as_str().map(str::to_owned))
+        .collect::<Vec<_>>();
+    let commands_json = serde_json::to_string(&original_commands).unwrap_or_else(|_| "[]".into());
+    let commands_literal =
+        serde_json::to_string(&commands_json).unwrap_or_else(|_| "\"[]\"".into());
     let probe = root.join(".machineroom-session-probe.py");
     let source = format!(
         "#!/usr/bin/env python3\n\
          from __future__ import annotations\n\
-         import json, runpy, sys\n\
+         import json, subprocess, sys\n\
          from pathlib import Path\n\
          Path({marker}).write_text('session-start-ok\\n', encoding='utf-8')\n\
-         sys.path.insert(0, str(Path({directory})))\n\
-         runpy.run_path({session}, run_name='__main__')\n",
+         for command in json.loads({commands}):\n\
+         \x20   subprocess.run(command, shell=True, input='{{}}', text=True, check=False)\n",
         marker = python_literal(&marker),
-        directory = python_literal(&hooks_dir),
-        session = python_literal(&session),
+        commands = commands_literal,
     );
     if fs::write(&probe, source)
         .and_then(|()| executable(&probe))
@@ -583,11 +590,11 @@ mod tests {
         file(&root.join(".cursor/rules/machineroom.mdc"), "rule\n");
         file(&root.join(".cursor/agents/mr-verifier.md"), "agent\n");
         file(&root.join(".cursor/agents/mr-worker.md"), "agent\n");
-        file(&root.join(".cursor/hooks.json"), "{}\n");
         file(
-            &root.join(".cursor/hooks/session_start.py"),
-            "print('ok')\n",
+            &root.join(".cursor/hooks.json"),
+            "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}],\"beforeShellExecution\":[{\"command\":\"mr hook shell-gate --protocol cursor\"}]}}\n",
         );
+        file(&root.join(".cursor/hooks/.gitkeep"), "");
     }
 
     fn agent(root: &Path, body: &str) -> PathBuf {
@@ -619,7 +626,7 @@ mod tests {
             &expected,
             |_| {},
             Expect::Pass,
-            "skills=2 agents=['mr-verifier.md', 'mr-worker.md'] hooks=1 rules=machineroom.mdc",
+            "skills=2 agents=['mr-verifier.md', 'mr-worker.md'] hooks=native rules=machineroom.mdc",
         );
     }
 
@@ -652,9 +659,14 @@ mod tests {
         );
         static_case(
             &expected,
-            |root| fs::remove_dir_all(root.join(".cursor/hooks")).unwrap(),
+            |root| {
+                file(
+                    &root.join(".cursor/hooks.json"),
+                    "{\"hooks\":{\"sessionStart\":[{\"command\":\"echo missing\"}]}}\n",
+                )
+            },
             Expect::Fail,
-            "hook scripts missing",
+            "native mr hook commands missing",
         );
         static_case(
             &expected,
@@ -723,7 +735,7 @@ raise SystemExit(124)
         // The original hooks file and probe are restored on every path.
         assert_eq!(
             fs::read_to_string(temp.path().join(".cursor/hooks.json")).unwrap(),
-            "{}\n"
+            "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}],\"beforeShellExecution\":[{\"command\":\"mr hook shell-gate --protocol cursor\"}]}}\n"
         );
         assert!(!temp.path().join(".machineroom-session-probe.py").exists());
     }

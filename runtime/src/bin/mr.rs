@@ -1,6 +1,7 @@
 use machineroom_runtime::{
-    Result, activation, catalog, doctor, doctor_fast, lifecycle, packages, plan_run, plan_worker,
-    promote, registered, release, repair, router, sandbox, status, update, validate_release,
+    Result, activation, catalog, doctor, doctor_fast, hook, lifecycle, packages, plan_run,
+    plan_worker, promote, registered, release, repair, router, sandbox, status, update,
+    validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -30,6 +31,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr rollback [--runtime DIR] [--json]
        mr promote --repo DIR [--run UUID] [--apply] [--json]
        mr route [TEXT] [--repo DIR] [--catalog DIR] [--context] [--top N] [--json]
+       mr hook session-start|route-context|shell-gate --protocol claude|grok-tui|cursor
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
@@ -825,6 +827,18 @@ fn run() -> Result<u8> {
     let args: Vec<_> = args.collect();
     if command == "route" {
         return route_command(args);
+    }
+    if command == "hook" {
+        let mut parsed = Vec::new();
+        for value in &args {
+            parsed.push(
+                value
+                    .to_str()
+                    .ok_or("hook arguments must be UTF-8")?
+                    .to_owned(),
+            );
+        }
+        return hook::run(hook::parse_args(&parsed)?).map(|code| code as u8);
     }
     if command == "promote" {
         return promote_command(args);

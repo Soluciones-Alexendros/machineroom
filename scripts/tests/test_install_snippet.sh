@@ -13,7 +13,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SIGNER="Soluciones-Alexendros/machineroom/.github/workflows/release.yml"
 
-for dependency in cargo git python3 sha256sum tar; do
+for dependency in cargo git python3 sha256sum tar strip; do
   if ! command -v "$dependency" >/dev/null 2>&1; then
     echo "not_run: required dependency not found: $dependency" >&2
     exit 3
@@ -42,6 +42,8 @@ stage() {
   git -C "$ROOT" archive HEAD | tar -x -C "$root/machineroom-$VERSION"
   install -m 0755 "$MR_BIN" "$root/machineroom-$VERSION/bin/mr"
   install -m 0755 "$MR_MCP_BIN" "$root/machineroom-$VERSION/bin/mr-mcp"
+  # Debug builds with regex exceed the 100 MiB extract cap; a release archive is stripped.
+  strip --strip-all "$root/machineroom-$VERSION/bin/mr" "$root/machineroom-$VERSION/bin/mr-mcp"
 }
 pack() {
   local root=$1 assets=$2

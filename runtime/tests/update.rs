@@ -54,12 +54,12 @@ fn fixture(root: &Path, version: &str) {
     );
     file(
         &root.join(".cursor/hooks.json"),
-        "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
+        "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}]}}",
     );
     file(&root.join(".cursor/agents/example.md"), version);
     file(&root.join("skills/example/SKILL.md"), version);
     for name in [
-        ".cursor/hooks/start.py",
+        ".cursor/hooks/.gitkeep",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "skills/unchanged/SKILL.md",
@@ -406,7 +406,7 @@ fn apply_records_added_changed_removed_and_unchanged_files_in_the_manifest() {
         "{unchanged:?}"
     );
     assert!(
-        unchanged.contains(&".cursor/hooks/start.py".into()),
+        unchanged.contains(&".cursor/hooks/.gitkeep".into()),
         "{unchanged:?}"
     );
 

@@ -3,16 +3,16 @@
   "hooks": {
     "sessionStart": [
       {
-        "command": "python3 .cursor/hooks/session_start.py"
+        "command": "mr hook session-start --protocol cursor"
       },
       {
-        "command": "python3 .cursor/hooks/route_context.py",
+        "command": "mr hook route-context --protocol cursor",
         "timeout": 10
       }
     ],
     "beforeShellExecution": [
       {
-        "command": "python3 .cursor/hooks/shell_gate.py",
+        "command": "mr hook shell-gate --protocol cursor",
         "failClosed": true,
         "timeout": 10,
         "matcher": "\\b(?:apt-get|sshd|apt|dnf|pacman|systemctl|mkfs|shutdown|reboot|iptables|nft|ufw|curl|wget|nc|sudo)\\b|(?:^|[^\\.\\w])(?:ssh|scp)\\b|\\brm\\b[^;&|\\n]*?\\s(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\\b|\\bdd\\s+if=|approval\\.key"

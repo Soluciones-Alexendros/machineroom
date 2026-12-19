@@ -13,6 +13,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
+
+from native_hook import run_hook  # noqa: E402
 
 
 def _parity() -> ModuleType:
@@ -60,7 +63,7 @@ def test_stale_digest_is_detected(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_policy_error_output_is_structured(tmp_path: Path) -> None:
     parity = _parity()
     with pytest.raises(parity.ParityError) as caught:
-        parity.hook_payload(tmp_path / "missing.py")
+        parity.hook_payload(tmp_path / "missing-mr")
     assert caught.value.function == "hook_payload"
 
 
@@ -76,12 +79,8 @@ def test_cli_is_green_and_reports_the_digest() -> None:
 
 
 def test_hook_payload_is_valid_json_contract() -> None:
-    proc = subprocess.run(
-        [sys.executable, str(ROOT / ".cursor" / "hooks" / "session_start.py")],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    proc = run_hook("session-start", "cursor", "{}", root=ROOT)
+    assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert set(payload) == {"additional_context"}
     assert "rule_sha256=" in payload["additional_context"]

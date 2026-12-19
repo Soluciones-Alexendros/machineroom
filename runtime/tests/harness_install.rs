@@ -29,10 +29,9 @@ fn fixture(root: &Path) -> PathBuf {
     file(&root.join("skills/beta/references/notes.md"), "notes\n");
     file(
         &root.join(".cursor/hooks.json"),
-        r#"{"hooks":{"sessionStart":[{"command":"python3 .cursor/hooks/session_start.py"}],"beforeShellExecution":[{"command":"python3 hooks/shell_gate.py"}]}}"#,
+        r#"{"hooks":{"sessionStart":[{"command":"mr hook session-start --protocol cursor"}],"beforeShellExecution":[{"command":"mr hook shell-gate --protocol cursor"}]}}"#,
     );
-    file(&root.join(".cursor/hooks/session_start.py"), "# start\n");
-    file(&root.join(".cursor/hooks/shell_gate.py"), "# gate\n");
+    file(&root.join(".cursor/hooks/.gitkeep"), "");
     file(
         &root.join(".cursor/agents/mr-verifier.md"),
         "---\nname: mr-verifier\ndescription: Verify evidence.\nreadonly: true\n---\n# verifier\n",
@@ -102,15 +101,12 @@ fn installs_all_three_harnesses_project_and_user_without_symlinks() {
         assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
         if full {
             assert!(target.join("agents/mr-verifier.md").is_file());
-            assert!(target.join("hooks/shell_gate.py").is_file());
+            assert!(target.join("hooks.json").is_file());
             assert!(target.join("rules/machineroom.mdc").is_file());
             let manifest = fs::read_to_string(target.join(install::MANIFEST)).unwrap();
             assert!(manifest.contains("\"components\": \"full\""));
             let hooks = fs::read_to_string(target.join("hooks.json")).unwrap();
-            assert!(hooks.contains(&format!(
-                "{}/.cursor/hooks/session_start.py",
-                source.display()
-            )));
+            assert!(hooks.contains(&format!("{}/bin/mr hook session-start", source.display())));
         }
 
         let user_report = install_harness(&source, &repo, harness_name, true, Some(&home), full);
@@ -123,7 +119,7 @@ fn installs_all_three_harnesses_project_and_user_without_symlinks() {
             assert!(!user_target.join("rules/machineroom.mdc").exists());
             assert_eq!(user_report["omitted"], json!(["rules/machineroom.mdc"]));
             let hooks = fs::read_to_string(user_target.join("hooks.json")).unwrap();
-            assert!(hooks.contains(&format!("{}/.cursor/", source.display())));
+            assert!(hooks.contains(&format!("{}/bin/mr hook", source.display())));
         }
     }
 }
@@ -216,7 +212,7 @@ fn tampered_package_and_full_component_fail_verification() {
     install_harness(&source, &repo, "grok-build", false, None, true);
     let target = repo.join(".cursor");
     file(&target.join("skills/alpha/SKILL.md"), "tampered\n");
-    file(&target.join("hooks/shell_gate.py"), "# tampered\n");
+    file(&target.join("hooks.json"), "# tampered\n");
     let verified = verify::report(&source, &target, "grok-build").unwrap();
     assert_eq!(verified.outcome(), "fail");
     assert!(
@@ -228,7 +224,7 @@ fn tampered_package_and_full_component_fail_verification() {
         verified
             .errors
             .iter()
-            .any(|error| error.contains("shell_gate.py")),
+            .any(|error| error.contains("hooks.json")),
         "{:?}",
         verified.errors
     );

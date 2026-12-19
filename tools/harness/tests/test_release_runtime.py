@@ -13,6 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
 
 from harness.runtime import (  # noqa: E402
     PAYLOAD_CURSOR,
@@ -22,6 +23,7 @@ from harness.runtime import (  # noqa: E402
     install_verified_runtime,
     sync_payload,
 )
+from native_hook import mr_bin  # noqa: E402
 
 
 def _package_version() -> str:
@@ -53,8 +55,9 @@ def test_home_sync_command_refuses_development_checkout(tmp_path: Path) -> None:
     env["HOME"] = str(home)
     # The legacy runtime-sync.sh shim was retired in 12.0.0: the native `mr` owns the
     # rule. Even the explicit unauthenticated opt-in must not accept a checkout.
-    mr = Path(os.environ.get("MR_BIN") or ROOT / "runtime" / "target" / "debug" / "mr")
-    if not mr.is_file():
+    try:
+        mr = mr_bin(ROOT)
+    except FileNotFoundError:
         subprocess.run(
             [
                 "cargo",
@@ -68,7 +71,7 @@ def test_home_sync_command_refuses_development_checkout(tmp_path: Path) -> None:
             ],
             check=True,
         )
-        mr = ROOT / "runtime" / "target" / "debug" / "mr"
+        mr = mr_bin(ROOT)
     env["XDG_DATA_HOME"] = str(home / ".local" / "share")
     proc = subprocess.run(
         [str(mr), "install", "--source", str(ROOT), "--allow-unauthenticated", "--json"],
@@ -131,7 +134,7 @@ def test_home_release_records_stable_source_and_rewrites_hooks(tmp_path: Path, m
     assert manifest["version"] == version
     commands = _hook_commands(runtime)
     assert commands
-    assert all(command.startswith("python3 hooks/") for command in commands)
+    assert all("/bin/mr hook " in command for command in commands)
     stored = json.loads((runtime / ".runtime-manifest.json").read_text(encoding="utf-8"))
     assert stored["source"] == f"release:{version}"
 
@@ -157,4 +160,4 @@ def test_other_destinations_still_accept_a_checkout_sync(tmp_path: Path) -> None
     assert manifest["origin"] == "sync"
     assert manifest["source"] == str(ROOT.resolve())
     commands = _hook_commands(home / ".machineroom")
-    assert any(".cursor/hooks/" in command for command in commands)
+    assert any(command.startswith("mr hook ") for command in commands)
