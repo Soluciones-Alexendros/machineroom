@@ -50,7 +50,11 @@ class Concept:
 
 
 CONCEPTS = (
-    Concept("execution-contract", "docs/contracts/execution-contract.md", ("run_registered", "run_operation(", "write_scope")),
+    Concept(
+        "execution-contract",
+        "docs/contracts/execution-contract.md",
+        ("run_registered", "run_operation(", "write_scope"),
+    ),
     Concept("lifecycle", "AGENTS.md", ("--bump", "→ role-back", "DEFINE (plan-specification)")),
     Concept("skill-standard", "docs/STANDARD.md", ("≤ 500 lines", "5000 tokens")),
     Concept("taxonomy-count", "docs/TAXONOMY.md", ("18 skills",)),

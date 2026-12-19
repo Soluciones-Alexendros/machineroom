@@ -46,14 +46,7 @@ def read_source(root: Path) -> str:
 
 
 def render_cursor(body: str) -> str:
-    return (
-        "---\n"
-        f"description: {CURSOR_DESCRIPTION}\n"
-        "alwaysApply: true\n"
-        "---\n"
-        "\n"
-        f"{body}"
-    )
+    return f"---\ndescription: {CURSOR_DESCRIPTION}\nalwaysApply: true\n---\n\n{body}"
 
 
 def render_plain(body: str) -> str:
@@ -98,8 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         print(relative)
     if args.check and changed:
         print(
-            "ERROR: generated execution-contract rules are stale; "
-            "run tools/contracts/render_execution_contract.py",
+            "ERROR: generated execution-contract rules are stale; run tools/contracts/render_execution_contract.py",
             file=sys.stderr,
         )
         return 1
