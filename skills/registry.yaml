@@ -92,10 +92,10 @@ skills:
         sha256: a26d69a64c7a8c12fed27992b37d6248e245c0992ce80ec66b8ba43cd770d655
         mode: '100644'
       - path: scripts/tests/test_clean_routine.py
-        sha256: 17778fbc3b8ad377e633d9a67fc8797babe80ed3d09a63ae1700357b498a44c5
+        sha256: 17e78dc2355a78178b02fd7f7d6657507593af99e3106eea6d59a0df2ec5dd92
         mode: '100644'
       - path: scripts/tests/test_common.py
-        sha256: 701349d51deef371ca8b6148a66b0d3b162ac07d1d5ac0d15ee85162e52d1f43
+        sha256: 509b458ad8107748a533aff157327cf88bcc875f63675601d97a6f6ee4ac0902
         mode: '100644'
       - path: scripts/tests/test_p0_containment.py
         sha256: 2e979f1567744c9af6ec5af437596b410d4b38fc5cc775c57bfa470bc319bef1

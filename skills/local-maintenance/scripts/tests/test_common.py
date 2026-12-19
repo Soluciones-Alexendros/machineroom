@@ -282,9 +282,7 @@ def test_check_pkg_03_pacman_omarchy_reboot_pendiente_real() -> None:
     assert "7.2.15-1" in c.findings[0]["evidence"]
 
 
-def test_report_informes_dir_respects_xdg_state_home(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_report_informes_dir_respects_xdg_state_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     state = tmp_path / "state"
     monkeypatch.setenv("XDG_STATE_HOME", str(state))
     path = common.report_informes_dir()
@@ -300,9 +298,7 @@ def test_default_report_json_path_under_informes(monkeypatch: pytest.MonkeyPatch
     assert p.name.endswith(".json")
 
 
-def test_default_system_profile_path_under_informes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_default_system_profile_path_under_informes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     p = common.default_system_profile_path()
     assert p.name == "system-profile.json"
