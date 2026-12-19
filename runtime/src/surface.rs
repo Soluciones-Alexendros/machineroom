@@ -795,6 +795,9 @@ fn layout_home() -> Result<PathBuf> {
 }
 
 pub fn foreign_digest(text: &str, kind_label: &str) -> Result<String> {
+    if kind_label == "hooks.machineroom" {
+        return Ok(digest_bytes(strip_claude_hooks(text)?.as_bytes()));
+    }
     let kind = match kind_label {
         "mcpServers.machineroom" => SettingsKind::Json,
         "mcp.machineroom" => SettingsKind::OpenCode,
@@ -802,6 +805,17 @@ pub fn foreign_digest(text: &str, kind_label: &str) -> Result<String> {
         other => return Err(format!("unknown owned settings key '{other}'").into()),
     };
     foreign_digest_kind(text, &kind)
+}
+
+/// Owned Claude settings keys that a harness install recorded.
+pub fn claude_owned_present(text: &str, owned: &str) -> bool {
+    match owned {
+        "mcpServers.machineroom" => text.contains("\"machineroom\""),
+        "hooks.machineroom" => ["session-start", "route-context", "shell-gate"]
+            .iter()
+            .all(|hook| text.contains(&format!("\"{hook}\""))),
+        _ => false,
+    }
 }
 
 fn foreign_digest_kind(text: &str, kind: &SettingsKind) -> Result<String> {

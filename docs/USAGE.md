@@ -1,12 +1,12 @@
 # Using the skills
 
-## Grok Build, Codex CLI and OpenCode CLI
+## Grok Build, Codex CLI, OpenCode CLI and Claude Code
 
 Materialize versioned packages from the active runtime. Install, verify, update, roll back
 and uninstall with the single canonical procedure in
 [docs/install.md](install.md); the installed format and per-harness targets are in
 [docs/harness-setup.md](harness-setup.md).
-All three discover `SKILL.md` through its frontmatter (`name` + `description`). OpenCode V2 additionally ignores `allowed-tools` and treats `disable-model-invocation: true` as opt-out from model invocation; it still loads the skill by id.
+All four discover `SKILL.md` through its frontmatter (`name` + `description`). OpenCode V2 additionally ignores `allowed-tools` and treats `disable-model-invocation: true` as opt-out from model invocation; it still loads the skill by id.
 
 ## Manual use
 

@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.11] - 2026-12-19
+
+### Added
+
+- `mr doctor --harness claude-code` verifica manifiestos y digests, falla si el merge pisó settings ajenas, ejecuta el `shell-gate` instalado y, con `--native`, pide al binario `claude` el descubrimiento del proyecto. Sin ese binario el nivel B queda `not_run`. El job `claude-install` entra en `ci-gate` y cubre la paridad de `mr run` y `mr-mcp` (#245).
+
 ## [12.1.10] - 2026-12-19
 
 ### Added
@@ -1052,7 +1058,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...HEAD
+[12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11
 [12.1.10]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...v12.1.10
 [12.1.9]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.8...v12.1.9
 [12.1.8]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.7...v12.1.8

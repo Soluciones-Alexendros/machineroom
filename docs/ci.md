@@ -95,6 +95,7 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)  |
 | `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
 | `coexistence-matrix` | `.claude` + `.grok` + `.cursor` a la vez, duplicado sembrado, settings ajenos y uninstall quirúrgico         |
+| `claude-install`     | Instalación Claude, doctor A/C, digest roto, settings ajenas y paridad `mr run` / `mr-mcp`                   |
 
 Son informativas y no entran en `ci-gate`:
 
