@@ -9,12 +9,12 @@ priority: "P1"
 # ADR-0020: Plugin de Herdr como superficie opcional (aparcado)
 
 **Fecha:** 2026-11-17
-**Estado:** Proposed (no adoptado; trabajo conservado en rama y PR draft)
+**Estado:** Proposed (no adoptado; el árbol del plugin se descartó en la purga de ramas)
 **Prioridad:** P1
 
 ### Propósito de este documento
 
-- **Objetivos:** Registrar qué pretendía el plugin de [Herdr](https://herdr.dev) para machineroom, qué aporta, qué cuesta y bajo qué condiciones se retomaría. Deja el trabajo conservado, no borrado, y fuera de `main` hasta que se decida.
+- **Objetivos:** Registrar qué pretendía el plugin de [Herdr](https://herdr.dev) para machineroom, qué aporta, qué cuesta y bajo qué condiciones se retomaría. El árbol del plugin ya no se conserva en una rama: esta decisión y `docs/herdr-plugin.md` son el registro que queda.
 - **Estructura:** Frontmatter → H1 → esta meta-sección → Contexto, Decisión, Objetivos, Potencial, Costes, Condiciones para retomarlo, Consecuencias, Alternativas, Relacionados.
 - **Contenido a integrar según contexto:** Es una decisión del producto machineroom. Un repo de producto que quiera la misma superficie puede adoptarla por su cuenta con su propio ADR; no se copia.
 
@@ -36,9 +36,9 @@ estrictas sobre qué árboles son canónicos.
 
 1. **No adoptar Herdr ahora.** `main` no contiene `herdr/` ni el paso `[10]` de
    `run-validation.sh`.
-2. **No borrar el trabajo.** El plugin se mantiene actualizado al catálogo vivo
-   (lectura derivada de `skill-index.json`; al retomarlo, alinear al catálogo
-   vivo de 18 skills) en la rama `feat/herdr-plugin-14` y en su PR draft.
+2. **No adoptar el plugin.** El árbol `herdr/` no está en `main`. La rama
+   `feat/herdr-plugin-14` y su PR se descartaron al purgar el trabajo no
+   mergeado. Retomarlo exige reescribir el plugin contra el catálogo vivo.
 3. **Documentar objetivos, potencial y costes** en este ADR y en
    `docs/herdr-plugin.md`, para que la decisión se pueda retomar con contexto y
    no se reabra desde cero.
@@ -104,24 +104,23 @@ en `tools/`, el panel no la inventa.
 
 - El repo canónico sigue con 18 skills y las superficies de uso del harness
   cerrado (`grok-build`, `codex`, `opencode`); Herdr no entra en el contrato.
-- El trabajo no se pierde: está actualizado y verificado en un PR draft, listo
-  para mergear si se cumplen las condiciones.
-- Cualquiera que pregunte «¿y el plugin de Herdr?» tiene una respuesta escrita en
-  lugar de una rama huérfana.
+- El árbol del plugin ya no está en una rama. Retomarlo parte de este ADR y de
+  `docs/herdr-plugin.md`, no de un checkout conservado.
+- Cualquiera que pregunte «¿y el plugin de Herdr?» tiene una respuesta escrita.
 
 ## Alternativas consideradas
 
 - **Mergear ya y arreglar después.** Rechazada: mete una dependencia de terceros
   y un cuarto árbol en el repo canónico sin decisión registrada.
-- **Borrar el trabajo.** Rechazada: se pierde una integración verificada y se
-  vuelve a empezar si el interés reaparece.
+- **Borrar el trabajo.** En 2026-11 se rechazó para no perder una integración
+  verificada. En 2026-12 el operador pidió purgar todo lo no mergeado: la rama
+  se descartó y este ADR queda como registro.
 - **Mantenerlo en un repo aparte desde el inicio.** Viable y probablemente el
-  destino final si se adopta; hoy no hay consumidor más allá del operador, y el
-  coste de un repo extra supera el de una rama con PR draft.
+  destino final si se adopta; hoy no hay consumidor más allá del operador.
 
 ## Relacionados
 
-- `docs/herdr-plugin.md` — objetivos, superficie y cómo probarlo sin mergear.
-- PR #72 (cerrado) y PR #84 (draft, contenido actualizado al catálogo de 14).
+- `docs/herdr-plugin.md` — objetivos, superficie y límites.
+- PR #72 y PR #84, ambos cerrados sin merge.
 - [ARCHITECTURE.md](../../../ARCHITECTURE.md) — árbol del producto.
 - [ADR-0018](ADR-0018-rename-a-machineroom.md) — contrato de nombres y superficies.
