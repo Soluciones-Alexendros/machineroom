@@ -1,20 +1,14 @@
 use super::{Bundle, push_artifact, push_loss};
 use crate::Result;
-use serde_json::json;
 use std::path::Path;
 
 pub fn render(_root: &Path, bundle: &mut Bundle) -> Result<()> {
     let command = "${MACHINEROOM_RUNTIME:-$HOME/.local/share/machineroom/current}/bin/mr-mcp";
-    let stdio = json!({
-        "mcpServers": {
-            "machineroom": {
-                "command": command,
-                "args": ["--repo", "."]
-            }
-        }
-    });
-    let mut json_bytes = serde_json::to_vec_pretty(&stdio)?;
-    json_bytes.push(b'\n');
+    let json_bytes = format!(
+        "{{\n  \"mcpServers\": {{\n    \"machineroom\": {{\n      \"command\": {},\n      \"args\": [\"--repo\", \".\"]\n    }}\n  }}\n}}\n",
+        serde_json::to_string(command)?
+    )
+    .into_bytes();
     for (surface, path) in [
         ("claude-code", "rendered/claude-code/mcp.json"),
         ("cursor", "rendered/cursor/mcp.json"),

@@ -324,7 +324,7 @@ fn render_claude(profile: &Value) -> Result<String> {
             front.push(format!("  - {skill}"));
         }
     }
-    front.extend(["---".into(), String::new()]);
+    front.extend(["---".into(), String::new(), String::new()]);
     let mut text = front.join("\n");
     text.push_str(&body(
         profile,
@@ -380,7 +380,7 @@ fn render_grok(profile: &Value) -> Result<String> {
             front.push(format!("  - {skill}"));
         }
     }
-    front.extend(["---".into(), String::new()]);
+    front.extend(["---".into(), String::new(), String::new()]);
     let mut text = front.join("\n");
     text.push_str(&body(
         profile,

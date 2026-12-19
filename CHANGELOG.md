@@ -10,7 +10,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Added
 
-- `mr render` materializa skills, perfiles, reglas y snippets MCP desde las fuentes únicas, con manifiesto de digest y pérdida declarada por superficie. El gate `mr render --check` falla si un perfil o una skill cambia sin regenerar (#235). Esta fase no instala adaptadores `.claude` ni `.grok`. Repo `12.1.6` porque el PR toca `CHANGELOG.md` después de `v12.1.5`.
+- `mr render` materializa el `SKILL.md` de cada superficie, perfiles, reglas y snippets MCP desde las fuentes únicas, con manifiesto de digest y pérdida declarada por superficie. Scripts, tests y referencias siguen viviendo solo en `skills/`. El gate `mr render --check` falla si un perfil o una skill cambia sin regenerar (#235). Esta fase no instala adaptadores `.claude` ni `.grok`. Repo `12.1.6` porque el PR toca `CHANGELOG.md` después de `v12.1.5`.
 
 ### Changed
 

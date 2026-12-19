@@ -1,10 +1,9 @@
 use super::frontmatter::{parse_map, split, string_list};
-use super::{Bundle, push_artifact, push_artifact_mode, push_loss};
+use super::{Bundle, push_artifact, push_loss};
 use crate::Result;
 use serde_json::Value;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const SURFACES: [&str; 6] = [
     "claude-code",
@@ -117,7 +116,6 @@ fn render_skill(root: &Path, bundle: &mut Bundle, name: &str) -> Result<()> {
             surface,
             "skills",
         );
-        copy_support_files(root, bundle, surface, name, &skill_dir)?;
     }
     Ok(())
 }
@@ -370,56 +368,6 @@ fn validate_surface(surface: &str, name: &str, rendered: &str) -> Result<()> {
     }
     if meta["name"].as_str() != Some(name) || meta["description"].as_str().is_none() {
         return Err(format!("{name} {surface}: name/description required").into());
-    }
-    Ok(())
-}
-
-fn copy_support_files(
-    root: &Path,
-    bundle: &mut Bundle,
-    surface: &str,
-    name: &str,
-    skill_dir: &Path,
-) -> Result<()> {
-    walk_support(root, bundle, surface, name, skill_dir, PathBuf::new())
-}
-
-fn walk_support(
-    root: &Path,
-    bundle: &mut Bundle,
-    surface: &str,
-    name: &str,
-    skill_dir: &Path,
-    relative: PathBuf,
-) -> Result<()> {
-    let directory = if relative.as_os_str().is_empty() {
-        skill_dir.to_path_buf()
-    } else {
-        skill_dir.join(&relative)
-    };
-    for entry in fs::read_dir(&directory)? {
-        let entry = entry?;
-        let file_name = entry.file_name();
-        let child = relative.join(&file_name);
-        let info = entry.path().symlink_metadata()?;
-        if info.is_dir() {
-            if file_name == "__pycache__" {
-                continue;
-            }
-            walk_support(root, bundle, surface, name, skill_dir, child)?;
-            continue;
-        }
-        if !info.is_file() || child == Path::new("SKILL.md") {
-            continue;
-        }
-        let bytes = fs::read(entry.path())?;
-        let mode = info.permissions().mode() & 0o777;
-        let rendered_path = format!(
-            "rendered/{surface}/skills/{name}/{}",
-            child.to_string_lossy().replace('\\', "/")
-        );
-        let _ = root;
-        push_artifact_mode(bundle, rendered_path, bytes, surface, "skills", mode);
     }
     Ok(())
 }
