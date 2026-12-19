@@ -448,7 +448,7 @@ fn full_components(root: &Path, source: &Path) -> Value {
             return report("fail", format!("project link must be absolute: {name}"));
         }
     }
-    if !["agents/mr-verifier.md", "hooks.json", "hooks/shell_gate.py"]
+    if !["agents/mr-verifier.md", "hooks.json"]
         .iter()
         .all(|name| paths.contains(name))
         || (!user && !paths.contains("rules/machineroom.mdc"))
@@ -536,6 +536,15 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         checks.push(skills_check(harness, &target, &source, &home, &names));
         if options.full && harness == "grok-build" {
             checks.push(full_components(&target, &source));
+            let mut trust = check(
+                "grok-tui-project-trust",
+                "harness",
+                "not_applicable",
+                "phase 3 installs .grok; grok-build full keeps the Cursor-compatible layout. Native grok-tui project hooks require folder trust.",
+            );
+            trust["required"] = json!(false);
+            trust["severity"] = json!("info");
+            checks.push(trust);
         }
         if options.native {
             checks.push(native::native_discovery(harness, &target, &names));

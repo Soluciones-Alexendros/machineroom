@@ -37,7 +37,7 @@ def _minimal_source(tmp_path: Path) -> Path:
     ):
         (src / relative).mkdir(parents=True)
     (src / ".cursor" / "hooks.json").write_text(
-        '{"version":1,"hooks":{"sessionStart":[{"command":"python3 .cursor/hooks/session_start.py"}]}}\n'
+        '{"version":1,"hooks":{"sessionStart":[{"command":"mr hook session-start --protocol cursor"}]}}\n'
     )
     (src / "extensions" / "machineroom" / "index.ts").write_text("export {}\n")
     # deliberately no package.json

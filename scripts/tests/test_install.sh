@@ -148,7 +148,7 @@ import json, sys
 data = json.load(open(sys.argv[1]))
 cmds = [entry["command"] for entries in data["hooks"].values() for entry in entries]
 assert cmds, data
-assert all(c.startswith("python3 " + sys.argv[2]) for c in cmds), cmds
+assert all("/bin/mr hook " in c and sys.argv[2] in c for c in cmds), cmds
 PY
 
 # --- doctor: manifest + digests are the level A gate ---

@@ -228,7 +228,7 @@ fn verify_files(target: &Path, manifest: &Value, require_full: bool) -> (usize, 
         }
     }
     if require_full {
-        for required in ["hooks.json", "agents/mr-verifier.md", "hooks/shell_gate.py"] {
+        for required in ["hooks.json", "agents/mr-verifier.md"] {
             if !present.contains(required) {
                 errors.push(format!("full component manifest is incomplete: {required}"));
             }

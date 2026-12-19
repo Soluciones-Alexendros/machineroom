@@ -30,9 +30,8 @@ def test_plugin_hooks_resolve_from_plugin_root() -> None:
             command = definition["command"]
             assert not command.startswith("/")
             assert "$HOME" not in command
-            for script in ("session_start.py", "shell_gate.py"):
-                if script in command:
-                    assert (ROOT / ".cursor" / "hooks" / script).is_file()
+            assert "mr hook " in command
+            assert "--protocol cursor" in command
 
 
 def test_marketplace_entry_targets_repository_root() -> None:

@@ -319,14 +319,21 @@ fn shell_quote(value: &str) -> String {
     }
 }
 
-fn hooks_bytes(source: &Path) -> Result<Vec<u8>> {
-    let mut data = read_json(&source.join(".cursor/hooks.json"))?;
-    let root = shell_quote(
-        source
-            .join(".cursor")
+pub(crate) fn rewrite_mr_hook_command(runtime: &Path, command: &str) -> Result<Option<String>> {
+    let Some(rest) = command.strip_prefix("mr hook ") else {
+        return Ok(None);
+    };
+    let bin = shell_quote(
+        runtime
+            .join("bin/mr")
             .to_str()
             .ok_or("runtime hook path must be UTF-8")?,
     );
+    Ok(Some(format!("{bin} hook {rest}")))
+}
+
+fn hooks_bytes(source: &Path) -> Result<Vec<u8>> {
+    let mut data = read_json(&source.join(".cursor/hooks.json"))?;
     let hooks = data["hooks"]
         .as_object_mut()
         .ok_or("invalid .cursor/hooks.json")?;
@@ -335,10 +342,8 @@ fn hooks_bytes(source: &Path) -> Result<Vec<u8>> {
             let Some(command) = entry["command"].as_str() else {
                 continue;
             };
-            if let Some(script) = command.strip_prefix("python3 .cursor/") {
-                entry["command"] = json!(format!("python3 {root}/{script}"));
-            } else if let Some(script) = command.strip_prefix("python3 hooks/") {
-                entry["command"] = json!(format!("python3 {root}/hooks/{script}"));
+            if let Some(rewritten) = rewrite_mr_hook_command(source, command)? {
+                entry["command"] = json!(rewritten);
             }
         }
     }

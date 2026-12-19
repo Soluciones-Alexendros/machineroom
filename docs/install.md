@@ -21,7 +21,6 @@
 | `gh` autenticado | Descargar la release y ejecutar `gh attestation verify`.                 |
 | `sha256sum`      | Comprobar el archivo contra `SHA256SUMS` antes de extraerlo (coreutils). |
 | `tar` y `gzip`   | Extraer `machineroom-<versión>.tar.gz` para obtener el `mr` inicial.     |
-| `python3`        | Hooks de grok-build (`full` por defecto); no con `--components skills`.  |
 
 No hay builds para ARM ni macOS: es un límite aceptado en
 [ADR-0030](architecture/decisions/ADR-0030-canal-distribucion-github-releases.md).

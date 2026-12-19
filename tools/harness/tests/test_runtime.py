@@ -47,31 +47,38 @@ def test_sync_payload_copies_harness_payload(tmp_path: Path) -> None:
     assert (runtime / ".runtime-manifest.json").is_file()
 
 
+def _mr_bin() -> Path:
+    sys.path.insert(0, str(ROOT / "tools" / "validate"))
+    from native_hook import mr_bin
+
+    return mr_bin(ROOT)
+
+
 def test_runtime_shell_gate_decides_without_checkout_pythonpath(tmp_path: Path) -> None:
     """The installed hook must decide from the runtime copy, not the checkout."""
     home = tmp_path / "home"
     home.mkdir()
     runtime = _runtime(home)
-    hook = runtime / ".cursor" / "hooks" / "shell_gate.py"
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
-    env["PYTHONSAFEPATH"] = "1"
     proc = subprocess.run(
-        [sys.executable, str(hook)],
+        [str(_mr_bin()), "hook", "shell-gate", "--protocol", "cursor"],
         input=json.dumps({"command": "ssh host.example"}),
         capture_output=True,
         text=True,
         env=env,
+        cwd=runtime,
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout)["permission"] == "deny"
     proc_path = subprocess.run(
-        [sys.executable, str(hook)],
+        [str(_mr_bin()), "hook", "shell-gate", "--protocol", "cursor"],
         input=json.dumps({"command": "echo ~/.ssh/config"}),
         capture_output=True,
         text=True,
         env=env,
+        cwd=runtime,
         check=False,
     )
     assert proc_path.returncode == 0, proc_path.stderr

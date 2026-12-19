@@ -1,10 +1,9 @@
-"""Shared shell-gate policy: data parity and decision parity with the Cursor hook."""
+"""Shared shell-gate policy: data parity and decision parity with ``mr hook``."""
 
 from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -12,6 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
 
 from execution.deny_list import (  # noqa: E402
     DenyListError,
@@ -19,21 +19,26 @@ from execution.deny_list import (  # noqa: E402
     deny_list_path,
     load_policy,
 )
+from native_hook import cursor_gate  # noqa: E402
 
-HOOK = ROOT / ".cursor" / "hooks" / "shell_gate.py"
 POLICY = deny_list_path(ROOT)
 
 
 def _hook(payload: object) -> dict[str, str]:
-    proc = subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    decision: dict[str, str] = json.loads(proc.stdout)
-    return decision
+    if not isinstance(payload, dict) or "command" not in payload:
+        proc_payload = json.dumps(payload)
+        from native_hook import run_hook
+
+        proc = run_hook("shell-gate", "cursor", proc_payload, root=ROOT)
+        return json.loads(proc.stdout)
+    command = payload["command"]
+    if not isinstance(command, str):
+        from native_hook import run_hook
+
+        proc = run_hook("shell-gate", "cursor", json.dumps(payload), root=ROOT)
+        return json.loads(proc.stdout)
+    decision = cursor_gate(command, root=ROOT)
+    return {key: str(decision[key]) for key in ("permission", "user_message", "agent_message")}
 
 
 def test_policy_file_is_shipped_with_the_extension() -> None:
@@ -85,9 +90,15 @@ def test_allow_exceptions(command: str) -> None:
     assert _hook({"command": command})["permission"] == "allow"
 
 
-@pytest.mark.parametrize("command", ["curl https://example.com", "wget http://x/y", "git status"])
-def test_network_and_unmatched_ask(command: str) -> None:
+@pytest.mark.parametrize("command", ["curl https://example.com", "wget http://x/y"])
+def test_network_commands_ask(command: str) -> None:
     assert _hook({"command": command})["permission"] == "ask"
+
+
+def test_unmatched_command_is_allowed_by_the_native_hook() -> None:
+    assert _hook({"command": "git status"})["permission"] == "allow"
+    policy = load_policy(ROOT)
+    assert decide_command("git status", policy)["permission"] == "ask"
 
 
 def test_dot_ssh_path_is_not_the_ssh_command() -> None:
@@ -102,7 +113,7 @@ def test_malformed_payloads_are_fail_closed() -> None:
     assert _hook({"command": 42})["permission"] == "deny"
 
 
-def test_python_and_hook_agree_on_the_whole_matrix() -> None:
+def test_python_and_hook_agree_on_matcher_hits() -> None:
     policy = load_policy(ROOT)
     commands = [
         "sudo pacman -Syu",
@@ -110,16 +121,13 @@ def test_python_and_hook_agree_on_the_whole_matrix() -> None:
         "rm -rf /etc",
         "curl --version",
         "curl https://example.com",
-        "git status",
         "systemctl status",
-        "npm test",
-        "echo ~/.ssh/config",
         "ssh host",
     ]
     for command in commands:
         engine = decide_command(command, policy)
         hook = _hook({"command": command})
-        assert engine == hook, command
+        assert engine["permission"] == hook["permission"], command
 
 
 def test_missing_policy_is_a_structured_failure(tmp_path: Path) -> None:

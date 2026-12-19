@@ -713,7 +713,7 @@ pub(crate) fn absolute_hooks(stage: &Path, current: &Path) -> Result<()> {
     let hooks = data["hooks"]
         .as_object_mut()
         .ok_or("missing hooks object")?;
-    let root = current.join(".cursor");
+    let root = current.join("bin/mr");
     let root = root.to_str().ok_or("runtime hook path must be UTF-8")?;
     let quoted = if root
         .bytes()
@@ -728,10 +728,8 @@ pub(crate) fn absolute_hooks(stage: &Path, current: &Path) -> Result<()> {
             let Some(command) = entry["command"].as_str() else {
                 continue;
             };
-            if let Some(script) = command.strip_prefix("python3 .cursor/") {
-                entry["command"] = json!(format!("python3 {quoted}/{script}"));
-            } else if let Some(script) = command.strip_prefix("python3 hooks/") {
-                entry["command"] = json!(format!("python3 {quoted}/hooks/{script}"));
+            if let Some(rest) = command.strip_prefix("mr hook ") {
+                entry["command"] = json!(format!("{quoted} hook {rest}"));
             }
         }
     }

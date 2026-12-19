@@ -417,30 +417,29 @@ def write_user_hooks_config(runtime: Path) -> Path:
         raise InstallFailure("hooks.json", "write_user_hooks_config", f"unreadable hooks.json: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise InstallFailure("hooks.json", "write_user_hooks_config", f"invalid hooks.json: {exc}") from exc
+    mr_bin = shlex.quote(str((runtime / "bin" / "mr").resolve()))
     for entries in data.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))
-            entry["command"] = command.replace("python3 .cursor/", "python3 ", 1)
+            if command.startswith("mr hook "):
+                entry["command"] = f"{mr_bin} hook {command.removeprefix('mr hook ')}"
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     # Post-write validation: user-scope commands must be runnable from ~/.cursor.
-    # Absolute runtime commands are self-contained; relative ones must drop the
-    # project prefix (.cursor/).
     rewritten = json.loads(path.read_text(encoding="utf-8"))
     for entries in rewritten.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))
             argv = shlex.split(command)
-            absolute = len(argv) >= 2 and argv[0] == "python3" and argv[1].startswith(("/", "~/"))
-            if not absolute and not command.startswith("python3 hooks/"):
+            absolute = (
+                len(argv) >= 3
+                and argv[0].startswith(("/", "~/"))
+                and argv[0].endswith("/bin/mr")
+                and argv[1] == "hook"
+            )
+            if not absolute:
                 raise InstallFailure(
                     "hooks.json",
                     "write_user_hooks_config",
-                    f"user hook command must be absolute or start with 'python3 hooks/': {command!r}",
-                )
-            if not absolute and ".cursor/hooks/" in command:
-                raise InstallFailure(
-                    "hooks.json",
-                    "write_user_hooks_config",
-                    f"user hook command still uses .cursor/hooks/: {command!r}",
+                    f"user hook command must be an absolute bin/mr hook invocation: {command!r}",
                 )
     return path

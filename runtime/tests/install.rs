@@ -23,11 +23,11 @@ fn fixture(root: &Path, version: &str) {
     );
     file(
         &root.join(".cursor/hooks.json"),
-        "{\"hooks\":{\"sessionStart\":[{\"command\":\"python3 .cursor/hooks/start.py\"}]}}",
+        "{\"hooks\":{\"sessionStart\":[{\"command\":\"mr hook session-start --protocol cursor\"}]}}",
     );
     for name in [
         ".cursor/agents/example.md",
-        ".cursor/hooks/start.py",
+        ".cursor/hooks/.gitkeep",
         ".cursor/rules/machineroom.mdc",
         "extensions/machineroom/deny-list.json",
         "skills/example/SKILL.md",
@@ -168,7 +168,7 @@ fn install_dry_run_repeat_upgrade_rollback_and_reject_drift_without_python() {
     assert!(
         fs::read_to_string(current.join(".cursor/hooks.json"))
             .unwrap()
-            .contains(&format!("{}/.cursor/hooks/start.py", current.display()))
+            .contains(&format!("{}/bin/mr hook session-start", current.display()))
     );
     let result = mr(home)
         .env("XDG_DATA_HOME", &data)

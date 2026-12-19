@@ -3,8 +3,8 @@
 Checks, in order:
 1. `.cursor/rules/machineroom.mdc` exists, keeps YAML frontmatter and sets
    ``alwaysApply: true``.
-2. ``session_start.py`` emits a summary whose ``rule_sha256=`` prefix matches the
-   current rule digest, so editing the rule without refreshing the hook fails.
+2. ``mr hook session-start --protocol cursor`` emits a summary whose
+   ``rule_sha256=`` prefix matches the current rule digest.
 3. The hook does not copy the rule body: no line longer than the pointer budget
    is taken verbatim from the rule.
 4. ``scripts/cursor-user-rule.sh`` prints that same rule file.
@@ -19,13 +19,15 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "validate"))
+
+from native_hook import mr_bin, run_hook  # noqa: E402
+
 RULE = ROOT / ".cursor" / "rules" / "machineroom.mdc"
-HOOK = ROOT / ".cursor" / "hooks" / "session_start.py"
 USER_RULE_SCRIPT = ROOT / "scripts" / "cursor-user-rule.sh"
 DIGEST_PREFIX = "rule_sha256="
 MAX_SUMMARY_CHARS = 700
@@ -47,17 +49,16 @@ def rule_digest(path: Path | None = None) -> str:
     return hashlib.sha256((path or RULE).read_bytes()).hexdigest()
 
 
-def hook_payload(hook: Path = HOOK) -> dict[str, str]:
-    """Run the sessionStart hook and return its JSON payload."""
+def hook_payload(binary: Path | None = None) -> dict[str, str]:
+    """Run the native sessionStart hook and return its JSON payload."""
     try:
-        proc = subprocess.run(
-            [sys.executable, str(hook)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        target = binary or mr_bin(ROOT)
+    except FileNotFoundError as exc:
+        raise ParityError("hook_payload", str(exc)) from exc
+    try:
+        proc = run_hook("session-start", "cursor", "{}", root=ROOT, binary=target)
     except OSError as exc:
-        raise ParityError("hook_payload", f"cannot run {hook}: {exc}") from exc
+        raise ParityError("hook_payload", f"cannot run {target}: {exc}") from exc
     if proc.returncode != 0:
         raise ParityError(
             "hook_payload",
@@ -96,7 +97,7 @@ def check_hook_digest() -> None:
     if match.group(1) != expected:
         raise ParityError(
             "check_hook_digest",
-            f"stale digest in session_start.py: hook={match.group(1)} rule={expected}; refresh the summary",
+            f"stale digest in session-start hook: hook={match.group(1)} rule={expected}; refresh the summary",
         )
 
 
