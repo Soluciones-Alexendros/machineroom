@@ -1,14 +1,15 @@
 # Harness integration status
 
-Grok Build, Codex CLI and OpenCode (V2) are the supported harnesses. The Arch canary checks client versions, installed packages and manifests (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope package installs for Grok discovery and a temporary loopback OpenCode server.
+Grok Build, Codex CLI, OpenCode (V2) and Claude Code are the supported harnesses. The Arch canary checks client versions, installed packages and manifests (level A) and native discovery (level B) against a pinned matrix and a latest matrix. Release promotion requires the pinned run. The report records the resolved container digest, installed packages, client versions and both verdicts. The canary uses an isolated home, user-scope package installs for Grok discovery and a temporary loopback OpenCode server.
 
 Both matrices reuse their verified OpenCode and Grok Build executables to call the bundled `mr-mcp` tool `status` over stdio. The test drives the real clients with a scripted provider in a temporary loopback-only network namespace on the runner. The MCP artifacts record the resulting project phase and revision.
 
-| Harness    | Level | Evidence                                                                               |
-| ---------- | ----- | -------------------------------------------------------------------------------------- |
-| Grok Build | A     | `mr install --harness grok-build --repo <dir>` materializes packages + full components |
-| Codex CLI  | A     | `mr install --harness codex --repo <dir>` materializes skill packages                  |
-| OpenCode   | A     | `mr install --harness opencode --repo <dir>` materializes skill packages               |
+| Harness     | Level | Evidence                                                                               |
+| ----------- | ----- | -------------------------------------------------------------------------------------- |
+| Grok Build  | A     | `mr install --harness grok-build --repo <dir>` materializes packages + full components |
+| Codex CLI   | A     | `mr install --harness codex --repo <dir>` materializes skill packages                  |
+| OpenCode    | A     | `mr install --harness opencode --repo <dir>` materializes skill packages               |
+| Claude Code | A     | `mr install --harness claude-code --repo <dir>` materializes packages, MCP and hooks   |
 
 The installed catalog lives under `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`. `$HOME/.machineroom` remains a compatibility alias for existing installations. `mr install` materializes the runtime from a verified release and `runtime/src/harness/` materializes the harness packages.
 
@@ -29,7 +30,7 @@ bash scripts/tests/test_arch_sandbox_vm.sh \
 - `--repo`/`--target` do not write `$HOME`. `--user` is the only path that writes the user skills directory.
 - Dry-run creates neither the destination nor the manifest.
 - `scripts/tests/test_install.sh`, `scripts/tests/test_install_journal_wa.sh` and `runtime/tests/harness_install.rs` cover the gate. The lifecycle is `mr install` → `mr doctor` → `mr repair` → `mr verify`.
-- `mr doctor --harness grok-build|codex|opencode` verifies level A manifests and package digests; `mr install --verify` is the post-install gate with exit 0 only on pass. Legacy symlink installs remain diagnosable.
+- `mr doctor --harness grok-build|codex|opencode|claude-code` verifies level A manifests and package digests; `mr install --verify` is the post-install gate with exit 0 only on pass. Legacy symlink installs remain diagnosable. Claude Code also fails level A when a recorded MCP or hook merge no longer matches the foreign settings digest.
 
 ## Codex contract surfaces
 
@@ -62,6 +63,15 @@ Levels beyond A:
 
 - **B (native discovery/load):** `grok inspect` lists all 18 catalog skills. `mr doctor --native` reports `not_run` when the binary is missing.
 - **C (shell gate):** host-mutating shell (e.g. `apt-get upgrade`) is `deny` or `ask` through `beforeShellExecution`; ordinary commands stay open. Human verification only → **`not_run` in CI**.
+
+## Claude Code contract surfaces
+
+- Project packages live under `<repo>/.claude`. User packages live under `~/.claude`. `--repo` does not write `$HOME`.
+- `--components full` (the default) merges `mcpServers.machineroom` and the hooks `session-start`, `route-context` and `shell-gate` with `--protocol claude`. The hook command is `{runtime}/bin/mr`.
+- `mr doctor --harness claude-code` checks manifests and digests (A), recorded foreign settings, and the installed shell gate (C): `git status` stays allow, `apt-get upgrade` is deny, and a network command is ask.
+- Level B is `--native`. If `claude` is on `PATH`, doctor runs `claude --init-only` and requires the debug log to load `<target>/.claude/skills` with at least the catalog skill count. A missing binary is `not_run` with that reason, never a pass.
+- From a Claude install, `mr run` and `mr-mcp` keep the same blocked contract as the other harnesses. A real Claude client smoke stays `not_run` when the binary is absent; the runtime contract tests still run.
+- The blocking CI job is `claude-install`.
 
 ## Permissions
 

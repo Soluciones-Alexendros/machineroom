@@ -155,11 +155,14 @@ mr surface uninstall --surface grok-tui --repo ~/Work/mi-proyecto
 RUNTIME="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom"
 mr doctor --fast --runtime "$RUNTIME/current"
 mr doctor --harness codex --target ~/Work/mi-proyecto --source "$RUNTIME/current"
+mr doctor --harness claude-code --target ~/Work/mi-proyecto --source "$RUNTIME/current"
 mr verify --repo ~/Work/mi-proyecto
 ```
 
 - `mr doctor --fast` revalida el payload del runtime instalado sin red.
 - `mr doctor --harness <nombre>` compara el manifiesto y cada digest del arnés.
+  En `claude-code` también falla si el merge pisó settings ajenas. `--native` añade
+  el descubrimiento del binario `claude`; sin ese binario el nivel B es `not_run`.
   `--source` apunta al runtime instalado (de donde salieron los paquetes); sin él, `mr`
   valida el `--target` como si fuera un checkout y un proyecto consumidor falla por no
   tener `package.json` ni `skills/registry.yaml` propios.

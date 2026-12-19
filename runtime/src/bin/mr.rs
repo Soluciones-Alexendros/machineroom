@@ -11,7 +11,7 @@ use std::process::{Command, ExitCode};
 const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
-       mr doctor [--harness all|codex|opencode|grok-build|cursor] [--source DIR] [--target DIR] [--native] [--json]
+       mr doctor [--harness all|codex|opencode|grok-build|claude-code|cursor] [--source DIR] [--target DIR] [--native] [--json]
        mr validate --release DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--sync-docs] [--json]
@@ -449,7 +449,7 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
                 options.harness = arg()?.into_string().map_err(|_| "invalid harness")?;
                 if !matches!(
                     options.harness.as_str(),
-                    "all" | "codex" | "opencode" | "grok-build" | "cursor"
+                    "all" | "codex" | "opencode" | "grok-build" | "claude-code" | "cursor"
                 ) {
                     return Err("unsupported harness".into());
                 }

@@ -412,7 +412,7 @@ jobs:
         run: |
           set -euo pipefail
           find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
-      - name: mr install --dry-run (grok-build codex opencode)
+      - name: mr install --dry-run (grok-build codex opencode claude-code)
         # Minimal distro images have no Rust toolchain; their full install path is
         # covered by e2e-install-matrix, which ships prebuilt static binaries.
         if: ${{ !matrix.container }}
@@ -431,7 +431,7 @@ jobs:
           # A local payload is unauthenticated by design: the opt-in is explicit.
           "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" \
             --allow-unauthenticated --json >/dev/null
-          for harness in grok-build codex opencode; do
+          for harness in grok-build codex opencode claude-code; do
             "$tmp/stage/bin/mr" install --dry-run --harness "$harness" --repo "$tmp/$harness" --json \
               >"$tmp/$harness.json"
             python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["status"] == "simulated", d' \
@@ -610,6 +610,39 @@ jobs:
           MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
         run: bash scripts/tests/test_coexistence_matrix.sh
 
+  claude-install:
+    name: claude-install
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build runtime
+        run: cargo build --locked --manifest-path runtime/Cargo.toml --bins
+      - name: Stage a local payload
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/claude-payload"
+          rm -rf "$stage"
+          mkdir -p "$stage/bin"
+          git archive HEAD | tar -x -C "$stage"
+          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$stage/bin/"
+          "$stage/bin/mr" release lock --root "$stage"
+          echo "PAYLOAD=$stage" >> "$GITHUB_ENV"
+      - name: Claude install, doctor and run parity
+        env:
+          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
+        run: |
+          set -euo pipefail
+          bash scripts/tests/test_claude_install.sh \
+            --binaries "$PWD/runtime/target/debug" \
+            --payload "$PAYLOAD" \
+            --work "$RUNNER_TEMP/claude-install"
+
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'
     strategy:
@@ -658,6 +691,7 @@ jobs:
         runtime-rust,
         e2e-install-matrix,
         coexistence-matrix,
+        claude-install,
       ]
     if: always()
     permissions: {}
@@ -673,7 +707,7 @@ jobs:
           REQUIRED_JOBS: >-
             preflight pipeline-python pipeline-node canon gates private-denylist
             changes diagrams readiness security codeql sast distro-smoke runtime-rust
-            e2e-install-matrix coexistence-matrix
+            e2e-install-matrix coexistence-matrix claude-install
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
           ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams readiness' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+mod claude;
 pub(crate) mod config;
 mod cursor;
 mod integrity;
@@ -302,6 +303,23 @@ fn skills_check(harness: &str, root: &Path, source: &Path, home: &Path, names: &
             Err(error) => report("fail", error.to_string()),
         };
     }
+    if harness == "claude-code" {
+        // Claude never had a legacy symlink install. A coexistence surface is
+        // diagnosed by the surface checks, not by this harness gate.
+        if target.join(crate::surface::MANIFEST).is_file() || !target.exists() {
+            return report(
+                "not_applicable",
+                format!("claude-code is not installed at {}", target.display()),
+            );
+        }
+        return report(
+            "fail",
+            format!(
+                "no native claude-code install manifest at {}",
+                target.display()
+            ),
+        );
+    }
     legacy_links(harness, &target, source, home, names)
 }
 
@@ -514,9 +532,9 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
     checks.extend(catalog.checks());
     let names = skills(&source.join("skills"));
     let harnesses: Vec<&str> = match options.harness.as_str() {
-        "all" => vec!["grok-build", "opencode", "codex"],
+        "all" => vec!["grok-build", "opencode", "codex", "claude-code"],
         "cursor" => vec!["cursor"],
-        "grok-build" | "opencode" | "codex" => vec![options.harness.as_str()],
+        "grok-build" | "opencode" | "codex" | "claude-code" => vec![options.harness.as_str()],
         other => return Err(format!("unsupported harness '{other}'").into()),
     };
     for harness in harnesses {
@@ -535,6 +553,9 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             ));
         }
         checks.push(skills_check(harness, &target, &source, &home, &names));
+        if harness == "claude-code" {
+            checks.extend(claude::checks(&target, &names, options.native, &home));
+        }
         if options.full && harness == "grok-build" {
             checks.push(full_components(&target, &source));
             let mut trust = check(
@@ -547,7 +568,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
             trust["severity"] = json!("info");
             checks.push(trust);
         }
-        if options.native {
+        if options.native && harness != "claude-code" {
             checks.push(native::native_discovery(harness, &target, &names));
         }
     }

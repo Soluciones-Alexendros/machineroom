@@ -68,6 +68,11 @@ grok-build` verifica el conjunto completo.
 `<repo>/.codex/skills`: una instalación migra los enlaces registrados por un manifiesto
 anterior y una entrada ajena aborta antes de escribir.
 
+**Claude Code.** `mr doctor --harness claude-code` revalida el manifiesto, los digests
+y que el merge de MCP y hooks conserve las settings ajenas. `--native` pide al
+binario `claude` el descubrimiento de `<repo>/.claude/skills`; si el binario no está
+en `PATH`, el nivel B queda `not_run`. El nivel C ejecuta el `shell-gate` instalado.
+
 **OpenCode.** Recibe también los perfiles de agente como
 `.opencode/agents/mr-<profile>.md`, derivados de los mismos `.cursor/agents` generados que
 viajan en el payload. Los perfiles de solo lectura niegan `edit` y `shell`; los ficheros se
