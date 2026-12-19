@@ -634,7 +634,7 @@ pub fn install(request: &Request) -> Result<Value> {
     let spec: &HarnessSpec = layout::spec(&request.harness)?;
     if request.components == Components::Full && !spec.full_components {
         return Err(format!(
-            "--components full is only supported for grok-build, not {}",
+            "--components full is only supported for grok-build and claude-code, not {}",
             request.harness
         )
         .into());
@@ -712,7 +712,9 @@ pub fn install(request: &Request) -> Result<Value> {
         }
     }
 
-    let (mut files, omitted) = if request.components == Components::Full {
+    let (mut files, omitted) = if request.harness == "claude-code" {
+        (Vec::new(), Vec::new())
+    } else if request.components == Components::Full {
         full_files(&source, request.user)?
     } else {
         (Vec::new(), Vec::new())
@@ -768,7 +770,7 @@ pub fn install(request: &Request) -> Result<Value> {
         "dry_run": request.dry_run,
         "version": source_version(&source),
     });
-    if request.user && request.components == Components::Full {
+    if request.user && request.components == Components::Full && request.harness == "grok-build" {
         result["notes"] = json!([
             "Cursor reads project rules only from <project>/.cursor/rules; \
              rules/machineroom.mdc is omitted at user scope"
@@ -780,26 +782,45 @@ pub fn install(request: &Request) -> Result<Value> {
 
     fs::create_dir_all(&target)?;
     let mut journal = Journal::open(&target)?;
-    let mcp_snapshot = if request.harness == "claude-code" {
-        let path =
+    let mut snapshots = Vec::new();
+    if request.harness == "claude-code" {
+        let mcp =
             crate::surface::claude_mcp_path(&request.repo, request.user, request.home.as_deref())?;
-        let previous = if path.is_file() {
-            Some(fs::read(&path)?)
-        } else {
-            None
-        };
-        Some((path, previous))
-    } else {
-        None
-    };
+        snapshots.push((
+            mcp.clone(),
+            mcp.is_file().then(|| fs::read(&mcp)).transpose()?,
+        ));
+        if request.components == Components::Full {
+            let settings = crate::surface::claude_settings_path(
+                &request.repo,
+                request.user,
+                request.home.as_deref(),
+            )?;
+            snapshots.push((
+                settings.clone(),
+                settings
+                    .is_file()
+                    .then(|| fs::read(&settings))
+                    .transpose()?,
+            ));
+        }
+    }
     let settings = match if request.harness == "claude-code" {
-        crate::surface::merge_claude_mcp(
+        let mut records = vec![crate::surface::merge_claude_mcp(
             &request.repo,
             request.user,
             request.home.as_deref(),
             &source,
-        )
-        .map(|record| vec![record])
+        )?];
+        if request.components == Components::Full {
+            records.push(crate::surface::merge_claude_hooks(
+                &request.repo,
+                request.user,
+                request.home.as_deref(),
+                &source,
+            )?);
+        }
+        Ok(records)
     } else {
         Ok(Vec::new())
     } {
@@ -807,6 +828,7 @@ pub fn install(request: &Request) -> Result<Value> {
         Err(error) => {
             journal.rollback();
             cleanup_staging(&target);
+            restore_snapshots(&snapshots);
             return Err(error);
         }
     };
@@ -910,14 +932,18 @@ pub fn install(request: &Request) -> Result<Value> {
         Err(error) => {
             journal.rollback();
             cleanup_staging(&target);
-            if let Some((path, previous)) = mcp_snapshot {
-                let _ = match previous {
-                    Some(bytes) => fs::write(&path, bytes),
-                    None => fs::remove_file(&path),
-                };
-            }
+            restore_snapshots(&snapshots);
             Err(error)
         }
+    }
+}
+
+fn restore_snapshots(snapshots: &[(PathBuf, Option<Vec<u8>>)]) {
+    for (path, previous) in snapshots {
+        let _ = match previous {
+            Some(bytes) => fs::write(path, bytes),
+            None => fs::remove_file(path),
+        };
     }
 }
 
@@ -1103,10 +1129,20 @@ pub fn uninstall(
         let surface_owns_mcp = target.join(crate::surface::MANIFEST).is_file();
         if !surface_owns_mcp {
             for record in manifest["settings"].as_array().into_iter().flatten() {
-                if crate::surface::restore_claude_mcp(record)? {
-                    removed.push("mcp".into());
+                let label = if record["owned"].as_str() == Some("hooks.machineroom") {
+                    "hooks"
                 } else {
-                    retained.push("mcp".into());
+                    "mcp"
+                };
+                let restored = if label == "hooks" {
+                    crate::surface::restore_claude_hooks(record)?
+                } else {
+                    crate::surface::restore_claude_mcp(record)?
+                };
+                if restored {
+                    removed.push(label.into());
+                } else {
+                    retained.push(label.into());
                 }
             }
         }

@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **12.1.9**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.1.10**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -19,8 +19,9 @@ materializa el runtime único (activo en
 `${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current`, con `~/.machineroom` como
 alias) y los paquetes de skill de cada arnés con su manifiesto y digests; no crea
 symlinks al checkout ni necesita `uv`. Python solo hace falta para los hooks de
-grok-build (`--components full`, su valor por defecto); `--components skills` y los demás
-arneses no lo usan. El comando copiable, los
+grok-build (`--components full`, su valor por defecto). Los hooks de `claude-code`
+usan `{runtime}/bin/mr hook --protocol claude` y no necesitan Python. `--components
+skills` y Codex/OpenCode tampoco lo usan. El comando copiable, los
 requisitos, la instalación por arnés, la verificación (`mr doctor`/`mr verify`), la
 actualización (`mr update`), el rollback y la desinstalación están, solo, en
 **[docs/install.md](docs/install.md)**.

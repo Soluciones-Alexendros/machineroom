@@ -185,6 +185,17 @@ fn session_start_emits_protocol_context() {
             .unwrap()
             .contains("rule_sha256=")
     );
+
+    let (code, payload, stdout) = run_hook(
+        "route-context",
+        "claude",
+        r#"{"prompt":"implement the backend API"}"#,
+    );
+    assert_eq!(code, 0, "{stdout}");
+    assert_eq!(
+        payload["hookSpecificOutput"]["hookEventName"],
+        "UserPromptSubmit"
+    );
 }
 
 #[test]

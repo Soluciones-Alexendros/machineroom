@@ -302,11 +302,23 @@ fn gate_decision(protocol: Protocol, raw: &str, root: &Path, started: Instant) -
 }
 
 fn write_session(protocol: Protocol, context: &str) {
+    write_context(protocol, "SessionStart", context);
+}
+
+fn write_route(protocol: Protocol, context: &str) {
+    let event = match protocol {
+        Protocol::Claude => "UserPromptSubmit",
+        Protocol::Cursor | Protocol::GrokTui => "SessionStart",
+    };
+    write_context(protocol, event, context);
+}
+
+fn write_context(protocol: Protocol, event: &str, context: &str) {
     let payload = match protocol {
         Protocol::Cursor => json!({ "additional_context": context }),
         Protocol::Claude | Protocol::GrokTui => json!({
             "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
+                "hookEventName": event,
                 "additionalContext": context
             }
         }),
@@ -382,7 +394,7 @@ pub fn run(request: Request) -> Result<i32> {
         }
         Hook::RouteContext => {
             let payload = parse_object(&raw).unwrap_or_else(|| json!({}));
-            write_session(
+            write_route(
                 request.protocol,
                 &route_context_text(&root, &prompt_text(&payload)),
             );
