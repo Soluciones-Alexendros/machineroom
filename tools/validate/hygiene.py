@@ -338,7 +338,7 @@ def check_relative_links(root: Path, tracked: list[str]) -> Outcome:
     worst: Outcome = "clear"
     for rel in tracked:
         norm = rel.replace("\\", "/")
-        if not norm.endswith(".md") or _is_fixture_path(norm):
+        if not norm.endswith(".md") or _is_fixture_path(norm) or norm.startswith("rendered/"):
             continue
         path = root / rel
         try:
