@@ -935,7 +935,7 @@ skills:
         sha256: 4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c
         mode: '100644'
   - name: web-performance
-    version: 8.0.0
+    version: 8.0.1
     description: 'Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12, TTFB/FCP, rendering (SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and technical frontend diagnosis. Use when performing performance audit, Lighthouse/CWV, load optimization, stability visual, caching or technical frontend diagnosis. Not for compliance audits (→ web-compliance) nor backend load testing.'
     domain: web
     type: audit
@@ -951,7 +951,7 @@ skills:
     entry: skills/web-performance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 776f65725af06e9ba732a5fe68d024500ec45c6172f7d7468df4854ba51949dd
+        sha256: 361cd3396f2a815daaff398af3f80b6125e2c77e973f995cdd9e9cc274e88f1f
         mode: '100644'
       - path: references/caching-strategies.md
         sha256: 6b4609c6fa0724eb78289b7bb216e2e0337a5a06bda1967c4a0c133771cbc2c1
@@ -960,7 +960,7 @@ skills:
         sha256: af5d0be36870a933de094754a7d8a952040ba588d1e1fe0f59b25da4880affec
         mode: '100644'
       - path: references/lighthouse-guide.md
-        sha256: 6f7cbefc6b231f724786bb445f3062cc042567a65e964b7d347e1d05770064cc
+        sha256: d4c18b7a1d4a1e6b8eb22f7b36df3123510985e0ce4b86405ff739e47f484d91
         mode: '100644'
       - path: references/performance.md
         sha256: 7d8b141a67f09336325bc3e1bfa25250771f50bb3630632781e047bca0d46d40

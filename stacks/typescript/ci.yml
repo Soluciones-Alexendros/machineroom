@@ -21,7 +21,7 @@ jobs:
       pull-requests: read
     uses: Soluciones-Alexendros/machineroom/.github/workflows/reusable-node.yml@676be757002f5208a1201a72e4f61e5081a540d4 # v6.0.0
     with:
-      node-version: "22"
+      node-version: "26"
       package-manager: auto
       coverage-threshold: "80"
       run-build: true
