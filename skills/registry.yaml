@@ -47,10 +47,10 @@ skills:
         sha256: 6e3c9a1626a73f7ab56938a90b62ffa023e6aebb8b1f7985bb6223980a14ebc4
         mode: '100644'
       - path: scripts/audit_full.py
-        sha256: ebce8545e2f2c36e69b243c42c4eac6706a895b8e4e4fd15ff9d0c127b5f5e7f
+        sha256: 126c2144904c6bbf477a4346d77554d5ce8f7c99d06dd02bda7ff4e858638a81
         mode: '100755'
       - path: scripts/audit_quick.py
-        sha256: 2be8bf6bccb2e8cab0ccb8203e3547d3fcfb5a406ad833b731216fb6a7288a76
+        sha256: 3e509a740628e577cdae29bbbe2ad11cccb525324803262b739ac7e01a90eb3f
         mode: '100755'
       - path: scripts/check_deps.py
         sha256: 3edb77ef0d215579dd501b0bc40f37e81b4595d2a5599fc738b5173b94e543a7

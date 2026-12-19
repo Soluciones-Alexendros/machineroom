@@ -23,8 +23,6 @@ from typing import Any
 from audit_quick import run_quick_checks
 from common import (
     BLUE,
-    default_report_json_path,
-    default_system_profile_path,
     FindingCollector,
     check_arc_07,
     check_deb_04,
@@ -35,6 +33,8 @@ from common import (
     check_pkg_06,
     check_pkg_09,
     color,
+    default_report_json_path,
+    default_system_profile_path,
     load_profile_family,
     run,
     sshd_effective,

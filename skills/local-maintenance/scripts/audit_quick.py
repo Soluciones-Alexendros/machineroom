@@ -20,8 +20,6 @@ from typing import Any
 
 from common import (
     BLUE,
-    default_report_json_path,
-    default_system_profile_path,
     FindingCollector,
     check_fs_10_disk,
     check_log_06,
@@ -32,6 +30,8 @@ from common import (
     check_pkg_07,
     check_srv_02,
     color,
+    default_report_json_path,
+    default_system_profile_path,
     load_profile_family,
     run,
 )
