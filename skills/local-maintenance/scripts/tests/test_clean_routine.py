@@ -64,6 +64,28 @@ def test_dispatch_policy_deny_skips_handler(monkeypatch: pytest.MonkeyPatch) -> 
     assert called == []
 
 
+def test_generate_json_default_not_in_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#227: --json sin ruta no debe dejar artefactos en el cwd del script."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg-state"))
+    monkeypatch.setattr(clean_routine._STATE, "dry_run", True)
+    monkeypatch.setattr(clean_routine._STATE, "execute", False)
+    monkeypatch.setattr(clean_routine._STATE, "pkg_mgr", "apt")
+    monkeypatch.setattr(clean_routine._STATE, "json_mode", True)
+    monkeypatch.setattr(clean_routine._STATE, "json_output", None)
+    monkeypatch.setattr(clean_routine._STATE, "with_firmware", False)
+    clean_routine.ACTION_RESULTS.clear()
+    clean_routine.ACTION_RESULTS.append(
+        {"action": "clean_journal", "status": "simulated", "rc": 0, "detail": ""}
+    )
+    clean_routine.generate_json_output()
+    assert list(tmp_path.glob("clean-routine*.json")) == []
+    informes = tmp_path / "xdg-state" / "mantenimiento-linux" / "informes"
+    assert any(informes.glob("clean-routine-*.json"))
+
+
 def test_generate_json_dry_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(clean_routine._STATE, "dry_run", True)
     monkeypatch.setattr(clean_routine._STATE, "execute", False)

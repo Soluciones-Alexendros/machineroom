@@ -20,6 +20,8 @@ from typing import Any
 
 from common import (
     BLUE,
+    default_report_json_path,
+    default_system_profile_path,
     FindingCollector,
     check_fs_10_disk,
     check_log_06,
@@ -86,14 +88,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "profile_file",
         nargs="?",
-        default="system-profile.json",
-        help="Perfil del sistema",
+        default=None,
+        help="Perfil del sistema (por defecto: informes/system-profile.json)",
     )
     parser.add_argument("--verbose", action="store_true", help="Logging verboso a stderr")
     args = parser.parse_args(argv)
     _setup_logging(args.verbose)
-    output_file = args.output_file or f"audit-quick-{time.strftime('%Y%m%d-%H%M%S')}.json"
-    profile_file = args.profile_file
+    output_file = args.output_file or str(default_report_json_path("audit-quick"))
+    profile_file = args.profile_file or str(default_system_profile_path())
 
     try:
         distro_family, pkg_mgr, distro_id, version_id, version_codename = load_profile_family(profile_file)

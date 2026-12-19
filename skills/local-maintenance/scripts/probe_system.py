@@ -17,6 +17,7 @@ from typing import Any
 
 from common import (
     SKILL_VERSION,
+    default_system_profile_path,
     detect_distro,
     hostname,
     log_info,
@@ -341,13 +342,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "output_file",
         nargs="?",
-        default="system-profile.json",
-        help="Fichero JSON de salida",
+        default=None,
+        help="Fichero JSON de salida (por defecto: informes/system-profile.json)",
     )
     parser.add_argument("--verbose", action="store_true", help="Logging verboso a stderr")
     args = parser.parse_args(argv)
     _setup_logging(args.verbose)
-    output_file = args.output_file
+    output_file = args.output_file or str(default_system_profile_path())
 
     log_info("Iniciando fingerprint del sistema...")
 

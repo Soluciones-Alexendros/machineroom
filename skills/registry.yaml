@@ -1,7 +1,7 @@
 schema_version: 1
 skills:
   - name: local-maintenance
-    version: 9.0.2
+    version: 9.0.3
     description: Systematic Linux system maintenance with hygiene, updates, optimization and health KPIs. Use when auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR, boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL. Not for defensive security hardening or forensics (→ local-security).
     domain: local
     type: atomic
@@ -17,7 +17,7 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 08611009c2d5b0dfc63cdd789135a70b971649e70aabe3f191c9157c6cd9a674
+        sha256: 57c064ef2db4977670a6f614a40f05dc29c5541ccb22cd40b5b06e5e2a112728
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
@@ -47,22 +47,22 @@ skills:
         sha256: 6e3c9a1626a73f7ab56938a90b62ffa023e6aebb8b1f7985bb6223980a14ebc4
         mode: '100644'
       - path: scripts/audit_full.py
-        sha256: f5fa640dd7941c866cf6ea9e2e748ebf041ed0f9b1c7f4e8515666e9a11ba86d
+        sha256: ebce8545e2f2c36e69b243c42c4eac6706a895b8e4e4fd15ff9d0c127b5f5e7f
         mode: '100755'
       - path: scripts/audit_quick.py
-        sha256: 783da50911a112d8e5371988d80860d05eadfcfaf1f8cf331dba2fdd257abce7
+        sha256: 2be8bf6bccb2e8cab0ccb8203e3547d3fcfb5a406ad833b731216fb6a7288a76
         mode: '100755'
       - path: scripts/check_deps.py
         sha256: 3edb77ef0d215579dd501b0bc40f37e81b4595d2a5599fc738b5173b94e543a7
         mode: '100755'
       - path: scripts/clean_routine.py
-        sha256: fd9d5c25c63316541ff1907e5e89a481071a6c356ece3a679f3f62f067b6903b
+        sha256: 108b99834e61191cd6a2f8855fc2edddaf1eedeb07b0ff354918565cd6413b25
         mode: '100755'
       - path: scripts/common.py
-        sha256: eb17d42f18fc5ae14bce35b171c833026452fe35a810cb1d80476508b36ed142
+        sha256: d64aa989ddb6d696e57d56789a491458f3aafe9b3e7e78b64d8f3d8ba7827c36
         mode: '100755'
       - path: scripts/probe_system.py
-        sha256: 939afb7964550f0163ef0e1d784dd6fc60b30498fee962a06fdf4ad5edfd937c
+        sha256: 42c020d735f6363ceb61647324b0b4124f6d2cfa2ea3a1aaeaa99e4a2b284cca
         mode: '100755'
       - path: scripts/report_render.py
         sha256: 46cdf408c0769743983e372cb7f9d73ab3e5cf4f25cdeb3d933cb5d6fe545bd9
@@ -92,10 +92,10 @@ skills:
         sha256: a26d69a64c7a8c12fed27992b37d6248e245c0992ce80ec66b8ba43cd770d655
         mode: '100644'
       - path: scripts/tests/test_clean_routine.py
-        sha256: 3ff91c327ca0979dc839cee00c3db6db5bbc0ebd8f798a4a9f1f3600cccd3586
+        sha256: 17778fbc3b8ad377e633d9a67fc8797babe80ed3d09a63ae1700357b498a44c5
         mode: '100644'
       - path: scripts/tests/test_common.py
-        sha256: 636ba24377886e486d6bd9d4a83a9b835c5bba208937e39ef30943a1ec0f4275
+        sha256: 701349d51deef371ca8b6148a66b0d3b162ac07d1d5ac0d15ee85162e52d1f43
         mode: '100644'
       - path: scripts/tests/test_p0_containment.py
         sha256: 2e979f1567744c9af6ec5af437596b410d4b38fc5cc775c57bfa470bc319bef1

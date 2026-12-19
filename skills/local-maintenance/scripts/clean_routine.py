@@ -25,6 +25,7 @@ from common import (
     RED,
     SKILL_VERSION,
     color,
+    default_report_json_path,
     hostname,
     log_warn,
     run,
@@ -517,10 +518,7 @@ def verify_clean() -> None:
 
 
 def generate_json_output() -> None:
-    json_file = (
-        _STATE.json_output
-        or f"clean-routine-{utcnow_iso().replace('-', '').replace(':', '').replace('T', '-').replace('Z', '')}.json"
-    )
+    json_file = _STATE.json_output or str(default_report_json_path("clean-routine"))
     actions = list(ACTION_RESULTS)
     if not actions:
         for name in CLEAN_OPS:
