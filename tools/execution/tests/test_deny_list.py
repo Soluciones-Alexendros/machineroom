@@ -243,6 +243,20 @@ def test_recursive_rm_outside_tmp_is_denied(command: str) -> None:
     assert _hook({"command": command})["permission"] == "deny"
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -f -r /tmp/ai-x",
+        "rm -v -rf /tmp/ai-x",
+        "rm -i -R /tmp/machineroom-a",
+        "rm --recursive /tmp/ai-x",
+    ],
+)
+def test_split_recursive_rm_under_tmp_stays_denied(command: str) -> None:
+    """The /tmp exception is only a plain `rm -rf`/`rm -fr`; split flags fail closed."""
+    assert _hook({"command": command})["permission"] == "deny"
+
+
 def test_help_flag_does_not_authorize_a_chained_command() -> None:
     assert _hook({"command": "curl --version; curl https://example.invalid"})["permission"] == "ask"
 

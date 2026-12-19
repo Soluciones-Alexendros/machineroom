@@ -6,7 +6,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.1.0] - 2026-12-17
+## [12.1.0] - 2026-12-19
 
 ### Security
 
@@ -18,7 +18,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 ### Added
 
 - `mr plan-operation` informa `approval_key: configured|missing|unusable`, sin revelar la clave y fuera del `policy_digest`.
-- `mr doctor --fast` explica un digest discordante: lista ficheros cambiados, sobrantes y ausentes, y avisa cuando solo difieren cachés `__pycache__`.
+- `mr doctor --fast` explica un digest discordante: lista ficheros cambiados, sobrantes y ausentes, y avisa cuando solo difieren cachés `__pycache__`. El aviso exige un componente de ruta `__pycache__`, no una subcadena del nombre.
 
 ## [12.0.0] - 2026-12-17
 

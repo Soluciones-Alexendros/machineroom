@@ -640,6 +640,19 @@ mod tests {
         fs::create_dir(&short_dir).unwrap();
         let short = key_file(&short_dir, b"too-short", 0o600);
         assert!(read_approval_key(&short).is_err(), "short key accepted");
+
+        let long_dir = temp.path().join("long");
+        fs::create_dir(&long_dir).unwrap();
+        let long = key_file(&long_dir, &[2u8; 4097], 0o600);
+        let error = read_approval_key(&long).unwrap_err().to_string();
+        assert!(error.contains("exceeds 4096 bytes"), "{error}");
+
+        let directory = temp.path().join("not-a-file");
+        fs::create_dir(&directory).unwrap();
+        assert!(
+            read_approval_key(&directory).is_err(),
+            "directory accepted as approval key"
+        );
     }
 
     #[test]

@@ -224,7 +224,11 @@ fn digest_drift(root: &Path, manifest: &Value) -> Result<String> {
     if changed.is_empty()
         && missing.is_empty()
         && !extra.is_empty()
-        && extra.iter().all(|name| name.contains("__pycache__/"))
+        && extra.iter().all(|name| {
+            Path::new(name)
+                .components()
+                .any(|component| component.as_os_str() == "__pycache__")
+        })
     {
         detail.push_str(
             "; only Python bytecode caches differ: remove those __pycache__ directories \

@@ -547,4 +547,14 @@ fn doctor_fast_names_the_files_behind_a_digest_mismatch() {
     let detail = doctor_fast(&temp.0).unwrap_err().to_string();
     assert!(detail.contains("changed (1): SKILL.md"), "{detail}");
     assert!(!detail.contains("only Python bytecode"), "{detail}");
+
+    fs::write(temp.0.join("SKILL.md"), "payload").unwrap();
+    fs::remove_dir_all(temp.0.join("scripts")).unwrap();
+    fs::write(temp.0.join("notes__pycache__backup"), "not-a-cache").unwrap();
+    let detail = doctor_fast(&temp.0).unwrap_err().to_string();
+    assert!(
+        detail.contains("extra (1): notes__pycache__backup"),
+        "{detail}"
+    );
+    assert!(!detail.contains("only Python bytecode"), "{detail}");
 }
