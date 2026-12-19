@@ -29,7 +29,13 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const RETAIN: usize = 2;
-pub(crate) const PATHS: &[&str] = &["skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules"];
+pub(crate) const PATHS: &[&str] = &[
+    "skills",
+    ".cursor/agents",
+    ".cursor/hooks",
+    ".cursor/rules",
+    "rendered",
+];
 pub(crate) const FILES: &[&str] = &[
     "package.json",
     ".cursor/hooks.json",

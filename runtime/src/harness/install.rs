@@ -481,6 +481,27 @@ fn opencode_agents(source: &Path) -> Result<Vec<FullFile>> {
     Ok(files)
 }
 
+fn claude_files(source: &Path, user: bool) -> Result<(Vec<FullFile>, Vec<String>)> {
+    let rendered = source.join("rendered/claude-code");
+    if !rendered.join("agents").is_dir() || !rendered.join("rules/machineroom.md").is_file() {
+        return Err(format!(
+            "Claude payload missing rendered/claude-code agents or rules: {}",
+            rendered.display()
+        )
+        .into());
+    }
+    let mut files = Vec::new();
+    collect_dir(&rendered, Path::new("agents"), &mut files)?;
+    let mut omitted = Vec::new();
+    if user {
+        omitted.push("rules/machineroom.md".into());
+    } else {
+        collect_dir(&rendered, Path::new("rules"), &mut files)?;
+    }
+    files.sort_by(|left, right| left.relative.cmp(&right.relative));
+    Ok((files, omitted))
+}
+
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
@@ -641,11 +662,18 @@ pub fn install(request: &Request) -> Result<Value> {
     if request.harness == "opencode" {
         opencode_collision(&source, &request.repo, request.home.as_deref())?;
     }
+    if request.harness == "claude-code" && target.join(crate::surface::MANIFEST).is_file() {
+        return Err(format!(
+            "claude-code install refuses to rewrite a surface install in {}",
+            target.display()
+        )
+        .into());
+    }
     Journal::recover(&target)?;
 
     let packages: Vec<packages::Package> = names
         .iter()
-        .map(|name| packages::build(&source, name))
+        .map(|name| packages::build_installed(&source, name, &request.harness))
         .collect::<Result<Vec<_>>>()?;
     let previous = fs::read(target.join(MANIFEST))
         .ok()
@@ -694,6 +722,12 @@ pub fn install(request: &Request) -> Result<Value> {
         // registry output that ships in the payload.
         files = opencode_agents(&source)?;
     }
+    let mut omitted_claude = Vec::new();
+    if request.harness == "claude-code" {
+        let (claude, omitted) = claude_files(&source, request.user)?;
+        files = claude;
+        omitted_claude = omitted;
+    }
     for file in &files {
         let destination = target.join(&file.relative);
         if (destination.exists() || destination.is_symlink())
@@ -726,7 +760,11 @@ pub fn install(request: &Request) -> Result<Value> {
         "skipped": skipped,
         "conflicts": 0,
         "migrated": legacy_links.len(),
-        "omitted": omitted,
+        "omitted": if omitted_claude.is_empty() {
+            omitted.clone()
+        } else {
+            omitted_claude.clone()
+        },
         "dry_run": request.dry_run,
         "version": source_version(&source),
     });
@@ -742,6 +780,36 @@ pub fn install(request: &Request) -> Result<Value> {
 
     fs::create_dir_all(&target)?;
     let mut journal = Journal::open(&target)?;
+    let mcp_snapshot = if request.harness == "claude-code" {
+        let path =
+            crate::surface::claude_mcp_path(&request.repo, request.user, request.home.as_deref())?;
+        let previous = if path.is_file() {
+            Some(fs::read(&path)?)
+        } else {
+            None
+        };
+        Some((path, previous))
+    } else {
+        None
+    };
+    let settings = match if request.harness == "claude-code" {
+        crate::surface::merge_claude_mcp(
+            &request.repo,
+            request.user,
+            request.home.as_deref(),
+            &source,
+        )
+        .map(|record| vec![record])
+    } else {
+        Ok(Vec::new())
+    } {
+        Ok(settings) => settings,
+        Err(error) => {
+            journal.rollback();
+            cleanup_staging(&target);
+            return Err(error);
+        }
+    };
     let staged = |target: &Path, name: &str| {
         target.join(format!(
             ".machineroom-stage-{}-{}-{name}",
@@ -760,7 +828,12 @@ pub fn install(request: &Request) -> Result<Value> {
             for file in &package.files {
                 write_file(
                     &staging.join(&file.path),
-                    &fs::read(source.join("skills").join(&package.name).join(&file.path))?,
+                    &packages::installed_bytes(
+                        &source,
+                        &package.name,
+                        &file.path,
+                        &request.harness,
+                    )?,
                     file.mode,
                 )?;
             }
@@ -810,7 +883,12 @@ pub fn install(request: &Request) -> Result<Value> {
             "source_version": source_version(&source),
             "skills": skills,
             "files": manifest_files,
-            "omitted": omitted,
+            "omitted": if omitted_claude.is_empty() {
+                omitted.clone()
+            } else {
+                omitted_claude.clone()
+            },
+            "settings": settings,
         });
         write_json_atomic(&target.join(MANIFEST), &manifest)?;
         for link in &legacy_links {
@@ -832,6 +910,12 @@ pub fn install(request: &Request) -> Result<Value> {
         Err(error) => {
             journal.rollback();
             cleanup_staging(&target);
+            if let Some((path, previous)) = mcp_snapshot {
+                let _ = match previous {
+                    Some(bytes) => fs::write(&path, bytes),
+                    None => fs::remove_file(&path),
+                };
+            }
             Err(error)
         }
     }
@@ -1014,6 +1098,18 @@ pub fn uninstall(
     }
     for relative in ["skills", "agents", "hooks", "rules"] {
         remove_empty(&target.join(relative));
+    }
+    if harness == "claude-code" {
+        let surface_owns_mcp = target.join(crate::surface::MANIFEST).is_file();
+        if !surface_owns_mcp {
+            for record in manifest["settings"].as_array().into_iter().flatten() {
+                if crate::surface::restore_claude_mcp(record)? {
+                    removed.push("mcp".into());
+                } else {
+                    retained.push("mcp".into());
+                }
+            }
+        }
     }
     let _ = fs::remove_dir_all(target.join(BACKUPS));
     fs::remove_file(&manifest_path)?;

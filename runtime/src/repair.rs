@@ -22,7 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MANIFEST: &str = ".runtime-manifest.json";
 pub const SCHEMA_VERSION: u64 = 1;
-pub const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
+pub const HARNESSES: [&str; 4] = ["grok-build", "codex", "opencode", "claude-code"];
 
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 /// Files the installer regenerates after copying. Their installed content does
@@ -52,7 +52,7 @@ impl Options {
                 .filter(|name| *name == value)
                 .collect()),
             Some(value) => Err(format!(
-                "unsupported harness '{value}': use all|grok-build|codex|opencode"
+                "unsupported harness '{value}': use all|grok-build|codex|opencode|claude-code"
             )
             .into()),
         }
@@ -370,6 +370,7 @@ fn harness_report(name: &str, repo: &Path, runtime: &Path) -> Result<Value> {
         "grok-build" => repo.join(".cursor"),
         "codex" => repo.join(".agents"),
         "opencode" => repo.join(".opencode"),
+        "claude-code" => repo.join(".claude"),
         _ => return Err(format!("unsupported harness '{name}'").into()),
     };
     if name == "codex"
@@ -406,6 +407,7 @@ fn repair_harnesses(options: &Options, runtime: &Path) -> Result<Vec<Value>> {
             "grok-build" => repo.join(".cursor"),
             "codex" => repo.join(".agents"),
             "opencode" => repo.join(".opencode"),
+            "claude-code" => repo.join(".claude"),
             _ => continue,
         };
         if harness_name == "codex"

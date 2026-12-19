@@ -20,7 +20,7 @@ pub struct HarnessSpec {
     pub binary: &'static str,
 }
 
-pub const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
+pub const HARNESSES: [&str; 4] = ["grok-build", "codex", "opencode", "claude-code"];
 
 pub const GROK_BUILD: HarnessSpec = HarnessSpec {
     harness: "grok-build",
@@ -49,7 +49,16 @@ pub const OPENCODE: HarnessSpec = HarnessSpec {
     binary: "opencode",
 };
 
-pub const SPECS: [HarnessSpec; 3] = [GROK_BUILD, CODEX, OPENCODE];
+pub const CLAUDE_CODE: HarnessSpec = HarnessSpec {
+    harness: "claude-code",
+    project_root: ".claude",
+    user_root: ".claude",
+    xdg_config: false,
+    full_components: false,
+    binary: "claude",
+};
+
+pub const SPECS: [HarnessSpec; 4] = [GROK_BUILD, CODEX, OPENCODE, CLAUDE_CODE];
 
 pub fn expand(value: &str) -> Result<Vec<&'static HarnessSpec>> {
     if value == "all" {
@@ -60,7 +69,8 @@ pub fn expand(value: &str) -> Result<Vec<&'static HarnessSpec>> {
         .find(|spec| spec.harness == value)
         .map(|spec| vec![spec])
         .ok_or_else(|| {
-            format!("unsupported harness '{value}': use all|grok-build|codex|opencode").into()
+            format!("unsupported harness '{value}': use all|grok-build|codex|opencode|claude-code")
+                .into()
         })
 }
 

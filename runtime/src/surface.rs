@@ -229,7 +229,11 @@ pub fn uninstall(repo: &Path, surface: &str) -> Result<Value> {
             removed.push(relative.to_owned());
         }
     }
-    restore_settings(&repo, &manifest)?;
+    let harness_owns_mcp =
+        surface == "claude-code" && root.join(crate::harness::install::MANIFEST).is_file();
+    if !harness_owns_mcp {
+        restore_settings(&repo, &manifest)?;
+    }
     let _ = fs::remove_file(&manifest_path);
     prune_empty(&root)?;
     Ok(json!({
@@ -257,6 +261,12 @@ fn refuse_conflicts(repo: &Path, spec: &Spec) -> Result<()> {
     if spec.surface == "cursor" && root.join(".machineroom-install.json").is_file() {
         return Err(
             "cursor surface install refuses to rewrite a grok-build package install in .cursor"
+                .into(),
+        );
+    }
+    if spec.surface == "claude-code" && root.join(crate::harness::install::MANIFEST).is_file() {
+        return Err(
+            "claude-code surface install refuses to rewrite a harness package install in .claude"
                 .into(),
         );
     }
@@ -518,6 +528,78 @@ fn strip_json_key(current: &str, key: &str) -> Result<String> {
     } else {
         pretty_json(&Value::Object(document))
     }
+}
+
+/// Merge the registered Claude MCP key. Project installs write `<repo>/.mcp.json`;
+/// user installs write `<home>/.claude.json`. A differing owned key aborts.
+pub fn merge_claude_mcp(
+    repo: &Path,
+    user: bool,
+    home: Option<&Path>,
+    source: &Path,
+) -> Result<Value> {
+    let spec = spec("claude-code")?;
+    let snippet = snippet_bytes(source, spec)?;
+    let path = claude_mcp_path(repo, user, home)?;
+    let existed = path.is_file();
+    let before = if existed {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let after = merge_json_mcp(&before, &snippet)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&path, after.as_bytes())?;
+    Ok(json!({
+        "path": path.to_string_lossy(),
+        "created": !existed,
+        "owned": "mcpServers.machineroom",
+        "foreign_sha256": foreign_digest_kind(&after, &SettingsKind::Json)?,
+        "sha256": digest_bytes(after.as_bytes()),
+    }))
+}
+
+/// Restore a Claude MCP merge only when the file digest still matches.
+pub fn restore_claude_mcp(record: &Value) -> Result<bool> {
+    let Some(path) = record["path"].as_str().map(PathBuf::from) else {
+        return Ok(false);
+    };
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let current = fs::read_to_string(&path)?;
+    if digest_bytes(current.as_bytes()) != record["sha256"].as_str().unwrap_or_default() {
+        return Ok(false);
+    }
+    if record["created"].as_bool() == Some(true) {
+        let stripped = strip_owned(&current, &SettingsKind::Json)?;
+        if stripped.trim().is_empty() {
+            fs::remove_file(&path)?;
+        } else {
+            fs::write(&path, stripped)?;
+        }
+    } else {
+        let stripped = strip_owned(&current, &SettingsKind::Json)?;
+        fs::write(&path, stripped)?;
+    }
+    Ok(true)
+}
+
+pub fn claude_mcp_path(repo: &Path, user: bool, home: Option<&Path>) -> Result<PathBuf> {
+    if user {
+        let home = match home {
+            Some(home) => home.to_owned(),
+            None => layout_home()?,
+        };
+        return Ok(home.join(".claude.json"));
+    }
+    Ok(std::path::absolute(repo)?.join(".mcp.json"))
+}
+
+fn layout_home() -> Result<PathBuf> {
+    crate::harness::layout::home()
 }
 
 pub fn foreign_digest(text: &str, kind_label: &str) -> Result<String> {

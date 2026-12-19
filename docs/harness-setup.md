@@ -13,19 +13,23 @@
 materializan en cada arnés como directorios reales con manifiesto y digest por archivo. No
 hay symlinks al checkout y la instalación no necesita `python3` ni `uv` (#179).
 
-Arneses soportados: `grok-build`, `codex` y `opencode`. Pi no está soportado.
+Arneses soportados: `grok-build`, `codex`, `opencode` y `claude-code`. Pi no está soportado.
 
 ## Arneses y destinos
 
-| Arnés      | Destino de proyecto | Destino de usuario                           | Componentes                                      |
-| ---------- | ------------------- | -------------------------------------------- | ------------------------------------------------ |
-| Grok Build | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule) |
-| Codex CLI  | `<repo>/.agents`    | `~/.agents`                                  | skills                                           |
-| OpenCode   | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                   |
+| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                      |
+| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------ |
+| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule) |
+| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                           |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                   |
+| Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP    |
 
-`--components full` es el valor por defecto de `grok-build` y lo rechazan los otros dos,
-que no envían hooks ni rules. `--repo`/`--target` no escriben `$HOME`; `--user` es la
-única ruta que escribe el directorio de usuario.
+`--components full` es el valor por defecto de `grok-build` y lo rechazan los otros
+tres. Claude Code instala el `SKILL.md` renderizado junto a `scripts/`, `references/`
+y `evals/` del catálogo, y fusiona `mcpServers.machineroom` en `<repo>/.mcp.json` o
+`~/.claude.json`. `--repo`/`--target` no escriben `$HOME`; `--user` es la única ruta
+que escribe el directorio de usuario. `mr surface` sigue materializando la vía de
+convivencia y no sustituye a `mr install`.
 
 ## Formato instalado
 
