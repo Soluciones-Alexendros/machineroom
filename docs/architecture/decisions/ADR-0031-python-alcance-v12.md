@@ -45,11 +45,10 @@ Python para instalar, verificar, reparar, actualizar, planificar ni enrutar. Des
 2. `tools/` es código de desarrollo y CI. Ningún comando del producto delega en él,
    y el gate `legacy_entry_points_stay_retired` impide que vuelvan los entry points
    Python retirados.
-3. El lock de la release se sigue generando con Python en CI, donde el runner ya
-   tiene Python. Se comprueba en el mismo job (`verify_release_lock`) y, al
-   instalar, con el verificador nativo de `mr` (`payload_inventory`, atado al
-   archivo autenticado). Pasar su generación a `mr` es deuda registrada y no un
-   requisito de 12.0.0.
+3. El lock de la release se genera, se inserta en el tar y se verifica con
+   `mr release lock`. `tools/harness/bootstrap.py` conserva el generador Python
+   solo como oráculo de equivalencia en tests. Al instalar, `mr` sigue atando el
+   inventario al archivo autenticado (`payload_inventory`).
 4. Portar los hooks a subcomandos nativos queda como mejora: el contrato del
    cliente ya está en `doctor/cursor.rs`, pero cada hook tiene su propio protocolo
    de stdin/stdout.
@@ -73,7 +72,7 @@ Python para instalar, verificar, reparar, actualizar, planificar ni enrutar. Des
 - [x] `mr route` nativo restaurado; `route_context.py` es solo un adaptador.
 - [ ] Hooks nativos (`mr hook <nombre>`) cuando el protocolo de cada hook esté
       cubierto por tests de contrato.
-- [ ] Lock de release generado por `mr` en lugar de `tools/harness/bootstrap.py`.
+- [x] Lock de release generado por `mr` en lugar de `tools/harness/bootstrap.py`.
 
 ## Alternativas
 

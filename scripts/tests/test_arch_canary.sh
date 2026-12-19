@@ -79,8 +79,13 @@ if [[ -n "${MR_CANARY_BIN_DIR:-}" ]]; then
   install -D -m 0755 -- "$MR_CANARY_BIN_DIR/mr" "$WORK/source/bin/mr"
   install -D -m 0755 -- "$MR_CANARY_BIN_DIR/mr-mcp" "$WORK/source/bin/mr-mcp"
 fi
-PYTHONPATH="$ROOT/tools" python3 -c \
-  'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
-  "$WORK/source"
+if [[ -x "$WORK/source/bin/mr" ]]; then
+  "$WORK/source/bin/mr" release lock --root "$WORK/source"
+elif [[ -n "${MR_BIN:-}" ]]; then
+  "$MR_BIN" release lock --root "$WORK/source"
+else
+  echo "ERROR: mr binary required to write machineroom.lock" >&2
+  exit 1
+fi
 PYTHONPATH="$ROOT/tools" python3 -m harness.arch_canary --source "$WORK/source" --image "$IMAGE" "${ARGS[@]}" \
   | tee "$EVIDENCE/report.json"

@@ -426,9 +426,7 @@ jobs:
           cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
           mkdir -p "$tmp/stage/bin"
           install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
-          PYTHONPATH="$PWD/tools" python3 -c \
-            'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
-            "$tmp/stage"
+          "$tmp/stage/bin/mr" release lock --root "$tmp/stage"
           export HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share"
           # A local payload is unauthenticated by design: the opt-in is explicit.
           "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" \
@@ -516,15 +514,14 @@ jobs:
           git archive HEAD | tar -x -C "$stage/payload-a"
           mkdir -p "$stage/payload-a/bin"
           cp "$stage/bin/mr" "$stage/bin/mr-mcp" "$stage/payload-a/bin/"
+          "$stage/bin/mr" release lock --root "$stage/payload-a"
           PYTHONPATH="$PWD/tools" python3 - "$stage" <<'PY'
           import json, re, shutil, sys
           from pathlib import Path
-          from harness.bootstrap import write_release_lock
 
           stage = Path(sys.argv[1])
           base = stage / "payload-a"
           version_a = json.loads((base / "package.json").read_text())["version"]
-          write_release_lock(base)
 
           newer = stage / "payload-b"
           shutil.copytree(base, newer)
@@ -546,9 +543,9 @@ jobs:
               count=1,
           )
           lock.write_text(text)
-          write_release_lock(newer)
           print(f"payload A={version_a} payload B={version_b}")
           PY
+          "$stage/bin/mr" release lock --root "$stage/payload-b"
       - name: Run matrix on the runner (ubuntu-native)
         if: matrix.image == ''
         env:
