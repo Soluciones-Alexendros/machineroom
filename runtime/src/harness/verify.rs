@@ -186,7 +186,12 @@ fn verify_skill(directory: &Path, expected: &packages::Package) -> Vec<String> {
     errors
 }
 
-fn verify_files(target: &Path, manifest: &Value, require_full: bool) -> (usize, Vec<String>) {
+fn verify_files(
+    target: &Path,
+    manifest: &Value,
+    require_full: bool,
+    harness: &str,
+) -> (usize, Vec<String>) {
     let mut errors = Vec::new();
     let mut checked = 0usize;
     let mut present = BTreeSet::new();
@@ -228,8 +233,13 @@ fn verify_files(target: &Path, manifest: &Value, require_full: bool) -> (usize, 
         }
     }
     if require_full {
-        for required in ["hooks.json", "agents/mr-verifier.md"] {
-            if !present.contains(required) {
+        let required: &[&str] = if harness == "claude-code" {
+            &["agents/mr-verifier.md"]
+        } else {
+            &["hooks.json", "agents/mr-verifier.md"]
+        };
+        for required in required {
+            if !present.contains(*required) {
                 errors.push(format!("full component manifest is incomplete: {required}"));
             }
         }
@@ -306,7 +316,7 @@ pub fn report(source: &Path, target: &Path, harness: &str) -> Result<Report> {
         .as_array()
         .is_some_and(|files| !files.is_empty());
     let (files, file_errors) = if full || recorded_files {
-        verify_files(target, &manifest, full)
+        verify_files(target, &manifest, full, harness)
     } else {
         (0, Vec::new())
     };

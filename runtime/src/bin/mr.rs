@@ -140,8 +140,12 @@ fn install_command(args: Vec<OsString>) -> Result<u8> {
     lifecycle::expand_harness(harness)?;
     match request.components.as_deref() {
         None | Some("skills") => {}
-        Some("full") if harness == "grok-build" => {}
-        Some("full") => return Err("--components full is only supported for grok-build".into()),
+        Some("full") if matches!(harness, "grok-build" | "claude-code") => {}
+        Some("full") => {
+            return Err(
+                "--components full is only supported for grok-build and claude-code".into(),
+            );
+        }
         Some(_) => return Err("--components must be skills|full".into()),
     }
     if request.verify && request.uninstall {

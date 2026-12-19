@@ -587,6 +587,198 @@ pub fn restore_claude_mcp(record: &Value) -> Result<bool> {
     Ok(true)
 }
 
+/// Project hooks live in `<repo>/.claude/settings.json`; user hooks live in
+/// `<home>/.claude/settings.json`.
+pub fn claude_settings_path(repo: &Path, user: bool, home: Option<&Path>) -> Result<PathBuf> {
+    let root = if user {
+        match home {
+            Some(home) => home.to_owned(),
+            None => layout_home()?,
+        }
+        .join(".claude")
+    } else {
+        std::path::absolute(repo)?.join(".claude")
+    };
+    Ok(root.join("settings.json"))
+}
+
+fn claude_hook_handler(runtime: &Path, hook: &str) -> Result<Value> {
+    let command = runtime
+        .join("bin/mr")
+        .to_str()
+        .ok_or("runtime hook path must be UTF-8")?
+        .to_owned();
+    Ok(json!({
+        "type": "command",
+        "command": command,
+        "args": ["hook", hook, "--protocol", "claude"],
+    }))
+}
+
+fn owned_claude_hook(handler: &Value, hook: &str) -> bool {
+    handler["type"].as_str() == Some("command")
+        && handler["args"] == json!(["hook", hook, "--protocol", "claude"])
+        && handler["command"]
+            .as_str()
+            .is_some_and(|command| command.ends_with("/bin/mr") || command == "mr")
+}
+
+fn claude_hook_specs(runtime: &Path) -> Result<[(&'static str, Option<&'static str>, Value); 3]> {
+    Ok([
+        (
+            "SessionStart",
+            None,
+            claude_hook_handler(runtime, "session-start")?,
+        ),
+        (
+            "UserPromptSubmit",
+            None,
+            claude_hook_handler(runtime, "route-context")?,
+        ),
+        (
+            "PreToolUse",
+            Some("Bash"),
+            claude_hook_handler(runtime, "shell-gate")?,
+        ),
+    ])
+}
+
+fn merge_claude_hook_document(before: &str, runtime: &Path) -> Result<String> {
+    let mut document = parse_json_object(before)?;
+    let hooks = document
+        .entry("hooks")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or("hooks must be an object")?;
+    for (event, matcher, expected) in claude_hook_specs(runtime)? {
+        let groups = hooks
+            .entry(event)
+            .or_insert_with(|| json!([]))
+            .as_array_mut()
+            .ok_or_else(|| format!("hooks.{event} must be an array"))?;
+        let mut found = false;
+        for group in groups.iter_mut() {
+            let handlers = group
+                .get_mut("hooks")
+                .and_then(Value::as_array_mut)
+                .ok_or_else(|| format!("hooks.{event} entries must contain hooks"))?;
+            for handler in handlers.iter_mut() {
+                if handler["args"] != expected["args"] {
+                    continue;
+                }
+                if handler != &expected {
+                    if handler["command"]
+                        .as_str()
+                        .is_some_and(|command| command.ends_with("/bin/mr") || command == "mr")
+                    {
+                        *handler = expected.clone();
+                    } else {
+                        return Err(
+                            format!("settings conflict: hooks.{event} already differs").into()
+                        );
+                    }
+                }
+                found = true;
+            }
+        }
+        if !found {
+            let mut group = json!({ "hooks": [expected] });
+            if let Some(matcher) = matcher {
+                group["matcher"] = json!(matcher);
+            }
+            groups.push(group);
+        }
+    }
+    pretty_json(&Value::Object(document))
+}
+
+fn strip_claude_hooks(current: &str) -> Result<String> {
+    let mut document = parse_json_object(current)?;
+    if let Some(hooks) = document.get_mut("hooks").and_then(Value::as_object_mut) {
+        let events: Vec<String> = hooks.keys().cloned().collect();
+        for event in events {
+            let Some(groups) = hooks.get_mut(&event).and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for group in groups.iter_mut() {
+                if let Some(handlers) = group.get_mut("hooks").and_then(Value::as_array_mut) {
+                    handlers.retain(|handler| {
+                        !["session-start", "route-context", "shell-gate"]
+                            .iter()
+                            .any(|hook| owned_claude_hook(handler, hook))
+                    });
+                }
+            }
+            groups.retain(|group| {
+                group["hooks"]
+                    .as_array()
+                    .is_none_or(|handlers| !handlers.is_empty())
+            });
+            if groups.is_empty() {
+                hooks.remove(&event);
+            }
+        }
+        if hooks.is_empty() {
+            document.remove("hooks");
+        }
+    }
+    if document.is_empty() {
+        Ok(String::new())
+    } else {
+        pretty_json(&Value::Object(document))
+    }
+}
+
+/// Merge the registered Claude hook handlers. Foreign settings keys stay intact.
+/// An owned handler that is not a previous `bin/mr` command aborts.
+pub fn merge_claude_hooks(
+    repo: &Path,
+    user: bool,
+    home: Option<&Path>,
+    source: &Path,
+) -> Result<Value> {
+    let path = claude_settings_path(repo, user, home)?;
+    let existed = path.is_file();
+    let before = if existed {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let after = merge_claude_hook_document(&before, source)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&path, after.as_bytes())?;
+    Ok(json!({
+        "path": path.to_string_lossy(),
+        "created": !existed,
+        "owned": "hooks.machineroom",
+        "foreign_sha256": digest_bytes(strip_claude_hooks(&after)?.as_bytes()),
+        "sha256": digest_bytes(after.as_bytes()),
+    }))
+}
+
+/// Restore Claude hook merges only when the file digest still matches.
+pub fn restore_claude_hooks(record: &Value) -> Result<bool> {
+    let Some(path) = record["path"].as_str().map(PathBuf::from) else {
+        return Ok(false);
+    };
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let current = fs::read_to_string(&path)?;
+    if digest_bytes(current.as_bytes()) != record["sha256"].as_str().unwrap_or_default() {
+        return Ok(false);
+    }
+    let stripped = strip_claude_hooks(&current)?;
+    if stripped.trim().is_empty() {
+        fs::remove_file(&path)?;
+    } else {
+        fs::write(&path, stripped)?;
+    }
+    Ok(true)
+}
+
 pub fn claude_mcp_path(repo: &Path, user: bool, home: Option<&Path>) -> Result<PathBuf> {
     if user {
         let home = match home {

@@ -54,7 +54,7 @@ pub const CLAUDE_CODE: HarnessSpec = HarnessSpec {
     project_root: ".claude",
     user_root: ".claude",
     xdg_config: false,
-    full_components: false,
+    full_components: true,
     binary: "claude",
 };
 

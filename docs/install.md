@@ -73,7 +73,7 @@ cerrar tu terminal. La CI ejecuta este mismo bloque, extraído de este documento
 Sustituye `codex` por `grok-build`, `opencode` o `claude-code`, o usa `--harness all` para los cuatro.
 `--verify` convierte la instalación en su propio gate: sale distinto de 0 si algún digest
 no coincide. Otras opciones: `--dry-run` preflight sin escribir, `--components skills|full`
-(`full` solo para `grok-build`, y es su valor por defecto) y `--repo DIR` para el proyecto
+(`full` para `grok-build` y `claude-code`, y es su valor por defecto) y `--repo DIR` para el proyecto
 consumidor. `--repo` y `--user` exigen `--harness`.
 
 `mr install` sin `--harness` instala solo el runtime. Sin `--version` resuelve la última
@@ -129,12 +129,12 @@ mr install --harness opencode --user
 mr install --harness claude-code --user
 ```
 
-| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                      |
-| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------ |
-| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule) |
-| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                           |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                   |
-| Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP    |
+| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                                   |
+| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
+| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                |
+| Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
 El detalle de componentes, manifiestos y migración de `~/.codex/skills` está en
 [harness-setup.md](harness-setup.md).

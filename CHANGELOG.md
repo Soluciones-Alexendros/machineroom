@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.10] - 2026-12-19
+
+### Added
+
+- `mr install --harness claude-code --components full` fusiona en `.claude/settings.json` o `~/.claude/settings.json` los hooks `session-start`, `route-context` y `shell-gate` con `--protocol claude`. El comando es `{runtime}/bin/mr`, sin `python3`. El merge conserva settings ajenos y aborta si un handler propio ya existe con otro valor (#244).
+
 ## [12.1.9] - 2026-12-19
 
 ### Added
@@ -1046,7 +1052,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...HEAD
+[12.1.10]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...v12.1.10
 [12.1.9]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.8...v12.1.9
 [12.1.8]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.7...v12.1.8
 [12.1.7]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.6...v12.1.7

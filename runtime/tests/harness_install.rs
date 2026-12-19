@@ -433,7 +433,7 @@ fn layout_matches_the_supported_harnesses() {
         ".claude"
     );
     assert!(
-        !harness::layout::spec("claude-code")
+        harness::layout::spec("claude-code")
             .unwrap()
             .full_components
     );
@@ -639,20 +639,85 @@ fn claude_mcp_conflict_aborts_without_rewriting_settings() {
 }
 
 #[test]
-fn claude_rejects_full_components_until_hooks_land() {
+fn claude_full_install_writes_native_hooks_and_keeps_foreign_settings() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    file(
+        &repo.join(".claude/settings.json"),
+        r#"{
+  "permissions": {"allow": ["Read"]},
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "keep-session"}]}],
+    "PreToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": "keep-edit"}]}]
+  }
+}
+"#,
+    );
+
+    let report = install_harness(&source, &repo, "claude-code", false, Some(&home), true);
+    assert_eq!(report["status"], "ok", "{report}");
+    assert!(!home.join(".claude").exists());
+    let settings = fs::read_to_string(repo.join(".claude/settings.json")).unwrap();
+    assert!(settings.contains("\"permissions\""), "{settings}");
+    assert!(settings.contains("keep-session"), "{settings}");
+    assert!(settings.contains("keep-edit"), "{settings}");
+    assert!(settings.contains("session-start"), "{settings}");
+    assert!(settings.contains("route-context"), "{settings}");
+    assert!(settings.contains("shell-gate"), "{settings}");
+    assert!(settings.contains("--protocol"), "{settings}");
+    assert!(settings.contains("claude"), "{settings}");
+    assert!(
+        settings.contains(&format!("{}/bin/mr", source.display())),
+        "{settings}"
+    );
+    assert!(!settings.contains("python"), "{settings}");
+    let verified = verify::report(&source, &repo.join(".claude"), "claude-code").unwrap();
+    assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
+
+    let again = install_harness(&source, &repo, "claude-code", false, Some(&home), true);
+    assert_eq!(again["status"], "ok", "{again}");
+
+    let uninstall = install::uninstall("claude-code", &repo, false, None, false).unwrap();
+    assert_eq!(uninstall["status"], "ok", "{uninstall}");
+    let restored = fs::read_to_string(repo.join(".claude/settings.json")).unwrap();
+    assert!(restored.contains("keep-session"), "{restored}");
+    assert!(restored.contains("keep-edit"), "{restored}");
+    assert!(restored.contains("\"permissions\""), "{restored}");
+    assert!(!restored.contains("shell-gate"), "{restored}");
+    assert!(!restored.contains("/bin/mr"), "{restored}");
+}
+
+#[test]
+fn claude_hook_conflict_aborts_without_rewriting_settings() {
     let temp = tempfile::tempdir().unwrap();
     let source = claude_fixture(&temp.path().join("source"));
     let repo = temp.path().join("repo");
     fs::create_dir_all(&repo).unwrap();
+    let foreign = r#"{
+  "hooks": {
+    "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "foreign", "args": ["hook", "shell-gate", "--protocol", "claude"]}]}]
+  }
+}
+"#;
+    file(&repo.join(".claude/settings.json"), foreign);
     let error = install::install(&install::Request {
         harness: "claude-code".into(),
         source,
-        repo,
+        repo: repo.clone(),
         user: false,
         home: None,
         components: install::Components::Full,
         dry_run: false,
     })
     .unwrap_err();
-    assert!(error.to_string().contains("grok-build"), "{error}");
+    assert!(error.to_string().contains("settings conflict"), "{error}");
+    assert_eq!(
+        fs::read_to_string(repo.join(".claude/settings.json")).unwrap(),
+        foreign
+    );
+    assert!(!repo.join(".claude/.machineroom-install.json").exists());
 }

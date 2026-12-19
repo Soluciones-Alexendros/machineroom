@@ -17,19 +17,22 @@ Arneses soportados: `grok-build`, `codex`, `opencode` y `claude-code`. Pi no est
 
 ## Arneses y destinos
 
-| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                      |
-| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------ |
-| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule) |
-| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                           |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                   |
-| Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP    |
+| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                                   |
+| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
+| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                |
+| Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
-`--components full` es el valor por defecto de `grok-build` y lo rechazan los otros
-tres. Claude Code instala el `SKILL.md` renderizado junto a `scripts/`, `references/`
-y `evals/` del catálogo, y fusiona `mcpServers.machineroom` en `<repo>/.mcp.json` o
-`~/.claude.json`. `--repo`/`--target` no escriben `$HOME`; `--user` es la única ruta
-que escribe el directorio de usuario. `mr surface` sigue materializando la vía de
-convivencia y no sustituye a `mr install`.
+`--components full` es el valor por defecto de `grok-build` y `claude-code`, y lo
+rechazan Codex y OpenCode. Claude Code instala el `SKILL.md` renderizado junto a
+`scripts/`, `references/` y `evals/` del catálogo, fusiona `mcpServers.machineroom`
+en `<repo>/.mcp.json` o `~/.claude.json`, y en `full` fusiona los hooks
+`session-start`, `route-context` y `shell-gate` con `--protocol claude` en
+`<repo>/.claude/settings.json` o `~/.claude/settings.json`. El comando es
+`{runtime}/bin/mr`, sin `python3`. `--repo`/`--target` no escriben `$HOME`; `--user`
+es la única ruta que escribe el directorio de usuario. `mr surface` sigue
+materializando la vía de convivencia y no sustituye a `mr install`.
 
 ## Formato instalado
 
