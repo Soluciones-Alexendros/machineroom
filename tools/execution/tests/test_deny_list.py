@@ -227,8 +227,33 @@ def test_rm_rf_exception_still_allows_plain_tmp_removal(command: str) -> None:
     assert _hook({"command": command})["permission"] == "allow"
 
 
-@pytest.mark.parametrize("command", ["rm -r ~/Work", "rm -fr /home/user/Work", "rm --recursive /etc"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -r ~/Work",
+        "rm -fr /home/user/Work",
+        "rm --recursive /etc",
+        "rm -f -r /home/user/Work",
+        "rm -v -rf /home/user",
+        "rm -i -R /srv",
+        "/bin/rm -rf /etc",
+    ],
+)
 def test_recursive_rm_outside_tmp_is_denied(command: str) -> None:
+    assert _hook({"command": command})["permission"] == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -f -r /tmp/ai-x",
+        "rm -v -rf /tmp/ai-x",
+        "rm -i -R /tmp/machineroom-a",
+        "rm --recursive /tmp/ai-x",
+    ],
+)
+def test_split_recursive_rm_under_tmp_stays_denied(command: str) -> None:
+    """The /tmp exception is only a plain `rm -rf`/`rm -fr`; split flags fail closed."""
     assert _hook({"command": command})["permission"] == "deny"
 
 
@@ -239,3 +264,11 @@ def test_help_flag_does_not_authorize_a_chained_command() -> None:
 @pytest.mark.parametrize("command", ["cat ~/.config/machineroom/approval.key", "head approval.key"])
 def test_approval_key_is_unreadable_for_the_agent(command: str) -> None:
     assert _hook({"command": command})["permission"] == "deny"
+
+
+@pytest.mark.parametrize("command", ["rm x; grep --recursive y .", "rm -i notes.txt"])
+def test_non_recursive_rm_is_not_flagged_as_recursive(command: str) -> None:
+    """A later command's --recursive or a non-recursive rm must not trip the rm rule."""
+    policy = load_policy(ROOT)
+    assert policy.matcher.search(command) is None
+    assert decide_command(command, policy)["permission"] != "deny"

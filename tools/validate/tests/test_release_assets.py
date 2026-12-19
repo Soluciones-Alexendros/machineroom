@@ -203,3 +203,15 @@ def test_canonical_order_message_mentions_sign_and_sbom(tmp_path: Path) -> None:
     assert any("archive → checksum → attestation → sign → sbom → license → upload" in error for error in flipped), (
         flipped
     )
+
+
+def test_commit_archive_is_rejected(tmp_path: Path) -> None:
+    """A commit archive carries a pax_global_header that `mr install` refuses to extract."""
+    data = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    for step in data["jobs"]["provenance"]["steps"]:
+        run = str(step.get("run", ""))
+        if "git archive" in run:
+            step["run"] = run.replace('"HEAD^{tree}"', "HEAD")
+    _write_workflow(tmp_path, data)
+    errors = release_asset_errors(tmp_path)
+    assert any("^{tree}" in error for error in errors), errors

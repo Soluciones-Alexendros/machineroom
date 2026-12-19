@@ -18,7 +18,10 @@ Toda operación `operator-host` con `effect: mutate-host` sigue este orden y fal
    al menos 32 bytes). Sin clave, con modo abierto o con un token que no corresponde al
    digest, la operación no se ejecuta (exit 3). Los tokens débiles (`true`, `1`, `yes`,
    `approved`, vacío) nunca cuentan. En terminal interactiva se exige teclear el id exacto.
-   El shell gate deniega cualquier comando que mencione `approval.key`.
+   El shell gate deniega cualquier comando que mencione `approval.key`. La clave debe ser
+   tuya, no un enlace simbólico, y medir entre 32 y 4096 bytes. `mr plan-operation
+OPERACION` informa `approval_key` (`configured`, `missing` o `unusable`) para comprobar
+   la configuración sin leer la clave.
 
    Crear la clave (una vez):
 

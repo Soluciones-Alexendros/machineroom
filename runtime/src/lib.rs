@@ -149,7 +149,7 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
     }
     let observed = runtime_digest(root)?;
     if manifest["digest"].as_str() != Some(&observed) {
-        return Err("installed runtime digest mismatch".into());
+        return Err(digest_drift(root, &manifest)?.into());
     }
     if manifest
         .get("verified")
@@ -165,6 +165,77 @@ pub fn doctor_fast(root: &Path) -> Result<Value> {
         ]);
     }
     Ok(report)
+}
+
+/// Explain a runtime digest mismatch: which files changed, appeared or vanished
+/// against the manifest, so the operator can tell drift (for example a stray
+/// `__pycache__`) from tampering without diffing the tree by hand.
+fn digest_drift(root: &Path, manifest: &Value) -> Result<String> {
+    const SHOWN: usize = 10;
+    let mut inventory = BTreeMap::new();
+    files(root, Path::new(""), &mut inventory)?;
+    inventory.remove(Path::new(".runtime-manifest.json"));
+    let expected = manifest["files"].as_object();
+    let mut changed = Vec::new();
+    let mut extra = Vec::new();
+    for name in inventory.keys() {
+        let key = name.to_string_lossy();
+        match expected.and_then(|files| files.get(key.as_ref())) {
+            None => extra.push(key.into_owned()),
+            Some(entry) => {
+                let digest = format!("{:x}", Sha256::digest(fs::read(root.join(name))?));
+                if entry["sha256"].as_str() != Some(digest.as_str()) {
+                    changed.push(key.into_owned());
+                }
+            }
+        }
+    }
+    let missing: Vec<String> = expected
+        .map(|files| {
+            files
+                .keys()
+                .filter(|name| !inventory.contains_key(Path::new(name.as_str())))
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
+    let list = |names: &[String]| {
+        let mut shown = names
+            .iter()
+            .take(SHOWN)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        if names.len() > SHOWN {
+            shown.push_str(&format!(", … (+{})", names.len() - SHOWN));
+        }
+        shown
+    };
+    let mut detail = String::from("installed runtime digest mismatch");
+    for (label, names) in [
+        ("changed", &changed),
+        ("extra", &extra),
+        ("missing", &missing),
+    ] {
+        if !names.is_empty() {
+            detail.push_str(&format!("; {label} ({}): {}", names.len(), list(names)));
+        }
+    }
+    if changed.is_empty()
+        && missing.is_empty()
+        && !extra.is_empty()
+        && extra.iter().all(|name| {
+            Path::new(name)
+                .components()
+                .any(|component| component.as_os_str() == "__pycache__")
+        })
+    {
+        detail.push_str(
+            "; only Python bytecode caches differ: remove those __pycache__ directories \
+             or run `mr repair --source` with a verified payload",
+        );
+    }
+    Ok(detail)
 }
 
 pub(crate) fn runtime_digest(root: &Path) -> Result<String> {
