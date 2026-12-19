@@ -129,6 +129,6 @@ Rules:
 - the intro prose of `README.md` or `docs/TAXONOMY.md` claims a skill count that differs from the generated catalog;
 - a `role-*` mentioned in `AGENTS.md`, `README.md` or `skills/plan-specification/SKILL.md` is outside the `plan.schema.json` role enum, or the enum names a role with no skill.
 
-`tools/workspace-router/run.py` refuses to route when `.machineroom/project.yaml`
+`tools/workspace-router/run.py` refuses to route when the project `project.yaml`
 declares a `handoff` that no longer resolves, and reports the documented
 replacement. `mr doctor` reports the same as a `handoffs` check.

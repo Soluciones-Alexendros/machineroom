@@ -30,7 +30,8 @@ Before ANY action, you MUST evaluate if a skill in `skills/` applies.
 
 ## Lifecycle Enforcement (Machineroom pipeline)
 
-Preprogrammed flow with per-project variables in `.machineroom/project.yaml`:
+Preprogrammed flow with per-project variables in `.machineroom/project.yaml`
+(product repos) or `config/project.yaml` (this canon source checkout):
 
 DEFINE (plan-specification) → SCHEMAS/TESTS (project-status) → IMPLEMENT (role-*) → VALIDATE (plan-testing) → INTEGRATE/STATUS (project-status)
 

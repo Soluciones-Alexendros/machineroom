@@ -133,10 +133,15 @@ fn handoffs(source: &Path) -> Value {
         "libraries",
     ];
     let result = |outcome, detail: String| check("handoffs", "contract", outcome, detail);
-    let path = source.join(".machineroom/project.yaml");
-    if !path.is_file() {
-        return result("not_applicable", "no .machineroom/project.yaml".into());
-    }
+    let product = source.join(".machineroom/project.yaml");
+    let canon = source.join("config/project.yaml");
+    let path = if product.is_file() {
+        product
+    } else if canon.is_file() {
+        canon
+    } else {
+        return result("not_applicable", "no project.yaml".into());
+    };
     let parsed = fs::read(&path)
         .map_err(|error| error.to_string())
         .and_then(|bytes| {

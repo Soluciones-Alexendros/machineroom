@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.3] - 2026-12-19
+
+### Removed
+
+- El checkout fuente deja de versionar `.machineroom/` y Husky (`.husky/`, `prepare`, `lint-staged`). El manifiesto del canon pasa a `config/project.yaml`; los productos siguen copiando `.machineroom/` desde `templates/harness/`.
+
 ## [12.1.2] - 2026-12-19
 
 ### Changed
@@ -988,7 +994,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.2...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.3...HEAD
+[12.1.3]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.2...v12.1.3
 [12.1.2]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.1...v12.1.2
 [12.1.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.0...v12.1.1
 [12.1.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...v12.1.0

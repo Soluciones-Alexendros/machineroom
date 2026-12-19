@@ -1,1 +1,0 @@
-npx lint-staged --config config/lint-staged.json && npm run typecheck && npm run test

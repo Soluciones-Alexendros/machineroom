@@ -1,6 +1,8 @@
-"""Load and validate .machineroom/project.yaml.
+"""Load and validate project.yaml.
 
-Legacy ``.autoworkspace`` is not a silent fallback: call ``migrate_state`` first.
+Product repos read ``.machineroom/project.yaml``. The canon source checkout
+reads ``config/project.yaml``. Legacy ``.autoworkspace`` is not a silent
+fallback: call ``migrate_state`` first.
 """
 
 from __future__ import annotations
@@ -20,8 +22,7 @@ _boot = importlib.util.module_from_spec(_boot_spec)
 _boot_spec.loader.exec_module(_boot)
 _boot.ensure_tools_on_path()
 
-from state_paths import state_dir as _state_dir  # noqa: E402
-from state_paths import state_file as _state_file  # noqa: E402
+from state_paths import project_config_file as _project_config_file  # noqa: E402
 
 try:
     import yaml
@@ -37,7 +38,7 @@ class ProjectConfigError(ValueError):
 
 
 def find_project_file(repo: Path) -> Path | None:
-    candidate = _state_file(repo, "project.yaml")
+    candidate = _project_config_file(repo)
     return candidate if candidate.is_file() else None
 
 
@@ -45,7 +46,7 @@ def load_project(repo: Path | str) -> dict[str, Any]:
     root = Path(repo).resolve()
     path = find_project_file(root)
     if path is None:
-        raise ProjectConfigError(f"missing {_state_dir(root) / 'project.yaml'}")
+        raise ProjectConfigError(f"missing {_project_config_file(root)}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if not isinstance(data, dict):
         raise ProjectConfigError("project.yaml must be a mapping")

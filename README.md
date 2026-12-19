@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **12.1.2**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.1.3**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -127,8 +127,7 @@ Comprueba el enrutado con:
 ```bash
 mr route "limpia mi sistema Arch" --top 3            # enrutado nativo por intención
 mr route --context --repo . --json                   # con señales del estado del proyecto
-python tools/workspace-router/run.py --init --repo .   # scaffold once (herramienta de desarrollo)
-python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route
+python tools/workspace-router/run.py --phase DEFINE --repo . --json   # read-only route (canon: config/project.yaml)
 ```
 
 `mr route` lee el catálogo del checkout o, desde un proyecto consumidor, el del runtime

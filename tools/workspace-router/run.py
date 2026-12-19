@@ -28,6 +28,7 @@ from project_load import (  # noqa: E402
     PHASES,
     ProjectConfigError,
     filter_skills,
+    find_project_file,
     handoff_for_phase,
     load_project,
     stale_handoffs,
@@ -37,7 +38,7 @@ from state_paths import (  # noqa: E402
     StateDirError,
     format_state_failure,
     migrate_state,
-    state_dir,
+    project_config_file,
 )
 from status_bump import advance_status, load_status, migrate_status  # noqa: E402
 
@@ -62,7 +63,7 @@ def ensure_scaffold(repo: Path) -> None:
 def route(repo: Path, phase: str, *, bump: bool, note: str, init: bool = False) -> dict:
     if init:
         ensure_scaffold(repo)
-    project_path = state_dir(repo) / "project.yaml"
+    project_path = find_project_file(repo) or project_config_file(repo)
     if not project_path.is_file():
         raise ProjectConfigError(
             f"missing {project_path}; run with --init to create scaffold (route/list/status do not write by default)"
@@ -84,9 +85,7 @@ def route(repo: Path, phase: str, *, bump: bool, note: str, init: bool = False) 
             f"{item['key']}={item['skill']}" + (f" → {item['replacement']}" if item["replacement"] else " (retired)")
             for item in stale
         )
-        raise ProjectConfigError(
-            f"stale handoffs in {state_dir(repo) / 'project.yaml'} ({detail}); update them to catalog skill names"
-        )
+        raise ProjectConfigError(f"stale handoffs in {project_path} ({detail}); update them to catalog skill names")
     skill = handoff_for_phase(project, phase)
     if skill is None or skill not in catalog:
         raise ProjectConfigError(f"unknown handoff skill for phase {phase}: {skill!r}")

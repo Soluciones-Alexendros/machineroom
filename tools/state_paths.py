@@ -19,6 +19,13 @@ from typing import Any
 from harness.naming import LEGACY_PROJECT_DIRNAME, PROJECT_DIRNAME
 from structured_failure import StructuredFailure
 
+CANON_PROJECT_FILE = Path("config") / "project.yaml"
+_CANON_MARKERS = (
+    Path("skills") / "registry.yaml",
+    Path("runtime") / "Cargo.toml",
+    Path("tools") / "workspace-router" / "run.py",
+)
+
 DEPRECATION_WINDOW = "8.x"
 REMOVAL_VERSION = "9.2.0"
 ANNOUNCED_REMOVAL = "9.0.0"
@@ -58,6 +65,24 @@ def state_dir(repo: Path | str, *, warn: bool = True) -> Path:
 def state_file(repo: Path | str, *parts: str, warn: bool = True) -> Path:
     """Return ``<state_dir>/<parts>`` without creating anything."""
     return state_dir(repo, warn=warn).joinpath(*parts)
+
+
+def is_canon_source(repo: Path | str) -> bool:
+    """True when ``repo`` is the machineroom source checkout, not a product tree."""
+    root = Path(repo).resolve()
+    return all((root / marker).is_file() for marker in _CANON_MARKERS)
+
+
+def project_config_file(repo: Path | str) -> Path:
+    """Return the project.yaml that routing and stack gates must read.
+
+    Product repos keep ``.machineroom/project.yaml``. The canon source checkout
+    versions ``config/project.yaml`` and must not carry ``.machineroom/``.
+    """
+    root = Path(repo).resolve()
+    if is_canon_source(root):
+        return root / CANON_PROJECT_FILE
+    return state_file(root, "project.yaml")
 
 
 def migrate_state(repo: Path | str, *, dry_run: bool = False) -> dict[str, Any]:
