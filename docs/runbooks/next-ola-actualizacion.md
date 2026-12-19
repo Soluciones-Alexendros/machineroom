@@ -10,7 +10,7 @@
 
 Next de la flota es **16.4.6**. Incluye el parche de seguridad **16.4.5**. No uses **16.5** mientras siga en candidata.
 
-Node es **24**. Va en `.nvmrc` y en `engines.node` con valor `24.x`.
+Node es **26**. Va en `.nvmrc` y en `engines.node` con valor `26.x`.
 
 ## Gestor
 
@@ -40,7 +40,7 @@ No extiendas el preset `local>Soluciones-Alexendros/infraestructura-stack`. Ese 
 
 ## Verificación
 
-Ejecuta con Node 24.
+Ejecuta con Node 26.
 
 - afiladocs y Gráficas Nasve: `pnpm validate`.
 - atlaps y alexendros.me: `pnpm typecheck && pnpm lint && pnpm test`.

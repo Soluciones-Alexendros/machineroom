@@ -40,7 +40,7 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/reusable-node.yml
     with:
-      node-version: "22"
+      node-version: "26"
       package-manager: npm
       run-build: false
       run-test: false
@@ -237,7 +237,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: "24"
+          node-version: "26"
       - name: Generar diagramas
         run: make diagrams
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0

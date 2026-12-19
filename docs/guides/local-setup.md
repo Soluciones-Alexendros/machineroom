@@ -43,7 +43,7 @@ entornos controlados: `MR_PREFLIGHT_SKIP=1`.
 1. Clona el repo de producto, no este.
 2. Copia `.env.example` → `.env` y rellena placeholders (nunca commits de `.env`).
 3. Instala el toolchain del stack:
-   - **TS:** Node 22 + pnpm (versión de `packageManager` en `package.json`), `pnpm install --frozen-lockfile`
+   - **TS:** Node 26 + pnpm (versión de `packageManager` en `package.json`), `pnpm install --frozen-lockfile`
    - **Rust:** toolchain estable / MSRV documentado, `cargo test`
    - **Infra:** las tools que liste el Makefile (`terraform`, `actionlint`, …)
 4. Arranca con el comando del README del producto.

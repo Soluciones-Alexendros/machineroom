@@ -22,7 +22,7 @@ check_tool() {
 
 check_tool uv "instala uv: https://docs.astral.sh/uv/getting-started/installation/"
 check_tool cargo "instala Rust: https://rustup.rs"
-check_tool node "instala Node 22+ (nvm o el paquete de tu distro)"
+check_tool node "instala Node 26+ (nvm o el paquete de tu distro)"
 check_tool gh "instala GitHub CLI: https://cli.github.com"
 
 if [ "${#missing_tools[@]}" -gt 0 ]; then

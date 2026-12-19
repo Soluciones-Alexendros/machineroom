@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.2] - 2026-12-19
+
+### Changed
+
+- Node.js de CI, plantillas TypeScript, preflight y docs de flota pasa a **26** (LTS Lithium). `web-performance` 8.0.0 -> 8.0.1 (ejemplo Lighthouse). El mínimo documentado de npm trusted publishing (Node 22.14) no cambia.
+
 ## [12.1.1] - 2026-12-19
 
 ### Fixed
@@ -982,7 +988,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.1...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.2...HEAD
+[12.1.2]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.1...v12.1.2
 [12.1.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.0...v12.1.1
 [12.1.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.0.0...v12.1.0
 [12.0.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v11.3.1...v12.0.0
