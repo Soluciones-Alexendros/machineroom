@@ -85,9 +85,7 @@ def route(repo: Path, phase: str, *, bump: bool, note: str, init: bool = False) 
             f"{item['key']}={item['skill']}" + (f" → {item['replacement']}" if item["replacement"] else " (retired)")
             for item in stale
         )
-        raise ProjectConfigError(
-            f"stale handoffs in {project_path} ({detail}); update them to catalog skill names"
-        )
+        raise ProjectConfigError(f"stale handoffs in {project_path} ({detail}); update them to catalog skill names")
     skill = handoff_for_phase(project, phase)
     if skill is None or skill not in catalog:
         raise ProjectConfigError(f"unknown handoff skill for phase {phase}: {skill!r}")
