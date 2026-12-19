@@ -6,6 +6,16 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.6] - 2026-12-19
+
+### Added
+
+- `mr render` materializa el `SKILL.md` de cada superficie, perfiles, reglas y snippets MCP desde las fuentes únicas, con manifiesto de digest y pérdida declarada por superficie. Scripts, tests y referencias siguen viviendo solo en `skills/`. El gate `mr render --check` falla si un perfil o una skill cambia sin regenerar (#235). Esta fase no instala adaptadores `.claude` ni `.grok`. Repo `12.1.6` porque el PR toca `CHANGELOG.md` después de `v12.1.5`.
+
+### Changed
+
+- Las 18 skills declaran `compatibility: grok-build, claude-code, codex, opencode` y suben `metadata.version` en parche.
+
 ## [12.1.5] - 2026-12-19
 
 ### Changed
@@ -1006,7 +1016,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.5...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.6...HEAD
+[12.1.6]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.5...v12.1.6
 [12.1.5]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.4...v12.1.5
 [12.1.4]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.3...v12.1.4
 [12.1.3]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.2...v12.1.3

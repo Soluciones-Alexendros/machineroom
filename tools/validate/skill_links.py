@@ -54,6 +54,7 @@ TERM_SKIP_PARTS = {
     "dist",
     "build",
     "target",
+    "rendered",
 }
 
 LINK_SCAN_DIRS = ("docs", "templates")

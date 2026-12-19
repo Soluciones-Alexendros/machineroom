@@ -9,7 +9,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "9.0.3"
+  version: "9.0.4"
   domain: local
   type: atomic
   language: en
@@ -23,7 +23,7 @@ metadata:
     - optimization
   execution: local-maintenance
   health: integrated
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 disable-model-invocation: true
 ---

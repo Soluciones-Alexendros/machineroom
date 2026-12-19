@@ -35,6 +35,10 @@ DERIVED_FILES = (
     ".cursor/rules/machineroom.mdc",
     ".claude/rules/machineroom.md",
     ".grok/rules/machineroom.md",
+    "rendered/claude-code/rules/machineroom.md",
+    "rendered/cursor/rules/machineroom.mdc",
+    "rendered/grok-agents-window/rules/machineroom.md",
+    "rendered/grok-tui/rules/machineroom.md",
 )
 SECTION_START = "## Instruction sources (SSOT)"
 ROW = re.compile(r"^\|\s*(?P<name>[a-z][a-z-]+)\s*\|\s*`(?P<owner>[^`]+)`\s*\|\s*$")

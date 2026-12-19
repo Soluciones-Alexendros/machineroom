@@ -25,7 +25,7 @@ metadata:
   keywords:
     - {name}
     - fixture
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 ---
 # {name}
 """
@@ -71,7 +71,7 @@ def test_registry_schema_and_modes(tmp_path: Path) -> None:
     assert entry["version"] == "1.2.3"
     assert entry["domain"] == "role"
     assert entry["type"] == "atomic"
-    assert entry["compatibility"] == "grok-build, codex, opencode"
+    assert entry["compatibility"] == "grok-build, claude-code, codex, opencode"
     assert entry["keywords"] == ["role-a", "fixture"]
     assert entry["entry"] == "skills/role-a/SKILL.md"
     files = {item["path"]: item for item in entry["files"]}

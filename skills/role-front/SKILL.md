@@ -10,7 +10,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.0"
+  version: "8.0.1"
   domain: role
   type: atomic
   language: en
@@ -23,7 +23,7 @@ metadata:
     - forms
     - contracts
   execution: role-front
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

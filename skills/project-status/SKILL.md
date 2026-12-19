@@ -10,7 +10,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "10.0.1"
+  version: "10.0.2"
   domain: project
   type: orchestrator
   language: en
@@ -22,7 +22,7 @@ metadata:
     - release
     - branch-cleanup
   execution: project-status
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

@@ -74,6 +74,14 @@ if [ "$FULL" = 1 ]; then
   echo "[3b] render_execution_contract.py --check (generated surface rules)"
   uv run --project tools python3 tools/contracts/render_execution_contract.py --check --root "$ROOT"
 
+  echo "[3b1] mr render --check (skills, profiles, rules, MCP)"
+  if [ -n "${MR_BIN:-}" ]; then
+    "$MR_BIN" render --check --root "$ROOT"
+  else
+    echo "ERROR: mr binary required for render --check" >&2
+    exit 1
+  fi
+
   echo "[3b2] contract_parity.py (neutral SSOT vs generated Cursor rule vs sessionStart pointer)"
   uv run --project tools python3 tools/validate/contract_parity.py
 

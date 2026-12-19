@@ -288,12 +288,12 @@ def check_catalog(root: Path, names: set[str]) -> None:
 def check_compatibility(skill: str, fm: dict[str, Any]) -> None:
     raw = str(fm.get("compatibility", ""))
     parts = {part.strip() for part in raw.split(",") if part.strip()}
-    if parts != {"grok-build", "codex", "opencode"}:
-        err(skill, f"compatibility debe ser grok-build, codex, opencode: {raw!r}")
+    if parts != {"grok-build", "claude-code", "codex", "opencode"}:
+        err(skill, f"compatibility debe ser grok-build, claude-code, codex, opencode: {raw!r}")
 
 
 def check_skill_md_locations(root: Path) -> None:
-    skip = {".git", ".worktrees", ".venv", "node_modules", "dist", ".cache", ".tmp-agent"}
+    skip = {".git", ".worktrees", ".venv", "node_modules", "dist", ".cache", ".tmp-agent", "rendered"}
     skills = (root / "skills").resolve()
     for path in root.rglob("SKILL.md"):
         if any(part in skip for part in path.parts):

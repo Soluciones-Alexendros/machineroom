@@ -5,7 +5,7 @@ description: >-
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "1.0.0"
+  version: "1.0.1"
   domain: plan
   type: orchestrator
   language: en
@@ -16,7 +16,7 @@ metadata:
     - react-loop
     - dod
     - industrial-pipeline
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
 ---
 

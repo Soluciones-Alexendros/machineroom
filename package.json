@@ -1,6 +1,6 @@
 {
   "name": "machineroom",
-  "version": "12.1.5",
+  "version": "12.1.6",
   "description": "Machineroom — agentic pipeline: spec → schemas/tests → code → validate → integrate → declarative status",
   "private": true,
   "keywords": [

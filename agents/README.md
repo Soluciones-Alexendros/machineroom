@@ -30,26 +30,25 @@ Semantic rules enforced by `tools/validate/agents.py`:
 
 ## Harness output
 
-Grok Build (Cursor-compatible layout) is the only harness with agent files:
+`mr render` is the native generator. It materializes `.cursor/agents/mr-<profile>.md`
+and prepared profile files under `rendered/<surface>/agents/`. `tools/agents/generate.py`
+stays as the Cursor byte twin used by `tools/validate/agents.py`.
 
 ```bash
-uv run --project tools python3 tools/agents/generate.py            # write
-uv run --project tools python3 tools/agents/generate.py --check    # drift = exit 1
+mr render                 # write
+mr render --check         # drift = exit 1
 ```
 
-It materializes `.cursor/agents/mr-<profile>.md` deterministically and
-idempotently. Those files are generated and committed; edit the YAML, never the
-Markdown.
+Generated files are committed; edit the YAML, never the Markdown.
 
-Codex CLI and OpenCode receive **skills only** (`.agents/skills/`,
-`.opencode/skills/`). Codex has no agent-file layer, so for it this registry is
-the authoritative description of the profiles and the generator emits nothing.
+Codex has no agent-file layer, so for it this registry is the authoritative
+description of the profiles and the renderer emits no Codex agent files. The
+loss is recorded in `rendered/manifest.json`.
 
-OpenCode V2 does have subagents. `mr install --harness opencode` derives
-`.opencode/agents/mr-<profile>.md` from the generated `.cursor/agents` files:
-`mode: subagent`, and read-only profiles (`orchestrator`, `reviewer`, planner,
-verifier) deny `edit` and `shell`. Implementers inherit permissions and stay
-bound by the `forbidden` list in the registry.
+OpenCode V2 does have subagents. Prepared files live under
+`rendered/opencode/agents/`. `mr install --harness opencode` still derives
+`.opencode/agents/mr-<profile>.md` from `.cursor/agents` until a later install
+phase: `mode: subagent`, and read-only profiles deny `edit` and `shell`.
 
 The agent list in `skills/project-machineroom/references/harnesses.md` is not
 updated by this change: M11 (#170) rewrites that reference together with the

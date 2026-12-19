@@ -25,7 +25,7 @@ metadata:
   language: en
   keywords:
     - {name}
-compatibility: grok-build, codex, opencode
+compatibility: grok-build, claude-code, codex, opencode
 ---
 # {name}
 """

@@ -9,7 +9,7 @@ stay as short pointers outside their own concept; `tools/validate/docs_ssot.py`
 reads the table below, checks that the owner still states the concept and fails
 when another instruction file restates it. Generated copies of
 `execution-contract` are derivatives, not owners: they are checked by
-`tools/contracts/render_execution_contract.py --check`.
+`tools/contracts/render_execution_contract.py --check` and `mr render --check`.
 
 | Concept            | Single source                          |
 | ------------------ | -------------------------------------- |
@@ -51,7 +51,7 @@ metadata:
 ---
 ```
 
-Optional spec fields (`compatibility`, `allowed-tools`) may be added when they add value. `compatibility` is the closed set `grok-build, codex, opencode` for every catalog skill; OpenCode V2 reads the catalog but does not interpret this field or `allowed-tools`.
+Optional spec fields (`compatibility`, `allowed-tools`) may be added when they add value. `compatibility` is the closed set `grok-build, claude-code, codex, opencode` for every catalog skill; OpenCode V2 reads the catalog but does not interpret this field or `allowed-tools`.
 
 ## Description (template)
 
