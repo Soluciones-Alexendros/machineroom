@@ -140,7 +140,8 @@ jobs:
       - name: Include release inventory
         run: |
           set -euo pipefail
-          PYTHONPATH=tools python3 -m harness.bootstrap "machineroom-${VERSION}.tar" "${VERSION}" --append-lock
+          runtime/target/x86_64-unknown-linux-musl/release/mr release lock --append \
+            --archive "machineroom-${VERSION}.tar" --version "${VERSION}"
           gzip -n "machineroom-${VERSION}.tar"
       - name: Checksum source archive
         run: sha256sum "${ARCHIVE}" > SHA256SUMS
@@ -151,14 +152,13 @@ jobs:
           tar --same-permissions -xzf "${ARCHIVE}" -C "$EXTRACT"
           PACKAGE="$EXTRACT/machineroom-${VERSION}"
           test -d "$PACKAGE"
+          "$PACKAGE/bin/mr" release lock --check --root "$PACKAGE"
           PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PACKAGE/tools" python3 - "$PACKAGE" <<'PY'
           import sys
           from pathlib import Path
-          from harness.bootstrap import verify_release_lock
           from harness.runtime import PAYLOAD_CURSOR, PAYLOAD_DIRS, PAYLOAD_FILES
 
           package = Path(sys.argv[1])
-          verify_release_lock(package, required=True)
           missing = []
           for relative in (*PAYLOAD_DIRS, *PAYLOAD_CURSOR):
               if not (package / relative).is_dir():
@@ -263,10 +263,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
-        with:
-          python-version: "3.12"
-          enable-cache: false
       - name: Resolve version
         id: version
         env:

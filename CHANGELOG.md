@@ -6,6 +6,16 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.7] - 2026-12-19
+
+### Added
+
+- `mr release lock` genera, verifica e inserta `machineroom.lock` con el mismo formato y los mismos digestos que el generador Python. El test de equivalencia compara ambos bytes sobre el mismo árbol y el mismo tar (#236).
+
+### Changed
+
+- `release.yml`, la matriz e2e y los smokes de instalación escriben y verifican el lock con el binario `mr`. El camino de inventario de la release deja de invocar `python3 -m harness.bootstrap`. El smoke post-release ya no instala Python/uv. Repo `12.1.7` porque el PR toca `CHANGELOG.md` y el circuito de release después de `v12.1.6`.
+
 ## [12.1.6] - 2026-12-19
 
 ### Added
@@ -1016,7 +1026,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.6...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.7...HEAD
+[12.1.7]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.6...v12.1.7
 [12.1.6]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.5...v12.1.6
 [12.1.5]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.4...v12.1.5
 [12.1.4]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.3...v12.1.4

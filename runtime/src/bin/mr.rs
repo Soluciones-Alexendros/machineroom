@@ -1,7 +1,7 @@
 use machineroom_runtime::{
     Result, activation, catalog, doctor, doctor_fast, hook, lifecycle, packages, plan_run,
-    plan_worker, promote, registered, release, render, repair, router, sandbox, status, update,
-    validate_release,
+    plan_worker, promote, registered, release, release_lock, render, repair, router, sandbox,
+    status, update, validate_release,
 };
 use serde_json::{Value, json};
 use std::ffi::OsString;
@@ -33,6 +33,8 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr route [TEXT] [--repo DIR] [--catalog DIR] [--context] [--top N] [--json]
        mr hook session-start|route-context|shell-gate --protocol claude|grok-tui|cursor
        mr render [--root DIR] [--check] [--json]
+       mr release lock [--root DIR] [--check] [--json]
+       mr release lock --append --archive TAR --version VERSION
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
@@ -840,6 +842,18 @@ fn run() -> Result<u8> {
             );
         }
         return hook::run(hook::parse_args(&parsed)?).map(|code| code as u8);
+    }
+    if command == "release" {
+        let mut parsed = Vec::new();
+        for value in &args {
+            parsed.push(
+                value
+                    .to_str()
+                    .ok_or("release arguments must be UTF-8")?
+                    .to_owned(),
+            );
+        }
+        return release_lock::run(release_lock::parse_args(&parsed)?);
     }
     if command == "render" {
         let mut parsed = Vec::new();

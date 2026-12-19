@@ -47,9 +47,7 @@ stage() {
 }
 pack() {
   local root=$1 assets=$2
-  PYTHONPATH="$ROOT/tools" python3 -c \
-    'import sys; from pathlib import Path; from harness.bootstrap import write_release_lock; write_release_lock(Path(sys.argv[1]))' \
-    "$root/machineroom-$VERSION"
+  "$root/machineroom-$VERSION/bin/mr" release lock --root "$root/machineroom-$VERSION"
   mkdir -p "$assets"
   tar -czf "$assets/machineroom-$VERSION.tar.gz" -C "$root" "machineroom-$VERSION"
 }
