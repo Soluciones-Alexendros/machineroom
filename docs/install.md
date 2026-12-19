@@ -129,11 +129,11 @@ mr install --harness opencode --user
 mr install --harness claude-code --user
 ```
 
-| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                      |
-| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------ |
-| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule) |
-| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                           |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                   |
+| Arnés       | Destino de proyecto | Destino de usuario                           | Componentes                                                   |
+| ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
+| Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                |
 | Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
 El detalle de componentes, manifiestos y migración de `~/.codex/skills` está en
