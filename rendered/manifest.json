@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generator": "mr render",
   "sources": {
     "skills": "skills/",
@@ -78,907 +78,3225 @@
       "path": ".claude/rules/machineroom.md",
       "surface": "claude-code",
       "component": "rules",
-      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3"
+      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": ".cursor/agents/mr-orchestrator.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "545dc33a9b144ecabcdf96c2516d227c8df8b9b5287da5ec9ea7e073e83214e0"
+      "sha256": "545dc33a9b144ecabcdf96c2516d227c8df8b9b5287da5ec9ea7e073e83214e0",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/agents/mr-planner.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "8424ea5e42ff089520d133f31e680df9bb87624fe29d86856b27ba092c4b0879"
+      "sha256": "8424ea5e42ff089520d133f31e680df9bb87624fe29d86856b27ba092c4b0879",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/agents/mr-programmer.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "9f11a5ede297481931428c241bd3f07d5120e1f266d646d005f9cd03f9005b52"
+      "sha256": "9f11a5ede297481931428c241bd3f07d5120e1f266d646d005f9cd03f9005b52",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/agents/mr-reviewer.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "e9fe4e537f8a1ed8b2238b284a40a086b4ee5f3ecaf18cbdd4bc7f8fe03fe01f"
+      "sha256": "e9fe4e537f8a1ed8b2238b284a40a086b4ee5f3ecaf18cbdd4bc7f8fe03fe01f",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/agents/mr-verifier.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "f784031f4240205798e6d0cee60e46c18fec9ec7dfc5bad86bef94cc5ef19b7f"
+      "sha256": "f784031f4240205798e6d0cee60e46c18fec9ec7dfc5bad86bef94cc5ef19b7f",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/agents/mr-worker.md",
       "surface": "cursor",
       "component": "profiles",
-      "sha256": "7ecfb1b5b2db42e08bc216aebae66dd7486a9dbe6564e3583e4c393d797b1552"
+      "sha256": "7ecfb1b5b2db42e08bc216aebae66dd7486a9dbe6564e3583e4c393d797b1552",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to body+declared-loss on cursor"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to body+declared-loss on cursor"
+        }
+      ]
     },
     {
       "path": ".cursor/rules/machineroom.mdc",
       "surface": "cursor",
       "component": "rules",
-      "sha256": "d9fc342eb8b9bd39fe8d97facf7b0afede228083f40cb873a8e983054c6c32be"
+      "sha256": "d9fc342eb8b9bd39fe8d97facf7b0afede228083f40cb873a8e983054c6c32be",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": ".grok/rules/machineroom.md",
       "surface": "grok-tui",
       "component": "rules",
-      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3"
+      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": "rendered/claude-code/agents/mr-orchestrator.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "e100be48bde12b9aba3dc39d397aed403eef20f071279a4bcce8b639f17b44c3"
+      "sha256": "e100be48bde12b9aba3dc39d397aed403eef20f071279a4bcce8b639f17b44c3",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/agents/mr-planner.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "9847d54d33be2221dd998d7758c0672b6b660d689a410b423febf1f6b39d0abc"
+      "sha256": "9847d54d33be2221dd998d7758c0672b6b660d689a410b423febf1f6b39d0abc",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/agents/mr-programmer.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "28d36cdefb53cea44ce7b0cf5d6fe98aed1de3466591136a111b7a00ff75e951"
+      "sha256": "28d36cdefb53cea44ce7b0cf5d6fe98aed1de3466591136a111b7a00ff75e951",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/agents/mr-reviewer.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "2025300194d5fc5191a6510f44ab57272a3a409c1af8a1fa7d3da144714dda48"
+      "sha256": "2025300194d5fc5191a6510f44ab57272a3a409c1af8a1fa7d3da144714dda48",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/agents/mr-verifier.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "c809537917eee9bef8ba6da66c1a16d8a8fe3d1f12cd1e5816253d13dbe7cbd7"
+      "sha256": "c809537917eee9bef8ba6da66c1a16d8a8fe3d1f12cd1e5816253d13dbe7cbd7",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/agents/mr-worker.md",
       "surface": "claude-code",
       "component": "profiles",
-      "sha256": "2ca6542810873bbcf61e02d252a1929ac68cbc332f0ba0e3263d18ba57312023"
+      "sha256": "2ca6542810873bbcf61e02d252a1929ac68cbc332f0ba0e3263d18ba57312023",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on claude-code"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on claude-code"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on claude-code"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/mcp.json",
       "surface": "claude-code",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d"
+      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/rules/machineroom.md",
       "surface": "claude-code",
       "component": "rules",
-      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3"
+      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": "rendered/claude-code/skills/local-maintenance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9"
+      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/local-security/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c"
+      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/plan-agentic-loop/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "ced4019fc50e8a89f897e73186a0a06b7a8c7dd1c78b3b0def0722783ac405f2"
+      "sha256": "ced4019fc50e8a89f897e73186a0a06b7a8c7dd1c78b3b0def0722783ac405f2",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/plan-spec-driven/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "f99179999f9fe105da55c33d2ec5006ff2a54e1e254c58a85434f56a85817e85"
+      "sha256": "f99179999f9fe105da55c33d2ec5006ff2a54e1e254c58a85434f56a85817e85",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/plan-specification/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "9d1cc7c15ad4a6688da13e61f9549722e94dcdda20d995c0c050223f1b57af82"
+      "sha256": "9d1cc7c15ad4a6688da13e61f9549722e94dcdda20d995c0c050223f1b57af82",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/plan-testing/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "6cc8efd75a8382833fcf39fb457803f8ce12b84db9d5fc514bd7985614b79812"
+      "sha256": "6cc8efd75a8382833fcf39fb457803f8ce12b84db9d5fc514bd7985614b79812",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/project-architecture/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "efcd01b21ddb3fcd3df6152f09484318a9fa3e4fb645096eefd3cf7055fd8a2c"
+      "sha256": "efcd01b21ddb3fcd3df6152f09484318a9fa3e4fb645096eefd3cf7055fd8a2c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/project-definition-of-done/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "14cf559a13bdc26a44273d48c36a331566ec3027a6b52d0d569f5ce815afe953"
+      "sha256": "14cf559a13bdc26a44273d48c36a331566ec3027a6b52d0d569f5ce815afe953",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/project-machineroom/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "d982e1159645f43e17cfd08b02bfa8bac225847f0f28d312483f58c29ac8dbac"
+      "sha256": "d982e1159645f43e17cfd08b02bfa8bac225847f0f28d312483f58c29ac8dbac",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/project-status/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "eeb7d0fdfb35ff75dcbc333b40cc2947bfb20f93e05c01a9fbc57aa699a1f31d"
+      "sha256": "eeb7d0fdfb35ff75dcbc333b40cc2947bfb20f93e05c01a9fbc57aa699a1f31d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/role-back/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "74f23abebcd77ba8f029e00b48615c35b4a6fbc7c286c3ba5f581deba8471c26"
+      "sha256": "74f23abebcd77ba8f029e00b48615c35b4a6fbc7c286c3ba5f581deba8471c26",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/role-clean-code/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "595b09452eca007443445c4891f5b3de3cdff95cd73fd5fb3921eed69f16d2ce"
+      "sha256": "595b09452eca007443445c4891f5b3de3cdff95cd73fd5fb3921eed69f16d2ce",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/role-front/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "008bfef0dee7b290721ba913432f8871f45e0945986230d88f8067d10ef10c31"
+      "sha256": "008bfef0dee7b290721ba913432f8871f45e0945986230d88f8067d10ef10c31",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/role-linux/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "9721632d347408c275d1e376796da754b1ac417beab0f5f138a6f48a8d57f71d"
+      "sha256": "9721632d347408c275d1e376796da754b1ac417beab0f5f138a6f48a8d57f71d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/web-compliance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "86dca7c9b19a42d012dcd0b9814d27b64a93101cc08fe35fe74a01bff5f3b1c1"
+      "sha256": "86dca7c9b19a42d012dcd0b9814d27b64a93101cc08fe35fe74a01bff5f3b1c1",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/web-design-system-audit/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "4c576d1c099c4e6c354bf46171d4bd4928e6837dbc248da418648277ef756a7a"
+      "sha256": "4c576d1c099c4e6c354bf46171d4bd4928e6837dbc248da418648277ef756a7a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/web-owasp/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "197584aff3ef3452939623abd8ac873216f70d44024155b5161d7a3ac218265a"
+      "sha256": "197584aff3ef3452939623abd8ac873216f70d44024155b5161d7a3ac218265a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/claude-code/skills/web-performance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "ee6fbbe210d23fd0cba2fe011df04f65103c3d1a836d1de285cab53de317da28"
+      "sha256": "ee6fbbe210d23fd0cba2fe011df04f65103c3d1a836d1de285cab53de317da28",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "compatibility",
+          "reason": "Claude Code accepts compatibility and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Claude Code accepts license and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/codex/mcp.toml",
       "surface": "codex",
       "component": "mcp",
-      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588"
+      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/local-maintenance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "023666573ce24c0188243aeab9065106ec41468b9f0249a6026600f411b65205"
+      "sha256": "023666573ce24c0188243aeab9065106ec41468b9f0249a6026600f411b65205",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/local-security/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "40bd6f262f9f70e63dbe61c0bec79d676566f9434b65caac242c458b6b9ebf0c"
+      "sha256": "40bd6f262f9f70e63dbe61c0bec79d676566f9434b65caac242c458b6b9ebf0c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/plan-agentic-loop/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "d0de1ba4cdceaba18820f302002bfc698bb025226b057e94e88a538b81c9ad41"
+      "sha256": "d0de1ba4cdceaba18820f302002bfc698bb025226b057e94e88a538b81c9ad41",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/plan-spec-driven/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "cac7021966d9f73fbed3a7ec9137a08ecd15ca2dea2fab7fc4438d0d33f3f58f"
+      "sha256": "cac7021966d9f73fbed3a7ec9137a08ecd15ca2dea2fab7fc4438d0d33f3f58f",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/plan-specification/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "679a263622fa1aaa0285a8791b735dd2838c0dcb366a98e9e6cb15a18e0e50d2"
+      "sha256": "679a263622fa1aaa0285a8791b735dd2838c0dcb366a98e9e6cb15a18e0e50d2",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/plan-testing/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "b145cb65cded09c57756de9f4b9bbd54b0b32399ac8ee4dd5172067824e3906d"
+      "sha256": "b145cb65cded09c57756de9f4b9bbd54b0b32399ac8ee4dd5172067824e3906d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/project-architecture/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "0c0bb0afe475a08f925a4af53eac0bef27e0223b0f51b77ed78787cc4aadf5a5"
+      "sha256": "0c0bb0afe475a08f925a4af53eac0bef27e0223b0f51b77ed78787cc4aadf5a5",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/project-definition-of-done/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "8cafa1255869999992f34f1c6c225c37bea8185c399ec5696241b30a9821f351"
+      "sha256": "8cafa1255869999992f34f1c6c225c37bea8185c399ec5696241b30a9821f351",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/project-machineroom/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "92f27d5905055c4cf58778aa3050c9c9ed67b42880db6baa19b6a4e75e73d70b"
+      "sha256": "92f27d5905055c4cf58778aa3050c9c9ed67b42880db6baa19b6a4e75e73d70b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/project-status/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "b9cecee791470ff5c14f386ca1f1b03b6f3ba7eeb269ca8ff92b655f58dc85fb"
+      "sha256": "b9cecee791470ff5c14f386ca1f1b03b6f3ba7eeb269ca8ff92b655f58dc85fb",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/role-back/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "bbe6fbc7a271014815c9b80b89849194ca3bd76dd4ec18d443bc37db11871e8a"
+      "sha256": "bbe6fbc7a271014815c9b80b89849194ca3bd76dd4ec18d443bc37db11871e8a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/role-clean-code/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "f030b77c7fd9bb17e60db5dc08bdc919587973548cddbf813450e7f69dbda747"
+      "sha256": "f030b77c7fd9bb17e60db5dc08bdc919587973548cddbf813450e7f69dbda747",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/role-front/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "1b29db1692494d500e7b2c240b39b585fa952eab6dfb6995c3f498bb54df58b7"
+      "sha256": "1b29db1692494d500e7b2c240b39b585fa952eab6dfb6995c3f498bb54df58b7",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/role-linux/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "2e74faa50b8b6a19f441fc0d1ca16dcb9f4b2ff52170140842be55b8c2fcd74a"
+      "sha256": "2e74faa50b8b6a19f441fc0d1ca16dcb9f4b2ff52170140842be55b8c2fcd74a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/web-compliance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "ce560b80d2ba429b4dd9712e59451cc417687f5066878cbed7961a67ee1fbc2e"
+      "sha256": "ce560b80d2ba429b4dd9712e59451cc417687f5066878cbed7961a67ee1fbc2e",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/web-design-system-audit/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "9ff020f2b1519cd2f87543beb0ea3ee829d575749aa3c608d2968949d6919eae"
+      "sha256": "9ff020f2b1519cd2f87543beb0ea3ee829d575749aa3c608d2968949d6919eae",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/web-owasp/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "06263ecf70010d763612a75b4064b64844f237e1f4e5909eb49e0bec5cb53313"
+      "sha256": "06263ecf70010d763612a75b4064b64844f237e1f4e5909eb49e0bec5cb53313",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/codex/skills/web-performance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "6f9205a3333ba9950d686a89630544ed221a732a51957a7d7693fd3787d09f25"
+      "sha256": "6f9205a3333ba9950d686a89630544ed221a732a51957a7d7693fd3787d09f25",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "disable-model-invocation",
+          "reason": "Codex Agent Skills frontmatter has no disable-model-invocation field"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/mcp.json",
       "surface": "cursor",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d"
+      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/rules/machineroom.mdc",
       "surface": "cursor",
       "component": "rules",
-      "sha256": "d9fc342eb8b9bd39fe8d97facf7b0afede228083f40cb873a8e983054c6c32be"
+      "sha256": "d9fc342eb8b9bd39fe8d97facf7b0afede228083f40cb873a8e983054c6c32be",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": "rendered/cursor/skills/local-maintenance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "693e7cf6886c86266d53ece852ff32dc2975290bfbb318a0aeffd3511b2ac125"
+      "sha256": "693e7cf6886c86266d53ece852ff32dc2975290bfbb318a0aeffd3511b2ac125",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/local-security/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "93cc95f9bdcf66ef3874222b27ed579324166f5821a1f19609ba94c08235114c"
+      "sha256": "93cc95f9bdcf66ef3874222b27ed579324166f5821a1f19609ba94c08235114c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/plan-agentic-loop/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "d0de1ba4cdceaba18820f302002bfc698bb025226b057e94e88a538b81c9ad41"
+      "sha256": "d0de1ba4cdceaba18820f302002bfc698bb025226b057e94e88a538b81c9ad41",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/plan-spec-driven/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "cac7021966d9f73fbed3a7ec9137a08ecd15ca2dea2fab7fc4438d0d33f3f58f"
+      "sha256": "cac7021966d9f73fbed3a7ec9137a08ecd15ca2dea2fab7fc4438d0d33f3f58f",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/plan-specification/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "679a263622fa1aaa0285a8791b735dd2838c0dcb366a98e9e6cb15a18e0e50d2"
+      "sha256": "679a263622fa1aaa0285a8791b735dd2838c0dcb366a98e9e6cb15a18e0e50d2",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/plan-testing/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "b145cb65cded09c57756de9f4b9bbd54b0b32399ac8ee4dd5172067824e3906d"
+      "sha256": "b145cb65cded09c57756de9f4b9bbd54b0b32399ac8ee4dd5172067824e3906d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/project-architecture/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "0c0bb0afe475a08f925a4af53eac0bef27e0223b0f51b77ed78787cc4aadf5a5"
+      "sha256": "0c0bb0afe475a08f925a4af53eac0bef27e0223b0f51b77ed78787cc4aadf5a5",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/project-definition-of-done/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "8cafa1255869999992f34f1c6c225c37bea8185c399ec5696241b30a9821f351"
+      "sha256": "8cafa1255869999992f34f1c6c225c37bea8185c399ec5696241b30a9821f351",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/project-machineroom/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "92f27d5905055c4cf58778aa3050c9c9ed67b42880db6baa19b6a4e75e73d70b"
+      "sha256": "92f27d5905055c4cf58778aa3050c9c9ed67b42880db6baa19b6a4e75e73d70b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/project-status/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "b9cecee791470ff5c14f386ca1f1b03b6f3ba7eeb269ca8ff92b655f58dc85fb"
+      "sha256": "b9cecee791470ff5c14f386ca1f1b03b6f3ba7eeb269ca8ff92b655f58dc85fb",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/role-back/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "bbe6fbc7a271014815c9b80b89849194ca3bd76dd4ec18d443bc37db11871e8a"
+      "sha256": "bbe6fbc7a271014815c9b80b89849194ca3bd76dd4ec18d443bc37db11871e8a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/role-clean-code/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "f030b77c7fd9bb17e60db5dc08bdc919587973548cddbf813450e7f69dbda747"
+      "sha256": "f030b77c7fd9bb17e60db5dc08bdc919587973548cddbf813450e7f69dbda747",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/role-front/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "1b29db1692494d500e7b2c240b39b585fa952eab6dfb6995c3f498bb54df58b7"
+      "sha256": "1b29db1692494d500e7b2c240b39b585fa952eab6dfb6995c3f498bb54df58b7",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/role-linux/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "2e74faa50b8b6a19f441fc0d1ca16dcb9f4b2ff52170140842be55b8c2fcd74a"
+      "sha256": "2e74faa50b8b6a19f441fc0d1ca16dcb9f4b2ff52170140842be55b8c2fcd74a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/web-compliance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "ce560b80d2ba429b4dd9712e59451cc417687f5066878cbed7961a67ee1fbc2e"
+      "sha256": "ce560b80d2ba429b4dd9712e59451cc417687f5066878cbed7961a67ee1fbc2e",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/web-design-system-audit/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "9ff020f2b1519cd2f87543beb0ea3ee829d575749aa3c608d2968949d6919eae"
+      "sha256": "9ff020f2b1519cd2f87543beb0ea3ee829d575749aa3c608d2968949d6919eae",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/web-owasp/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "06263ecf70010d763612a75b4064b64844f237e1f4e5909eb49e0bec5cb53313"
+      "sha256": "06263ecf70010d763612a75b4064b64844f237e1f4e5909eb49e0bec5cb53313",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/cursor/skills/web-performance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "6f9205a3333ba9950d686a89630544ed221a732a51957a7d7693fd3787d09f25"
+      "sha256": "6f9205a3333ba9950d686a89630544ed221a732a51957a7d7693fd3787d09f25",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Cursor catalog field does not authorize; execution stays in tools/execution"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-orchestrator.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "545dc33a9b144ecabcdf96c2516d227c8df8b9b5287da5ec9ea7e073e83214e0"
+      "sha256": "545dc33a9b144ecabcdf96c2516d227c8df8b9b5287da5ec9ea7e073e83214e0",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-planner.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "8424ea5e42ff089520d133f31e680df9bb87624fe29d86856b27ba092c4b0879"
+      "sha256": "8424ea5e42ff089520d133f31e680df9bb87624fe29d86856b27ba092c4b0879",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-programmer.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "9f11a5ede297481931428c241bd3f07d5120e1f266d646d005f9cd03f9005b52"
+      "sha256": "9f11a5ede297481931428c241bd3f07d5120e1f266d646d005f9cd03f9005b52",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-reviewer.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "e9fe4e537f8a1ed8b2238b284a40a086b4ee5f3ecaf18cbdd4bc7f8fe03fe01f"
+      "sha256": "e9fe4e537f8a1ed8b2238b284a40a086b4ee5f3ecaf18cbdd4bc7f8fe03fe01f",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-verifier.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "f784031f4240205798e6d0cee60e46c18fec9ec7dfc5bad86bef94cc5ef19b7f"
+      "sha256": "f784031f4240205798e6d0cee60e46c18fec9ec7dfc5bad86bef94cc5ef19b7f",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/agents/mr-worker.md",
       "surface": "grok-agents-window",
       "component": "profiles",
-      "sha256": "7ecfb1b5b2db42e08bc216aebae66dd7486a9dbe6564e3583e4c393d797b1552"
+      "sha256": "7ecfb1b5b2db42e08bc216aebae66dd7486a9dbe6564e3583e4c393d797b1552",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-agents-window"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-agents-window"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-agents-window"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/mcp.json",
       "surface": "grok-agents-window",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d"
+      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/rules/machineroom.md",
       "surface": "grok-agents-window",
       "component": "rules",
-      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3"
+      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": "rendered/grok-agents-window/skills/local-maintenance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9"
+      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/local-security/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c"
+      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/plan-agentic-loop/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "df7dc35ec42190b2f45e5a3758795d84ed2b814c4c4631eb5f8f6b498a0f56f5"
+      "sha256": "df7dc35ec42190b2f45e5a3758795d84ed2b814c4c4631eb5f8f6b498a0f56f5",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/plan-spec-driven/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "97cac37d49931316f7f07e2426cda1ee625b1d6d35ea32aa8238404f97ece881"
+      "sha256": "97cac37d49931316f7f07e2426cda1ee625b1d6d35ea32aa8238404f97ece881",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/plan-specification/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "005c97e5692d15de0f6e243c2faf7f057407e6ac39959bc3cf93e07632b707f4"
+      "sha256": "005c97e5692d15de0f6e243c2faf7f057407e6ac39959bc3cf93e07632b707f4",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/plan-testing/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "1805aa3b62b583362a60a38e2288d215beb3e7d42e7e19692dd9e4e08fd503e3"
+      "sha256": "1805aa3b62b583362a60a38e2288d215beb3e7d42e7e19692dd9e4e08fd503e3",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/project-architecture/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "ad220be06ca275729a236aab2ee813a2052e01a0c9550d1e59043063bfab103b"
+      "sha256": "ad220be06ca275729a236aab2ee813a2052e01a0c9550d1e59043063bfab103b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/project-definition-of-done/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "6d5f66c43bb70d78f4135484167d36eac49cc7952a0b226c647279c29c563c13"
+      "sha256": "6d5f66c43bb70d78f4135484167d36eac49cc7952a0b226c647279c29c563c13",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/project-machineroom/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "6b973a7925e8cb3b14f384acd3f5a08fd624720a4aec1eef819d1c1f87f27a65"
+      "sha256": "6b973a7925e8cb3b14f384acd3f5a08fd624720a4aec1eef819d1c1f87f27a65",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/project-status/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "f7b7a3c18f9c1d5add651110b8526e09aff0cd010e2292e5d587ede47f808d0d"
+      "sha256": "f7b7a3c18f9c1d5add651110b8526e09aff0cd010e2292e5d587ede47f808d0d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/role-back/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "0482082a500171f71de522613c00e2b8cf3332b4712d6963f73fbeaad8b31683"
+      "sha256": "0482082a500171f71de522613c00e2b8cf3332b4712d6963f73fbeaad8b31683",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/role-clean-code/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "3f49332fa71b8dd8e5ab63e15a36ddb8386fa99a316f5b9625ffdce01446ac5d"
+      "sha256": "3f49332fa71b8dd8e5ab63e15a36ddb8386fa99a316f5b9625ffdce01446ac5d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/role-front/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "5fa04a32bc854228e5d1fafd049b4ed93c7bb215a65903cafd6c4fb313927fa7"
+      "sha256": "5fa04a32bc854228e5d1fafd049b4ed93c7bb215a65903cafd6c4fb313927fa7",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/role-linux/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "29e583807a251a470482fa7f6cb5976762c02598029a03fe0fd12ddf8eb2c19a"
+      "sha256": "29e583807a251a470482fa7f6cb5976762c02598029a03fe0fd12ddf8eb2c19a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/web-compliance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "91bea0974c49a99897d186afb2625534bae59df831cbcc838af3d8b06c5cb09e"
+      "sha256": "91bea0974c49a99897d186afb2625534bae59df831cbcc838af3d8b06c5cb09e",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/web-design-system-audit/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "77d445c64a0ed24bd818d28c3a799ff6df2ec86e5acd66962a74eb16de3bf003"
+      "sha256": "77d445c64a0ed24bd818d28c3a799ff6df2ec86e5acd66962a74eb16de3bf003",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/web-owasp/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "bf793eda97461d56b36f770ff3d3a3a2a29a74d241c918cc6ab101dec48d895b"
+      "sha256": "bf793eda97461d56b36f770ff3d3a3a2a29a74d241c918cc6ab101dec48d895b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-agents-window/skills/web-performance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "17a4eaf7f7cb7b468abce7cdca181ec3de8a83a6b7dfc4134ead6f54e47860b1"
+      "sha256": "17a4eaf7f7cb7b468abce7cdca181ec3de8a83a6b7dfc4134ead6f54e47860b1",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-orchestrator.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "82b55d31f78f83574cec42d15a32068e9074bfe793d40c28babf0ad066eda1c5"
+      "sha256": "82b55d31f78f83574cec42d15a32068e9074bfe793d40c28babf0ad066eda1c5",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-planner.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "70047a7ada7e4c000d98c183d603b4d42ee93f74d8315ecc8ddeef2d1c512093"
+      "sha256": "70047a7ada7e4c000d98c183d603b4d42ee93f74d8315ecc8ddeef2d1c512093",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-programmer.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "6df51c83ff342db18e9ff07d3cec87cb550c443c8b0e00f0200ebd3397e6988a"
+      "sha256": "6df51c83ff342db18e9ff07d3cec87cb550c443c8b0e00f0200ebd3397e6988a",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-reviewer.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "4e2f7ac2eb4472c7a7b689ec97bd49110b8328d589500e66183517da3169a472"
+      "sha256": "4e2f7ac2eb4472c7a7b689ec97bd49110b8328d589500e66183517da3169a472",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-verifier.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "5f6b24a90816cde702fc3d73d9d8002d85b6af14e57a0fa9fde4025db651ad18"
+      "sha256": "5f6b24a90816cde702fc3d73d9d8002d85b6af14e57a0fa9fde4025db651ad18",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/agents/mr-worker.md",
       "surface": "grok-tui",
       "component": "profiles",
-      "sha256": "0e6031e6408545d699f3dfae6168206a5f3f0db1372a92479a15dc2a2dfd2eff"
+      "sha256": "0e6031e6408545d699f3dfae6168206a5f3f0db1372a92479a15dc2a2dfd2eff",
+      "capability": "imposed",
+      "loss": [
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to disallowedTools+declared-loss on grok-tui"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on grok-tui"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissionMode+declared-loss on grok-tui"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/mcp.toml",
       "surface": "grok-tui",
       "component": "mcp",
-      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588"
+      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/rules/machineroom.md",
       "surface": "grok-tui",
       "component": "rules",
-      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3"
+      "sha256": "7f283828f7ce73ace2bd99d8c5e7bc6e31050f1a7363e412f370184c0eb83da3",
+      "capability": "instructed",
+      "loss": []
     },
     {
       "path": "rendered/grok-tui/skills/local-maintenance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9"
+      "sha256": "113ae8cfaca2b550138ffef1fc363e522e57bffa95d723c9a82452333fa659a9",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/local-security/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c"
+      "sha256": "97c19f9116939a6b4c2abb49cbb83b5b7e1e7d290bc75aa0a82168b8f3681b3c",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/plan-agentic-loop/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "df7dc35ec42190b2f45e5a3758795d84ed2b814c4c4631eb5f8f6b498a0f56f5"
+      "sha256": "df7dc35ec42190b2f45e5a3758795d84ed2b814c4c4631eb5f8f6b498a0f56f5",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/plan-spec-driven/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "97cac37d49931316f7f07e2426cda1ee625b1d6d35ea32aa8238404f97ece881"
+      "sha256": "97cac37d49931316f7f07e2426cda1ee625b1d6d35ea32aa8238404f97ece881",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/plan-specification/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "005c97e5692d15de0f6e243c2faf7f057407e6ac39959bc3cf93e07632b707f4"
+      "sha256": "005c97e5692d15de0f6e243c2faf7f057407e6ac39959bc3cf93e07632b707f4",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/plan-testing/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "1805aa3b62b583362a60a38e2288d215beb3e7d42e7e19692dd9e4e08fd503e3"
+      "sha256": "1805aa3b62b583362a60a38e2288d215beb3e7d42e7e19692dd9e4e08fd503e3",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/project-architecture/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "ad220be06ca275729a236aab2ee813a2052e01a0c9550d1e59043063bfab103b"
+      "sha256": "ad220be06ca275729a236aab2ee813a2052e01a0c9550d1e59043063bfab103b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/project-definition-of-done/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "6d5f66c43bb70d78f4135484167d36eac49cc7952a0b226c647279c29c563c13"
+      "sha256": "6d5f66c43bb70d78f4135484167d36eac49cc7952a0b226c647279c29c563c13",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/project-machineroom/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "6b973a7925e8cb3b14f384acd3f5a08fd624720a4aec1eef819d1c1f87f27a65"
+      "sha256": "6b973a7925e8cb3b14f384acd3f5a08fd624720a4aec1eef819d1c1f87f27a65",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/project-status/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "f7b7a3c18f9c1d5add651110b8526e09aff0cd010e2292e5d587ede47f808d0d"
+      "sha256": "f7b7a3c18f9c1d5add651110b8526e09aff0cd010e2292e5d587ede47f808d0d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/role-back/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "0482082a500171f71de522613c00e2b8cf3332b4712d6963f73fbeaad8b31683"
+      "sha256": "0482082a500171f71de522613c00e2b8cf3332b4712d6963f73fbeaad8b31683",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/role-clean-code/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "3f49332fa71b8dd8e5ab63e15a36ddb8386fa99a316f5b9625ffdce01446ac5d"
+      "sha256": "3f49332fa71b8dd8e5ab63e15a36ddb8386fa99a316f5b9625ffdce01446ac5d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/role-front/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "5fa04a32bc854228e5d1fafd049b4ed93c7bb215a65903cafd6c4fb313927fa7"
+      "sha256": "5fa04a32bc854228e5d1fafd049b4ed93c7bb215a65903cafd6c4fb313927fa7",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/role-linux/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "29e583807a251a470482fa7f6cb5976762c02598029a03fe0fd12ddf8eb2c19a"
+      "sha256": "29e583807a251a470482fa7f6cb5976762c02598029a03fe0fd12ddf8eb2c19a",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/web-compliance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "91bea0974c49a99897d186afb2625534bae59df831cbcc838af3d8b06c5cb09e"
+      "sha256": "91bea0974c49a99897d186afb2625534bae59df831cbcc838af3d8b06c5cb09e",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/web-design-system-audit/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "77d445c64a0ed24bd818d28c3a799ff6df2ec86e5acd66962a74eb16de3bf003"
+      "sha256": "77d445c64a0ed24bd818d28c3a799ff6df2ec86e5acd66962a74eb16de3bf003",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/web-owasp/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "bf793eda97461d56b36f770ff3d3a3a2a29a74d241c918cc6ab101dec48d895b"
+      "sha256": "bf793eda97461d56b36f770ff3d3a3a2a29a74d241c918cc6ab101dec48d895b",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/grok-tui/skills/web-performance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "17a4eaf7f7cb7b468abce7cdca181ec3de8a83a6b7dfc4134ead6f54e47860b1"
+      "sha256": "17a4eaf7f7cb7b468abce7cdca181ec3de8a83a6b7dfc4134ead6f54e47860b1",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "Grok accepts allowed-tools and does not apply it"
+        },
+        {
+          "field": "compatibility",
+          "reason": "Grok accepts compatibility and does not apply it"
+        },
+        {
+          "field": "effort",
+          "reason": "Grok accepts effort and does not apply it"
+        },
+        {
+          "field": "license",
+          "reason": "Grok accepts license and does not apply it"
+        },
+        {
+          "field": "model",
+          "reason": "Grok accepts model and does not apply it"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-orchestrator.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "875cf48412101c1f6855a8fd21584ef416cd50008dbc591418c4a28b71b6ec6d"
+      "sha256": "875cf48412101c1f6855a8fd21584ef416cd50008dbc591418c4a28b71b6ec6d",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-planner.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "2f8402375772c68affda285e264ae6651710ffe85713f927643de58d99963f44"
+      "sha256": "2f8402375772c68affda285e264ae6651710ffe85713f927643de58d99963f44",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-programmer.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "9b609bd08c98c4174c5276a0875547d02a8b0ff908c4bdcfbb1ac87cb8837972"
+      "sha256": "9b609bd08c98c4174c5276a0875547d02a8b0ff908c4bdcfbb1ac87cb8837972",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-reviewer.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "ca027d5a4c55301cd5fe4e37b408d4e892f2d590206c74bbe776006c56ca5ffe"
+      "sha256": "ca027d5a4c55301cd5fe4e37b408d4e892f2d590206c74bbe776006c56ca5ffe",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-verifier.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "2e1531c27a8f932367fad2fbcae090357008a43a38dbbc8f36b163f027729214"
+      "sha256": "2e1531c27a8f932367fad2fbcae090357008a43a38dbbc8f36b163f027729214",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/agents/mr-worker.md",
       "surface": "opencode",
       "component": "profiles",
-      "sha256": "36e12df04b9ed47bab3f2f58874f2164d6de33cca56d2a67902a511986d995fa"
+      "sha256": "36e12df04b9ed47bab3f2f58874f2164d6de33cca56d2a67902a511986d995fa",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed_skills",
+          "reason": "allowed_skills maps to declared-loss on opencode"
+        },
+        {
+          "field": "forbidden",
+          "reason": "forbidden maps to declared-loss on opencode"
+        },
+        {
+          "field": "handoffs",
+          "reason": "handoffs maps to declared-loss on opencode"
+        },
+        {
+          "field": "hooks",
+          "reason": "profile source has no per-profile hooks; session hooks stay in mr hook (#234)"
+        },
+        {
+          "field": "mcpServers",
+          "reason": "profile source has no per-profile mcpServers; global MCP snippets stay prepared for #237"
+        },
+        {
+          "field": "read_scope",
+          "reason": "read_scope maps to declared-loss on opencode"
+        },
+        {
+          "field": "write_scope",
+          "reason": "write_scope maps to permissions+declared-loss on opencode"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/mcp.json",
       "surface": "opencode",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d"
+      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "capability": "not_expressible",
+      "loss": [
+        {
+          "field": "settings-merge",
+          "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/local-maintenance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "419531a7866c61c79b1c838458cbc148ab73b052e954970bdf3948595f4190ff"
+      "sha256": "419531a7866c61c79b1c838458cbc148ab73b052e954970bdf3948595f4190ff",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/local-security/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e755b14b6a660ff86bf5131a8fe22433a5573c0d47d6d5b9295faa56632739d4"
+      "sha256": "e755b14b6a660ff86bf5131a8fe22433a5573c0d47d6d5b9295faa56632739d4",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/plan-agentic-loop/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "40f16bbdec200ac994ac3e112ed5ff5eaba5b02fd0f54b85793f9437e82239c6"
+      "sha256": "40f16bbdec200ac994ac3e112ed5ff5eaba5b02fd0f54b85793f9437e82239c6",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/plan-spec-driven/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e02e55eb5e0ea96e45a71fb60434c44cbccadec627b5362aed790d317b6afd5f"
+      "sha256": "e02e55eb5e0ea96e45a71fb60434c44cbccadec627b5362aed790d317b6afd5f",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/plan-specification/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "fc2b5d44403391ead9293a023fe2c2d4141f7ef7efeba4c2dddcae3b0dd15376"
+      "sha256": "fc2b5d44403391ead9293a023fe2c2d4141f7ef7efeba4c2dddcae3b0dd15376",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/plan-testing/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "98eace01604a758e607463dc370ccf1773a26ebcd8c76a29191c7acb09cbf286"
+      "sha256": "98eace01604a758e607463dc370ccf1773a26ebcd8c76a29191c7acb09cbf286",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/project-architecture/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "2072928e27e50a5ed206a32c7bb7827a3a079f0f3b4d4a4617804131c2702b42"
+      "sha256": "2072928e27e50a5ed206a32c7bb7827a3a079f0f3b4d4a4617804131c2702b42",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/project-definition-of-done/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "95d136bac35fd1f5d061c74bb5cde3965cfa1eee97fc4abf5c5da63a1d1c77f4"
+      "sha256": "95d136bac35fd1f5d061c74bb5cde3965cfa1eee97fc4abf5c5da63a1d1c77f4",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/project-machineroom/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "29ba344b1934a5e4f5a3b1d3b3debde2fd9208af0cea8fa24185a054b190fea6"
+      "sha256": "29ba344b1934a5e4f5a3b1d3b3debde2fd9208af0cea8fa24185a054b190fea6",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/project-status/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "6e78fd0455ea7c67067ef0826cd1f76ab094de2b84d14e037d5f743b03d05144"
+      "sha256": "6e78fd0455ea7c67067ef0826cd1f76ab094de2b84d14e037d5f743b03d05144",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/role-back/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "3b1bbb0214437d721521d13843dd805a3e66dc89bcfea252a50699a0c099906e"
+      "sha256": "3b1bbb0214437d721521d13843dd805a3e66dc89bcfea252a50699a0c099906e",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/role-clean-code/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "997197c854388981a4c22c1526500bae87d88e43001d1e8452d800509c553676"
+      "sha256": "997197c854388981a4c22c1526500bae87d88e43001d1e8452d800509c553676",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/role-front/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e77ed0baec9a995e3c3536f135ece8753296d919aa63fc402c05c50618772ed7"
+      "sha256": "e77ed0baec9a995e3c3536f135ece8753296d919aa63fc402c05c50618772ed7",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/role-linux/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "da95915e384e56a1c617460f80dbed9d06d5347f6bae596e790f97ab0d427947"
+      "sha256": "da95915e384e56a1c617460f80dbed9d06d5347f6bae596e790f97ab0d427947",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/web-compliance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "92139c2226d8d748b38d24e00dba26549420395d5ae6f3e5d17323821b640dd0"
+      "sha256": "92139c2226d8d748b38d24e00dba26549420395d5ae6f3e5d17323821b640dd0",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/web-design-system-audit/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "70aba5a49da1483ac02ac019747c8141d5ec015ec3b4c5cb806cf6bb0022c488"
+      "sha256": "70aba5a49da1483ac02ac019747c8141d5ec015ec3b4c5cb806cf6bb0022c488",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/web-owasp/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "d40df4a339a9358b527efb29665c19ff85e97be9a13456d14faa9ad2b0f3bbf8"
+      "sha256": "d40df4a339a9358b527efb29665c19ff85e97be9a13456d14faa9ad2b0f3bbf8",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     },
     {
       "path": "rendered/opencode/skills/web-performance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "0182e64e0b3286acbfded1eaad22a1fcb09cbd676138b8b809a89ba423b168fb"
+      "sha256": "0182e64e0b3286acbfded1eaad22a1fcb09cbd676138b8b809a89ba423b168fb",
+      "capability": "instructed",
+      "loss": [
+        {
+          "field": "allowed-tools",
+          "reason": "OpenCode V2 ignores allowed-tools"
+        },
+        {
+          "field": "compatibility",
+          "reason": "OpenCode V2 ignores compatibility"
+        }
+      ]
     }
   ],
   "losses": [
@@ -986,7 +3304,7 @@
       "surface": "claude-code",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of operator MCP settings is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "claude-code",
@@ -1034,7 +3352,7 @@
       "surface": "codex",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of config.toml is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "codex",
@@ -1088,7 +3406,7 @@
       "surface": "cursor",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of operator MCP settings is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "cursor",
@@ -1142,7 +3460,7 @@
       "surface": "grok-agents-window",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of operator MCP settings is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "grok-agents-window",
@@ -1208,7 +3526,7 @@
       "surface": "grok-tui",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of config.toml is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "grok-tui",
@@ -1274,7 +3592,7 @@
       "surface": "opencode",
       "component": "mcp",
       "field": "settings-merge",
-      "reason": "prepared snippet only; surgical merge of operator MCP settings is issue #237"
+      "reason": "rendered snippet is not the live settings file; surface install merges registered keys"
     },
     {
       "surface": "opencode",

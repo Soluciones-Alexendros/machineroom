@@ -592,6 +592,24 @@ jobs:
               --work /e2e/work/run
           done
 
+  coexistence-matrix:
+    name: coexistence-matrix
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build runtime
+        run: cargo build --locked --manifest-path runtime/Cargo.toml --bins
+      - name: Coexistence matrix
+        env:
+          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
+        run: bash scripts/tests/test_coexistence_matrix.sh
+
   arch-canary-manual:
     if: github.event_name == 'workflow_dispatch'
     strategy:
@@ -639,6 +657,7 @@ jobs:
         distro-smoke,
         runtime-rust,
         e2e-install-matrix,
+        coexistence-matrix,
       ]
     if: always()
     permissions: {}
@@ -654,7 +673,7 @@ jobs:
           REQUIRED_JOBS: >-
             preflight pipeline-python pipeline-node canon gates private-denylist
             changes diagrams readiness security codeql sast distro-smoke runtime-rust
-            e2e-install-matrix
+            e2e-install-matrix coexistence-matrix
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
           ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams readiness' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}

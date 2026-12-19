@@ -37,6 +37,7 @@ Cada instalación materializa directorios y registra lo que posee:
 | `<target>/skills/<name>/.machineroom-skill.json` | nombre, versión, digest del paquete y `sha256`/modo por archivo |
 | `<target>/.machineroom-install.json`             | arnés, alcance, versión de origen, digests y ficheros           |
 | `<target>/.machineroom-install-journal.json`     | journal write-ahead; se borra tras una instalación correcta     |
+| `<surface-root>/.machineroom-surface.json`       | superficie, ficheros copiados y registro del merge de settings  |
 
 `mr doctor` valida el manifiesto de instalación y cada digest; un paquete manipulado o
 incompleto es un fallo de nivel A. `mr repair` re-materializa un arnés desviado desde el

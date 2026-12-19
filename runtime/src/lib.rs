@@ -31,6 +31,7 @@ pub mod render;
 pub mod repair;
 pub mod router;
 pub mod sandbox;
+pub mod surface;
 pub mod update;
 
 const STATE_LIMIT: u64 = 4 * 1024 * 1024;
