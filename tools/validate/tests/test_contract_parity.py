@@ -28,10 +28,13 @@ def _parity() -> ModuleType:
 
 def test_rule_is_the_ssot() -> None:
     parity = _parity()
+    parity.check_source()
     parity.check_rule()
+    source = parity.SOURCE.read_text(encoding="utf-8")
     text = parity.RULE.read_text(encoding="utf-8")
     assert "alwaysApply: true" in text
-    assert "# Contrato de ejecución de machineroom" in text
+    assert "# Contrato de ejecución de machineroom" in source
+    assert source in text
 
 
 def test_hook_digest_matches_the_rule() -> None:

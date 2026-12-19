@@ -51,7 +51,7 @@ bash scripts/tests/test_arch_sandbox_vm.sh \
 
 Versioned under `.cursor/` (Cursor-compatible layout; installed skills are **not** committed; run `mr install --harness grok-build`):
 
-- `.cursor/rules/machineroom.mdc` (`alwaysApply: true`)
+- `.cursor/rules/machineroom.mdc` (`alwaysApply: true`; generated from `docs/contracts/execution-contract.md`)
 - `.cursor/hooks.json` (`mr hook session-start|route-context|shell-gate --protocol cursor`)
 - `.cursor/agents/mr-verifier.md`
 - `tools/validate/tests/test_shell_gate.py`

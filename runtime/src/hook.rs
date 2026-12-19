@@ -131,7 +131,7 @@ fn rule_digest(path: &Path) -> Result<String> {
 
 fn session_summary(digest: &str) -> String {
     format!(
-        "Machineroom Cursor contract (SSOT: .cursor/rules/machineroom.mdc): \
+        "Machineroom Cursor contract (SSOT: docs/contracts/execution-contract.md): \
          Spanish with the operator, technical ids in English. Product mutation only via \
          tools/execution run_registered; allowed-tools is not authorization. Never call a \
          skip, missing dependency or not_run a PASS. Routing and phases: repo AGENTS.md. \

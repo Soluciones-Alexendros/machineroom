@@ -1,17 +1,18 @@
-"""Contract parity: the Cursor rule is the SSOT and the hook only points at it.
+"""Contract parity: the neutral source owns the prose; generated rules and the hook only point.
 
 Checks, in order:
-1. `.cursor/rules/machineroom.mdc` exists, keeps YAML frontmatter and sets
+1. ``docs/contracts/execution-contract.md`` exists and has no client frontmatter.
+2. ``.cursor/rules/machineroom.mdc`` exists, keeps YAML frontmatter and sets
    ``alwaysApply: true``.
-2. ``mr hook session-start --protocol cursor`` emits a summary whose
-   ``rule_sha256=`` prefix matches the current rule digest.
-3. The hook does not copy the rule body: no line longer than the pointer budget
+3. ``mr hook session-start --protocol cursor`` emits a summary whose
+   ``rule_sha256=`` prefix matches the current generated Cursor rule digest.
+4. The hook does not copy the rule body: no line longer than the pointer budget
    is taken verbatim from the rule.
-4. ``scripts/cursor-user-rule.sh`` prints that same rule file.
+5. ``scripts/cursor-user-rule.sh`` prints that same generated Cursor rule file.
 
 Failure output is ``FAIL <component> <function>: <detail>`` with exit code 1, or
-``not_run``/exit 3 when the rule is missing, so a missing artifact is never read
-as a green gate.
+``not_run``/exit 3 when the source or the generated rule is missing, so a missing
+artifact is never read as a green gate.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from native_hook import mr_bin, run_hook  # noqa: E402
 
+SOURCE = ROOT / "docs" / "contracts" / "execution-contract.md"
 RULE = ROOT / ".cursor" / "rules" / "machineroom.mdc"
 USER_RULE_SCRIPT = ROOT / "scripts" / "cursor-user-rule.sh"
 DIGEST_PREFIX = "rule_sha256="
@@ -45,7 +47,7 @@ class ParityError(RuntimeError):
 
 
 def rule_digest(path: Path | None = None) -> str:
-    """SHA-256 of the rule bytes (current ``RULE`` unless overridden)."""
+    """SHA-256 of the generated Cursor rule bytes (current ``RULE`` unless overridden)."""
     return hashlib.sha256((path or RULE).read_bytes()).hexdigest()
 
 
@@ -73,8 +75,19 @@ def hook_payload(binary: Path | None = None) -> dict[str, str]:
     return payload
 
 
+def check_source() -> None:
+    """The SSOT document must exist without client frontmatter."""
+    if not SOURCE.is_file():
+        raise ParityError("check_source", f"missing {SOURCE}")
+    text = SOURCE.read_text(encoding="utf-8")
+    if text.startswith("---\n"):
+        raise ParityError("check_source", "execution-contract source must not carry client frontmatter")
+    if "run_registered" not in text:
+        raise ParityError("check_source", "execution-contract source no longer states run_registered")
+
+
 def check_rule() -> None:
-    """The SSOT rule must exist with frontmatter that applies always."""
+    """The generated Cursor rule must exist with frontmatter that applies always."""
     if not RULE.is_file():
         raise ParityError("check_rule", f"missing {RULE}")
     text = RULE.read_text(encoding="utf-8")
@@ -85,10 +98,13 @@ def check_rule() -> None:
         raise ParityError("check_rule", "rule must set alwaysApply: true")
     if not re.search(r"^description:\s*\S", frontmatter, re.MULTILINE):
         raise ParityError("check_rule", "rule must declare a description")
+    source_body = SOURCE.read_text(encoding="utf-8")
+    if source_body not in text:
+        raise ParityError("check_rule", "generated Cursor rule body does not contain the neutral source")
 
 
 def check_hook_digest() -> None:
-    """The hook summary must carry the digest of the current rule."""
+    """The hook summary must carry the digest of the current generated Cursor rule."""
     context = hook_payload()["additional_context"]
     match = re.search(rf"{DIGEST_PREFIX}([0-9a-f]+)", context)
     if match is None:
@@ -123,7 +139,7 @@ def check_hook_is_a_pointer() -> None:
 
 
 def check_user_rule_script() -> None:
-    """The paste helper must print the same SSOT file."""
+    """The paste helper must print the same generated Cursor rule."""
     if not USER_RULE_SCRIPT.is_file():
         raise ParityError("check_user_rule_script", f"missing {USER_RULE_SCRIPT}")
     text = USER_RULE_SCRIPT.read_text(encoding="utf-8")
@@ -132,6 +148,7 @@ def check_user_rule_script() -> None:
 
 
 CHECKS = (
+    check_source,
     check_rule,
     check_hook_digest,
     check_hook_is_a_pointer,
@@ -140,6 +157,9 @@ CHECKS = (
 
 
 def main() -> int:
+    if not SOURCE.is_file():
+        print(f"not_run: contract source missing: {SOURCE}", file=sys.stderr)
+        return 3
     if not RULE.is_file():
         print(f"not_run: contract rule missing: {RULE}", file=sys.stderr)
         return 3
