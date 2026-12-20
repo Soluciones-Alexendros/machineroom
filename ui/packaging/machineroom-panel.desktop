@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MachineRoom
+GenericName=Panel de estado
+Comment=Estado de MachineRoom en Claude Code, Grok Build y OpenCode
+Exec=machineroom-panel
+Icon=machineroom-panel
+Terminal=false
+Categories=Development;Utility;
+Keywords=machineroom;agentes;skills;estado;
+StartupWMClass=machineroom-panel

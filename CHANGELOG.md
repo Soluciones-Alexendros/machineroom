@@ -6,6 +6,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.4.0] - 2026-12-20
+
+### Added
+
+- Panel de estado de escritorio en Tauri 2 (`ui/`, binario `machineroom-panel`): un piloto para el runtime y otro para cada agente de la instalación única (Claude Code, Grok Build y OpenCode). Verde es correcto y en reposo, azul en funcionamiento, ámbar avisos y rojo errores. Cada piloto lista las comprobaciones que no pasan. Los datos salen de `mr doctor --harness all --user` y `mr doctor --fast` del runtime instalado, y la actividad de `/proc`; el panel solo lee ([docs/panel.md](docs/panel.md)).
+- `packaging/arch/panel-git/PKGBUILD` (`machineroom-panel-git`) con entrada `.desktop` e icono para Arch/Omarchy.
+- Tests de clasificación de pilotos con salidas reales de `mr doctor` (`ui/src-tauri/tests/classify.rs`).
+
 ## [12.3.0] - 2026-12-20
 
 ### Changed
@@ -1107,7 +1115,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.3.0...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.4.0...HEAD
+[12.4.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.3.0...v12.4.0
 [12.3.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.1...v12.3.0
 [12.2.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...v12.2.1
 [12.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.2.0

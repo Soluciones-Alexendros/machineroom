@@ -1,0 +1,51 @@
+# Panel de estado de MachineRoom (Tauri 2) desde la rama de desarrollo.
+# Lee el runtime instalado por `machineroom` / `machineroom-git` y no lo sustituye.
+pkgname=machineroom-panel-git
+pkgver=12.4.0.r0.g000000000
+pkgrel=1
+pkgdesc='MachineRoom status panel: per-agent LEDs and documentation (Tauri 2)'
+arch=('x86_64')
+url='https://github.com/Soluciones-Alexendros/machineroom'
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2' 'libsoup3')
+makedepends=('git' 'python' 'rust')
+optdepends=('machineroom: runtime that the panel checks (or machineroom-git)')
+provides=('machineroom-panel')
+conflicts=('machineroom-panel')
+options=('!lto')
+source=("machineroom::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/machineroom"
+  local version
+  version=$(python -c 'import tomllib; print(tomllib.load(open("ui/src-tauri/Cargo.toml","rb"))["package"]["version"])')
+  printf '%s.r%s.g%s\n' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=9 HEAD)"
+}
+
+prepare() {
+  export CARGO_HOME="$srcdir/cargo"
+  cargo fetch --locked --manifest-path "$srcdir/machineroom/ui/src-tauri/Cargo.toml" --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  export CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo build --frozen --release --manifest-path "$srcdir/machineroom/ui/src-tauri/Cargo.toml"
+}
+
+check() {
+  export CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo test --frozen --release --manifest-path "$srcdir/machineroom/ui/src-tauri/Cargo.toml"
+}
+
+package() {
+  local ui="$srcdir/machineroom/ui"
+  install -Dm0755 "$srcdir/target/release/machineroom-panel" "$pkgdir/usr/bin/machineroom-panel"
+  install -Dm0644 "$ui/packaging/machineroom-panel.desktop" \
+    "$pkgdir/usr/share/applications/machineroom-panel.desktop"
+  install -Dm0644 "$ui/src-tauri/icons/icon.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/machineroom-panel.png"
+  install -Dm0644 "$srcdir/machineroom/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Ventana principal: solo los comandos propios del panel",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
