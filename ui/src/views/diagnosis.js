@@ -1,6 +1,7 @@
 // Vista Diagnóstico: todas las comprobaciones con su explicación, remedio,
-// comando para reproducirlas y enlace a la documentación. Solo lee: arreglar
-// desde el panel llega en F3 con confirmación.
+// comando para reproducirlas y enlace a la documentación. «Arreglar» solo
+// aparece cuando el backend reconoce el remedio como acción del catálogo.
+import * as dialog from "../action-dialog.js";
 import * as api from "../api.js";
 import { copy } from "../clipboard.js";
 import * as store from "../store.js";
@@ -81,6 +82,15 @@ function fixBlock(fix) {
     { class: `fix ${fix.scope}` },
     el("p", {}, el("strong", {}, "Remedio: "), fix.summary)
   );
+  if (fix.action) {
+    const button = el(
+      "button",
+      { type: "button", class: "fix-run" },
+      "Arreglar…"
+    );
+    button.addEventListener("click", () => dialog.open(fix.action));
+    box.append(button);
+  }
   if (fix.argv) {
     if (fix.dry_run)
       box.append(

@@ -89,6 +89,7 @@ const SNAPSHOT = {
           summary: "Reinstalar la instalación única.",
           argv: ["mr", "install", "--harness", "all", "--user", "--verify"],
           dry_run: ["mr", "install", "--harness", "all", "--user", "--dry-run"],
+          action: { id: "reinstall-agent", harness: "all" },
         },
       },
     ]),
@@ -97,10 +98,49 @@ const SNAPSHOT = {
 
 // Se ejecuta en la página antes que sus scripts.
 function mockTauri(snapshot) {
-  const listeners = [];
+  const listeners = {};
+  const MR = "/rt/bin/mr";
+  const PLANS = {
+    "diagnose-runtime": {
+      title: "Diagnosticar el runtime",
+      confirm: "none",
+      command: [MR, "diagnose", "--runtime", "/rt", "--json"],
+    },
+    "reinstall-agent": {
+      title: "Reinstalar todos los agentes",
+      confirm: "normal",
+      command: [MR, "install", "--harness", "all", "--user", "--verify"],
+      preview: [MR, "install", "--harness", "all", "--user", "--dry-run"],
+      verify: [MR, "doctor", "--harness", "all", "--user"],
+    },
+    "update-apply": {
+      title: "Actualizar MachineRoom",
+      confirm: "reinforced",
+      confirm_word: "actualizar",
+      command: [MR, "update", "--apply", "--json"],
+      preview: [MR, "update", "--check", "--json"],
+    },
+    rollback: {
+      title: "Volver a la versión anterior",
+      confirm: "reinforced",
+      confirm_word: "revertir",
+      command: [MR, "rollback", "--json"],
+    },
+  };
+  const plan = (action) => ({
+    action,
+    description: "descripción",
+    preview: null,
+    verify: null,
+    confirm_word: null,
+    mutates: PLANS[action.id].confirm !== "none",
+    ...PLANS[action.id],
+  });
+  const journal = [];
   window.__calls = [];
-  window.__emit = (payload) =>
-    listeners.forEach((handler) => handler({ payload }));
+  window.__runs = [];
+  window.__emit = (payload, name = "status://changed") =>
+    (listeners[name] ?? []).forEach((handler) => handler({ payload }));
   window.__TAURI__ = {
     core: {
       invoke: async (command, args) => {
@@ -117,12 +157,42 @@ function mockTauri(snapshot) {
             checked_at: Math.floor(Date.now() / 1000),
           };
         }
+        if (command === "machineroom_actions")
+          return Object.keys(PLANS).map((id) => plan({ id }));
+        if (command === "machineroom_action_plan") return plan(args.action);
+        if (command === "machineroom_journal") return [...journal];
+        if (command === "machineroom_action_run") {
+          window.__runs.push(args);
+          const p = plan(args.action);
+          const argv = args.preview ? p.preview : p.command;
+          window.__emit(
+            { stream: "stdout", text: `ejecutando ${argv[1]}` },
+            "action://line"
+          );
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          const result = args.preview
+            ? "previewed"
+            : p.confirm === "none"
+              ? "done"
+              : "resolved";
+          const outcome = {
+            action: args.action,
+            title: p.title,
+            preview: args.preview,
+            result,
+            run: { argv, code: 0, millis: 1200, tail: ["{}"], outcome: null },
+            verify: null,
+          };
+          const entry = { at: Math.floor(Date.now() / 1000), ...outcome };
+          journal.unshift(entry);
+          window.__emit(entry, "action://done");
+          return outcome;
+        }
         throw new Error(`comando desconocido ${command}`);
       },
     },
     event: {
-      listen: async (name, handler) =>
-        name === "status://changed" && listeners.push(handler),
+      listen: async (name, handler) => (listeners[name] ??= []).push(handler),
     },
   };
 }
@@ -186,7 +256,10 @@ test("abre al instante desde la cache, sin lanzar una comprobación completa", a
   assert.match(meta, /versión 12\.5\.0/);
   assert.match(meta, /hace 10 min/);
   assert.match(meta, /dato guardado/);
-  assert.deepEqual(await page.evaluate(() => window.__calls), [
+  // Solo lecturas baratas: estado guardado, catálogo e historial; nunca doctor.
+  assert.deepEqual((await page.evaluate(() => window.__calls)).sort(), [
+    "machineroom_actions",
+    "machineroom_journal",
     "machineroom_status",
   ]);
   // El detalle de doctor se pinta como texto, nunca como HTML.
@@ -239,7 +312,7 @@ test("la paleta filtra sin acentos y ejecuta con Intro", async () => {
   );
   await page.keyboard.type("documentacion");
   assert.deepEqual(await page.locator("#palette-list li").allTextContents(), [
-    "Ir a Documentación3",
+    "Ir a Documentación4",
   ]);
   await page.keyboard.press("Enter");
   assert.equal(
@@ -358,5 +431,104 @@ test("un hallazgo de Estado lleva a su ficha en Diagnóstico", async () => {
     () =>
       document.querySelector("#check-grok-build--discovery-duplicates")?.open
   );
+  await page.close();
+});
+
+test("Arreglar desde Diagnóstico simula, confirma, ejecuta y queda en el historial", async () => {
+  const { page, errors } = await open(
+    SNAPSHOT,
+    "#/diagnostico/opencode/opencode-mcp"
+  );
+  const row = page.locator("#check-opencode--opencode-mcp");
+  await page.waitForFunction(
+    () => document.querySelector("#check-opencode--opencode-mcp")?.open
+  );
+  await row.locator(".fix-run").click();
+  const dialog = page.locator("#action-dialog");
+  await dialog.waitFor();
+  assert.equal(
+    await dialog.locator("h2").textContent(),
+    "Reinstalar todos los agentes"
+  );
+  assert.equal(
+    await dialog.locator("#action-command").textContent(),
+    "mr install --harness all --user --verify"
+  );
+  await dialog.locator("#action-preview").click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#action-dialog .result")
+      .textContent.includes("Simulación")
+  );
+  assert.match(
+    await dialog.locator(".output").textContent(),
+    /ejecutando install/
+  );
+  await dialog.locator("#action-run").click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#action-dialog .result")
+      .textContent.startsWith("Resuelto")
+  );
+  assert.deepEqual(await page.evaluate(() => window.__runs), [
+    { action: { id: "reinstall-agent", harness: "all" }, preview: true },
+    { action: { id: "reinstall-agent", harness: "all" }, preview: false },
+  ]);
+  await dialog.locator("#action-close").click();
+  await page.keyboard.press("3");
+  await page.waitForFunction(
+    () => document.querySelectorAll("#journal .entry").length === 2
+  );
+  assert.match(
+    await page.locator("#journal .entry").first().textContent(),
+    /Reinstalar todos los agentes.*Resuelto/
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Mantenimiento: lo que solo lee corre solo y lo arriesgado pide escribir la palabra", async () => {
+  const { page, errors } = await open(SNAPSHOT, "#/mantenimiento");
+  await page.waitForSelector('[data-action="diagnose-runtime"]');
+  await page.locator('[data-action="diagnose-runtime"]').click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#action-dialog .result")?.textContent === "Hecho"
+  );
+  await page.locator("#action-close").click();
+
+  await page.locator('[data-action="update-apply"]').click();
+  const run = page.locator("#action-run");
+  assert.equal(await run.isDisabled(), true);
+  await page.locator("#action-confirm").fill("actualiza");
+  assert.equal(await run.isDisabled(), true);
+  await page.locator("#action-confirm").fill("Actualizar");
+  assert.equal(await run.isDisabled(), false);
+  await run.click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#action-dialog .result")
+      .textContent.startsWith("Resuelto")
+  );
+  await page.locator("#action-close").click();
+
+  // Sin simulación: no hay botón «Simular».
+  await page.locator('[data-action="rollback"]').click();
+  assert.equal(await page.locator("#action-preview").count(), 0);
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page.locator("#action-dialog").evaluate((node) => node.open),
+    false
+  );
+  assert.deepEqual(
+    (await page.evaluate(() => window.__runs)).map((run) => run.action.id),
+    ["diagnose-runtime", "update-apply"]
+  );
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("accion volver");
+  assert.deepEqual(await page.locator("#palette-list li").allTextContents(), [
+    "Acción: Volver a la versión anterior",
+  ]);
+  assert.deepEqual(errors, []);
   await page.close();
 });

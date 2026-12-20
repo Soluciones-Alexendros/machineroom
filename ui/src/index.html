@@ -31,6 +31,15 @@
         </button>
         <button
           role="tab"
+          id="tab-maintenance"
+          data-route="mantenimiento"
+          aria-selected="false"
+          aria-controls="view-maintenance"
+        >
+          Mantenimiento
+        </button>
+        <button
+          role="tab"
           id="tab-docs"
           data-route="docs"
           aria-selected="false"
@@ -112,6 +121,22 @@
         <p id="diag-delta" class="delta" aria-live="polite"></p>
         <div id="diag-groups"></div>
         <p id="diag-toast" class="toast" role="status" aria-live="polite"></p>
+      </section>
+
+      <section
+        id="view-maintenance"
+        role="tabpanel"
+        aria-labelledby="tab-maintenance"
+        hidden
+      >
+        <p class="meta">
+          Solo acciones del catálogo de <code>mr</code>, una a la vez. Las que
+          cambian algo se simulan primero, piden confirmación y se verifican
+          después.
+        </p>
+        <div id="actions" class="actions-grid"></div>
+        <h2>Historial</h2>
+        <ul id="journal" class="journal"></ul>
       </section>
 
       <section id="view-docs" role="tabpanel" aria-labelledby="tab-docs" hidden>

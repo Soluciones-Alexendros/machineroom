@@ -25,3 +25,28 @@ export function onChange(handler) {
   if (!listen) return;
   listen("status://changed", (event) => handler(event.payload));
 }
+
+/** Planes del catálogo cerrado de acciones (vista Mantenimiento). */
+export const actions = () => invoke("machineroom_actions");
+
+/** Plan de una acción (`{ id, … }`) sin ejecutarla. */
+export const actionPlan = (action) =>
+  invoke("machineroom_action_plan", { action });
+
+/** Ejecuta la vista previa (`preview: true`) o la acción con su verificación. */
+export const runAction = (action, preview) =>
+  invoke("machineroom_action_run", { action, preview });
+
+/** Historial de acciones, de la más reciente a la más antigua. */
+export const journal = () => invoke("machineroom_journal");
+
+function on(name, handler) {
+  const listen = tauri()?.event?.listen;
+  if (listen) listen(name, (event) => handler(event.payload));
+}
+
+/** Cada línea de salida de la acción en marcha: `{ stream, text }`. */
+export const onActionLine = (handler) => on("action://line", handler);
+
+/** Fin de una acción, con su entrada de historial. */
+export const onActionDone = (handler) => on("action://done", handler);

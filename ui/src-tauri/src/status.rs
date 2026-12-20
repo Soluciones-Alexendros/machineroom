@@ -42,8 +42,8 @@ pub struct Finding {
     pub fix: Option<Fix>,
 }
 
-/// Propuesta de arreglo. El panel solo ejecutará un `argv` que case con su
-/// catálogo cerrado de acciones (F3); aquí solo se describe.
+/// Propuesta de arreglo de `mr doctor`. El panel nunca ejecuta su `argv`:
+/// solo la [`crate::actions::Action`] que reconoce el catálogo cerrado.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Fix {
     pub scope: String,
@@ -52,6 +52,10 @@ pub struct Fix {
     pub argv: Option<Vec<String>>,
     #[serde(default)]
     pub dry_run: Option<Vec<String>>,
+    /// La acción del catálogo que ejecuta este arreglo, si la hay
+    /// ([`crate::actions::from_fix`]). Sin ella, el panel solo deja copiar.
+    #[serde(default)]
+    pub action: Option<crate::actions::Action>,
 }
 
 /// Qué cambió entre dos comprobaciones completas (ids `piloto/check`).
@@ -191,7 +195,12 @@ fn findings(report: &Value) -> Vec<Finding> {
                 title: text("title"),
                 why: text("why"),
                 doc: text("doc"),
-                fix: serde_json::from_value(check["fix"].clone()).ok(),
+                fix: serde_json::from_value::<Fix>(check["fix"].clone())
+                    .ok()
+                    .map(|mut fix| {
+                        fix.action = fix.argv.as_deref().and_then(crate::actions::from_fix);
+                        fix
+                    }),
             }
         })
         .collect()
@@ -341,6 +350,9 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
                         .into(),
                     argv: Some(install_all("--verify")),
                     dry_run: Some(install_all("--dry-run")),
+                    action: Some(crate::actions::Action::ReinstallAgent {
+                        harness: crate::actions::Harness::All,
+                    }),
                 }),
             });
         }
@@ -365,6 +377,9 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
                         .into(),
                     argv: Some(install_all("--verify")),
                     dry_run: Some(install_all("--dry-run")),
+                    action: Some(crate::actions::Action::ReinstallAgent {
+                        harness: crate::actions::Harness::All,
+                    }),
                 }),
             });
         }
