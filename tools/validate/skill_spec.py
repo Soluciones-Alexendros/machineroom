@@ -639,9 +639,7 @@ def main() -> int:
         check_skill(root, s, names)
     total = sum(DESCRIPTION_CHARS.values())
     if total > MAX_CATALOG_DESCRIPTION_BUDGET:
-        ERRORS.append(
-            f"[catalog] descriptions total {total} chars > budget {MAX_CATALOG_DESCRIPTION_BUDGET}"
-        )
+        ERRORS.append(f"[catalog] descriptions total {total} chars > budget {MAX_CATALOG_DESCRIPTION_BUDGET}")
     print(f"skills: {len(sdirs)}, description chars: {total}, errores: {len(ERRORS)}")
     for e in ERRORS:
         print("FAIL", e)
