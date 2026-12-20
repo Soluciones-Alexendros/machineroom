@@ -6,6 +6,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Fixed
+
+- `mr doctor --user` revisa los destinos de `mr install --user` (`~/.claude`, `~/.cursor`, `~/.agents` y `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`). Antes `mr doctor` solo miraba `<target>/.<arnés>` y daba `pass` con `not_applicable` sobre una instalación de usuario sin revisarla.
+
 ## [12.1.12] - 2026-12-19
 
 ### Removed
