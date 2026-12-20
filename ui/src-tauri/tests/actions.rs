@@ -5,6 +5,19 @@ use machineroom_panel::actions::{
 use machineroom_panel::journal;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+/// Los tests de este fichero escriben un script y lo ejecutan. Si otro test hace
+/// `fork` mientras el script sigue abierto para escritura, el hijo hereda ese
+/// descriptor hasta su `exec` y ejecutar el script falla con ETXTBSY. Se
+/// ejecutan de uno en uno.
+static SERIAL: Mutex<()> = Mutex::new(());
+
+fn serial() -> MutexGuard<'static, ()> {
+    SERIAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn strings(args: &[&str]) -> Vec<String> {
     args.iter().map(|arg| (*arg).to_owned()).collect()
@@ -44,6 +57,7 @@ fn calls(dir: &Path) -> Vec<String> {
 
 #[test]
 fn only_two_doctor_fix_shapes_map_to_actions() {
+    let _serial = serial();
     assert_eq!(
         from_fix(&strings(&[
             "mr",
@@ -94,6 +108,7 @@ fn only_two_doctor_fix_shapes_map_to_actions() {
 
 #[test]
 fn the_frontend_cannot_smuggle_arguments() {
+    let _serial = serial();
     let bad: Result<Action, _> =
         serde_json::from_str(r#"{"id":"reinstall-agent","harness":"all --source /tmp"}"#);
     assert!(bad.is_err());
@@ -107,6 +122,7 @@ fn the_frontend_cannot_smuggle_arguments() {
 
 #[test]
 fn plans_follow_the_catalog() {
+    let _serial = serial();
     let rt = Path::new("/rt");
     let agent = Action::ReinstallAgent {
         harness: Harness::GrokBuild,
@@ -156,6 +172,7 @@ fn plans_follow_the_catalog() {
 
 #[test]
 fn execute_streams_lines_and_reads_the_outcome() {
+    let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
     fake_runtime(dir.path());
     let lines = std::sync::Mutex::new(Vec::new());
@@ -178,6 +195,7 @@ fn execute_streams_lines_and_reads_the_outcome() {
 
 #[test]
 fn apply_runs_the_command_then_the_verification() {
+    let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
     fake_runtime(dir.path());
     let runner = Runner::default();
@@ -216,6 +234,7 @@ fn apply_runs_the_command_then_the_verification() {
 
 #[test]
 fn only_one_action_runs_at_a_time() {
+    let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
     fake_runtime(dir.path());
     std::fs::write(dir.path().join("hold"), "").unwrap();
@@ -226,7 +245,12 @@ fn only_one_action_runs_at_a_time() {
         std::thread::spawn(move || runner.run(&Action::UpdateCheck, &root, false, &|_| {}))
     };
     // El primero queda dentro del cerrojo hasta que exista `release`.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while runner.busy().is_none() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the first action never started"
+        );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let refused = runner.run(&Action::DiagnoseRuntime, dir.path(), false, &|_| {});
@@ -240,6 +264,7 @@ fn only_one_action_runs_at_a_time() {
 
 #[test]
 fn journal_keeps_the_latest_entries() {
+    let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
     fake_runtime(dir.path());
     let path = dir.path().join("state/journal.jsonl");

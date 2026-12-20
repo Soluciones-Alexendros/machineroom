@@ -1,6 +1,8 @@
 //! Panel de escritorio de MachineRoom (Tauri 2).
 pub mod actions;
+pub mod alerts;
 pub mod cache;
+pub mod cli;
 pub mod journal;
 pub mod probe;
 pub mod report;
@@ -111,7 +113,8 @@ fn machineroom_journal() -> Vec<journal::Entry> {
     journal::read(&journal::journal_path())
 }
 
-pub fn run() {
+/// Abre el panel. Con `hidden` (autoarranque) empieza en la bandeja, si la hay.
+pub fn run(hidden: bool) {
     let cache_file = cache::cache_path();
     let prober = Prober::new(cache::load(&cache_file));
     tauri::Builder::default()
@@ -119,6 +122,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app)
         }))
+        .plugin(tauri_plugin_notification::init())
         .manage(prober.clone())
         .manage(actions::Runner::default())
         .setup(move |app| {
@@ -129,10 +133,29 @@ pub fn run() {
             })
             .ok();
             app.manage(HasTray(tray.is_some()));
+            // La ventana nace oculta (tauri.conf.json) para no parpadear al
+            // arrancar en la bandeja.
+            if !(hidden && tray.is_some()) {
+                tray::show_main(&handle);
+            }
             let emitter = handle.clone();
             let tray_icon = tray.clone();
+            let notifier = handle.clone();
+            let last = Mutex::new(prober.current());
             prober.spawn(Installed, Schedule::default(), move |snapshot| {
                 let _ = cache::save(&cache_file, snapshot);
+                if let Ok(mut last) = last.lock() {
+                    if let Some(alert) = alerts::worsened(last.as_ref(), snapshot) {
+                        use tauri_plugin_notification::NotificationExt;
+                        let _ = notifier
+                            .notification()
+                            .builder()
+                            .title(alert.title)
+                            .body(alert.body)
+                            .show();
+                    }
+                    *last = Some(snapshot.clone());
+                }
                 if let Some(tray) = &tray_icon {
                     tray::update(tray, snapshot);
                 }

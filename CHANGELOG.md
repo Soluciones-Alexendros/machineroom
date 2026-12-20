@@ -6,6 +6,18 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.8.0] - 2026-12-20
+
+### Added
+
+- Panel: notificación de escritorio cuando un piloto pasa a rojo, con el piloto y el primer error. No avisa por ámbar, al arrancar, con el dato guardado ni mientras siga en rojo.
+- `machineroom-panel status [--format waybar|json|text]`: lee el último estado guardado sin lanzar `mr doctor` (unos 18 ms). Con `waybar` devuelve el JSON de un módulo `custom` (color del peor piloto, `stale` si el dato tiene más de 30 min y tooltip por piloto). Ejemplo de módulo y estilos en [docs/panel.md](docs/panel.md#escritorio-notificaciones-waybar-y-autoarranque).
+- `machineroom-panel autostart enable|disable|status` (entrada XDG en `~/.config/autostart`) y `--hidden` para arrancar en la bandeja.
+
+### Changed
+
+- La ventana del panel nace oculta y se muestra al terminar de arrancar; con `--hidden` y bandeja disponible, se queda en la bandeja.
+
 ## [12.7.0] - 2026-12-20
 
 ### Added
