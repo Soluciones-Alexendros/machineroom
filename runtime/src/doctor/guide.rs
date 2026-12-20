@@ -224,12 +224,12 @@ fn remedy(id: &str, fix: &Remedy, context: &Context) -> Value {
             Some(version) => json!({
                 "scope": "runtime",
                 "summary": format!("Reinstalar el runtime {version} desde su release verificada."),
-                "argv": ["mr", "install", "--version", version, "--verify"],
+                "argv": ["mr", "install", "--version", version],
                 "dry_run": ["mr", "install", "--version", version, "--dry-run"],
             }),
             None => json!({
                 "scope": "manual",
-                "summary": "Reinstala el runtime con `mr install --verify`.",
+                "summary": "Reinstala el runtime con `mr install --version <versión>`.",
             }),
         },
         Remedy::All => json!({
@@ -358,7 +358,7 @@ mod tests {
         annotate(&mut runtime, &context);
         assert_eq!(
             runtime["fix"]["argv"],
-            json!(["mr", "install", "--version", "12.6.0", "--verify"])
+            json!(["mr", "install", "--version", "12.6.0"])
         );
         let mut grok = json!({"id": "cursor-native-policy", "outcome": "fail"});
         annotate(
@@ -400,5 +400,33 @@ mod tests {
             duplicates["fix"].get("argv").is_none(),
             "uninstall is never proposed as runnable"
         );
+    }
+
+    #[test]
+    fn every_runnable_fix_is_accepted_by_the_mr_parser() {
+        // `mr install` with --verify, --user or --repo is the harness installer and
+        // requires --harness; without them it is the release installer.
+        let harness_flags = ["--verify", "--user", "--repo", "--harness"];
+        for user in [true, false] {
+            let context = Context {
+                version: Some("12.6.0"),
+                user,
+                target: "/home/op",
+            };
+            for id in KNOWN {
+                let mut item = json!({"id": id, "outcome": "fail"});
+                annotate(&mut item, &context);
+                for key in ["argv", "dry_run"] {
+                    let Some(argv) = item["fix"][key].as_array() else {
+                        continue;
+                    };
+                    let argv: Vec<&str> = argv.iter().filter_map(Value::as_str).collect();
+                    assert_eq!(&argv[..2], ["mr", "install"], "{id}");
+                    if argv.iter().any(|arg| harness_flags.contains(arg)) {
+                        assert!(argv.contains(&"--harness"), "{id}: {argv:?}");
+                    }
+                }
+            }
+        }
     }
 }
