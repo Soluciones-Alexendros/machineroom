@@ -8,12 +8,13 @@
 
 ## Mapa de workflows
 
-Hay trece ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
+Hay catorce ficheros en `.github/workflows/`. Solo uno publica el estado requerido:
 `ci-gate`, dentro de [`ci.yml`](../.github/workflows/ci.yml).
 
 | Workflow                   | Disparo                                                         | Papel                                                                | ¿Bloquea merge?                   |
 | -------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------- |
 | `ci.yml`                   | PR, push a `main`, manual                                       | Validación del producto; contiene `ci-gate`                          | **Sí**                            |
+| `pr-title.yml`             | PR (incluida la edición del título)                             | Título Conventional Commits en segundos, sin relanzar `ci.yml`       | No                                |
 | `release.yml`              | push a `main` y tags `v*.*.*`                                   | Corte de tag, publicación, atestación, SBOM y smoke post-release     | No (gobierna release)             |
 | `security.yml`             | cron semanal, manual, PR sobre sus propios ficheros             | Piloto de mutación (mutmut) sobre `ci_gate.py` y el router           | No                                |
 | `dependency-audit.yml`     | cron semanal, manual, PR que cambia `runtime/Cargo.{toml,lock}` | `cargo audit --deny warnings` (RustSec) sobre el runtime distribuido | No                                |
@@ -45,15 +46,33 @@ CI, `gates` la salta con `MR_PREFLIGHT_SKIP=1` porque el job compartido ya la hi
 
 La unificación no eliminó ninguna comprobación, solo checkouts y jobs redundantes:
 
-| Antes                                                 | Ahora                                                                                 |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `caller-reusable-path`, `gates`, `zizmor`, `validate` | `gates` (un checkout, un `uv sync`, los mismos pasos)                                 |
-| `secret-scan`, `license-gate`                         | `security` (escaneo de secretos + SBOM/licencias)                                     |
-| `codeql`, `semgrep`                                   | `codeql` conserva su job id (configuración de code scanning) y `sast` ejecuta Semgrep |
-| Preflight dentro de `run-validation.sh`               | Job `preflight` compartido + script reutilizable                                      |
+| Antes                                                  | Ahora                                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `caller-reusable-path`, `gates`, `zizmor`, `validate`  | `gates` (un checkout, un `uv sync`, los mismos pasos)                                      |
+| `secret-scan`, `license-gate`                          | `security` (escaneo de secretos + SBOM/licencias)                                          |
+| `codeql`, `semgrep`                                    | `codeql` conserva su job id (configuración de code scanning); Semgrep vive en `security`   |
+| Preflight dentro de `run-validation.sh`                | Job `preflight` compartido + script reutilizable                                           |
+| `sast`                                                 | Semgrep dentro de `security` (mismo checkout que secretos y licencias, 12.2.1)             |
+| `distro-smoke`, `coexistence-matrix`, `claude-install` | Pasos de `e2e-install-matrix` (12.2.1): `bash -n` por distro y el resto en `ubuntu-native` |
+| Seis `cargo build` del runtime en lanes de instalación | `runtime-build` compila una vez (musl release) y sube el artefacto `mr-runtime`            |
 
 `ci-gate` sigue siendo el único check requerido y las mismas comprobaciones siguen
 bloqueando el merge.
+
+### Caché, disparos y resúmenes (12.2.1)
+
+- `runtime-rust` y `runtime-build` usan `Swatinem/rust-cache`. Solo `main` guarda la caché;
+  los PR la restauran pero no pueden envenenarla.
+- `ci.yml` ya no se dispara con `edited`: editar el título o la descripción del PR
+  relanzaba (y cancelaba) todo el pipeline. `pr-title.yml` revalida el título en segundos.
+  Como `ci-gate` es el único check requerido, un título roto tras el verde se ve en rojo
+  pero no veta el merge salvo que se añada `Conventional Commits title` al ruleset.
+- Cada run deja un resumen en la pestaña _Summary_: `ci-gate` publica la tabla
+  job → resultado (bloquea, skip permitido o informativo), `runtime-build` el tamaño y el
+  digest de los binarios, y cada celda de `e2e-install-matrix` qué escenarios corrieron.
+  Un escenario que no aplica a la distro sale como `not_applicable`, nunca como PASS.
+- Los jobs llevan nombres legibles (`name:`); los ids, que usan `needs` y `REQUIRED_JOBS`,
+  no cambian salvo los fusionados.
 
 ## `ci-gate`: el único check requerido
 
@@ -88,14 +107,11 @@ Bloquean el merge todos los jobs que evalúa `ci-gate`:
 | `changes`            | Filtro de rutas que alimenta `diagrams` y `readiness`                                                        |
 | `diagrams`           | Diagramas de arquitectura cuando cambian sus fuentes                                                         |
 | `readiness`          | Auditoría de readiness cuando cambian sus rutas                                                              |
-| `security`           | Escaneo de secretos + SBOM CycloneDX y allowlist de licencias                                                |
+| `security`           | Escaneo de secretos, SBOM CycloneDX con allowlist de licencias y Semgrep (`p/python`, `r/bash`, ERROR)       |
 | `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning       |
-| `sast`               | Semgrep (`p/python`, `r/bash`) con severidad ERROR                                                           |
-| `distro-smoke`       | Ubuntu nativo, Debian 12 slim y Arch: `bash -n` y `mr install --dry-run`                                     |
 | `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)  |
-| `e2e-install-matrix` | Matriz de instalación e2e (ver más abajo)                                                                    |
-| `coexistence-matrix` | `.claude` + `.grok` + `.cursor` a la vez, duplicado sembrado, settings ajenos y uninstall quirúrgico         |
-| `claude-install`     | Instalación Claude, doctor A/C, digest roto, settings ajenas y paridad `mr run` / `mr-mcp`                   |
+| `runtime-build`      | Build `musl` release de `mr` y `mr-mcp`, una sola vez, como artefacto `mr-runtime` para las lanes e2e        |
+| `e2e-install-matrix` | Matriz de instalación e2e, coexistencia y Claude install (ver más abajo)                                     |
 
 Son informativas y no entran en `ci-gate`:
 
@@ -179,6 +195,16 @@ y MCP sin copia de skills, nada se escribe en `~/.cursor` ni `~/.agents`, y
 `discovery-duplicates`. Una copia extra de `codex` debe salir como duplicado y los uninstall
 deben conservar las claves ajenas de `opencode.json`. Solo necesita bash, coreutils y grep.
 
+Todas las celdas consumen los binarios estáticos de `runtime-build`, sin recompilar. Las
+celdas de contenedor ejecutan antes `bash -n` sobre `scripts/` con el bash de la distro. La
+celda `ubuntu-native` añade los escenarios que antes eran jobs propios:
+
+- `mr install --dry-run` para `grok-build`, `codex`, `opencode` y `claude-code`.
+- [`test_claude_install.sh`](../scripts/tests/test_claude_install.sh): instalación Claude,
+  doctor A/C, digest roto, settings ajenas y paridad `mr run` / `mr-mcp`.
+- [`test_coexistence_matrix.sh`](../scripts/tests/test_coexistence_matrix.sh): `.claude` +
+  `.grok` + `.cursor` a la vez, duplicado sembrado, settings ajenos y uninstall quirúrgico.
+
 El script es fail-closed: `set -euo pipefail`, asserts sobre la salida JSON real y
 códigos de salida `0` (pass), `1` (fallo) y `3` (`not_run` con motivo). Nunca convierte
 una dependencia ausente en un PASS.
@@ -206,8 +232,9 @@ bash scripts/tests/test_e2e_install_matrix.sh \
 
 ## Estado
 
-La consolidación de workflows y el preflight E10 se completaron en 11.3.0 (#211). No
-quedan lanes pendientes de unificar; cualquier lane nuevo debe entrar por `needs` y
+La consolidación de workflows y el preflight E10 se completaron en 11.3.0 (#211); 12.2.1
+fusionó `sast`, `distro-smoke`, `coexistence-matrix` y `claude-install` y compila el
+runtime una sola vez. No quedan lanes pendientes de unificar; cualquier lane nuevo debe entrar por `needs` y
 `REQUIRED_JOBS` de `ci-gate` en el mismo PR.
 
 ## Tests Rust ignorados

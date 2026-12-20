@@ -6,6 +6,7 @@ Entrada por entorno:
   REQUIRED_JOBS — nombres de jobs requeridos separados por espacio (obligatorio, no vacío)
   ALLOWED_SKIPS — nombres de jobs separados por espacio cuyo skip es esperado
   HOLD          — "true" para veto por etiqueta hold
+  GITHUB_STEP_SUMMARY — si existe, se añade una tabla Markdown job → resultado
 
 Exit 0 solo si todos los jobs requeridos están en success (o skip permitido).
 Un REQUIRED_JOBS vacío o ausente falla (fail-closed; H04).
@@ -52,6 +53,52 @@ def evaluate(
     return 0, "ci-gate: OK"
 
 
+_ICONS = {
+    "success": "✅",
+    "failure": "❌",
+    "cancelled": "⛔",
+    "skipped": "⏭️",
+}
+
+
+def render_summary(
+    needs: dict[str, Any],
+    required: set[str],
+    allowed_skips: set[str],
+    hold: bool,
+    verdict_: tuple[int, str],
+) -> str:
+    """Tabla Markdown para GITHUB_STEP_SUMMARY: un vistazo al estado de cada lane."""
+    code, msg = verdict_
+    verdict = "✅ ci-gate OK" if code == 0 else "❌ ci-gate bloqueado"
+    lines = [f"## {verdict}", "", f"`{msg}`", ""]
+    if hold:
+        lines += ["> Etiqueta `hold` activa: el merge queda vetado.", ""]
+    lines += ["| Job | Resultado | Nota |", "| --- | --- | --- |"]
+    for name in sorted(required | set(needs)):
+        info = needs.get(name)
+        result = info.get("result") if isinstance(info, dict) else None
+        label = str(result) if result else "absent"
+        icon = _ICONS.get(label, "❔")
+        if name not in required:
+            note = "informativo"
+        elif result == "skipped" and name in allowed_skips:
+            note = "skip permitido (no es PASS)"
+        elif result == "success":
+            note = ""
+        else:
+            note = "bloquea"
+        lines.append(f"| `{name}` | {icon} {label} | {note} |")
+    return "\n".join(lines) + "\n"
+
+
+def write_summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if path:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text)
+
+
 def main() -> int:
     hold = os.environ.get("HOLD", "").lower() == "true"
     skips_raw = os.environ.get("ALLOWED_SKIPS", "").strip()
@@ -77,6 +124,7 @@ def main() -> int:
         print("ci-gate: NEEDS_JSON no es objeto", file=sys.stderr)
         return 1
     code, msg = evaluate(needs, required, allowed, hold)
+    write_summary(render_summary(needs, required, allowed, hold, (code, msg)))
     if code != 0:
         print(f"::error::{msg}")
     else:

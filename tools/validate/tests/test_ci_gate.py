@@ -249,3 +249,45 @@ def test_cli_empty_allowed_skips_default(monkeypatch: pytest.MonkeyPatch, capsys
     monkeypatch.setenv("HOLD", "false")
     assert mod.main() == 0
     assert capsys.readouterr().out == "ci-gate: OK\n"
+
+
+def test_summary_marks_blocking_and_allowed_skips() -> None:
+    mod = _load()
+    needs = _needs(a="success", b="failure", c="skipped", extra="success")
+    text = mod.render_summary(needs, {"a", "b", "c"}, {"c"}, False, (1, "ci-gate: jobs no success: b=failure"))
+    assert text.startswith("## ❌ ci-gate bloqueado\n")
+    assert "| `a` | ✅ success |  |" in text
+    assert "| `b` | ❌ failure | bloquea |" in text
+    assert "| `c` | ⏭️ skipped | skip permitido (no es PASS) |" in text
+    assert "| `extra` | ✅ success | informativo |" in text
+    assert "hold" not in text
+
+
+def test_summary_reports_absent_and_hold() -> None:
+    mod = _load()
+    text = mod.render_summary({}, {"a"}, set(), True, (1, "ci-gate: hold activo"))
+    assert text.startswith("## ❌ ci-gate bloqueado\n")
+    assert "Etiqueta `hold` activa" in text
+    assert "| `a` | ❔ absent | bloquea |" in text
+
+
+def test_summary_ok_and_written_to_step_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load()
+    out = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(out))
+    monkeypatch.setenv("REQUIRED_JOBS", "a")
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(a="success")))
+    monkeypatch.delenv("HOLD", raising=False)
+    monkeypatch.delenv("ALLOWED_SKIPS", raising=False)
+    assert mod.main() == 0
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("## ✅ ci-gate OK\n\n`ci-gate: OK`\n")
+    assert "| `a` | ✅ success |  |" in text
+
+
+def test_summary_skipped_without_permission_blocks() -> None:
+    mod = _load()
+    text = mod.render_summary(_needs(a="skipped"), {"a"}, set(), False, (1, "x"))
+    assert "| `a` | ⏭️ skipped | bloquea |" in text
+    text = mod.render_summary(_needs(a="weird"), {"a"}, set(), False, (1, "x"))
+    assert "| `a` | ❔ weird | bloquea |" in text

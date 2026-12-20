@@ -6,6 +6,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.2.1] - 2026-12-20
+
+### Changed
+
+- CI más ligero: `runtime-build` compila `mr` y `mr-mcp` (musl release) una vez y las celdas de `e2e-install-matrix` usan ese artefacto en lugar de recompilar; `runtime-rust` y `runtime-build` usan `rust-cache` (solo `main` la guarda). `distro-smoke`, `coexistence-matrix` y `claude-install` pasan a ser pasos de `e2e-install-matrix`, y Semgrep (`sast`) entra en `security`. Ninguna comprobación desaparece ([docs/ci.md](docs/ci.md)).
+- `ci.yml` deja de relanzarse al editar el PR; el nuevo `pr-title.yml` revalida el título Conventional Commits en segundos.
+- Los runs muestran resúmenes en la pestaña _Summary_: `ci-gate` publica la tabla job → resultado, `runtime-build` tamaño y digest de los binarios, y cada celda e2e sus escenarios. Los jobs tienen nombres legibles. `arch-canary.yml` gana `concurrency`.
+
 ## [12.2.0] - 2026-12-20
 
 ### Added
@@ -1028,7 +1036,7 @@ constants, fallbacks and history.
 - `construir-upstash` 1.0.0 -> 1.0.1 (patch)
 - `verificar-compliance` 2.0.0 -> 2.0.1 (patch)
 
-  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
+  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-\*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
 
 - `construir-typescript` 1.0.0 -> 2.0.0 (major)
 - `construir-upstash` 0.4.0 -> 1.0.0 (major)
