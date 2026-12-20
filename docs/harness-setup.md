@@ -27,8 +27,8 @@ Arneses soportados: `grok-build`, `codex`, `opencode` y `claude-code`. Pi no est
 `--components full` es el valor por defecto de `grok-build` y `claude-code`, y lo
 rechazan Codex y OpenCode. `--components config` solo existe para OpenCode: registra sus
 agents con `"components": "config"` y `"skills": []` en el manifiesto, y la verificación
-no espera paquetes porque OpenCode descubre el catálogo de `.claude/skills`. Es lo que
-usa `mr install --harness all` ([ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)). Claude Code instala el `SKILL.md` renderizado junto a
+no espera paquetes porque OpenCode descubre el catálogo de `.claude/skills`. Es la variante de la
+[instalación única](install.md#instalación-única-para-los-tres-agentes) ([ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)). Claude Code instala el `SKILL.md` renderizado junto a
 `scripts/`, `references/` y `evals/` del catálogo, fusiona `mcpServers.machineroom`
 en `<repo>/.mcp.json` o `~/.claude.json`, y en `full` fusiona los hooks
 `session-start`, `route-context` y `shell-gate` con `--protocol claude` en
