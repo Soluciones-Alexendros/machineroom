@@ -730,7 +730,13 @@ fn doctor_user_checks_user_scope_destinations() {
     let home = temp.path().join("home");
     fs::create_dir_all(&repo).unwrap();
     fs::create_dir_all(&home).unwrap();
-    let config = home.join(".config");
+    // In-process install resolves OpenCode under the ambient XDG_CONFIG_HOME (CI runners
+    // set one); hand the same base to the doctor subprocess.
+    let config = layout::user_target("opencode", Some(&home))
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
     let doctor = |harness_name: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_mr"))
             .env_clear()
