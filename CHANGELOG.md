@@ -6,6 +6,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.2.1] - 2026-12-20
+
+### Changed
+
+- CI más ligero: `runtime-build` compila `mr` y `mr-mcp` (musl release) una vez y las celdas de `e2e-install-matrix` usan ese artefacto en lugar de recompilar; `runtime-rust` y `runtime-build` usan `rust-cache` (solo `main` la guarda). `distro-smoke`, `coexistence-matrix` y `claude-install` pasan a ser pasos de `e2e-install-matrix`, y Semgrep (`sast`) entra en `security`. Ninguna comprobación desaparece ([docs/ci.md](docs/ci.md)).
+- `ci.yml` deja de relanzarse al editar el PR; el nuevo `pr-title.yml` revalida el título Conventional Commits en segundos.
+- Los runs muestran resúmenes en la pestaña _Summary_: `ci-gate` publica la tabla job → resultado, `runtime-build` tamaño y digest de los binarios, y cada celda e2e sus escenarios. Los jobs tienen nombres legibles. `arch-canary.yml` gana `concurrency`.
+
 ## [12.2.0] - 2026-12-20
 
 ### Added
@@ -1028,7 +1036,7 @@ constants, fallbacks and history.
 - `construir-upstash` 1.0.0 -> 1.0.1 (patch)
 - `verificar-compliance` 2.0.0 -> 2.0.1 (patch)
 
-  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
+  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-\*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
 
 - `construir-typescript` 1.0.0 -> 2.0.0 (major)
 - `construir-upstash` 0.4.0 -> 1.0.0 (major)
@@ -1055,18 +1063,18 @@ constants, fallbacks and history.
 
 - Consolidación FASE-4 (18 skills, 7 dominios): `docs/TAXONOMY.md`, `README.md` y `tools/validate/skill_spec.py` alineados a los nombres reales; `web-seguridad` con cuerpo íntegramente en ES (tecnicismos en inglés preservados).
 - Tabla de renombros/fusiones:
-  | Antes                 | Ahora               | Tipo                                  |
+  | Antes | Ahora | Tipo |
   | --------------------- | ------------------- | ------------------------------------- |
-  | `web-rendimiento`     | `web-performance`   | renombro                              |
-  | `design-system`       | `web-design-system` | renombro                              |
-  | `typescript-avanzado` | `codigo-typescript` | renombro                              |
-  | `repo-starting`       | `repo-audit`        | renombro                              |
-  | `repo-precommit`      | `repo-hooks`        | renombro                              |
-  | `repo-ending`         | `repo-release`      | renombro                              |
-  | —                     | `repo-lifecycle`    | nueva (enrutador audit/hooks/release) |
-  | —                     | `web-fullaudit`     | nueva (orquestador de auditoría web)  |
-  | `web-playwright`      | —                   | suprimida                             |
-  | `webapp-testing`      | —                   | suprimida                             |
+  | `web-rendimiento` | `web-performance` | renombro |
+  | `design-system` | `web-design-system` | renombro |
+  | `typescript-avanzado` | `codigo-typescript` | renombro |
+  | `repo-starting` | `repo-audit` | renombro |
+  | `repo-precommit` | `repo-hooks` | renombro |
+  | `repo-ending` | `repo-release` | renombro |
+  | — | `repo-lifecycle` | nueva (enrutador audit/hooks/release) |
+  | — | `web-fullaudit` | nueva (orquestador de auditoría web) |
+  | `web-playwright` | — | suprimida |
+  | `webapp-testing` | — | suprimida |
 - Canon `docs/architecture/ + docs/REUTILIZACION.md (P11) ` (solo lectura): `structure.md`, `ci-cd.md`, `release.md`, `security.md`, `templates/` (PR, issues, commitlint)
 - Autoversionado semver por magnitud: `tools/version/bump.py`.
 

@@ -71,7 +71,7 @@ Levels beyond A:
 - `mr doctor --harness claude-code` checks manifests and digests (A), recorded foreign settings, and the installed shell gate (C): `git status` stays allow, `apt-get upgrade` is deny, and a network command is ask.
 - Level B is `--native`. If `claude` is on `PATH`, doctor runs `claude --init-only` and requires the debug log to load `<target>/.claude/skills` with at least the catalog skill count. A missing binary is `not_run` with that reason, never a pass.
 - From a Claude install, `mr run` and `mr-mcp` keep the same blocked contract as the other harnesses. A real Claude client smoke stays `not_run` when the binary is absent; the runtime contract tests still run.
-- The blocking CI job is `claude-install`.
+- The blocking CI coverage is the `claude-install` step of `e2e-install-matrix` (`ubuntu-native`).
 
 ## Permissions
 
@@ -136,8 +136,8 @@ a native handler stay blocked with an explicit reason.
 ## Python harness shims
 
 `tools/harness/installer_cli.py` was removed together with its last consumer: the
-`distro-smoke` lane now builds `mr`/`mr-mcp`, writes the release inventory and
-installs the runtime natively before exercising the shell installers. No Python
+`ubuntu-native` leg of `e2e-install-matrix` now takes `mr`/`mr-mcp` from
+`runtime-build`, writes the release inventory and installs the runtime natively before exercising the shell installers. No Python
 remains on the installation path.
 
 ## MCP servers (canonical list)
