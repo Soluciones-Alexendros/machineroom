@@ -46,6 +46,7 @@ Prioridad: **P0** (hacer pronto) · **P1** (después de P0). Un ADR puede estar 
 | [ADR-0030](./ADR-0030-canal-distribucion-github-releases.md)        | GitHub Releases como único canal de distribución  | Accepted                       | P2        |
 | [ADR-0031](./ADR-0031-python-alcance-v12.md)                        | Alcance de Python en v12                          | Accepted                       | P2        |
 | [ADR-0032](./ADR-0032-fuente-unica-por-concepto.md)                 | Fuente única por concepto de instrucción          | Accepted                       | P3        |
+| [ADR-0033](./ADR-0033-catalogo-unico-en-claude.md)                  | Catálogo único en `.claude` para los tres agentes | Accepted                       | P1        |
 
 > **Hueco ADR-0015:** el número quedó reservado para «flujo plan/* en dos fases» y
 > nunca se escribió el fichero. No se perdió ni se renumeró: el flujo sigue vivo en

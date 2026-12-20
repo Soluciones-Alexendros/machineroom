@@ -21,17 +21,25 @@ Arneses soportados: `grok-build`, `codex`, `opencode` y `claude-code`. Pi no est
 | ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
 | Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
 | Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents, MCP (`config`: agents y MCP)                  |
 | Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
 `--components full` es el valor por defecto de `grok-build` y `claude-code`, y lo
-rechazan Codex y OpenCode. Claude Code instala el `SKILL.md` renderizado junto a
+rechazan Codex y OpenCode. `--components config` solo existe para OpenCode: registra sus
+agents y el MCP con `"components": "config"` y `"skills": []` en el manifiesto, y la verificación
+no espera paquetes porque OpenCode descubre el catálogo de `.claude/skills`. Es la variante de la
+[instalación única](install.md#instalación-única-para-los-tres-agentes) ([ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)). Claude Code instala el `SKILL.md` renderizado junto a
 `scripts/`, `references/` y `evals/` del catálogo, fusiona `mcpServers.machineroom`
 en `<repo>/.mcp.json` o `~/.claude.json`, y en `full` fusiona los hooks
 `session-start`, `route-context` y `shell-gate` con `--protocol claude` en
 `<repo>/.claude/settings.json` o `~/.claude/settings.json`. El comando es
 `{runtime}/bin/mr`, sin `python3`. `--repo`/`--target` no escriben `$HOME`; `--user`
-es la única ruta que escribe el directorio de usuario. `mr surface` sigue
+es la única ruta que escribe el directorio de usuario. OpenCode no lee `~/.claude.json`:
+`mr install` fusiona `mcp.servers.machineroom` (`type: local`, ruta absoluta a
+`{runtime}/bin/mr-mcp`) en `opencode.json` de la raíz de usuario o del proyecto, conserva
+las claves ajenas, aborta si esa clave ya existe con otro valor y no reescribe un
+`opencode.json` con comentarios: lo deja intacto y lo avisa en `notes`. `mr uninstall` la
+retira si el fichero no cambió desde la instalación. `mr surface` sigue
 materializando la vía de convivencia y no sustituye a `mr install`.
 
 ## Formato instalado

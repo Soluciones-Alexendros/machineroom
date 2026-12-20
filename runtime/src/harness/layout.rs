@@ -92,20 +92,18 @@ pub fn project_target(harness: &str, repo: &Path) -> Result<PathBuf> {
 }
 
 /// Resolve the user destination. OpenCode follows XDG; everything else is
-/// relative to `$HOME`.
+/// relative to `$HOME`. An explicit `user_home` is a self-contained home: its
+/// `.config` is used and the ambient `XDG_CONFIG_HOME` is ignored.
 pub fn user_target(harness: &str, user_home: Option<&Path>) -> Result<PathBuf> {
     let spec = spec(harness)?;
-    let home = match user_home {
-        Some(home) => home.to_owned(),
-        None => home()?,
-    };
-    let base = if spec.xdg_config {
-        std::env::var_os("XDG_CONFIG_HOME")
+    let base = match (spec.xdg_config, user_home) {
+        (false, Some(home)) => home.to_owned(),
+        (false, None) => home()?,
+        (true, Some(home)) => home.join(".config"),
+        (true, None) => std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
-            .unwrap_or_else(|| home.join(".config"))
-    } else {
-        home
+            .unwrap_or(home()?.join(".config")),
     };
     Ok(base.join(spec.user_root))
 }

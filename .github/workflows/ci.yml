@@ -591,6 +591,34 @@ jobs:
               --harness "$harness" \
               --work /e2e/work/run
           done
+      # ADR-0033: one catalog in ~/.claude for Claude Code, Grok Build and OpenCode.
+      - name: Single install on the runner (ubuntu-native)
+        if: matrix.image == ''
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/e2e"
+          work="$RUNNER_TEMP/e2e-work/single"
+          rm -rf "$work"
+          bash scripts/tests/test_single_install.sh \
+            --binaries "$stage/bin" --payload "$stage/payload-a" --work "$work"
+      - name: Single install in the distro container
+        if: matrix.image != ''
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/e2e"
+          work="$RUNNER_TEMP/e2e-work/single"
+          rm -rf "$work"
+          mkdir -p "$work"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$stage/bin:/e2e/bin:ro" \
+            --volume "$stage/payload-a:/e2e/payload-a:ro" \
+            --volume "$PWD/scripts/tests/test_single_install.sh:/e2e/single.sh:ro" \
+            --volume "$work:/e2e/work" \
+            "$IMAGE" bash /e2e/single.sh \
+            --binaries /e2e/bin --payload /e2e/payload-a --work /e2e/work/run
 
   coexistence-matrix:
     name: coexistence-matrix

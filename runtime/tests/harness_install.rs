@@ -721,3 +721,236 @@ fn claude_hook_conflict_aborts_without_rewriting_settings() {
     );
     assert!(!repo.join(".claude/.machineroom-install.json").exists());
 }
+
+#[test]
+fn doctor_user_checks_user_scope_destinations() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    // In-process install resolves OpenCode under the ambient XDG_CONFIG_HOME (CI runners
+    // set one); hand the same base to the doctor subprocess.
+    let config = layout::user_target("opencode", Some(&home))
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
+    let doctor = |harness_name: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .env_clear()
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("PATH", "/nonexistent")
+            .args(["doctor", "--harness", harness_name, "--user", "--source"])
+            .arg(&source)
+            .arg("--json")
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (output.status.code(), report)
+    };
+    let skill_check = |report: &Value, harness_name: &str| -> Value {
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|check| check["id"] == format!("{harness_name}-skill-links"))
+            .cloned()
+            .unwrap()
+    };
+
+    for harness_name in ["grok-build", "opencode"] {
+        let (_, report) = doctor(harness_name);
+        assert_eq!(
+            skill_check(&report, harness_name)["outcome"],
+            "not_applicable",
+            "{report}"
+        );
+        let installed = install_harness(&source, &repo, harness_name, true, Some(&home), false);
+        assert_eq!(installed["scope"], "user", "{installed}");
+        // The bare fixture fails unrelated release checks; only the harness gate matters here.
+        let (_, report) = doctor(harness_name);
+        let check = skill_check(&report, harness_name);
+        assert_eq!(check["outcome"], "pass", "{report}");
+        let target = layout::user_target(harness_name, Some(&home)).unwrap();
+        file(&target.join("skills/alpha/SKILL.md"), "tampered\n");
+        let (code, report) = doctor(harness_name);
+        assert_eq!(code, Some(1), "{report}");
+        assert_eq!(skill_check(&report, harness_name)["outcome"], "fail");
+    }
+}
+
+#[test]
+fn opencode_config_install_prunes_owned_skills_and_keeps_agents() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let target = layout::project_target("opencode", &repo).unwrap();
+    let request = |components| install::Request {
+        harness: "opencode".into(),
+        source: source.clone(),
+        repo: repo.clone(),
+        user: false,
+        home: None,
+        components,
+        dry_run: false,
+    };
+    install::install(&request(install::Components::Skills)).unwrap();
+    assert!(target.join("skills/alpha/SKILL.md").is_file());
+    // A foreign skill next to ours must survive the switch.
+    file(&target.join("skills/foreign/SKILL.md"), "# foreign\n");
+
+    let report = install::install(&request(install::Components::Config)).unwrap();
+    assert_eq!(report["components"], "config", "{report}");
+    assert_eq!(report["installed"], 0, "{report}");
+    assert_eq!(report["pruned"], 2, "{report}");
+    assert!(!target.join("skills/alpha").exists());
+    assert!(!target.join("skills/beta").exists());
+    assert!(target.join("skills/foreign/SKILL.md").is_file());
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(target.join(install::MANIFEST)).unwrap()).unwrap();
+    assert_eq!(manifest["components"], "config");
+    assert_eq!(manifest["skills"], json!([]));
+    assert!(
+        manifest["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|file| file["path"] == "agents/mr-verifier.md"),
+        "{manifest}"
+    );
+    let verified = verify::report(&source, &target, "opencode").unwrap();
+    assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
+
+    let error = install::install(&install::Request {
+        harness: "codex".into(),
+        ..request(install::Components::Config)
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("only supported for opencode"));
+}
+
+#[test]
+fn doctor_all_user_requires_one_catalog_per_client() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let config = layout::user_target("opencode", Some(&home))
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
+    let user_install = |harness_name: &str, components| {
+        install::install(&install::Request {
+            harness: harness_name.into(),
+            source: source.clone(),
+            repo: repo.clone(),
+            user: true,
+            home: Some(home.clone()),
+            components,
+            dry_run: false,
+        })
+        .unwrap()
+    };
+    let doctor = || -> BTreeMap<String, String> {
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .env_clear()
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("PATH", "/nonexistent")
+            .args(["doctor", "--harness", "all", "--user", "--source"])
+            .arg(&source)
+            .arg("--json")
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|check| {
+                (
+                    check["id"].as_str().unwrap().to_owned(),
+                    check["outcome"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+
+    user_install("opencode", install::Components::Config);
+    let checks = doctor();
+    assert_eq!(checks["opencode-single-catalog"], "fail", "{checks:?}");
+
+    user_install("claude-code", install::Components::Full);
+    let checks = doctor();
+    assert_eq!(checks["opencode-single-catalog"], "pass", "{checks:?}");
+    assert_eq!(checks["discovery-duplicates"], "pass", "{checks:?}");
+
+    // Codex writes ~/.agents/skills, which Grok Build and OpenCode also read.
+    user_install("codex", install::Components::Skills);
+    let checks = doctor();
+    assert_eq!(checks["discovery-duplicates"], "fail", "{checks:?}");
+}
+
+#[test]
+fn opencode_install_registers_mcp_and_uninstall_restores_foreign_config() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let config = repo.join("opencode.json");
+    file(&config, r#"{"theme":"dark"}"#);
+
+    let report = install_harness(&source, &repo, "opencode", false, None, false);
+    assert!(report["notes"].is_null(), "{report}");
+    let data: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(data["theme"], "dark");
+    assert_eq!(
+        data["mcp"]["servers"]["machineroom"],
+        json!({
+            "type": "local",
+            "command": [source.join("bin/mr-mcp").to_str().unwrap(), "--repo", "."]
+        })
+    );
+    // Idempotent: a second install keeps one identical entry.
+    install_harness(&source, &repo, "opencode", false, None, false);
+
+    install::uninstall("opencode", &repo, false, None, false).unwrap();
+    let data: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(data, json!({"theme": "dark"}));
+
+    // A config with comments is never rewritten.
+    let commented = "// mine\n{\"theme\":\"dark\"}\n";
+    file(&config, commented);
+    let report = install_harness(&source, &repo, "opencode", false, None, false);
+    assert!(
+        report["notes"][0].as_str().unwrap().contains("comments"),
+        "{report}"
+    );
+    assert_eq!(fs::read_to_string(&config).unwrap(), commented);
+
+    // A foreign machineroom entry is a conflict, not an overwrite.
+    install::uninstall("opencode", &repo, false, None, false).unwrap();
+    let foreign = r#"{"mcp":{"servers":{"machineroom":{"type":"local","command":["other"]}}}}"#;
+    file(&config, foreign);
+    let error = install::install(&install::Request {
+        harness: "opencode".into(),
+        source: source.clone(),
+        repo: repo.clone(),
+        user: false,
+        home: None,
+        components: install::Components::Skills,
+        dry_run: false,
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("already differs"), "{error}");
+    assert_eq!(fs::read_to_string(&config).unwrap(), foreign);
+}
