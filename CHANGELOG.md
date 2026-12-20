@@ -6,6 +6,19 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.5.0] - 2026-12-20
+
+### Added
+
+- Panel: icono en la bandeja del color del peor piloto, con «Abrir panel», «Comprobar ahora» y «Salir»; cerrar la ventana la deja en la bandeja si la hay. Instancia única: relanzar el panel enfoca la ventana abierta.
+- Panel: paleta de comandos (`Ctrl+K`) y atajos (`Ctrl+R` comprueba sin recargar, `1`/`2` cambian de vista). Cada vista tiene dirección propia (`#/estado`, `#/docs/<ruta>#<ancla>`).
+- Tests del frontend del panel con un `window.__TAURI__` simulado (`ui/tests/frontend.test.mjs`) y del planificador, la cache y el vigilante (`ui/src-tauri/tests/scheduling.rs`).
+
+### Changed
+
+- El panel abre al instante con el último estado guardado (`~/.cache/machineroom/panel/snapshot.json`) y deja de ejecutar `mr doctor` completo cada 30 s: barre `/proc` cada 5 s, `mr doctor --fast` cada 60 s y la comprobación completa al arrancar, cada 10 min, a demanda o cuando inotify ve un cambio en el runtime, los enlaces de skills, la configuración de OpenCode o el hook de pacman. En reposo pasa de 120 a 6 comprobaciones completas por hora ([docs/panel.md](docs/panel.md)). Es la fase F1 del [plan del panel v2](tasks/plan-panel-v2-rediseno.md).
+- Frontend del panel en módulos ES sin bundler (`api`, `router`, `palette`, `keys`, `views/status`).
+
 ## [12.4.0] - 2026-12-20
 
 ### Added

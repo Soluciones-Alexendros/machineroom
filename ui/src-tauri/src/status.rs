@@ -8,14 +8,15 @@
 //! - ámbar: avisos (`warning`) o el agente no tiene la instalación que necesita;
 //! - azul: sano y con el agente o `mr-mcp` en marcha ahora mismo;
 //! - verde: sano y en reposo.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+/// Ordenado de mejor a peor: `max()` da el piloto global.
 pub enum Led {
     Green,
     Blue,
@@ -23,7 +24,7 @@ pub enum Led {
     Red,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: String,
     pub outcome: String,
@@ -31,20 +32,45 @@ pub struct Finding {
     pub detail: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Lamp {
-    pub id: &'static str,
-    pub label: &'static str,
+    pub id: String,
+    pub label: String,
     pub led: Led,
     pub summary: String,
     pub findings: Vec<Finding>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
     pub runtime: String,
     pub version: Option<String>,
     pub lamps: Vec<Lamp>,
+    /// Segundos Unix de la última comprobación completa con `mr doctor`.
+    #[serde(default)]
+    pub checked_at: u64,
+    /// `true` si viene de la cache de disco y aún no se ha vuelto a comprobar.
+    #[serde(default)]
+    pub cached: bool,
+}
+
+impl Snapshot {
+    /// El peor piloto: lo que enseñan la bandeja y el resumen.
+    pub fn overall(&self) -> Led {
+        self.lamps
+            .iter()
+            .map(|lamp| lamp.led)
+            .max()
+            .unwrap_or(Led::Red)
+    }
+}
+
+/// Segundos Unix de ahora.
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or_default()
 }
 
 /// Agentes y procesos que los representan en `/proc`.
@@ -190,8 +216,8 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
         Led::Green
     });
     lamps.push(Lamp {
-        id: "runtime",
-        label: "Runtime",
+        id: "runtime".into(),
+        label: "Runtime".into(),
         led,
         summary: summary(led),
         findings: visible(runtime),
@@ -236,8 +262,8 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
             Led::Green
         });
         lamps.push(Lamp {
-            id: group.id,
-            label: group.label,
+            id: group.id.into(),
+            label: group.label.into(),
             led,
             summary: summary(led),
             findings: visible(mine),
@@ -296,58 +322,90 @@ fn run_json(command: &mut Command) -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// Lee el estado real: dos llamadas a `mr doctor` y un barrido de `/proc`.
-pub fn snapshot() -> Snapshot {
-    let runtime = runtime_dir();
-    let mr = runtime.join("bin/mr");
-    let activity = activity(Path::new("/proc"));
-    if !mr.is_file() {
-        let detail = format!(
-            "No hay runtime en {}: instala MachineRoom",
-            runtime.display()
-        );
-        let mut lamps = vec![Lamp {
-            id: "runtime",
-            label: "Runtime",
+/// El binario `mr` del runtime instalado.
+pub fn mr_path(runtime: &Path) -> PathBuf {
+    runtime.join("bin/mr")
+}
+
+/// `mr doctor --harness all --user`: lento (todos los arneses).
+pub fn read_full(runtime: &Path) -> Value {
+    run_json(
+        Command::new(mr_path(runtime))
+            .args(["doctor", "--harness", "all", "--user", "--source"])
+            .arg(runtime)
+            .arg("--json"),
+    )
+}
+
+/// `mr doctor --fast`: integridad del runtime, barato.
+pub fn read_fast(runtime: &Path) -> Value {
+    run_json(
+        Command::new(mr_path(runtime))
+            .args(["doctor", "--fast", "--runtime"])
+            .arg(runtime)
+            .arg("--json"),
+    )
+}
+
+fn missing_runtime(runtime: &Path) -> Snapshot {
+    let detail = format!(
+        "No hay runtime en {}: instala MachineRoom",
+        runtime.display()
+    );
+    let mut lamps = vec![Lamp {
+        id: "runtime".into(),
+        label: "Runtime".into(),
+        led: Led::Red,
+        summary: summary(Led::Red),
+        findings: vec![Finding {
+            id: "runtime-missing".into(),
+            outcome: "fail".into(),
+            severity: "error".into(),
+            detail,
+        }],
+    }];
+    for group in &GROUPS {
+        lamps.push(Lamp {
+            id: group.id.into(),
+            label: group.label.into(),
             led: Led::Red,
             summary: summary(Led::Red),
-            findings: vec![Finding {
-                id: "runtime-missing".into(),
-                outcome: "fail".into(),
-                severity: "error".into(),
-                detail,
-            }],
-        }];
-        for group in &GROUPS {
-            lamps.push(Lamp {
-                id: group.id,
-                label: group.label,
-                led: Led::Red,
-                summary: summary(Led::Red),
-                findings: Vec::new(),
-            });
-        }
-        return Snapshot {
-            runtime: runtime.display().to_string(),
-            version: None,
-            lamps,
-        };
+            findings: Vec::new(),
+        });
     }
-    let report = run_json(
-        Command::new(&mr)
-            .args(["doctor", "--harness", "all", "--user", "--source"])
-            .arg(&runtime)
-            .arg("--json"),
-    );
-    let fast = run_json(
-        Command::new(&mr)
-            .args(["doctor", "--fast", "--runtime"])
-            .arg(&runtime)
-            .arg("--json"),
-    );
+    Snapshot {
+        runtime: runtime.display().to_string(),
+        version: None,
+        lamps,
+        checked_at: now(),
+        cached: false,
+    }
+}
+
+/// Construye el snapshot a partir de los informes ya leídos.
+pub fn build(runtime: &Path, report: &Value, fast: &Value, activity: &Activity) -> Snapshot {
+    if !mr_path(runtime).is_file() {
+        return missing_runtime(runtime);
+    }
     Snapshot {
         runtime: runtime.display().to_string(),
         version: fast["version"].as_str().map(str::to_owned),
-        lamps: classify(&report, &fast, &activity),
+        lamps: classify(report, fast, activity),
+        checked_at: now(),
+        cached: false,
     }
+}
+
+/// Lee el estado real: dos llamadas a `mr doctor` y un barrido de `/proc`.
+pub fn snapshot() -> Snapshot {
+    let runtime = runtime_dir();
+    if !mr_path(&runtime).is_file() {
+        return missing_runtime(&runtime);
+    }
+    build(
+        &runtime,
+        &read_full(&runtime),
+        &read_fast(&runtime),
+        &activity(Path::new("/proc")),
+    )
 }

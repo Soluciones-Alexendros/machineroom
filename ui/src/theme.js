@@ -1,6 +1,6 @@
 "use strict";
 
-// Tema claro/oscuro elegido a mano. Se carga en <head> para aplicar el tema
+// Tema claro/oscuro elegido a mano (también desde la paleta de comandos). Se carga en <head> para aplicar el tema
 // antes del primer pintado; "system" sigue a prefers-color-scheme.
 (() => {
   const KEY = "machineroom.theme";
@@ -35,6 +35,7 @@
   }
 
   apply(stored());
+  window.machineroomTheme = { choose };
 
   document.addEventListener("DOMContentLoaded", () => {
     const buttons = [...document.querySelectorAll("[data-theme-choice]")];
