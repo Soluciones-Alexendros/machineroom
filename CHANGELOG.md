@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.1.13] - 2026-12-20
+
 ### Fixed
 
 - `mr doctor --user` revisa los destinos de `mr install --user` (`~/.claude`, `~/.cursor`, `~/.agents` y `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`). Antes `mr doctor` solo miraba `<target>/.<arnés>` y daba `pass` con `not_applicable` sobre una instalación de usuario sin revisarla.
@@ -1068,7 +1070,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.13...HEAD
+[12.1.13]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.1.13
 [12.1.12]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...v12.1.12
 [12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11
 [12.1.10]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...v12.1.10
