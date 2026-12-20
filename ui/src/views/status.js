@@ -1,6 +1,7 @@
 // Vista Estado: pilotos por agente. El backend entrega el Snapshot ya
 // clasificado; aquí solo se pinta y se dice de cuándo es el dato.
 import * as api from "../api.js";
+import * as store from "../store.js";
 import { ago, clock } from "../time.js";
 
 const LED_TEXT = {
@@ -15,12 +16,15 @@ const $ = (selector) => document.querySelector(selector);
 let latest = null;
 let busy = false;
 
-function findingItem(finding) {
+function findingItem(lampId, finding) {
   const item = document.createElement("li");
   item.className = `finding ${finding.severity}`;
+  const link = document.createElement("a");
+  link.href = `#/diagnostico/${lampId}/${finding.id}`;
+  link.textContent = finding.title ?? finding.id;
   const id = document.createElement("code");
   id.textContent = finding.id;
-  item.append(id, ` ${finding.detail}`);
+  item.append(link, " ", id, ` ${finding.detail}`);
   return item;
 }
 
@@ -36,7 +40,7 @@ function lampCard(lamp) {
   card.querySelector(".summary").textContent = lamp.summary;
   const list = card.querySelector(".findings");
   for (const finding of lamp.findings) {
-    if (finding.outcome !== "pass") list.append(findingItem(finding));
+    if (finding.outcome !== "pass") list.append(findingItem(lamp.id, finding));
   }
   if (!list.children.length) list.remove();
   return card;
@@ -57,7 +61,7 @@ function meta() {
   $("#meta").dataset.cached = String(Boolean(latest.cached));
 }
 
-export function render(snapshot) {
+function render(snapshot) {
   if (!snapshot) return;
   latest = snapshot;
   $("#lamps").replaceChildren(...snapshot.lamps.map(lampCard));
@@ -86,7 +90,7 @@ export async function refresh() {
   if (latest) meta();
   else $("#meta").textContent = "Comprobando…";
   try {
-    render(await api.refresh());
+    store.set(await api.refresh());
   } catch (error) {
     renderError(String(error?.message ?? error));
   } finally {
@@ -98,10 +102,11 @@ export async function refresh() {
 
 export async function setup() {
   $("#refresh").addEventListener("click", refresh);
-  api.onChange(render);
+  store.subscribe(render);
+  api.onChange(store.set);
   try {
     const snapshot = await api.status();
-    if (snapshot) render(snapshot);
+    if (snapshot) store.set(snapshot);
     else $("#meta").textContent = "Comprobando por primera vez…";
   } catch (error) {
     renderError(String(error?.message ?? error));

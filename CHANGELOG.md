@@ -6,6 +6,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.6.0] - 2026-12-20
+
+### Added
+
+- `mr doctor` explica cada comprobación: `title`, `why` y `doc` (enlace a la sección de la guía) en todas, y `fix` con el comando de remedio (`argv` y su `dry_run`) en las que no pasan. Los remedios solo son reinstalaciones idempotentes con `--verify` (`mr install --version …`, `mr install --harness … --user`); lo que no tiene arreglo seguro (duplicados, superficies) queda como nota manual sin comando. Campos opcionales en `harness-report.schema.json`.
+- Panel: vista Diagnóstico (`#/diagnostico`, tecla `2`) con todas las comprobaciones agrupadas por piloto, filtros (problemas, errores, avisos, todo), búsqueda, qué significa cada una, el remedio con su simulación para copiar, cómo reproducirla en terminal y enlace a la documentación. Marca lo nuevo y lo resuelto desde la comprobación completa anterior.
+- Panel: «Copiar informe de diagnóstico» en Markdown o JSON, con `$HOME` sustituido por `~`, también desde la paleta (`Ctrl+K`). Cada hallazgo del Estado enlaza a su fila del Diagnóstico.
+
 ## [12.5.0] - 2026-12-20
 
 ### Added
