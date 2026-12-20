@@ -6,6 +6,15 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.7.0] - 2026-12-20
+
+### Added
+
+- Panel: pestaña Mantenimiento (`#/mantenimiento`, tecla `3`) con un catálogo cerrado de acciones `mr`: diagnosticar el runtime, buscar actualización, reinstalar un agente o todos, reinstalar o sincronizar el runtime, actualizar y volver a la versión anterior. El frontend solo envía el id; el comando lo arma el backend (`ui/src-tauri/src/actions.rs`), sin shell ni `sudo`, una acción a la vez ([docs/panel.md](docs/panel.md#mantenimiento)).
+- Panel: diálogo de acción con simulación (`--dry-run` o `mr update --check`), confirmación (escribir «actualizar» o «revertir» para las arriesgadas), salida en vivo y verificación posterior: «Resuelto» solo si la verificación pasa. Tras cada cambio, recomprueba.
+- Panel: «Arreglar…» en las fichas de Diagnóstico cuyo remedio de `mr doctor` es una acción del catálogo, y acciones en la paleta (`Ctrl+K`).
+- Panel: historial de las últimas 200 ejecuciones en `~/.local/state/machineroom/panel/journal.jsonl`, visible en Mantenimiento.
+
 ## [12.6.0] - 2026-12-20
 
 ### Added

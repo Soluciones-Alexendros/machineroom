@@ -3,7 +3,7 @@
 ### Propósito de este documento
 
 - **Objetivos:** qué muestra el panel de MachineRoom, de dónde salen sus pilotos y cómo se construye e instala en Arch/Omarchy.
-- **Estructura:** Pilotos → Diagnóstico → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
+- **Estructura:** Pilotos → Diagnóstico → Mantenimiento → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
 - **Contenido a integrar según contexto:** si cambian los ids de `mr doctor` o los arneses, actualiza la tabla de pilotos y `ui/src-tauri/src/status.rs` a la vez.
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
@@ -49,7 +49,41 @@ se resolvió. «Copiar informe» deja en el portapapeles un Markdown con el esta
 «Copiar JSON» el estado completo; en los dos `$HOME` aparece como `~`. Un hallazgo de la pestaña
 Estado enlaza a su ficha (`#/diagnostico/<piloto>/<check>`).
 
-El panel todavía no ejecuta los arreglos: eso llega en la fase F3, con confirmación y verificación.
+Si el remedio es una acción del catálogo (abajo), la ficha tiene además «Arreglar…», que abre
+el diálogo de esa acción.
+
+## Mantenimiento
+
+La pestaña «Mantenimiento» ejecuta acciones de una lista cerrada de comandos `mr`
+(`ui/src-tauri/src/actions.rs`). El frontend solo envía el id de la acción y, como mucho, un
+agente o una versión `X.Y.Z`; el comando lo arma el backend. Un `fix` de `mr doctor` solo se
+puede ejecutar si tiene una de estas dos formas: `mr install --version X.Y.Z` o
+`mr install --harness <agente> --user --verify`. Lo demás se queda en «copiar el comando».
+
+| Acción                       | Comando                                              | Simulación          | Confirmación          | Verificación                   |
+| ---------------------------- | ---------------------------------------------------- | ------------------- | --------------------- | ------------------------------ |
+| Diagnosticar el runtime      | `mr diagnose --runtime R`                            | — (solo lee)        | No                    | —                              |
+| Buscar actualización         | `mr update --check --runtime R`                      | — (solo lee)        | No                    | —                              |
+| Reinstalar un agente o todos | `mr install --harness H --user --runtime R --verify` | `--dry-run`         | Sí                    | `mr doctor --harness H --user` |
+| Reinstalar el runtime        | `mr install --version V --runtime R`                 | `--dry-run`         | Sí                    | `mr doctor --fast`             |
+| Sincronizar el runtime       | `mr runtime-sync --latest --runtime R`               | `--dry-run`         | Sí                    | `mr doctor --fast`             |
+| Actualizar MachineRoom       | `mr update --apply --runtime R`                      | `mr update --check` | Escribir «actualizar» | `mr doctor --fast`             |
+| Volver a la versión anterior | `mr rollback --runtime R`                            | —                   | Escribir «revertir»   | `mr doctor --fast`             |
+
+Reglas:
+
+- **Una acción a la vez.** Mientras una corre, el diálogo no se puede cerrar y cualquier otra
+  se rechaza sin ejecutar nada.
+- **Sin shell ni `sudo`.** Se lanza el `mr` del runtime con stdin cerrado; la salida se ve en vivo.
+- **Resuelto solo si la verificación pasa.** Si el comando termina bien pero la verificación no,
+  el resultado es «No resuelto». Tras cualquier acción que cambia algo, el panel recomprueba.
+- **`mr repair` no está**: necesita un payload verificado (`--source`, ver
+  [repair-contract.md](repair-contract.md)) que el panel no tiene; reinstalar el runtime cubre
+  ese caso. Desinstalar tampoco está.
+
+El historial guarda las últimas 200 ejecuciones, simulaciones incluidas, con el comando, el
+código de salida, la duración, las últimas líneas de salida y la verificación, en
+`${XDG_STATE_HOME:-~/.local/state}/machineroom/panel/journal.jsonl`.
 
 ## Origen de los datos
 
@@ -96,14 +130,15 @@ completa.
 
 ## Teclado
 
-| Atajo         | Acción                                                 |
-| ------------- | ------------------------------------------------------ |
-| `Ctrl+K`      | Paleta de comandos: vistas, comprobar y tema           |
-| `Ctrl+R`      | Comprobar ahora (no recarga la ventana)                |
-| `1`, `2`, `3` | Ir a la vista de ese número (fuera de campos de texto) |
-| `←` `→`       | Cambiar de pestaña con el foco en las pestañas         |
+| Atajo     | Acción                                                 |
+| --------- | ------------------------------------------------------ |
+| `Ctrl+K`  | Paleta de comandos: vistas, comprobar, acciones y tema |
+| `Ctrl+R`  | Comprobar ahora (no recarga la ventana)                |
+| `1` … `4` | Ir a la vista de ese número (fuera de campos de texto) |
+| `←` `→`   | Cambiar de pestaña con el foco en las pestañas         |
+| `Esc`     | Cerrar el diálogo (no mientras corre una acción)       |
 
-Cada vista tiene su dirección: `#/estado`, `#/diagnostico`, `#/docs`. La pestaña de documentación acepta
+Cada vista tiene su dirección: `#/estado`, `#/diagnostico`, `#/mantenimiento`, `#/docs`. La pestaña de documentación acepta
 `#/docs/<ruta>#<ancla>` para enlazar una página concreta.
 
 ## Construir y probar
@@ -120,7 +155,8 @@ ui/src-tauri/target/release/machineroom-panel
 
 Los tests de `ui/src-tauri/tests/classify.rs` clasifican salidas reales de `mr doctor`
 guardadas en `tests/fixtures/`; los de `tests/scheduling.rs` cubren el planificador, la
-cache, el vigilante y el icono de la bandeja.
+cache, el vigilante y el icono de la bandeja; los de `tests/actions.rs`, el catálogo cerrado,
+el cerrojo, la verificación y el historial con un `mr` falso que registra cada argv.
 
 El frontend se prueba sin WebKitGTK: `ui/tests/frontend.test.mjs` sirve `ui/src` y sustituye
 `window.__TAURI__` por un simulacro. Necesita Playwright con Chromium:
@@ -142,7 +178,7 @@ No incluye el runtime: el panel lee el que instala `mr install` (o `machineroom-
 
 ## Límites
 
-- El panel solo lee: no instala, repara ni actualiza. Para eso, `mr` ([install.md](install.md)).
-  Las acciones de reparación llegan en la fase F3 del [plan del panel v2](../tasks/plan-panel-v2-rediseno.md).
+- El panel solo ejecuta las acciones de «Mantenimiento». Desinstalar, `mr repair` con payload y
+  lo que pida `sudo` siguen en la terminal ([install.md](install.md)).
 - Azul significa que el proceso del agente existe, no que esté usando una skill en ese momento.
 - Codex no tiene piloto: queda fuera de la instalación única ([ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)).

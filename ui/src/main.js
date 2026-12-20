@@ -3,6 +3,7 @@ import * as keys from "./keys.js";
 import * as palette from "./palette.js";
 import * as router from "./router.js";
 import * as diagnosis from "./views/diagnosis.js";
+import * as maintenance from "./views/maintenance.js";
 import * as status from "./views/status.js";
 
 const THEMES = { system: "Sistema", light: "Claro", dark: "Oscuro" };
@@ -50,3 +51,15 @@ keys.setup({
 
 diagnosis.setup();
 status.setup();
+maintenance.setup().then((plans) => {
+  for (const plan of plans) {
+    palette.register({
+      id: `action-${maintenance.key(plan.action)}`,
+      label: `Acción: ${plan.title}`,
+      run: () => {
+        router.go("mantenimiento");
+        maintenance.run(plan.action);
+      },
+    });
+  }
+});

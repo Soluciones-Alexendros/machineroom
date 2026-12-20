@@ -1,5 +1,7 @@
 //! Panel de escritorio de MachineRoom (Tauri 2).
+pub mod actions;
 pub mod cache;
+pub mod journal;
 pub mod probe;
 pub mod report;
 pub mod status;
@@ -51,6 +53,64 @@ fn machineroom_report(prober: tauri::State<'_, Prober>, format: String) -> Resul
     }
 }
 
+/// Evento con cada línea de salida de la acción en marcha.
+pub const ACTION_LINE: &str = "action://line";
+/// Evento al terminar una acción (con su resultado).
+pub const ACTION_DONE: &str = "action://done";
+
+/// Planes de todas las acciones del catálogo, para la vista Mantenimiento.
+#[tauri::command]
+fn machineroom_actions() -> Vec<actions::Plan> {
+    let runtime = actions::runtime();
+    actions::catalog()
+        .iter()
+        .filter_map(|action| action.plan(&runtime).ok())
+        .collect()
+}
+
+/// Plan de una acción concreta (p. ej. el `fix` de un check) sin ejecutarla.
+#[tauri::command]
+fn machineroom_action_plan(action: actions::Action) -> Result<actions::Plan, String> {
+    action.plan(&actions::runtime())
+}
+
+/// Ejecuta la vista previa o la acción; la salida llega por [`ACTION_LINE`].
+#[tauri::command]
+async fn machineroom_action_run(
+    app: tauri::AppHandle,
+    runner: tauri::State<'_, actions::Runner>,
+    prober: tauri::State<'_, Prober>,
+    action: actions::Action,
+    preview: bool,
+) -> Result<actions::Outcome, String> {
+    let runner = runner.inner().clone();
+    let prober = prober.inner().clone();
+    let emitter = app.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        runner.run(&action, &actions::runtime(), preview, &|line| {
+            let _ = emitter.emit(ACTION_LINE, line);
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    let entry = journal::Entry {
+        at: status::now(),
+        outcome: outcome.clone(),
+    };
+    let _ = journal::append(&journal::journal_path(), &entry);
+    if !outcome.preview && outcome.result != actions::ActionResult::Done {
+        prober.request_full();
+    }
+    let _ = app.emit(ACTION_DONE, &entry);
+    Ok(outcome)
+}
+
+/// Historial de acciones, de la más reciente a la más antigua.
+#[tauri::command]
+fn machineroom_journal() -> Vec<journal::Entry> {
+    journal::read(&journal::journal_path())
+}
+
 pub fn run() {
     let cache_file = cache::cache_path();
     let prober = Prober::new(cache::load(&cache_file));
@@ -60,6 +120,7 @@ pub fn run() {
             tray::show_main(app)
         }))
         .manage(prober.clone())
+        .manage(actions::Runner::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             let check = prober.clone();
@@ -100,7 +161,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             machineroom_status,
             machineroom_refresh,
-            machineroom_report
+            machineroom_report,
+            machineroom_actions,
+            machineroom_action_plan,
+            machineroom_action_run,
+            machineroom_journal
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar el panel de MachineRoom");
