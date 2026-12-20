@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MachineRoom</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="theme.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1>MachineRoom</h1>
+      <nav class="tabs" role="tablist">
+        <button
+          role="tab"
+          id="tab-status"
+          aria-selected="true"
+          aria-controls="view-status"
+        >
+          Estado
+        </button>
+        <button
+          role="tab"
+          id="tab-docs"
+          aria-selected="false"
+          aria-controls="view-docs"
+        >
+          Documentación
+        </button>
+      </nav>
+      <div class="theme" role="radiogroup" aria-label="Tema">
+        <button type="button" role="radio" data-theme-choice="system">
+          Sistema
+        </button>
+        <button type="button" role="radio" data-theme-choice="light">
+          Claro
+        </button>
+        <button type="button" role="radio" data-theme-choice="dark">
+          Oscuro
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section id="view-status" role="tabpanel" aria-labelledby="tab-status">
+        <div class="toolbar">
+          <p id="meta" class="meta">Comprobando…</p>
+          <button id="refresh" type="button">Comprobar ahora</button>
+        </div>
+        <div id="lamps" class="lamps" aria-live="polite"></div>
+        <ul class="legend">
+          <li><span class="led green"></span>Correcto, en reposo</li>
+          <li><span class="led blue"></span>En funcionamiento</li>
+          <li><span class="led amber"></span>Avisos</li>
+          <li><span class="led red"></span>Errores</li>
+        </ul>
+      </section>
+
+      <section id="view-docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
+        <div class="docs">
+          <aside>
+            <input
+              id="docs-search"
+              type="search"
+              placeholder="Buscar en la documentación"
+            />
+            <ul id="docs-index"></ul>
+          </aside>
+          <article id="docs-page" class="page"></article>
+        </div>
+      </section>
+    </main>
+
+    <template id="lamp-template">
+      <article class="lamp">
+        <header>
+          <span class="led"></span>
+          <h2></h2>
+        </header>
+        <p class="summary"></p>
+        <ul class="findings"></ul>
+      </article>
+    </template>
+
+    <script src="main.js"></script>
+  </body>
+</html>

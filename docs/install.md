@@ -205,6 +205,9 @@ mr verify --repo ~/Work/mi-proyecto
   `mr repair --harness <nombre> --repo DIR` re-materializa un arnés desviado desde el
   runtime activo (`repair --source` repara el runtime desde un payload verificado).
 
+Para verlo de un vistazo, el panel de escritorio resume estas comprobaciones con un piloto
+por agente: [panel.md](panel.md).
+
 ## Actualización
 
 ```bash

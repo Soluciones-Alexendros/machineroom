@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **12.3.0**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.4.0**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -94,6 +94,7 @@ por archivo: no hay symlinks al checkout.
   [docs/harness-setup.md](docs/harness-setup.md).
 - Estado de integración por nivel (A/B/C) en cada arnés:
   [docs/harness-integration.md](docs/harness-integration.md).
+- Panel de escritorio con un piloto por agente (Tauri 2): [docs/panel.md](docs/panel.md).
 
 ### Puntos de entrada
 

@@ -1,0 +1,353 @@
+//! Estado del MachineRoom instalado, traducido a pilotos.
+//!
+//! La única fuente es `mr doctor` (ADR-0033): `--harness all --user` para los
+//! arneses y `--fast` para el runtime. Este módulo no reimplementa ninguna
+//! comprobación; solo agrupa sus resultados por agente y decide el color:
+//!
+//! - rojo: alguna comprobación obligatoria falla (`severity: error`) o no hay runtime;
+//! - ámbar: avisos (`warning`) o el agente no tiene la instalación que necesita;
+//! - azul: sano y con el agente o `mr-mcp` en marcha ahora mismo;
+//! - verde: sano y en reposo.
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Led {
+    Green,
+    Blue,
+    Amber,
+    Red,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Finding {
+    pub id: String,
+    pub outcome: String,
+    pub severity: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Lamp {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub led: Led,
+    pub summary: String,
+    pub findings: Vec<Finding>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Snapshot {
+    pub runtime: String,
+    pub version: Option<String>,
+    pub lamps: Vec<Lamp>,
+}
+
+/// Agentes y procesos que los representan en `/proc`.
+#[derive(Clone, Debug, Default)]
+pub struct Activity {
+    pub processes: BTreeSet<String>,
+}
+
+impl Activity {
+    fn any(&self, names: &[&str]) -> bool {
+        names.iter().any(|name| self.processes.contains(*name))
+    }
+}
+
+struct Group {
+    id: &'static str,
+    label: &'static str,
+    prefixes: &'static [&'static str],
+    processes: &'static [&'static str],
+    /// La comprobación cuyo `not_applicable` significa "no instalado".
+    install_check: Option<&'static str>,
+}
+
+const GROUPS: [Group; 3] = [
+    Group {
+        id: "claude-code",
+        label: "Claude Code",
+        prefixes: &["claude-code-"],
+        processes: &["claude"],
+        install_check: Some("claude-code-skill-links"),
+    },
+    Group {
+        id: "grok-build",
+        label: "Grok Build",
+        prefixes: &["grok-", "cursor-full-components"],
+        processes: &["grok"],
+        install_check: None,
+    },
+    Group {
+        id: "opencode",
+        label: "OpenCode",
+        prefixes: &["opencode-"],
+        processes: &["opencode"],
+        install_check: Some("opencode-skill-links"),
+    },
+];
+
+fn findings(report: &Value) -> Vec<Finding> {
+    report["checks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|check| Finding {
+            id: check["id"].as_str().unwrap_or_default().to_owned(),
+            outcome: check["outcome"].as_str().unwrap_or_default().to_owned(),
+            severity: check["severity"].as_str().unwrap_or("info").to_owned(),
+            detail: check["detail"].as_str().unwrap_or_default().to_owned(),
+        })
+        .collect()
+}
+
+fn worst(findings: &[Finding]) -> Option<Led> {
+    if findings.iter().any(|finding| finding.severity == "error") {
+        Some(Led::Red)
+    } else if findings.iter().any(|finding| finding.severity == "warning") {
+        Some(Led::Amber)
+    } else {
+        None
+    }
+}
+
+/// Lo que hay que enseñar: todo lo que no pasa, salvo `not_applicable`
+/// informativos (arneses que no se usan, superficies opcionales).
+fn visible(findings: Vec<Finding>) -> Vec<Finding> {
+    findings
+        .into_iter()
+        .filter(|finding| finding.outcome != "pass" && finding.severity != "info")
+        .collect()
+}
+
+fn summary(led: Led) -> String {
+    match led {
+        Led::Green => "Correcto, en reposo",
+        Led::Blue => "En funcionamiento",
+        Led::Amber => "Hay avisos",
+        Led::Red => "Hay errores",
+    }
+    .to_owned()
+}
+
+/// Agrupa un informe de `mr doctor --harness all --user` y uno de
+/// `mr doctor --fast` en un piloto por agente más el del runtime.
+pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> {
+    let all = findings(report);
+    let owned = |finding: &Finding| {
+        GROUPS.iter().any(|group| {
+            group
+                .prefixes
+                .iter()
+                .any(|prefix| finding.id.starts_with(prefix))
+        })
+    };
+    let claude_catalog = all
+        .iter()
+        .find(|finding| finding.id == "claude-code-skill-links")
+        .map(|finding| finding.outcome.clone());
+    let mut lamps = Vec::new();
+
+    let mut runtime: Vec<Finding> = all
+        .iter()
+        .filter(|finding| !owned(finding) && !finding.id.starts_with("codex-"))
+        .cloned()
+        .collect();
+    match fast["outcome"].as_str() {
+        Some("pass") => {}
+        Some(outcome) => runtime.push(Finding {
+            id: "runtime-integrity".into(),
+            outcome: outcome.into(),
+            severity: "error".into(),
+            detail: fast["detail"]
+                .as_str()
+                .unwrap_or("mr doctor --fast no pasa")
+                .into(),
+        }),
+        None => runtime.push(Finding {
+            id: "runtime-integrity".into(),
+            outcome: "not_run".into(),
+            severity: "error".into(),
+            detail: "mr doctor --fast no devolvió un informe".into(),
+        }),
+    }
+    for warning in fast["warnings"].as_array().into_iter().flatten() {
+        runtime.push(Finding {
+            id: "runtime-warning".into(),
+            outcome: "warning".into(),
+            severity: "warning".into(),
+            detail: warning.as_str().unwrap_or_default().into(),
+        });
+    }
+    let led = worst(&runtime).unwrap_or(if activity.any(&["mr-mcp"]) {
+        Led::Blue
+    } else {
+        Led::Green
+    });
+    lamps.push(Lamp {
+        id: "runtime",
+        label: "Runtime",
+        led,
+        summary: summary(led),
+        findings: visible(runtime),
+    });
+
+    for group in &GROUPS {
+        let mut mine: Vec<Finding> = all
+            .iter()
+            .filter(|finding| {
+                group
+                    .prefixes
+                    .iter()
+                    .any(|prefix| finding.id.starts_with(prefix))
+            })
+            .cloned()
+            .collect();
+        let missing = group.install_check.is_some_and(|id| {
+            mine.iter()
+                .any(|finding| finding.id == id && finding.outcome == "not_applicable")
+        });
+        if missing {
+            mine.push(Finding {
+                id: format!("{}-install", group.id),
+                outcome: "not_installed".into(),
+                severity: "warning".into(),
+                detail: "No instalado: ejecuta `mr install --harness all --user`".into(),
+            });
+        }
+        // El terminal de Grok Build lee el catálogo de Claude Code (ADR-0033).
+        if group.id == "grok-build" && claude_catalog.as_deref() != Some("pass") {
+            mine.push(Finding {
+                id: "grok-build-catalog".into(),
+                outcome: "not_installed".into(),
+                severity: "warning".into(),
+                detail: "Grok Build usa el catálogo de ~/.claude, que no está instalado o no pasa"
+                    .into(),
+            });
+        }
+        let led = worst(&mine).unwrap_or(if activity.any(group.processes) {
+            Led::Blue
+        } else {
+            Led::Green
+        });
+        lamps.push(Lamp {
+            id: group.id,
+            label: group.label,
+            led,
+            summary: summary(led),
+            findings: visible(mine),
+        });
+    }
+    lamps
+}
+
+/// `$MACHINEROOM_RUNTIME` o `${XDG_DATA_HOME:-~/.local/share}/machineroom/current`.
+pub fn runtime_dir() -> PathBuf {
+    if let Some(path) = std::env::var_os("MACHINEROOM_RUNTIME") {
+        return PathBuf::from(path);
+    }
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
+        });
+    data.join("machineroom/current")
+}
+
+/// Nombres de los procesos en marcha (`comm` y el nombre de `argv[0]`).
+pub fn activity(proc_root: &Path) -> Activity {
+    let mut processes = BTreeSet::new();
+    let Ok(entries) = std::fs::read_dir(proc_root) else {
+        return Activity::default();
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        if !name
+            .to_string_lossy()
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+        {
+            continue;
+        }
+        if let Ok(comm) = std::fs::read_to_string(entry.path().join("comm")) {
+            processes.insert(comm.trim().to_owned());
+        }
+        if let Ok(cmdline) = std::fs::read(entry.path().join("cmdline"))
+            && let Some(argv0) = cmdline.split(|byte| *byte == 0).next()
+            && let Some(base) = Path::new(&*String::from_utf8_lossy(argv0)).file_name()
+        {
+            processes.insert(base.to_string_lossy().into_owned());
+        }
+    }
+    Activity { processes }
+}
+
+fn run_json(command: &mut Command) -> Value {
+    command
+        .output()
+        .ok()
+        .and_then(|output| serde_json::from_slice(&output.stdout).ok())
+        .unwrap_or(Value::Null)
+}
+
+/// Lee el estado real: dos llamadas a `mr doctor` y un barrido de `/proc`.
+pub fn snapshot() -> Snapshot {
+    let runtime = runtime_dir();
+    let mr = runtime.join("bin/mr");
+    let activity = activity(Path::new("/proc"));
+    if !mr.is_file() {
+        let detail = format!(
+            "No hay runtime en {}: instala MachineRoom",
+            runtime.display()
+        );
+        let mut lamps = vec![Lamp {
+            id: "runtime",
+            label: "Runtime",
+            led: Led::Red,
+            summary: summary(Led::Red),
+            findings: vec![Finding {
+                id: "runtime-missing".into(),
+                outcome: "fail".into(),
+                severity: "error".into(),
+                detail,
+            }],
+        }];
+        for group in &GROUPS {
+            lamps.push(Lamp {
+                id: group.id,
+                label: group.label,
+                led: Led::Red,
+                summary: summary(Led::Red),
+                findings: Vec::new(),
+            });
+        }
+        return Snapshot {
+            runtime: runtime.display().to_string(),
+            version: None,
+            lamps,
+        };
+    }
+    let report = run_json(
+        Command::new(&mr)
+            .args(["doctor", "--harness", "all", "--user", "--source"])
+            .arg(&runtime)
+            .arg("--json"),
+    );
+    let fast = run_json(
+        Command::new(&mr)
+            .args(["doctor", "--fast", "--runtime"])
+            .arg(&runtime)
+            .arg("--json"),
+    );
+    Snapshot {
+        runtime: runtime.display().to_string(),
+        version: fast["version"].as_str().map(str::to_owned),
+        lamps: classify(&report, &fast, &activity),
+    }
+}
