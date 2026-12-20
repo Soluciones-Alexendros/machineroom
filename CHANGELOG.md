@@ -10,7 +10,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Added
 
-- Panel de estado de escritorio en Tauri 2 (`ui/`, binario `machineroom-panel`): un piloto para el runtime y otro para cada agente de la instalación única (Claude Code, Grok Build y OpenCode). Verde es correcto y en reposo, azul en funcionamiento, ámbar avisos y rojo errores. Cada piloto lista las comprobaciones que no pasan. Los datos salen de `mr doctor --harness all --user` y `mr doctor --fast` del runtime instalado, y la actividad de `/proc`; el panel solo lee ([docs/panel.md](docs/panel.md)).
+- Panel de estado de escritorio en Tauri 2 (`ui/`, binario `machineroom-panel`): un piloto para el runtime y otro para cada agente de la instalación única (Claude Code, Grok Build y OpenCode). Verde es correcto y en reposo, azul en funcionamiento, ámbar avisos y rojo errores. Cada piloto lista las comprobaciones que no pasan. Los datos salen de `mr doctor --harness all --user` y `mr doctor --fast` del runtime instalado, y la actividad de `/proc`; el panel solo lee ([docs/panel.md](docs/panel.md)). Tema claro u oscuro a mano, o el del sistema, recordado entre sesiones.
 - `packaging/arch/panel-git/PKGBUILD` (`machineroom-panel-git`) con entrada `.desktop` e icono para Arch/Omarchy.
 - Tests de clasificación de pilotos con salidas reales de `mr doctor` (`ui/src-tauri/tests/classify.rs`).
 

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MachineRoom</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="theme.js"></script>
   </head>
   <body>
     <header class="bar">
@@ -27,6 +28,17 @@
           Documentación
         </button>
       </nav>
+      <div class="theme" role="radiogroup" aria-label="Tema">
+        <button type="button" role="radio" data-theme-choice="system">
+          Sistema
+        </button>
+        <button type="button" role="radio" data-theme-choice="light">
+          Claro
+        </button>
+        <button type="button" role="radio" data-theme-choice="dark">
+          Oscuro
+        </button>
+      </div>
     </header>
 
     <main>

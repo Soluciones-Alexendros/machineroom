@@ -8,7 +8,8 @@
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
 el estado de la instalación única con un piloto por pieza. Se refresca cada 30 segundos
-y con el botón «Comprobar ahora». La pestaña «Documentación» se completa en el paso
+y con el botón «Comprobar ahora». El selector de la cabecera fija el tema (Sistema, Claro u
+Oscuro); «Sistema» sigue al tema del escritorio y la elección se guarda entre sesiones. La pestaña «Documentación» se completa en el paso
 siguiente del plan.
 
 ## Pilotos
