@@ -1,8 +1,8 @@
 schema_version: 1
 skills:
   - name: local-maintenance
-    version: 9.0.4
-    description: Systematic Linux system maintenance with hygiene, updates, optimization and health KPIs. Use when auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR, boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL. Not for defensive security hardening or forensics (→ local-security).
+    version: 9.0.5
+    description: 'Linux host maintenance: hygiene, updates, package/cache/log cleanup, orphans, boot and resource tuning, health KPIs on Arch-family, Debian or RHEL. Use when auditing or servicing the local OS. Not for hardening or forensics (→ local-security).'
     domain: local
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -17,7 +17,7 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 011c4af21ac22938f86c96302bd205b7843fe83ec7a49d0eae537e4c71b13662
+        sha256: b6edfd13fdf908fb7ad14de170e70996629009588e4f36f56c76dd5ecf0f6576
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
@@ -116,8 +116,8 @@ skills:
         sha256: 68750210c12f3525fbccbdc94de0c3e62a0f609dd8083b73d90a0994cd3181c0
         mode: '100644'
   - name: local-security
-    version: 8.0.2
-    description: 'Defensive Linux host security: posture, forensic record management, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd and fail2ban. Use when the operator requests system security audit, host hardening or auth log review. Not for application code vulnerabilities (→ web-owasp) nor disk cleanup (→ local-maintenance).'
+    version: 8.0.3
+    description: 'Defensive Linux host security: posture, auth logs, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd, fail2ban. Use when asked to audit or harden the host. Not for code vulnerabilities (→ web-owasp) or cleanup (→ local-maintenance).'
     domain: local
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -132,7 +132,7 @@ skills:
     entry: skills/local-security/SKILL.md
     files:
       - path: SKILL.md
-        sha256: c91315b9f0704be107f8f4f5777202a3ce0f7f456141a82646f44b21214e74b0
+        sha256: 8038f0a55b5ca8451c60f48dc7a4d62018579e8f66e39e301aadb05ef1678509
         mode: '100644'
       - path: references/apparmor-playbook.md
         sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
@@ -189,8 +189,8 @@ skills:
         sha256: 55be0885b27142307fad1ed5b0446617e54096066911008af04088af1821e736
         mode: '100644'
   - name: plan-agentic-loop
-    version: 1.0.1
-    description: 'Run an industrial autonomous pipeline on a local repository: take context, auto-generate a professional roadmap and specifications, then execute a ReAct loop until external Definition of Done checks pass or a hard limit is reached. Use when the user wants continuous autonomous analyze / specify / build / debug cycles on a repo until DoD. Not for human-gated specification only (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done).'
+    version: 1.0.2
+    description: 'Autonomous pipeline on a local repo: build roadmap and specs, then loop analyze/build/debug until external Definition of Done checks pass or a hard limit hits. Use when asked to iterate autonomously to DoD. Not for human-gated specs (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done).'
     domain: plan
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -204,7 +204,7 @@ skills:
     entry: skills/plan-agentic-loop/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 673746721e8691347b5de8a93c142e7949b40d47951ff80639a9ce308f638579
+        sha256: 54004497478010989958b02ce75ea658c958f0edc611486d2204e01e88eb816a
         mode: '100644'
       - path: evals/evals.json
         sha256: 3f53a032c57985d1bb597472e1e44433419f258771b522c386144bdda8792052
@@ -222,8 +222,8 @@ skills:
         sha256: 888c9774344518761fadc6091a9c999e25f7cc9b36b43cc62b015486805944f2
         mode: '100644'
   - name: plan-spec-driven
-    version: 1.0.1
-    description: Squeeze a vague idea into the best approved specification, not the first draft. Interview with short forms, research current references, contrast options, and stop before any implementation. Use when the user asks for a spec, SDD, specification, technical design, feature plan, ADR or acceptance criteria. Not for autonomous industrial execution (→ plan-agentic-loop) or direct implementation (→ plan-testing).
+    version: 1.0.2
+    description: 'Turn a vague idea into the best approved specification: short interview forms, current research, compared options, stop before implementing. Use when asked for a spec, SDD, technical design, ADR or acceptance criteria. Not for autonomous execution (→ plan-agentic-loop) or implementation (→ plan-testing).'
     domain: plan
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -237,7 +237,7 @@ skills:
     entry: skills/plan-spec-driven/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 5818c88846b09cf566c9e0529eca78925fdf0e2a30fd6b5464d9415e163b32c9
+        sha256: 0a5f8e9d3670630f035e15da6ba7b9aa096a4242cde81806a1828633813991b9
         mode: '100644'
       - path: evals/evals.json
         sha256: 16dc8e6897b7a001a7706429465199b21a9bdab9748b2c327da998951843900f
@@ -258,8 +258,8 @@ skills:
         sha256: c1c7b75872d0ec0243d8b00376043904129e4c70380583687fa0da001ca888a4
         mode: '100644'
   - name: plan-specification
-    version: 8.0.1
-    description: Write a structured specification before writing any code, then decompose it into small verifiable tasks with explicit acceptance criteria. Use when starting a project or feature, when requirements are ambiguous, or when the change touches multiple modules. Not for single-line fixes or typo corrections (→ plan-testing for implementation).
+    version: 8.0.2
+    description: Write a structured specification before coding and split it into small verifiable tasks with acceptance criteria. Use when starting a project or feature, or when requirements are ambiguous or span modules. Not for one-line fixes (→ plan-testing).
     domain: plan
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -273,7 +273,7 @@ skills:
     entry: skills/plan-specification/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 0206cadc4f2be49fd17d401986abe822d23934fb5cb30a761761f322d2fc995e
+        sha256: 1c04fecc8838762fd3888ad21efe10c6b9c9c1761b69b5089e43616f66658af0
         mode: '100644'
       - path: references/anti-patterns.md
         sha256: 9b94ee6a5c5c78576dda950d17e2943fd6c14a9c9c2e74204a7a2ecd2e22ef52
@@ -291,8 +291,8 @@ skills:
         sha256: b4b351f564560352d3a13c65593ba60336b54e88beacf2da56193b2fc22919d5
         mode: '100644'
   - name: plan-testing
-    version: 9.0.1
-    description: 'Read the project as it stands, then produce and execute a complete integrated-test plan: every route, function, job, component and end-to-end flow covered by real, non-trivial tests with explicit expected behaviour. Use when planning or implementing test coverage, when a feature or bug fix needs proof, or when the suite must be brought to a professional standard. Not for writing the product spec (→ plan-specification), closing and releasing an increment (→ project-status) or production host debugging (→ local-maintenance).'
+    version: 9.0.2
+    description: 'Plan and run an integrated test suite from the project as it stands: routes, functions, jobs, components and end-to-end flows with real assertions. Use when a change needs proof or coverage must reach a professional standard. Not for specs (→ plan-specification), releases (→ project-status) or host debugging (→ local-maintenance).'
     domain: plan
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -307,7 +307,7 @@ skills:
     entry: skills/plan-testing/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 75331c940be251b474ebbc61a56916d178b1bc8a2830b544c952e69901a6f2b4
+        sha256: a64dbe95902049ad2df54dbe4a52caf6099cfe936dc21ce09d507f5f6f0592be
         mode: '100644'
       - path: references/cookbook.md
         sha256: 04046ee43ab4536ee3b04958c0a2fef964990b7fb5d598dcaa3cc01d2d21a68d
@@ -325,8 +325,8 @@ skills:
         sha256: 302944e27e297baccaaf4fe38b083f4359e6574d6a767a4d0f4f5ac7472459bd
         mode: '100644'
   - name: project-architecture
-    version: 8.0.1
-    description: Code architecture verification and analysis. Use when analyzing code structure, dependencies, architectural drift, or refactoring opportunities. Not for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux); minor implementation without architecture analysis uses role-* skills.
+    version: 8.0.2
+    description: 'Code architecture analysis: structure, dependencies, drift and refactoring opportunities. Use when reviewing how code is organized. Not for security review (→ web-owasp) or CVE audits (→ role-linux).'
     domain: project
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -340,7 +340,7 @@ skills:
     entry: skills/project-architecture/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 1b0f871497f14f9caa0019b98ee5c083d07a1a02d3fc742fe96a97995fdd4682
+        sha256: 6da13b4e31e15b40d3ce79cc9689c753313a107754f5b75a2e3498fdb9c0bbca
         mode: '100644'
       - path: references/dependency-mapping.md
         sha256: 0c8ba63776acb050eb413789deadcaccb920cb113fa2a1bddbf07576087ec69f
@@ -352,8 +352,8 @@ skills:
         sha256: ac7051cee56d38d717362cf68ef80a8bba923d97f2aee13b6829b45ea22e2cd8
         mode: '100644'
   - name: project-definition-of-done
-    version: 1.0.1
-    description: Inspect and probe a repository against Definition of Done criteria, produce a scored readiness report and prioritized next plans. Use when assessing project readiness, DoD status, gaps, or next steps to reach Done. Not for writing specifications (→ plan-specification) or running the autonomous pipeline (→ plan-agentic-loop).
+    version: 1.0.2
+    description: Probe a repository against Definition of Done criteria and produce a scored readiness report with prioritized next plans. Use when assessing readiness, DoD gaps or next steps. Not for writing specs (→ plan-specification) or the autonomous loop (→ plan-agentic-loop).
     domain: project
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -367,7 +367,7 @@ skills:
     entry: skills/project-definition-of-done/SKILL.md
     files:
       - path: SKILL.md
-        sha256: b7bb4193693035061f84f0740b9408b3254062292bb6f052aa629f02f4e6ca86
+        sha256: 194f427488aacc4fc51309bdb3ce981d3fc071ca3072898947a601d7334024ff
         mode: '100644'
       - path: evals/evals.json
         sha256: ed5d36e7a2d0801a9adee6eb6c37c8a21b8e985f76678bf52ea3c622cd7f262c
@@ -403,8 +403,8 @@ skills:
         sha256: eeda3dff49ca75f5ef166ed1f4c9688fc2f320adf1f138df144f26097188f040
         mode: '100755'
   - name: project-machineroom
-    version: 4.0.2
-    description: 'Audit and improve the machineroom system itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom, checking harness A/B/C drift, or planning an approved change to the pipeline. Not for generic architecture reviews (→ project-architecture); not for product status, hygiene or release closure (→ project-status).'
+    version: 4.0.3
+    description: 'Audit and improve machineroom itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom or planning a pipeline change. Not for generic architecture (→ project-architecture) or product status (→ project-status).'
     domain: project
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -419,7 +419,7 @@ skills:
     entry: skills/project-machineroom/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 8c33f759a42df5fc27c067d95bc9cc3d3189279e15dc7a27014c29420218a741
+        sha256: 986e228647e3f288aa100902f8ca40a7c2b3dc9ce0c6f61bb29decb4b7cd78f0
         mode: '100644'
       - path: references/canon-map.md
         sha256: 74f60fdd988c7b544c48dc2bc60fb79464551ebeda3a1edf0db05f8ba34f894c
@@ -437,8 +437,8 @@ skills:
         sha256: 5db17c07f03ac8f336278783092248453e51c478a92fe2d7fd0e747463673ec3
         mode: '100644'
   - name: project-status
-    version: 10.0.2
-    description: 'Product status orchestrator: read development state (branch, plans, uncommitted work, CI), report health and pending work, hygienise branches and uncommitted changes, then close the increment with local gates, versioning, packaging and publication. Use when asking about repo status, where work stands, cleaning up branches before continuing, or closing and releasing an increment. Not for spec authorship (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).'
+    version: 10.0.3
+    description: 'Product status and close-out: branch, plans, uncommitted work and CI; health report, branch hygiene, then local gates, versioning, packaging and release. Use when asking where work stands or closing an increment. Not for specs (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).'
     domain: project
     type: orchestrator
     compatibility: grok-build, claude-code, codex, opencode
@@ -452,7 +452,7 @@ skills:
     entry: skills/project-status/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 8c45a845d6cb258c5062de100d54adef42c9c65f882b4f3b82bd8bfd370f9aa2
+        sha256: efb825bb825269329e6455b1a36ae7b4a27e5b58eec7a3bdd1dd990efb1237cd
         mode: '100644'
       - path: actions/actionlint/action.yml
         sha256: b10e886217968e3f5d23d29a1ccb87e91f2e36e0935135c0675e43e32af726c4
@@ -569,8 +569,8 @@ skills:
         sha256: aa2a587179cd1ff34bcbf383be10cc33703964a2ff08f4e56b21a34d96e0a4b2
         mode: '100755'
   - name: role-back
-    version: 8.0.1
-    description: 'Specialist role for backend application work: data at rest and in motion, routes, deployments, robustness and application security. Includes patterns for cache/KV, queues, rate limiting, object storage and search. Use when implementing APIs, persistence, jobs or server-side integrations. Not for host hardening (→ local-security), OWASP code audit (→ web-owasp), or dependency SCA (→ role-linux).'
+    version: 8.0.2
+    description: 'Backend role: APIs, persistence, jobs, deployments, robustness and app security, with cache, queue, rate-limit, storage and search patterns. Use when implementing server-side work. Not for host hardening (→ local-security), OWASP audits (→ web-owasp) or dependency SCA (→ role-linux).'
     domain: role
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -585,7 +585,7 @@ skills:
     entry: skills/role-back/SKILL.md
     files:
       - path: SKILL.md
-        sha256: dad0b5e1eeee77b06bfd78e0c37bf85cdb56305612f30df78699a28837786206
+        sha256: 24d8abfd244e4e655cac3bdd55a62c52baeeab939bf7af1d447422cecc267f0d
         mode: '100644'
       - path: references/cache-patterns.md
         sha256: 8725eea8d086287e0e4b28436d6e1c6d3f4b55895c545792c8e539fd29c987b2
@@ -606,8 +606,8 @@ skills:
         sha256: 7f023851098abb8cad6718ca6202e3ee3234ec1ed09de1fee524eb7c00648cc3
         mode: '100644'
   - name: role-clean-code
-    version: 8.0.1
-    description: Implements Clean Code principles to write expressive, maintainable software and refactor existing code safely in any language. Use when the operator asks for clean code, refactoring, meaningful names, smaller functions, fewer code smells, or cleanup of duplicated logic. Not for architecture-only assessments (→ project-architecture), test-suite audits (→ plan-testing), or security reviews (→ web-owasp).
+    version: 8.0.2
+    description: 'Clean Code role: expressive names, small functions, fewer smells and safe refactors in any language. Use when asked to clean up or refactor code. Not for architecture assessments (→ project-architecture), test audits (→ plan-testing) or security reviews (→ web-owasp).'
     domain: role
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -622,7 +622,7 @@ skills:
     entry: skills/role-clean-code/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 4a9d6f7e168ac1940d8c7b4c538bf159db342f63d8788fa488c900973fa47e24
+        sha256: 8c289854bc93fd454ddcab9e5df908115a4091d7700b765bb9a7f97b7653f493
         mode: '100644'
       - path: references/core-principles.md
         sha256: 86dbc66903c490d2e77f22e0f09efaa91228f27a510f03c3e3e881ae85efdb57
@@ -637,8 +637,8 @@ skills:
         sha256: a73982a225bcf27da15f04b3277171a5e14dee5183872c59c3753900c1882c9e
         mode: '100644'
   - name: role-front
-    version: 8.0.1
-    description: 'Specialist role for frontend application work: UI stability, browser compatibility, state coherence across routes, and clear communication contracts between client and server. Use when implementing or fixing frontend features, client state, routing surfaces or interaction flows. Not for visual direction or design tokens (external Impeccable skill), a11y/SEO audits (→ web-compliance), or performance audits (→ web-performance).'
+    version: 8.0.2
+    description: 'Frontend role: UI stability, browser compatibility, client state across routes and client/server contracts. Use when building or fixing frontend features or flows. Not for visual direction (external Impeccable skill), a11y/SEO (→ web-compliance) or performance (→ web-performance).'
     domain: role
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -653,7 +653,7 @@ skills:
     entry: skills/role-front/SKILL.md
     files:
       - path: SKILL.md
-        sha256: def52a17ef90c0940847be6bcd26be817e3e6342b32498e98a67571811d071cc
+        sha256: 4ba9c38805aae5ae5c382ed5ddc207c4c1b2baa96aee8bbba4649fc9cc6f44f8
         mode: '100644'
       - path: references/api-contracts.md
         sha256: 9c003c2a61d221c415c71c7681ead63b7cd15d76f1564d94d139830a28c0cf1b
@@ -668,8 +668,8 @@ skills:
         sha256: 1d750497128b7eeeb8f35f1b33e2fbd6c5e39d46be5cd08dcb9b06c47b6788b2
         mode: '100644'
   - name: role-linux
-    version: 9.0.2
-    description: 'Linux application engineering role: app architecture, ABI/glibc compatibility, dependency and supply-chain audits, Debian/Ubuntu and Arch/Omarchy packaging, build, deployment and installation. Use when building, packaging, shipping or auditing a Linux application or its dependencies. Not for host maintenance (→ local-maintenance), host hardening (→ local-security), release closure (→ project-status) or generic architecture review (→ project-architecture).'
+    version: 9.0.3
+    description: 'Linux application role: architecture, ABI/glibc compatibility, dependency and supply-chain audits, Debian and Arch/Omarchy packaging, build and install. Use when shipping or auditing a Linux app. Not for host maintenance (→ local-maintenance), hardening (→ local-security) or releases (→ project-status).'
     domain: role
     type: atomic
     compatibility: grok-build, claude-code, codex, opencode
@@ -684,7 +684,7 @@ skills:
     entry: skills/role-linux/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 40b9543be5c8e05e07f557d3ad05d078f0b9c1577ffb8b9491796997142943bd
+        sha256: 0eafd9c461d39ac31158d52f4b18052e8c3cdecc91906d5b1499c7a8e1feac26
         mode: '100644'
       - path: references/app-compatibility.md
         sha256: e170fe489ffa94834e4eda9f6e96908bf8d6a233c9b1a997d42748a17529e0b8
@@ -714,8 +714,8 @@ skills:
         sha256: 99be0ba7c4cfbe8b2f8194488a2905304eeafc69f79696d6e12109c4ec96b15b
         mode: '100644'
   - name: web-compliance
-    version: 8.1.1
-    description: 'Web compliance audit: accessibility (WCAG 2.2 AA / EN 301 549), legal (GDPR, Consent Mode v2, privacy policy, cookies), SEO on-page/off-page/SEM/analytics. PASS/FAIL/N/A matrix, weighted scoring, web compliance verdict POSITIVE/NEGATIVE/PARTIAL and remediation plan RICE. Use when auditing web compliance, dictating web compliance or remediation plan for SEO/accessibility/legal. Not for performance audits (→ web-performance) nor dependency scanning (→ role-linux).'
+    version: 8.1.2
+    description: 'Web compliance audit: accessibility (WCAG 2.2 AA), GDPR/consent/cookies and SEO, with a scored PASS/FAIL matrix, verdict and RICE remediation plan. Use when auditing a site for a11y, legal or SEO. Not for performance (→ web-performance) or dependency scans (→ role-linux).'
     domain: web
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -730,7 +730,7 @@ skills:
     entry: skills/web-compliance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 5ae2415880f42c48130a7dabd2806c3976f25050eb8cc7235669f1eb79a0670c
+        sha256: 72c4eb15deb020e735ffaddf9fc946e6398811a4b7bee3f4e3bd803519a4c245
         mode: '100644'
       - path: configs/checks.json
         sha256: 46d7fdaddd16daeb476d4f3b15d08acad208992f77d526830a8f412ebeb65f1e
@@ -814,8 +814,8 @@ skills:
         sha256: 90d97ac3ad1814450beee447535748b2034b87bc1702c1d403e6e5dda4dbf117
         mode: '100644'
   - name: web-design-system-audit
-    version: 1.0.1
-    description: Read-only audit of the design system and style implementation quality of a single GitHub repository (and optional deployed website). Produce evidence-backed findings, executive summary, recommended action mode and a handoff ready for later specification work. Use when auditing design systems, style consistency or UI implementation quality. Not for accessibility/SEO/legal compliance (→ web-compliance), performance (→ web-performance) or writing a full specification (→ plan-specification).
+    version: 1.0.2
+    description: Read-only audit of a repository's design system and style implementation (optionally its live site), with evidence, summary and a spec-ready handoff. Use when auditing design consistency or UI quality. Not for compliance (→ web-compliance), performance (→ web-performance) or full specs (→ plan-specification).
     domain: web
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -829,7 +829,7 @@ skills:
     entry: skills/web-design-system-audit/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 68f76b1528aad93698ec8490a3ea2cf5c61a0c6736a888b2c4f14cc0fb2291d0
+        sha256: 5d2b15c0c760da2aeed1313225dccd645c552b0eef9bfb4a0dd34a7b35a3b774
         mode: '100644'
       - path: evals/evals.json
         sha256: 366cf0ca1067e8e6e421d3aff73b3fe78b119f732436fc07b73fa2d1b6339417
@@ -841,8 +841,8 @@ skills:
         sha256: 2a2bbf22b69609545fcc983838dfbaa3dc4f85561927c18bdf45c10c7f797c8c
         mode: '100644'
   - name: web-owasp
-    version: 8.0.2
-    description: 'Code security review (OWASP): injection, XSS, authn/authz, cryptography, SSRF, secrets and misconfiguration. Use when performing security review, OWASP or searching for vulnerabilities in this code. Not for dependency CVEs (→ role-linux) nor web compliance (→ web-compliance).'
+    version: 8.0.3
+    description: 'OWASP code security review: injection, XSS, authn/authz, crypto, SSRF, secrets and misconfiguration. Use when reviewing code for vulnerabilities. Not for dependency CVEs (→ role-linux) or web compliance (→ web-compliance).'
     domain: web
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -857,7 +857,7 @@ skills:
     entry: skills/web-owasp/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 2f6749dd2a7c92a0beb270cef2c922992aff0974c6e8803973d11792a444b909
+        sha256: 6502b929f5e13fecbe9354cdd6fcdb7c243f31321cf5ef06a7522c272fec791d
         mode: '100644'
       - path: references/api-security.md
         sha256: 7d38e0fffaba351cf67e4ef186921d477335f8d462d04dcffe7b7910ae2bc481
@@ -935,8 +935,8 @@ skills:
         sha256: 4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c
         mode: '100644'
   - name: web-performance
-    version: 8.0.2
-    description: 'Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12, TTFB/FCP, rendering (SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and technical frontend diagnosis. Use when performing performance audit, Lighthouse/CWV, load optimization, stability visual, caching or technical frontend diagnosis. Not for compliance audits (→ web-compliance) nor backend load testing.'
+    version: 8.0.3
+    description: 'Web performance audit: Core Web Vitals, Lighthouse, TTFB, rendering strategy, HTTP/CDN caching and load optimization. Use when diagnosing frontend speed. Not for compliance (→ web-compliance) or backend load testing.'
     domain: web
     type: audit
     compatibility: grok-build, claude-code, codex, opencode
@@ -951,7 +951,7 @@ skills:
     entry: skills/web-performance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: a2b199d82405137dc43fd53d50ce6a8476f2cc47395e26db7bdb68f4e0d589ef
+        sha256: f683adfb18b91649f9dbb0e0cccc306d5e2e3219c14aa5388564a7e300770725
         mode: '100644'
       - path: references/caching-strategies.md
         sha256: 6b4609c6fa0724eb78289b7bb216e2e0337a5a06bda1967c4a0c133771cbc2c1

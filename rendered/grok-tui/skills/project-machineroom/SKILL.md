@@ -1,6 +1,6 @@
 ---
 name: project-machineroom
-description: "Audit and improve the machineroom system itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom, checking harness A/B/C drift, or planning an approved change to the pipeline. Not for generic architecture reviews (→ project-architecture); not for product status, hygiene or release closure (→ project-status)."
+description: "Audit and improve machineroom itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom or planning a pipeline change. Not for generic architecture (→ project-architecture) or product status (→ project-status)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash
@@ -19,7 +19,7 @@ metadata:
     - doctor
   language: "en"
   type: "orchestrator"
-  version: "4.0.2"
+  version: "4.0.3"
 ---
 
 # Project Machineroom

@@ -41,7 +41,7 @@ def test_hook_digest_matches_the_rule() -> None:
     parity = _parity()
     parity.check_hook_digest()
     context = parity.hook_payload()["additional_context"]
-    assert context.startswith("Machineroom Cursor contract")
+    assert context.startswith("Machineroom contract")
 
 
 def test_hook_is_a_pointer_not_a_copy() -> None:

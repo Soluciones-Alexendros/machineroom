@@ -1,6 +1,6 @@
 ---
 name: project-status
-description: "Product status orchestrator: read development state (branch, plans, uncommitted work, CI), report health and pending work, hygienise branches and uncommitted changes, then close the increment with local gates, versioning, packaging and publication. Use when asking about repo status, where work stands, cleaning up branches before continuing, or closing and releasing an increment. Not for spec authorship (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom)."
+description: "Product status and close-out: branch, plans, uncommitted work and CI; health report, branch hygiene, then local gates, versioning, packaging and release. Use when asking where work stands or closing an increment. Not for specs (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -19,7 +19,7 @@ metadata:
     - branch-cleanup
   language: "en"
   type: "orchestrator"
-  version: "10.0.2"
+  version: "10.0.3"
 ---
 
 # Project Status

@@ -1,6 +1,6 @@
 ---
 name: local-maintenance
-description: "Systematic Linux system maintenance with hygiene, updates, optimization and health KPIs. Use when auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR, boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL. Not for defensive security hardening or forensics (→ local-security)."
+description: "Linux host maintenance: hygiene, updates, package/cache/log cleanup, orphans, boot and resource tuning, health KPIs on Arch-family, Debian or RHEL. Use when auditing or servicing the local OS. Not for hardening or forensics (→ local-security)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -21,7 +21,7 @@ metadata:
     - optimization
   language: "en"
   type: "atomic"
-  version: "9.0.4"
+  version: "9.0.5"
 ---
 
 # Local Maintenance

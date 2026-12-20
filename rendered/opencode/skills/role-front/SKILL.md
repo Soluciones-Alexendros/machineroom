@@ -1,6 +1,6 @@
 ---
 name: role-front
-description: "Specialist role for frontend application work: UI stability, browser compatibility, state coherence across routes, and clear communication contracts between client and server. Use when implementing or fixing frontend features, client state, routing surfaces or interaction flows. Not for visual direction or design tokens (external Impeccable skill), a11y/SEO audits (→ web-compliance), or performance audits (→ web-performance)."
+description: "Frontend role: UI stability, browser compatibility, client state across routes and client/server contracts. Use when building or fixing frontend features or flows. Not for visual direction (external Impeccable skill), a11y/SEO (→ web-compliance) or performance (→ web-performance)."
 metadata:
   author: "Soluciones-Alexendros"
   domain: "role"
@@ -15,7 +15,7 @@ metadata:
     - contracts
   language: "en"
   type: "atomic"
-  version: "8.0.1"
+  version: "8.0.2"
 ---
 
 # Role Front

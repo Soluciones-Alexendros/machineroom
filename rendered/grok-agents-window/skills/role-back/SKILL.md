@@ -1,6 +1,6 @@
 ---
 name: role-back
-description: "Specialist role for backend application work: data at rest and in motion, routes, deployments, robustness and application security. Includes patterns for cache/KV, queues, rate limiting, object storage and search. Use when implementing APIs, persistence, jobs or server-side integrations. Not for host hardening (→ local-security), OWASP code audit (→ web-owasp), or dependency SCA (→ role-linux)."
+description: "Backend role: APIs, persistence, jobs, deployments, robustness and app security, with cache, queue, rate-limit, storage and search patterns. Use when implementing server-side work. Not for host hardening (→ local-security), OWASP audits (→ web-owasp) or dependency SCA (→ role-linux)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -19,7 +19,7 @@ metadata:
     - patterns
   language: "en"
   type: "atomic"
-  version: "8.0.1"
+  version: "8.0.2"
 ---
 
 # Role Back

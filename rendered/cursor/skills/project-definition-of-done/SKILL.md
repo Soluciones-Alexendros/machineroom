@@ -1,6 +1,6 @@
 ---
 name: project-definition-of-done
-description: "Inspect and probe a repository against Definition of Done criteria, produce a scored readiness report and prioritized next plans. Use when assessing project readiness, DoD status, gaps, or next steps to reach Done. Not for writing specifications (→ plan-specification) or running the autonomous pipeline (→ plan-agentic-loop)."
+description: "Probe a repository against Definition of Done criteria and produce a scored readiness report with prioritized next plans. Use when assessing readiness, DoD gaps or next steps. Not for writing specs (→ plan-specification) or the autonomous loop (→ plan-agentic-loop)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
@@ -16,7 +16,7 @@ metadata:
     - tech-debt
   language: "en"
   type: "audit"
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Project Definition of Done

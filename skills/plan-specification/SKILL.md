@@ -1,15 +1,13 @@
 ---
 name: plan-specification
 description:
-  Write a structured specification before writing any code, then decompose
-  it into small verifiable tasks with explicit acceptance criteria. Use when starting
-  a project or feature, when requirements are ambiguous, or when the change touches
-  multiple modules. Not for single-line fixes or typo corrections (→ plan-testing
-  for implementation).
+  "Write a structured specification before coding and split it into small verifiable tasks with
+  acceptance criteria. Use when starting a project or feature, or when requirements are ambiguous
+  or span modules. Not for one-line fixes (→ plan-testing)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "8.0.2"
   domain: plan
   type: orchestrator
   language: en

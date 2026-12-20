@@ -6,6 +6,18 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.3.0] - 2026-12-20
+
+### Changed
+
+- Las descripciones de las 18 skills se reescriben para el contexto: pasan de 7247 a 4897 caracteres (−32 %, unos 600 tokens menos en cada sesión de cada agente, porque Claude Code, Grok Build y OpenCode cargan todas las descripciones al arrancar). Mantienen `Use when`, la exclusión y los `→` a skills vecinas; las palabras clave de enrutado no cambian. Cada skill sube de parche.
+- El contexto de `session-start` se presenta como "Machineroom contract" en lugar de "Machineroom Cursor contract", porque lo reciben los tres agentes.
+
+### Added
+
+- `tools/validate/skill_spec.py` impone un presupuesto de contexto: ≤ 400 caracteres por descripción y ≤ 5400 para el catálogo entero ([STANDARD.md](docs/STANDARD.md#description-template)).
+- Snapshot del catálogo `docs/architecture/skill-index-12.3.0.json`.
+
 ## [12.2.0] - 2026-12-20
 
 ### Added
@@ -1077,7 +1089,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...HEAD
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.3.0...HEAD
+[12.3.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...v12.3.0
 [12.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.2.0
 [12.1.12]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...v12.1.12
 [12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11

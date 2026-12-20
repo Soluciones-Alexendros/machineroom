@@ -1,14 +1,13 @@
 ---
 name: web-owasp
 description:
-  "Code security review (OWASP): injection, XSS, authn/authz, cryptography,
-  SSRF, secrets and misconfiguration. Use when performing security review, OWASP or
-  searching for vulnerabilities in this code. Not for dependency CVEs (→ role-linux)
-  nor web compliance (→ web-compliance)."
+  "OWASP code security review: injection, XSS, authn/authz, crypto, SSRF, secrets and
+  misconfiguration. Use when reviewing code for vulnerabilities. Not for dependency CVEs (→
+  role-linux) or web compliance (→ web-compliance)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.2"
+  version: "8.0.3"
   domain: web
   type: audit
   language: en

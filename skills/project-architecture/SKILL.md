@@ -1,14 +1,13 @@
 ---
 name: project-architecture
 description:
-  Code architecture verification and analysis. Use when analyzing code
-  structure, dependencies, architectural drift, or refactoring opportunities. Not
-  for security code review (→ web-owasp) nor SCA/CVE dependency audits (→ role-linux);
-  minor implementation without architecture analysis uses role-* skills.
+  "Code architecture analysis: structure, dependencies, drift and refactoring opportunities. Use
+  when reviewing how code is organized. Not for security review (→ web-owasp) or CVE audits (→
+  role-linux)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "8.0.2"
   domain: project
   type: audit
   language: en

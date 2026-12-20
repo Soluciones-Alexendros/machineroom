@@ -1,6 +1,6 @@
 ---
 name: local-security
-description: "Defensive Linux host security: posture, forensic record management, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd and fail2ban. Use when the operator requests system security audit, host hardening or auth log review. Not for application code vulnerabilities (→ web-owasp) nor disk cleanup (→ local-maintenance)."
+description: "Defensive Linux host security: posture, auth logs, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd, fail2ban. Use when asked to audit or harden the host. Not for code vulnerabilities (→ web-owasp) or cleanup (→ local-maintenance)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -18,7 +18,7 @@ metadata:
     - cve
   language: "en"
   type: "atomic"
-  version: "8.0.2"
+  version: "8.0.3"
 ---
 
 # Local Security

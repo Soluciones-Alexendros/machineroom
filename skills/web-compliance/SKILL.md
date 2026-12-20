@@ -1,16 +1,13 @@
 ---
 name: web-compliance
 description:
-  "Web compliance audit: accessibility (WCAG 2.2 AA / EN 301 549), legal
-  (GDPR, Consent Mode v2, privacy policy, cookies), SEO on-page/off-page/SEM/analytics.
-  PASS/FAIL/N/A matrix, weighted scoring, web compliance verdict POSITIVE/NEGATIVE/PARTIAL
-  and remediation plan RICE. Use when auditing web compliance, dictating web compliance
-  or remediation plan for SEO/accessibility/legal. Not for performance audits (→ web-performance)
-  nor dependency scanning (→ role-linux)."
+  "Web compliance audit: accessibility (WCAG 2.2 AA), GDPR/consent/cookies and SEO, with a scored
+  PASS/FAIL matrix, verdict and RICE remediation plan. Use when auditing a site for a11y, legal or
+  SEO. Not for performance (→ web-performance) or dependency scans (→ role-linux)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.1.1"
+  version: "8.1.2"
   domain: web
   type: audit
   language: en

@@ -1,6 +1,6 @@
 ---
 name: plan-agentic-loop
-description: "Run an industrial autonomous pipeline on a local repository: take context, auto-generate a professional roadmap and specifications, then execute a ReAct loop until external Definition of Done checks pass or a hard limit is reached. Use when the user wants continuous autonomous analyze / specify / build / debug cycles on a repo until DoD. Not for human-gated specification only (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done)."
+description: "Autonomous pipeline on a local repo: build roadmap and specs, then loop analyze/build/debug until external Definition of Done checks pass or a hard limit hits. Use when asked to iterate autonomously to DoD. Not for human-gated specs (→ plan-specification) or one-shot readiness audits (→ project-definition-of-done)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -17,7 +17,7 @@ metadata:
     - industrial-pipeline
   language: "en"
   type: "orchestrator"
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Plan Agentic Loop

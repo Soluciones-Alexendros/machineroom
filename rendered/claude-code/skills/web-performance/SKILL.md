@@ -1,6 +1,6 @@
 ---
 name: web-performance
-description: "Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12, TTFB/FCP, rendering (SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and technical frontend diagnosis. Use when performing performance audit, Lighthouse/CWV, load optimization, stability visual, caching or technical frontend diagnosis. Not for compliance audits (→ web-compliance) nor backend load testing."
+description: "Web performance audit: Core Web Vitals, Lighthouse, TTFB, rendering strategy, HTTP/CDN caching and load optimization. Use when diagnosing frontend speed. Not for compliance (→ web-compliance) or backend load testing."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
@@ -19,7 +19,7 @@ metadata:
     - rendering
   language: "en"
   type: "audit"
-  version: "8.0.2"
+  version: "8.0.3"
 ---
 
 # Web Performance

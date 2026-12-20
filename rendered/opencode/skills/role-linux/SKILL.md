@@ -1,6 +1,6 @@
 ---
 name: role-linux
-description: "Linux application engineering role: app architecture, ABI/glibc compatibility, dependency and supply-chain audits, Debian/Ubuntu and Arch/Omarchy packaging, build, deployment and installation. Use when building, packaging, shipping or auditing a Linux application or its dependencies. Not for host maintenance (→ local-maintenance), host hardening (→ local-security), release closure (→ project-status) or generic architecture review (→ project-architecture)."
+description: "Linux application role: architecture, ABI/glibc compatibility, dependency and supply-chain audits, Debian and Arch/Omarchy packaging, build and install. Use when shipping or auditing a Linux app. Not for host maintenance (→ local-maintenance), hardening (→ local-security) or releases (→ project-status)."
 metadata:
   author: "Soluciones-Alexendros"
   domain: "role"
@@ -15,7 +15,7 @@ metadata:
     - compatibility
   language: "en"
   type: "atomic"
-  version: "9.0.2"
+  version: "9.0.3"
 ---
 
 # Role Linux

@@ -1,6 +1,6 @@
 ---
 name: web-owasp
-description: "Code security review (OWASP): injection, XSS, authn/authz, cryptography, SSRF, secrets and misconfiguration. Use when performing security review, OWASP or searching for vulnerabilities in this code. Not for dependency CVEs (→ role-linux) nor web compliance (→ web-compliance)."
+description: "OWASP code security review: injection, XSS, authn/authz, crypto, SSRF, secrets and misconfiguration. Use when reviewing code for vulnerabilities. Not for dependency CVEs (→ role-linux) or web compliance (→ web-compliance)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
@@ -18,7 +18,7 @@ metadata:
     - crypto
   language: "en"
   type: "audit"
-  version: "8.0.2"
+  version: "8.0.3"
 ---
 
 # Web OWASP

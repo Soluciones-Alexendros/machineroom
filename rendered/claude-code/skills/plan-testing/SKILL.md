@@ -1,6 +1,6 @@
 ---
 name: plan-testing
-description: "Read the project as it stands, then produce and execute a complete integrated-test plan: every route, function, job, component and end-to-end flow covered by real, non-trivial tests with explicit expected behaviour. Use when planning or implementing test coverage, when a feature or bug fix needs proof, or when the suite must be brought to a professional standard. Not for writing the product spec (→ plan-specification), closing and releasing an increment (→ project-status) or production host debugging (→ local-maintenance)."
+description: "Plan and run an integrated test suite from the project as it stands: routes, functions, jobs, components and end-to-end flows with real assertions. Use when a change needs proof or coverage must reach a professional standard. Not for specs (→ plan-specification), releases (→ project-status) or host debugging (→ local-maintenance)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -20,7 +20,7 @@ metadata:
     - quality-gates
   language: "en"
   type: "orchestrator"
-  version: "9.0.1"
+  version: "9.0.2"
 ---
 
 # Plan Testing

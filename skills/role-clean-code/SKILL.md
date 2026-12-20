@@ -1,15 +1,13 @@
 ---
 name: role-clean-code
 description:
-  Implements Clean Code principles to write expressive, maintainable software
-  and refactor existing code safely in any language. Use when the operator asks for
-  clean code, refactoring, meaningful names, smaller functions, fewer code smells,
-  or cleanup of duplicated logic. Not for architecture-only assessments (→ project-architecture),
-  test-suite audits (→ plan-testing), or security reviews (→ web-owasp).
+  "Clean Code role: expressive names, small functions, fewer smells and safe refactors in any
+  language. Use when asked to clean up or refactor code. Not for architecture assessments (→
+  project-architecture), test audits (→ plan-testing) or security reviews (→ web-owasp)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "8.0.2"
   domain: role
   type: atomic
   language: en
