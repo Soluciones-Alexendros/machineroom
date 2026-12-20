@@ -32,4 +32,4 @@ jobs:
             echo "Tipos: feat|fix|perf|refactor|docs|test|build|ci|chore|revert|style"
             exit 1
           fi
-          printf '✅ Título válido: `%s`\n' "$PR_TITLE" >>"$GITHUB_STEP_SUMMARY"
+          printf '✅ Título válido: %s\n' "$PR_TITLE" >>"$GITHUB_STEP_SUMMARY"

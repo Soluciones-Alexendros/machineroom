@@ -1063,18 +1063,18 @@ constants, fallbacks and history.
 
 - Consolidación FASE-4 (18 skills, 7 dominios): `docs/TAXONOMY.md`, `README.md` y `tools/validate/skill_spec.py` alineados a los nombres reales; `web-seguridad` con cuerpo íntegramente en ES (tecnicismos en inglés preservados).
 - Tabla de renombros/fusiones:
-  | Antes | Ahora | Tipo |
+  | Antes                 | Ahora               | Tipo                                  |
   | --------------------- | ------------------- | ------------------------------------- |
-  | `web-rendimiento` | `web-performance` | renombro |
-  | `design-system` | `web-design-system` | renombro |
-  | `typescript-avanzado` | `codigo-typescript` | renombro |
-  | `repo-starting` | `repo-audit` | renombro |
-  | `repo-precommit` | `repo-hooks` | renombro |
-  | `repo-ending` | `repo-release` | renombro |
-  | — | `repo-lifecycle` | nueva (enrutador audit/hooks/release) |
-  | — | `web-fullaudit` | nueva (orquestador de auditoría web) |
-  | `web-playwright` | — | suprimida |
-  | `webapp-testing` | — | suprimida |
+  | `web-rendimiento`     | `web-performance`   | renombro                              |
+  | `design-system`       | `web-design-system` | renombro                              |
+  | `typescript-avanzado` | `codigo-typescript` | renombro                              |
+  | `repo-starting`       | `repo-audit`        | renombro                              |
+  | `repo-precommit`      | `repo-hooks`        | renombro                              |
+  | `repo-ending`         | `repo-release`      | renombro                              |
+  | —                     | `repo-lifecycle`    | nueva (enrutador audit/hooks/release) |
+  | —                     | `web-fullaudit`     | nueva (orquestador de auditoría web)  |
+  | `web-playwright`      | —                   | suprimida                             |
+  | `webapp-testing`      | —                   | suprimida                             |
 - Canon `docs/architecture/ + docs/REUTILIZACION.md (P11) ` (solo lectura): `structure.md`, `ci-cd.md`, `release.md`, `security.md`, `templates/` (PR, issues, commitlint)
 - Autoversionado semver por magnitud: `tools/version/bump.py`.
 
