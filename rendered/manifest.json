@@ -519,7 +519,7 @@
       "path": "rendered/claude-code/skills/local-maintenance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "47679cb9c71067b3f3adea0ccb91d320d6043320a7c8d9e4acbc6f2bf450788c",
+      "sha256": "6d237cab3ac94d3f0df94ccd7ef0a898d81d0a31023e69a21e407210a802c52a",
       "capability": "instructed",
       "loss": [
         {
@@ -536,7 +536,7 @@
       "path": "rendered/claude-code/skills/local-security/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "538f2b5237b368b1a005969a076ca9493e8ae3406c5e9206194d0c665ec8c07d",
+      "sha256": "777bd0641811aff23a8fa504ee4027b35a0a31c2b7c1b620be95c5b0cbbf0f88",
       "capability": "instructed",
       "loss": [
         {
@@ -604,7 +604,7 @@
       "path": "rendered/claude-code/skills/plan-testing/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "56175a39637eff6f084542e5934d6b078f68eaf2e9cadf279d91819fe39a6da7",
+      "sha256": "311b4cbd9f94fca1266a4ac0a2d917bb7d0728db0533823d216b40d781a1e84d",
       "capability": "instructed",
       "loss": [
         {
@@ -621,7 +621,7 @@
       "path": "rendered/claude-code/skills/project-architecture/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "59b884d733f8db1aab8bc4e5b434d2036937f523643f33ea3c5d663bc1df653c",
+      "sha256": "5c22084d7a013f87e28367d48fc4eee989ff73c5f2966c81d8ec5d5f621fe18d",
       "capability": "instructed",
       "loss": [
         {
@@ -672,7 +672,7 @@
       "path": "rendered/claude-code/skills/project-status/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "5055ae712a538b22fe684f85675e839ea5c01c45fb55f4c3a50bd091886ae4a4",
+      "sha256": "6563b2fc418c2d780cef1a9c4b857c910e0a7fcd6ee5c3052aca3fbd5a09bf10",
       "capability": "instructed",
       "loss": [
         {
@@ -689,7 +689,7 @@
       "path": "rendered/claude-code/skills/role-back/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "f8bdb48355869e689b23d2c4c6f5e576595ea6cf27dd11a047d9b37607f6405f",
+      "sha256": "7573febedb38e4d8219e3248fa1ea7ad7493cd83b36ca3109e5d2cbb5d5b1d86",
       "capability": "instructed",
       "loss": [
         {
@@ -723,7 +723,7 @@
       "path": "rendered/claude-code/skills/role-front/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "821b77a15ebbcb2d2049e96de9869c104a3f1f1795d5ea339380dc4128ef8452",
+      "sha256": "bdd9f9062a78b87846622d01817daf1265eefeb620e8c1a328937a52fdf1bf46",
       "capability": "instructed",
       "loss": [
         {
@@ -757,7 +757,7 @@
       "path": "rendered/claude-code/skills/web-compliance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "b62997d572738158b834226ef421141ebfe52958ed2995b46e082787d4b63d28",
+      "sha256": "17830363bf46bf8b2c3e9e5c39d2e556e7ccc9640c6fb017da60f07e47e361bf",
       "capability": "instructed",
       "loss": [
         {
@@ -791,7 +791,7 @@
       "path": "rendered/claude-code/skills/web-owasp/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "6a2ffdbe7a6530caf6f1ef2b0f7d8e46797911ee8348bc14e9ce34a97605403d",
+      "sha256": "64ef4d649920ccfd3e5a1b8ede617bcd6e886ce86a0a5068eb17965dd261620b",
       "capability": "instructed",
       "loss": [
         {
@@ -808,7 +808,7 @@
       "path": "rendered/claude-code/skills/web-performance/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "c16e340637741a6cf9bd31f525fa87c88b71e6c5600e08b4dc8bd7a883549663",
+      "sha256": "6e1af656f6a9995fe3f1d74c1b35d7694c0762988d3f0d0529d6f9d351af6ec9",
       "capability": "instructed",
       "loss": [
         {
@@ -838,7 +838,7 @@
       "path": "rendered/codex/skills/local-maintenance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "8c7dcc84b48b072e847e37a8f5c3be9144fa1228897f0c834babe635873e36e7",
+      "sha256": "049edce05454e64cf3ae24a6c86e9ee824e710502c5b0fa3941916fbe370f45a",
       "capability": "instructed",
       "loss": [
         {
@@ -851,7 +851,7 @@
       "path": "rendered/codex/skills/local-security/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "8fcd8c0a0f6554a75414a73104f73ef96f480df2a4074e91a73f845323eb9d3d",
+      "sha256": "f9457298014369ed2a4faeb60d03e1cff315d597ca13525549b0d8f834bf36c4",
       "capability": "instructed",
       "loss": [
         {
@@ -903,7 +903,7 @@
       "path": "rendered/codex/skills/plan-testing/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "e77408c8767290dfff00ee4c14b5c793a16ebe5c969c7a9ea4ba89e0d6641c20",
+      "sha256": "fe7b7532d8c41218da2e8b6d8c76f4dc73e7d9136abbf3d4ff6635466d05d871",
       "capability": "instructed",
       "loss": [
         {
@@ -916,7 +916,7 @@
       "path": "rendered/codex/skills/project-architecture/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "48e73dac669c49f6315d1c444febcc2f993decf2923725215cff19b0ee487dee",
+      "sha256": "af966fa6ef1b07cdffc450a34aa856c548b5f822a100009b9b5471e59cdc9652",
       "capability": "instructed",
       "loss": [
         {
@@ -955,7 +955,7 @@
       "path": "rendered/codex/skills/project-status/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "c29c8564f86b5fe2670a00832a4ec0723cc557c91bc3ae11f7342cc8180dfb60",
+      "sha256": "b295ab87ba7f1b5ce17860c537f059c21b97e9f08cdf27495fffe27cf4a6fe67",
       "capability": "instructed",
       "loss": [
         {
@@ -968,7 +968,7 @@
       "path": "rendered/codex/skills/role-back/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "3fad4f7258d2a3f086866478c3f27cb95b34b66370634ba060b07e894ef47693",
+      "sha256": "406453af6e1e40298cfd947dff468141d59ec2b92f7cc47d08e5290b11efe37d",
       "capability": "instructed",
       "loss": [
         {
@@ -994,7 +994,7 @@
       "path": "rendered/codex/skills/role-front/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "8460906882f4566a9ee4f44f62fd5a221db5c73aba354caa942b311d7d6184de",
+      "sha256": "b145a2c6ad1f62eac2c6c0e415c2c80a7e796fda96856c2b622f7614742ee54b",
       "capability": "instructed",
       "loss": [
         {
@@ -1020,7 +1020,7 @@
       "path": "rendered/codex/skills/web-compliance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "4093fe419be72e0b37bb249df02f4226583627958928c3f87c86851d62d009a5",
+      "sha256": "5c23a9851c2d0c1d4d0192fd96063178848ef60bf6e2b65a52bf538e451659c0",
       "capability": "instructed",
       "loss": [
         {
@@ -1046,7 +1046,7 @@
       "path": "rendered/codex/skills/web-owasp/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "4027d17f098df369af7bce78f38b3800b4b9b06aa9c3bee81c6670efbc639eb4",
+      "sha256": "6d16d08fed0c69456bd3c465f7587ae4d28d92c7c953cd9400b56faf59fe7096",
       "capability": "instructed",
       "loss": [
         {
@@ -1059,7 +1059,7 @@
       "path": "rendered/codex/skills/web-performance/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "673e26936dbbbddc95da19c0acd8638f6b93dc1aa15084c87c1e7cae9c57b011",
+      "sha256": "8ead8137c1e1e3acf499ab4bbd704ad8329533ffb572d80b1d793353752bf68c",
       "capability": "instructed",
       "loss": [
         {
@@ -1093,7 +1093,7 @@
       "path": "rendered/cursor/skills/local-maintenance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "72ca7a76d1314ab62c3e9971a14cc65eabf6b53e87d33a81b60f35ae834993b1",
+      "sha256": "2b4a2206993a3cc969c1314465fbb919cbc832cd12580ccd19cabdbb58d35832",
       "capability": "instructed",
       "loss": [
         {
@@ -1106,7 +1106,7 @@
       "path": "rendered/cursor/skills/local-security/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "767632bd587ca56d3e130edac965b345c28e64b294297ee3f3ca895c0bf950a4",
+      "sha256": "349e1cbb0ddc56ffc1bc30fe40796377ba4d019217cc0d8619e4c287af338b6a",
       "capability": "instructed",
       "loss": [
         {
@@ -1158,7 +1158,7 @@
       "path": "rendered/cursor/skills/plan-testing/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "e77408c8767290dfff00ee4c14b5c793a16ebe5c969c7a9ea4ba89e0d6641c20",
+      "sha256": "fe7b7532d8c41218da2e8b6d8c76f4dc73e7d9136abbf3d4ff6635466d05d871",
       "capability": "instructed",
       "loss": [
         {
@@ -1171,7 +1171,7 @@
       "path": "rendered/cursor/skills/project-architecture/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "48e73dac669c49f6315d1c444febcc2f993decf2923725215cff19b0ee487dee",
+      "sha256": "af966fa6ef1b07cdffc450a34aa856c548b5f822a100009b9b5471e59cdc9652",
       "capability": "instructed",
       "loss": [
         {
@@ -1210,7 +1210,7 @@
       "path": "rendered/cursor/skills/project-status/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "c29c8564f86b5fe2670a00832a4ec0723cc557c91bc3ae11f7342cc8180dfb60",
+      "sha256": "b295ab87ba7f1b5ce17860c537f059c21b97e9f08cdf27495fffe27cf4a6fe67",
       "capability": "instructed",
       "loss": [
         {
@@ -1223,7 +1223,7 @@
       "path": "rendered/cursor/skills/role-back/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "3fad4f7258d2a3f086866478c3f27cb95b34b66370634ba060b07e894ef47693",
+      "sha256": "406453af6e1e40298cfd947dff468141d59ec2b92f7cc47d08e5290b11efe37d",
       "capability": "instructed",
       "loss": [
         {
@@ -1249,7 +1249,7 @@
       "path": "rendered/cursor/skills/role-front/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "8460906882f4566a9ee4f44f62fd5a221db5c73aba354caa942b311d7d6184de",
+      "sha256": "b145a2c6ad1f62eac2c6c0e415c2c80a7e796fda96856c2b622f7614742ee54b",
       "capability": "instructed",
       "loss": [
         {
@@ -1275,7 +1275,7 @@
       "path": "rendered/cursor/skills/web-compliance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "4093fe419be72e0b37bb249df02f4226583627958928c3f87c86851d62d009a5",
+      "sha256": "5c23a9851c2d0c1d4d0192fd96063178848ef60bf6e2b65a52bf538e451659c0",
       "capability": "instructed",
       "loss": [
         {
@@ -1301,7 +1301,7 @@
       "path": "rendered/cursor/skills/web-owasp/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "4027d17f098df369af7bce78f38b3800b4b9b06aa9c3bee81c6670efbc639eb4",
+      "sha256": "6d16d08fed0c69456bd3c465f7587ae4d28d92c7c953cd9400b56faf59fe7096",
       "capability": "instructed",
       "loss": [
         {
@@ -1314,7 +1314,7 @@
       "path": "rendered/cursor/skills/web-performance/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "673e26936dbbbddc95da19c0acd8638f6b93dc1aa15084c87c1e7cae9c57b011",
+      "sha256": "8ead8137c1e1e3acf499ab4bbd704ad8329533ffb572d80b1d793353752bf68c",
       "capability": "instructed",
       "loss": [
         {
@@ -1522,7 +1522,7 @@
       "path": "rendered/grok-agents-window/skills/local-maintenance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "47679cb9c71067b3f3adea0ccb91d320d6043320a7c8d9e4acbc6f2bf450788c",
+      "sha256": "6d237cab3ac94d3f0df94ccd7ef0a898d81d0a31023e69a21e407210a802c52a",
       "capability": "instructed",
       "loss": [
         {
@@ -1551,7 +1551,7 @@
       "path": "rendered/grok-agents-window/skills/local-security/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "538f2b5237b368b1a005969a076ca9493e8ae3406c5e9206194d0c665ec8c07d",
+      "sha256": "777bd0641811aff23a8fa504ee4027b35a0a31c2b7c1b620be95c5b0cbbf0f88",
       "capability": "instructed",
       "loss": [
         {
@@ -1667,7 +1667,7 @@
       "path": "rendered/grok-agents-window/skills/plan-testing/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "40a08412f34998c46f8358158584163a8040e47fa5dec9c0cde5c77967118989",
+      "sha256": "a46195bc30304ab10c9144e7dd51c5c0d4f135d186616667522c5790d24d19f9",
       "capability": "instructed",
       "loss": [
         {
@@ -1696,7 +1696,7 @@
       "path": "rendered/grok-agents-window/skills/project-architecture/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "1aab1c04c18f8fc5516e95ac31f40e598d7f1f8151a7a2e6a91699d6caabffe2",
+      "sha256": "69d81ce5c1d01bfac1970d93baddc98c99d9ff0e34412de41fda74a14bb682df",
       "capability": "instructed",
       "loss": [
         {
@@ -1783,7 +1783,7 @@
       "path": "rendered/grok-agents-window/skills/project-status/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "412f22883b5c7fdc28772eb69dd8964464d82f2021688eacee16e46cfbe52876",
+      "sha256": "41fc5d1fc128414c9b0dcd4dfaf99636976da1ec5903e9ee92710c9cfebaec87",
       "capability": "instructed",
       "loss": [
         {
@@ -1812,7 +1812,7 @@
       "path": "rendered/grok-agents-window/skills/role-back/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "196faefa8e3960e7e9c183beb4c739190a76ae0e41e63933c72b34ac7fae546d",
+      "sha256": "087cc339f2761386c064a1ad5f1d2acd6f7632e3fa7bde5729ef64d164ecb17e",
       "capability": "instructed",
       "loss": [
         {
@@ -1870,7 +1870,7 @@
       "path": "rendered/grok-agents-window/skills/role-front/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "fc223ef91fe542f4a9a4f8e9bb67d947052addb6f3fc9f1a2ce6dd49c2729166",
+      "sha256": "27b5f15b637e919a7fb1d6da8ecc0bc92120779fee8b7c1b73d1ae6f0b7af7be",
       "capability": "instructed",
       "loss": [
         {
@@ -1928,7 +1928,7 @@
       "path": "rendered/grok-agents-window/skills/web-compliance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "eb4c306c055304fe435fcbf102b9117958970939dd34b881d688daf7f82fd707",
+      "sha256": "362141782d9035cfe99acf49ad8660f47de435b4e79188f521bfe124294ab4de",
       "capability": "instructed",
       "loss": [
         {
@@ -1986,7 +1986,7 @@
       "path": "rendered/grok-agents-window/skills/web-owasp/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "d71306a6d0433355bd335934615b6ec6d5ef9729b04e615fedce2709bcd1b819",
+      "sha256": "1fab2e02f5bdd4777741f6cacd90440b0f02509e49d309eb598b9645b21e4818",
       "capability": "instructed",
       "loss": [
         {
@@ -2015,7 +2015,7 @@
       "path": "rendered/grok-agents-window/skills/web-performance/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "197b7b58f69ea71bb5d01d656c6411b82b85996491a4689aa969829c972c9583",
+      "sha256": "2c182a65aa1aa54389760fcc5b68dc27be0e8eacfdbaf0deacc93182be2b7cb4",
       "capability": "instructed",
       "loss": [
         {
@@ -2239,7 +2239,7 @@
       "path": "rendered/grok-tui/skills/local-maintenance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "47679cb9c71067b3f3adea0ccb91d320d6043320a7c8d9e4acbc6f2bf450788c",
+      "sha256": "6d237cab3ac94d3f0df94ccd7ef0a898d81d0a31023e69a21e407210a802c52a",
       "capability": "instructed",
       "loss": [
         {
@@ -2268,7 +2268,7 @@
       "path": "rendered/grok-tui/skills/local-security/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "538f2b5237b368b1a005969a076ca9493e8ae3406c5e9206194d0c665ec8c07d",
+      "sha256": "777bd0641811aff23a8fa504ee4027b35a0a31c2b7c1b620be95c5b0cbbf0f88",
       "capability": "instructed",
       "loss": [
         {
@@ -2384,7 +2384,7 @@
       "path": "rendered/grok-tui/skills/plan-testing/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "40a08412f34998c46f8358158584163a8040e47fa5dec9c0cde5c77967118989",
+      "sha256": "a46195bc30304ab10c9144e7dd51c5c0d4f135d186616667522c5790d24d19f9",
       "capability": "instructed",
       "loss": [
         {
@@ -2413,7 +2413,7 @@
       "path": "rendered/grok-tui/skills/project-architecture/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "1aab1c04c18f8fc5516e95ac31f40e598d7f1f8151a7a2e6a91699d6caabffe2",
+      "sha256": "69d81ce5c1d01bfac1970d93baddc98c99d9ff0e34412de41fda74a14bb682df",
       "capability": "instructed",
       "loss": [
         {
@@ -2500,7 +2500,7 @@
       "path": "rendered/grok-tui/skills/project-status/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "412f22883b5c7fdc28772eb69dd8964464d82f2021688eacee16e46cfbe52876",
+      "sha256": "41fc5d1fc128414c9b0dcd4dfaf99636976da1ec5903e9ee92710c9cfebaec87",
       "capability": "instructed",
       "loss": [
         {
@@ -2529,7 +2529,7 @@
       "path": "rendered/grok-tui/skills/role-back/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "196faefa8e3960e7e9c183beb4c739190a76ae0e41e63933c72b34ac7fae546d",
+      "sha256": "087cc339f2761386c064a1ad5f1d2acd6f7632e3fa7bde5729ef64d164ecb17e",
       "capability": "instructed",
       "loss": [
         {
@@ -2587,7 +2587,7 @@
       "path": "rendered/grok-tui/skills/role-front/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "fc223ef91fe542f4a9a4f8e9bb67d947052addb6f3fc9f1a2ce6dd49c2729166",
+      "sha256": "27b5f15b637e919a7fb1d6da8ecc0bc92120779fee8b7c1b73d1ae6f0b7af7be",
       "capability": "instructed",
       "loss": [
         {
@@ -2645,7 +2645,7 @@
       "path": "rendered/grok-tui/skills/web-compliance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "eb4c306c055304fe435fcbf102b9117958970939dd34b881d688daf7f82fd707",
+      "sha256": "362141782d9035cfe99acf49ad8660f47de435b4e79188f521bfe124294ab4de",
       "capability": "instructed",
       "loss": [
         {
@@ -2703,7 +2703,7 @@
       "path": "rendered/grok-tui/skills/web-owasp/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "d71306a6d0433355bd335934615b6ec6d5ef9729b04e615fedce2709bcd1b819",
+      "sha256": "1fab2e02f5bdd4777741f6cacd90440b0f02509e49d309eb598b9645b21e4818",
       "capability": "instructed",
       "loss": [
         {
@@ -2732,7 +2732,7 @@
       "path": "rendered/grok-tui/skills/web-performance/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "197b7b58f69ea71bb5d01d656c6411b82b85996491a4689aa969829c972c9583",
+      "sha256": "2c182a65aa1aa54389760fcc5b68dc27be0e8eacfdbaf0deacc93182be2b7cb4",
       "capability": "instructed",
       "loss": [
         {
@@ -2996,7 +2996,7 @@
       "path": "rendered/opencode/skills/local-maintenance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "ab664b7cca932fd53281ec3c89d8930a4f2c8ecc66a57cebb8c0296f15232504",
+      "sha256": "7715a1b14a8060f68c7e879fd1a58e73b01c3753098ea1961237267377cfbe8d",
       "capability": "instructed",
       "loss": [
         {
@@ -3013,7 +3013,7 @@
       "path": "rendered/opencode/skills/local-security/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "45b9771ec0806b5335e083d7244f314f6f21e1bc5c814ceef7e84153d5ab4b46",
+      "sha256": "b159bc47afa4b25487080f50b16d5352fbc410bb67382d5d0ca0fbbe07268471",
       "capability": "instructed",
       "loss": [
         {
@@ -3081,7 +3081,7 @@
       "path": "rendered/opencode/skills/plan-testing/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "9420e43914d2c48e9c2e9974ffcdd60d7519b0b18b4dc833a9b99248e5b56799",
+      "sha256": "ee060993dcf5d8352db8964ef44767223b6b1115f13fb4f2138ba340dd2d43e9",
       "capability": "instructed",
       "loss": [
         {
@@ -3098,7 +3098,7 @@
       "path": "rendered/opencode/skills/project-architecture/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e6892315eb8b1e304a4d4f23fb3fcd7c9f8c1d51fec0a460d9ce8c2de508d85a",
+      "sha256": "953c15eee736377fd8fdc5f39170ed7fa02d13ff6f19f1b21fe140af4b088b3b",
       "capability": "instructed",
       "loss": [
         {
@@ -3149,7 +3149,7 @@
       "path": "rendered/opencode/skills/project-status/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e53c016b95e2326f55b418f06ca0461ce52884db828f67709b5a548f20c399c3",
+      "sha256": "3dfa77a45571467ac7fae14ea6de43f96b2e2b606863389515310d6815f4a31c",
       "capability": "instructed",
       "loss": [
         {
@@ -3166,7 +3166,7 @@
       "path": "rendered/opencode/skills/role-back/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "37e7048520e306ae7bf0198df2f1254deea5784660431c354551fd32072dfff2",
+      "sha256": "9845cdceebc2bd33952bb858c180b97f61b63584f94ecf610dc0b241bf152375",
       "capability": "instructed",
       "loss": [
         {
@@ -3200,7 +3200,7 @@
       "path": "rendered/opencode/skills/role-front/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "6b3a23091f4cef7480e7abad914263aa4d9d9cab37949dd489b553b5b344ff63",
+      "sha256": "64fbfabed3b242c3a9edbfda6c097a5b9ca7baa7a87602494046cd6322ddd028",
       "capability": "instructed",
       "loss": [
         {
@@ -3234,7 +3234,7 @@
       "path": "rendered/opencode/skills/web-compliance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e11acf5fd4a43dff7ddbfc03a7c87c1bced88a29abaf8693f3dbce7187dca7f7",
+      "sha256": "a58193f3342bc58e4a2c0a93bb8fba9d190f1e3343e5bf8dab1d7e170c08f75a",
       "capability": "instructed",
       "loss": [
         {
@@ -3268,7 +3268,7 @@
       "path": "rendered/opencode/skills/web-owasp/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "e7fcd656c3f170fc8900affcda77aa65f97c825581e440d7a5e020ad6909c139",
+      "sha256": "9dd7390f4887b5dfa1c3c7cc75cda9ca6ba767613d09dfbe85cca18628c2054d",
       "capability": "instructed",
       "loss": [
         {
@@ -3285,7 +3285,7 @@
       "path": "rendered/opencode/skills/web-performance/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "32b0a58ac8ff7581923a9db6ae47cf83ba155107e7de13010b07382abc3eccb5",
+      "sha256": "fb598f57ed011cbaf1a93d86602d7ae45ef56a5daf63edc5637fe274434f3b43",
       "capability": "instructed",
       "loss": [
         {

@@ -17,10 +17,14 @@
         "'optimization']"
       ],
       "triggers": [
+        "actualiza el sistema",
         "audit-full",
         "auditar sistema",
         "auditoría completa",
+        "caché de paquetes",
         "cribar filesystem",
+        "disco lleno",
+        "espacio en disco",
         "fingerprint",
         "health check sistema",
         "health score",
@@ -32,8 +36,10 @@
         "mantenimiento",
         "optimiza",
         "paccache",
+        "pacman",
         "salud del sistema",
-        "sistema arch"
+        "sistema arch",
+        "sistema lento"
       ],
       "entry": "skills/local-maintenance/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -56,10 +62,20 @@
       "triggers": [
         "apparmor",
         "auditd",
+        "bastionado",
+        "cis benchmark",
+        "fail2ban",
         "firewall",
         "forense",
         "hardening",
-        "seguridad host"
+        "postura de seguridad",
+        "puerto abierto",
+        "puertos abiertos",
+        "rootkit",
+        "seguridad host",
+        "selinux",
+        "ssh",
+        "sshd"
       ],
       "entry": "skills/local-security/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -80,11 +96,16 @@
       ],
       "triggers": [
         "agentic loop",
+        "bucle autónomo",
         "continuous autonomous build",
         "continuous autonomous build until DoD",
+        "hasta cerrar el plan",
         "industrial pipeline until DoD",
         "loop autónomo",
-        "loop hasta DoD"
+        "loop hasta DoD",
+        "modo autónomo",
+        "sin supervisión",
+        "trabaja solo hasta"
       ],
       "entry": "skills/plan-agentic-loop/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -106,9 +127,13 @@
       "triggers": [
         "SDD",
         "contraste de opciones de spec",
+        "decisions.md",
         "especificación aprobada",
         "exprime esta idea",
+        "guiado por especificación",
         "plan-spec-driven",
+        "registro de decisiones",
+        "spec driven development",
         "spec-driven"
       ],
       "entry": "skills/plan-spec-driven/SKILL.md",
@@ -129,8 +154,12 @@
         "'capability-map']"
       ],
       "triggers": [
+        "criterios de aceptación",
         "desglosa tareas",
+        "especifica",
         "especificación",
+        "especificar",
+        "requisitos",
         "spec",
         "task breakdown"
       ],
@@ -154,15 +183,21 @@
       ],
       "triggers": [
         "cobertura de tests",
+        "escribe tests",
         "estrategia de tests",
         "plan de tests",
+        "pruebas",
         "qa",
         "reproduce el bug",
         "rojo verde",
         "tdd",
+        "test",
         "test coverage",
+        "test de integración",
         "test first",
-        "tests integrados"
+        "tests",
+        "tests integrados",
+        "tests unitarios"
       ],
       "entry": "skills/plan-testing/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -184,8 +219,14 @@
       "triggers": [
         "C4",
         "acoplamiento",
+        "arquitectura",
+        "capas",
         "deepening",
+        "dependencias circulares",
+        "deriva arquitectónica",
+        "estructura del código",
         "mapa de módulos",
+        "módulos",
         "revisa la arquitectura"
       ],
       "entry": "skills/project-architecture/SKILL.md",
@@ -208,10 +249,15 @@
       "triggers": [
         "DoD status",
         "assess repository readiness",
+        "cuánto falta",
+        "dar por terminado",
+        "definición de hecho",
         "definition of done",
         "definition-of-done",
+        "está terminado",
         "gaps to Done",
         "how close to Done",
+        "listo para entregar",
         "readiness check"
       ],
       "entry": "skills/project-definition-of-done/SKILL.md",
@@ -260,16 +306,12 @@
         "'branch-cleanup']"
       ],
       "triggers": [
-        "C4",
-        "acoplamiento",
         "audita repo",
         "cambios sin commitear",
         "changelog",
         "ciclo de vida",
         "cierra el incremento",
         "cierra repo",
-        "deepening",
-        "empaqueta",
         "estado del proyecto",
         "estado del repo",
         "evolution plan",
@@ -281,7 +323,6 @@
         "lanza release",
         "limpia ramas",
         "lint-staged",
-        "mapa de módulos",
         "pon al día proyecto",
         "por donde empiezo",
         "pre-commit",
@@ -291,7 +332,6 @@
         "ramas fusionadas",
         "repo standard",
         "repo starting",
-        "revisa la arquitectura",
         "semver"
       ],
       "entry": "skills/project-status/SKILL.md",
@@ -313,20 +353,25 @@
         "'patterns']"
       ],
       "triggers": [
+        "api rest",
         "backend",
         "background job",
+        "base de datos",
         "blob storage",
         "cola",
+        "colas",
         "cron",
         "endpoint",
         "implementa api",
         "persistencia",
         "qstash",
+        "rate limiting",
         "ratelimit",
         "redis",
         "ruta api",
         "upstash",
         "vector",
+        "webhook",
         "worker"
       ],
       "entry": "skills/role-back/SKILL.md",
@@ -351,13 +396,21 @@
         "clean code",
         "code smell",
         "código duplicado",
+        "código ilegible",
         "código limpio",
         "duplicated code",
         "funciones pequeñas",
+        "ilegible",
+        "legibilidad",
+        "malos nombres",
         "meaningful names",
         "nombres significativos",
         "refactor",
         "refactoring",
+        "refactoriza",
+        "refactorizar",
+        "refactorízalo",
+        "simplifica esta función",
         "small functions"
       ],
       "entry": "skills/role-clean-code/SKILL.md",
@@ -379,16 +432,21 @@
         "'contracts']"
       ],
       "triggers": [
+        "accesible en el cliente",
         "componente",
         "contrato api cliente",
         "estado cliente",
         "formulario",
         "frontend",
+        "gestión de estado",
         "implementa ui",
         "interfaz",
         "navegación",
+        "react",
         "routing ui",
-        "ruta cliente"
+        "ruta cliente",
+        "svelte",
+        "vue"
       ],
       "entry": "skills/role-front/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -409,18 +467,27 @@
         "'compatibility']"
       ],
       "triggers": [
+        "appimage",
         "aur",
         "compatibilidad",
         "cve",
         "dependencias",
+        "dependencias vulnerables",
         "despliegue",
+        "empaqueta",
         "empaquetado",
+        "flatpak",
         "instalación",
+        "npm audit",
+        "paquete",
         "paquete deb",
         "pkgbuild",
+        "rpm",
         "sbom",
         "sca",
-        "typosquatting"
+        "typosquatting",
+        "unidad systemd",
+        "vulnerabilidades en dependencias"
       ],
       "entry": "skills/role-linux/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -442,8 +509,15 @@
       ],
       "triggers": [
         "accesibilidad",
+        "aviso legal",
         "compliance",
+        "cookies",
+        "eaa",
         "gdpr",
+        "ley de accesibilidad",
+        "lopd",
+        "lssi",
+        "rgpd",
         "seo",
         "wcag"
       ],
@@ -469,8 +543,13 @@
         "auditoría de diseño",
         "design audit",
         "design system audit",
+        "design tokens",
         "design-system-audit",
-        "style audit"
+        "paleta de color",
+        "sistema de diseño",
+        "style audit",
+        "tipografía",
+        "tokens de diseño"
       ],
       "entry": "skills/web-design-system-audit/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"
@@ -491,10 +570,26 @@
         "'crypto']"
       ],
       "triggers": [
+        "autenticación",
+        "autorización",
+        "control de acceso",
+        "csrf",
         "inyección",
+        "inyección sql",
+        "jwt",
         "owasp",
+        "revisión de seguridad",
+        "secretos en el código",
+        "security review",
+        "seguridad de este endpoint",
+        "seguridad del código",
+        "sesiones",
+        "sql injection",
         "sqli",
+        "ssrf",
+        "vulnerabilidad",
         "vulnerabilidad código",
+        "vulnerabilidades",
         "xss"
       ],
       "entry": "skills/web-owasp/SKILL.md",
@@ -516,10 +611,24 @@
         "'rendering']"
       ],
       "triggers": [
+        "bundle",
+        "carga lenta",
+        "cdn",
+        "cls",
         "core web vitals",
+        "inp",
+        "lcp",
         "lighthouse",
+        "optimiza las imágenes",
+        "pagespeed",
         "performance",
-        "ttfb"
+        "página lenta",
+        "página tarda",
+        "rendimiento web",
+        "tarda en cargar",
+        "ttfb",
+        "velocidad de carga",
+        "web lenta"
       ],
       "entry": "skills/web-performance/SKILL.md",
       "compatibility": "grok-build, claude-code, codex, opencode"

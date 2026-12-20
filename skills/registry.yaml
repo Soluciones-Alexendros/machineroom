@@ -17,7 +17,7 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: b6edfd13fdf908fb7ad14de170e70996629009588e4f36f56c76dd5ecf0f6576
+        sha256: 693cd2b7eae74df1d06f65620cf2fbe9bbd7cfd7cab18b381cdf490780a1d12f
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
@@ -132,7 +132,7 @@ skills:
     entry: skills/local-security/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 8038f0a55b5ca8451c60f48dc7a4d62018579e8f66e39e301aadb05ef1678509
+        sha256: daaae8e165beb1bf26942242fbd98a860844879aae9392deef039e92cbdf6604
         mode: '100644'
       - path: references/apparmor-playbook.md
         sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
@@ -307,7 +307,7 @@ skills:
     entry: skills/plan-testing/SKILL.md
     files:
       - path: SKILL.md
-        sha256: a64dbe95902049ad2df54dbe4a52caf6099cfe936dc21ce09d507f5f6f0592be
+        sha256: 06953845b28043338f206d8823737f0e12fe8a083c3658e7c321a7a71ccbb67d
         mode: '100644'
       - path: references/cookbook.md
         sha256: 04046ee43ab4536ee3b04958c0a2fef964990b7fb5d598dcaa3cc01d2d21a68d
@@ -321,11 +321,14 @@ skills:
       - path: references/test-pyramid-and-sizes.md
         sha256: 1d67a2e44993f2d09d472a41d498d451a0efa616cb81dbd47d22906f55981cc1
         mode: '100644'
+      - path: references/verificacion-y-tests.md
+        sha256: abe5cb9a6d67ba717a50a791d7577661a3473725e727a041e68ed3f51ce1feeb
+        mode: '100644'
       - path: references/writing-good-tests.md
         sha256: 302944e27e297baccaaf4fe38b083f4359e6574d6a767a4d0f4f5ac7472459bd
         mode: '100644'
   - name: project-architecture
-    version: 8.0.2
+    version: 8.1.0
     description: 'Code architecture analysis: structure, dependencies, drift and refactoring opportunities. Use when reviewing how code is organized. Not for security review (→ web-owasp) or CVE audits (→ role-linux).'
     domain: project
     type: audit
@@ -340,10 +343,10 @@ skills:
     entry: skills/project-architecture/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 6da13b4e31e15b40d3ce79cc9689c753313a107754f5b75a2e3498fdb9c0bbca
+        sha256: 6c1a9c12b2c207b71b0fb5b0ad3e4b5d5e2e9d166bbf65f58ae13a68d540c8bc
         mode: '100644'
       - path: references/dependency-mapping.md
-        sha256: 0c8ba63776acb050eb413789deadcaccb920cb113fa2a1bddbf07576087ec69f
+        sha256: e24d83409b1490e461b51329d8dccf0b20dc6659b3f48fb361cf423e089f0871
         mode: '100644'
       - path: references/drift-detection.md
         sha256: b2449fbe7aaaa8bb5304506b45bd71d2218e656433781f3e8227e22289bd9b80
@@ -452,7 +455,7 @@ skills:
     entry: skills/project-status/SKILL.md
     files:
       - path: SKILL.md
-        sha256: efb825bb825269329e6455b1a36ae7b4a27e5b58eec7a3bdd1dd990efb1237cd
+        sha256: 5130b04c59ba71af3ce83eb9fe4d1341ce3ad4d5a88b075896e53adffaf48c9e
         mode: '100644'
       - path: actions/actionlint/action.yml
         sha256: b10e886217968e3f5d23d29a1ccb87e91f2e36e0935135c0675e43e32af726c4
@@ -469,14 +472,8 @@ skills:
       - path: references/adrs-indice.md
         sha256: 581c454c695d217db472c84c9be635344fd4d536a7ddf17991451388f63233bf
         mode: '100644'
-      - path: references/agents-openai.yaml
-        sha256: acf41db398c5c43afe504008bb7d615a97b6498b0f1f6c5b2395254c0bfb57d1
-        mode: '100644'
-      - path: references/architecture-resumen.md
-        sha256: c5c45d23a768e8ae1a853f8513ce25e073a14d2eeb354526382025b0c4cc0298
-        mode: '100644'
       - path: references/canon.md
-        sha256: dd57dcb7d80c787e3f7272e659813adeb4f956c9718710ea37f5c3da9b1eb8b5
+        sha256: ec53d5368469d9fffdc3363a14376a1457c192aaf2c75c44824323a6ee3687d8
         mode: '100644'
       - path: references/changelog-guide.md
         sha256: 12afc7c3d3f8ec2bff6333a45c418a19790ba3015679acc85cfdca18b7cb6347
@@ -491,13 +488,7 @@ skills:
         sha256: 31b4885e0858c81a471042f93fcbabf6d18b09300ae9045d6b34c373d7dfdd4d
         mode: '100644'
       - path: references/coding-standards.md
-        sha256: 3c594bde38e9195ee6c25f5c125dace6cb01746187ec815ec03642833f08e47f
-        mode: '100644'
-      - path: references/convenciones-y-canon.md
-        sha256: abeb5bf670e99edc7f63f2bdd8a8a4dba0de16d3cb22893734d754118272997c
-        mode: '100644'
-      - path: references/frontend-ui-ux.md
-        sha256: 2954c93e49fe736abe2bf0ad38cf3f52162533a8846e119026ccf9d659a2bbae
+        sha256: eea23be5a6a430e52efa18125af522eecb633b10708ce1be3303137745ce94f7
         mode: '100644'
       - path: references/higiene-community.md
         sha256: 86872ea73f110de150d1393b6df34ab5310b4ec1162050feae6bf59ca0063934
@@ -508,9 +499,6 @@ skills:
       - path: references/merge-watch.md
         sha256: 0565ccab24a8efbcdb466e39d3639eb82d7cbe6b43aeed7c44fec181eb62374c
         mode: '100644'
-      - path: references/overview.md
-        sha256: 9ab03c6f00e431845b4e363a2b4c7478282044cd49fc1f7aab941b72fea9db0b
-        mode: '100644'
       - path: references/plantilla-informe.md
         sha256: 64be6432599cdaa47480c3745ca1058a17d8c252e853fe1f6927c5534b0f30aa
         mode: '100644'
@@ -520,17 +508,11 @@ skills:
       - path: references/renovate-grouped.md
         sha256: f22345accdd18815f54a9da3d0f695485563217260e21085032a1a2bd7eeda60
         mode: '100644'
-      - path: references/reutilizacion.md
-        sha256: d8b212efef50f7e7131bc2d4e1ac19494ad0ae4ab6fe14391af1652c1491a6ac
-        mode: '100644'
       - path: references/source-guide.md
         sha256: fb5c8c1dfcd0129a8a77b11719b320925ddc0784eb2d20f5aa5b7b4c738a18c8
         mode: '100644'
       - path: references/testing.md
         sha256: fd6485cfb90c2564e52ddf2810e572776af6bdaa817fe1218d9a85174f62d420
-        mode: '100644'
-      - path: references/verificacion-y-tests.md
-        sha256: abe5cb9a6d67ba717a50a791d7577661a3473725e727a041e68ed3f51ce1feeb
         mode: '100644'
       - path: references/verification-guide.md
         sha256: 681663ce484f28b14e929e6e9c88b62f20a380e16d0bc7040c129c926c9b12db
@@ -585,7 +567,7 @@ skills:
     entry: skills/role-back/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 24d8abfd244e4e655cac3bdd55a62c52baeeab939bf7af1d447422cecc267f0d
+        sha256: c1323b9a5ddd445110187e65d22037696e646ba24c64e9151f881c5cc5eeac3d
         mode: '100644'
       - path: references/cache-patterns.md
         sha256: 8725eea8d086287e0e4b28436d6e1c6d3f4b55895c545792c8e539fd29c987b2
@@ -653,13 +635,16 @@ skills:
     entry: skills/role-front/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 4ba9c38805aae5ae5c382ed5ddc207c4c1b2baa96aee8bbba4649fc9cc6f44f8
+        sha256: 21e3615be567c0ee6a588a3e994024d96fde81f2dce339b752dd0275501fb3e6
         mode: '100644'
       - path: references/api-contracts.md
         sha256: 9c003c2a61d221c415c71c7681ead63b7cd15d76f1564d94d139830a28c0cf1b
         mode: '100644'
       - path: references/form-patterns.md
         sha256: 054bd94b47f01915007d473c3bf5bc7b252aa087a37faecc392c874af18a2872
+        mode: '100644'
+      - path: references/frontend-ui-ux.md
+        sha256: e71df53b0cd2c730085c8279c188ca93aaf6bcd5d9b4e82d1b628ed12198c44d
         mode: '100644'
       - path: references/routing-patterns.md
         sha256: ce38feb0485ff65bd77b1b0048f2ce2856de78ad3739447f3e529983a056aced
@@ -730,7 +715,7 @@ skills:
     entry: skills/web-compliance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 72c4eb15deb020e735ffaddf9fc946e6398811a4b7bee3f4e3bd803519a4c245
+        sha256: c137d7fa04a40f5c5a53f380b11aec50103b82b7441dbbda5f594591da6307ae
         mode: '100644'
       - path: configs/checks.json
         sha256: 46d7fdaddd16daeb476d4f3b15d08acad208992f77d526830a8f412ebeb65f1e
@@ -841,7 +826,7 @@ skills:
         sha256: 2a2bbf22b69609545fcc983838dfbaa3dc4f85561927c18bdf45c10c7f797c8c
         mode: '100644'
   - name: web-owasp
-    version: 8.0.3
+    version: 8.1.0
     description: 'OWASP code security review: injection, XSS, authn/authz, crypto, SSRF, secrets and misconfiguration. Use when reviewing code for vulnerabilities. Not for dependency CVEs (→ role-linux) or web compliance (→ web-compliance).'
     domain: web
     type: audit
@@ -857,7 +842,7 @@ skills:
     entry: skills/web-owasp/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 6502b929f5e13fecbe9354cdd6fcdb7c243f31321cf5ef06a7522c272fec791d
+        sha256: 2051b354634219fd464a9f764e858e35a4ff6359774af67c02641d2a403532a0
         mode: '100644'
       - path: references/api-security.md
         sha256: 7d38e0fffaba351cf67e4ef186921d477335f8d462d04dcffe7b7910ae2bc481
@@ -880,12 +865,6 @@ skills:
       - path: references/data-protection.md
         sha256: fc3869070334c8c598b50861fcf6f6cc9f6c953b640bf1535b43be68877d8be4
         mode: '100644'
-      - path: references/dependency-audit-ecosystems.md
-        sha256: fb22d9502ee550b7186da716f7413b53193ef2e94101e58d6e490767d4da6de0
-        mode: '100644'
-      - path: references/dependency-audit-pipeline.md
-        sha256: ca2fcd9bd977c7c6c4c6b4846ccfcf46217d6f48e3b8eed234b180ab5edab084
-        mode: '100644'
       - path: references/deserialization.md
         sha256: 870df0afd01d0b339e31fd093d402ee31e18392b8709c3f612651d963aef8baa
         mode: '100644'
@@ -896,7 +875,7 @@ skills:
         sha256: ad8bcb81bbc756d56c017cb3814d6294210bee297205145e8ef303fcfbfe42d4
         mode: '100644'
       - path: references/hardening-source.md
-        sha256: 39942751c10af2bbc3e2fa081772cb766d224bd95eab4fbe384186d78c8eceef
+        sha256: 7cac2b3de0114094ff06c17bce0d545544893b55c4f1387d94f7af8de75dee4a
         mode: '100644'
       - path: references/infrastructure-docker.md
         sha256: 84bd49469c5a0cbd42fecdcce752de98cf6821b601dfef6a1920df61f030ae62
@@ -914,7 +893,7 @@ skills:
         sha256: 2dc2fdfeb1de72939539cc5d49670d8441f08f4805d7e989e82fa0bf214440c0
         mode: '100644'
       - path: references/misconfiguration.md
-        sha256: e8d78e53f2dbdfbf1e4765dc266f1007a1e3dde3363596880c22fb9db050b0d2
+        sha256: a0b044a6522c11257cb0c4a493627d61a171979e2c5a96dea8fda212d98b10d1
         mode: '100644'
       - path: references/modern-threats.md
         sha256: 509cb6c36088b41918c15e9bd1bea556b65d89d27f2dff525581fab27e3a8c58
@@ -923,7 +902,7 @@ skills:
         sha256: 058d3dc3d2406b11304c4e5e3cd31b221eda06c97fb02cbce453089b3d9146c6
         mode: '100644'
       - path: references/security-checklist.md
-        sha256: c96bd696147358645999f90c4355ad5e8fbd48764c7c90438308e90f039a173a
+        sha256: b6e8a243255394711295cfdbfce1dcd40b92f46f63a4a8324f9099f7e58d596e
         mode: '100644'
       - path: references/ssrf.md
         sha256: d6375048b5197e467e7909f638eaba1aa47cd057ac640b1fbbbf738d5dd975ec
@@ -935,7 +914,7 @@ skills:
         sha256: 4735df1e581b757b078605fbc27d37e85cfe182c45ab326c9e536c71a930680c
         mode: '100644'
   - name: web-performance
-    version: 8.0.3
+    version: 8.1.0
     description: 'Web performance audit: Core Web Vitals, Lighthouse, TTFB, rendering strategy, HTTP/CDN caching and load optimization. Use when diagnosing frontend speed. Not for compliance (→ web-compliance) or backend load testing.'
     domain: web
     type: audit
@@ -951,7 +930,7 @@ skills:
     entry: skills/web-performance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: f683adfb18b91649f9dbb0e0cccc306d5e2e3219c14aa5388564a7e300770725
+        sha256: fc41fc5449eef44d52223d7e45e8192400612e7aa43999bed0210c9acc0341a4
         mode: '100644'
       - path: references/caching-strategies.md
         sha256: 6b4609c6fa0724eb78289b7bb216e2e0337a5a06bda1967c4a0c133771cbc2c1
@@ -960,10 +939,10 @@ skills:
         sha256: af5d0be36870a933de094754a7d8a952040ba588d1e1fe0f59b25da4880affec
         mode: '100644'
       - path: references/lighthouse-guide.md
-        sha256: d4c18b7a1d4a1e6b8eb22f7b36df3123510985e0ce4b86405ff739e47f484d91
+        sha256: 85bf53a7ef1f5ff07586984030109af7d0ea13e9bda714cac563904a5906756e
         mode: '100644'
       - path: references/performance.md
-        sha256: 7d8b141a67f09336325bc3e1bfa25250771f50bb3630632781e047bca0d46d40
+        sha256: e06222c5e1650d2da89802248d1d11ef8ca5a9953a2cab030a7b76fb10dcda70
         mode: '100644'
       - path: references/rendering-modes.md
         sha256: 0f12fe2c4ca32c672ddec834cccc49905cbb56250ad3f85d742394a15f8309a2

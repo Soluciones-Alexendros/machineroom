@@ -175,3 +175,7 @@ python tools/workspace-router/run.py --phase STATUS --repo . --json
 - [verification-guide.md](references/verification-guide.md) — evidence checklist.
 - [source-guide.md](references/source-guide.md) — authority hierarchy.
 - [citation-guide.md](references/citation-guide.md) — citation formats.
+- [canon.md](references/canon.md) — where the fleet canon lives (ADRs, template, CI callers) and its fixed merge rules.
+- [adrs-indice.md](references/adrs-indice.md) — pointer to the live ADR table.
+- [coding-standards.md](references/coding-standards.md) — cross-stack script, lockfile and docs conventions.
+- [testing.md](references/testing.md) — fleet CI test pyramid and smoke contract.

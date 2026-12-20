@@ -428,7 +428,7 @@ grep -rn "@app.route.*debug\|@app.route.*admin\|@app.route.*config\|/actuator" -
 
 ## References
 
-- [OWASP Security Misconfiguration](https://owasp.org/Top10/A05_2021-Security_Misconfiguration/)
+- [OWASP A02:2025 Security Misconfiguration](https://owasp.org/Top10/2025/A02_2025-Security_Misconfiguration/)
 - [OWASP HTTP Security Headers](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
 - [OWASP TLS Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html)
 - [CWE-16: Configuration](https://cwe.mitre.org/data/definitions/16.html)

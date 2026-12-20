@@ -71,6 +71,15 @@ audits (→ web-performance); backend routes and data stores (→ role-back).
 - Idempotent retries only where the API guarantees safety
 - Never put secrets or privileged tokens in client-visible code
 
+### Pattern references
+
+Read the one the task touches: [routing-patterns.md](references/routing-patterns.md)
+(routes, guards, deep links), [state-management.md](references/state-management.md)
+(local, server and URL state), [form-patterns.md](references/form-patterns.md)
+(validation, submit, errors), [api-contracts.md](references/api-contracts.md)
+(typed boundaries, error mapping). Before handing off UI work, run the
+[frontend-ui-ux.md](references/frontend-ui-ux.md) checklist (WCAG 2.2 AA, states, responsive).
+
 ## Re-entry
 
 - Re-invoke this role before every frontend, client-route, state or interaction action, not only at plan start.

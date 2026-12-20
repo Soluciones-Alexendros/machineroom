@@ -187,19 +187,29 @@ fn term_score(document: &[String], query: &[String]) -> f64 {
     score / ((document.len() as f64).sqrt() + 1.0)
 }
 
+/// True when `phrase` appears in `haystack` as whole tokens (both are
+/// space-joined token lists), so `esta` never matches inside `estado`.
+fn contains_phrase(haystack: &str, phrase: &str) -> bool {
+    !phrase.is_empty() && format!(" {haystack} ").contains(&format!(" {phrase} "))
+}
+
 /// Exact trigger and keyword boosts; Spanish requests depend on these.
+///
+/// A trigger counts only when its whole phrase appears in the request. A
+/// partial word overlap used to score like a full match, so generic verbs
+/// (`revisa`, `estado`) pulled unrelated requests toward one skill.
 fn boost_score(query: &[String], triggers: &[String], keywords: &[String]) -> f64 {
     let joined = query.join(" ");
     let mut score = 0.0;
     for trigger in triggers {
-        if joined.contains(trigger.as_str()) || query.iter().any(|token| trigger.contains(token)) {
+        let phrase = query_tokens(trigger).join(" ");
+        if contains_phrase(&joined, &phrase) {
             score += 5.0;
         }
     }
     for keyword in keywords {
-        if query.iter().any(|token| token == keyword)
-            || (!keyword.is_empty() && joined.contains(keyword))
-        {
+        let phrase = query_tokens(keyword).join(" ");
+        if contains_phrase(&joined, &phrase) {
             score += 2.0;
         }
     }
@@ -453,6 +463,51 @@ mod tests {
         let top = first("audita el repositorio", false);
         assert_eq!(top["name"], "project-status", "{top}");
         assert_eq!(top["score_kind"], "routine");
+    }
+
+    #[test]
+    fn trigger_needs_the_whole_phrase() {
+        assert!(contains_phrase(
+            "hay inyeccion sql esta consulta",
+            "inyeccion sql"
+        ));
+        assert!(!contains_phrase(
+            "hay inyeccion sql esta consulta",
+            "estado"
+        ));
+        assert!(!contains_phrase("esta consulta", ""));
+        let query = query_tokens("hay inyección SQL en esta consulta");
+        assert_eq!(boost_score(&query, &["estado del repo".into()], &[]), 0.0);
+        assert_eq!(boost_score(&query, &["inyección sql".into()], &[]), 5.0);
+    }
+
+    #[test]
+    fn routes_spanish_requests_across_the_catalog() {
+        for (text, expected) in [
+            ("hay inyección sql en esta consulta", "web-owasp"),
+            ("mejora el INP de la home", "web-performance"),
+            ("revisa la configuración de sshd", "local-security"),
+            (
+                "dibuja el mapa de módulos y detecta acoplamiento",
+                "project-architecture",
+            ),
+            ("genera un paquete flatpak de la app", "role-linux"),
+            (
+                "¿está terminado el proyecto según el DoD?",
+                "project-definition-of-done",
+            ),
+            (
+                "sigue en modo autónomo hasta cerrar el plan",
+                "plan-agentic-loop",
+            ),
+            (
+                "audita los tokens de diseño y la tipografía",
+                "web-design-system-audit",
+            ),
+        ] {
+            let top = first(text, false);
+            assert_eq!(top["name"], expected, "{text}: {top}");
+        }
     }
 
     #[test]

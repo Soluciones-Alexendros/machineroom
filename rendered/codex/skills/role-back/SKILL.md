@@ -87,6 +87,14 @@ Cloud, SQS, S3, Elasticsearch, etc.). Prefer official SDKs for the pinned versio
 | Search        | Full-text / filtered retrieval     | Index as derived data; source of truth stays in primary DB |
 | Vector / RAG  | Embeddings retrieval               | Separate ingest from query; cite sources in answers        |
 
+Pattern details, with code shapes and failure modes:
+[cache-patterns.md](references/cache-patterns.md),
+[queue-patterns.md](references/queue-patterns.md),
+[rate-limit-patterns.md](references/rate-limit-patterns.md),
+[storage-patterns.md](references/storage-patterns.md),
+[search-patterns.md](references/search-patterns.md),
+[vector-patterns.md](references/vector-patterns.md). Read only the one the task needs.
+
 When the repo already depends on Upstash packages, follow that project's
 patterns and the current Upstash docs — do not invent a parallel stack.
 

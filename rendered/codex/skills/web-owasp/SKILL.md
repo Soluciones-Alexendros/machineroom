@@ -17,72 +17,70 @@ metadata:
     - crypto
   language: "en"
   type: "audit"
-  version: "8.0.3"
+  version: "8.1.0"
 ---
 
 # Web OWASP
 
 ## Overview
 
-Code security review (OWASP): injection, XSS, authn/authz, cryptography, SSRF, secrets
-and misconfiguration. Use when performing security review, OWASP or searching for vulnerabilities
-in this code.
+Source-code security review mapped to the **OWASP Top 10:2025**. The output is a list of
+findings with file and line, the 2025 category, severity, evidence and a fix. It is a
+checklist-driven review, not a certification or a penetration test.
 
 ## When to Use
 
-- When security review is requested
-- To search for vulnerabilities in code
-- OWASP security review
+- A change touches untrusted input, authentication, sessions, authorization, crypto,
+  file handling, outbound requests, deserialization or error handling.
+- The operator asks for a security review, an OWASP pass or "is this code safe?".
+- Before closing a task that adds an endpoint, a form, a webhook or a new integration.
 
-## Not for:
+Not for: dependency CVEs, SBOM or supply-chain provenance (→ role-linux), OS and SSH
+hardening (→ local-security), legal or accessibility compliance (→ web-compliance),
+release closure (→ project-status).
 
-- Dependency CVEs (→ role-linux)
-- Web compliance (→ web-compliance)
-- OS hardening (→ local-security)
-- Release closure (→ project-status)
-- Dependency audit/SCA (→ role-linux)
+## Procedure
 
-## Normative edition
+1. **Scope.** List the entry points in the diff or module: routes, handlers, CLI args,
+   queue consumers, file uploads, templates. Name the trust boundary each one crosses.
+2. **Fast scan.** Grep for the patterns in [quick-patterns.md](references/quick-patterns.md)
+   (`eval`, `pickle.loads`, `innerHTML`, string-built SQL, `shell=True`, hardcoded secrets).
+   Every hit is a candidate, not yet a finding.
+3. **Category pass.** Walk the table below. For each category that applies, open its
+   reference and check the code against it. Skip categories with no surface and say so.
+4. **Confirm.** A finding needs a concrete path from untrusted input to the sink, or a
+   missing control on a sensitive operation. Pattern matches without a path are `info`.
+5. **Report** in the output format below. Do not mix OWASP editions in one report.
 
-Declare and verify against a single official edition before mapping findings.
-Default for this skill: **OWASP Top 10:2021** ([owasp.org/Top10](https://owasp.org/Top10/)).
-Identifiers below follow 2021 labels. Do not mix editions in one report.
-LLM/API Top 10 projects are separate; cite them only when that scope is explicit.
+## OWASP Top 10:2025 map
 
-## OWASP Top 10:2021 categories (checklist, not certification)
+| ID  | Category                              | What to look for                                                      | Reference                                                                                                              |
+| --- | ------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A01 | Broken Access Control (incl. SSRF)    | Server-side authz on every object, IDOR, CORS, outbound URL allowlist | [authorization.md](references/authorization.md), [ssrf.md](references/ssrf.md), [csrf.md](references/csrf.md)          |
+| A02 | Security Misconfiguration             | Debug on, default creds, verbose errors, missing headers, open CORS   | [misconfiguration.md](references/misconfiguration.md), [infrastructure-docker.md](references/infrastructure-docker.md) |
+| A03 | Software Supply Chain Failures        | Lockfiles, unpinned actions, install scripts, provenance              | → role-linux ([supply-chain.md](references/supply-chain.md))                                                           |
+| A04 | Cryptographic Failures                | Weak algorithms, custom crypto, keys in code, missing TLS             | [cryptography.md](references/cryptography.md), [data-protection.md](references/data-protection.md)                     |
+| A05 | Injection (SQL, OS, XSS, template)    | Parameterized queries, context-aware output encoding, no `eval`       | [injection.md](references/injection.md), [xss.md](references/xss.md)                                                   |
+| A06 | Insecure Design                       | Missing limits, abuse cases, trust boundaries, business rules         | [business-logic.md](references/business-logic.md), [api-security.md](references/api-security.md)                       |
+| A07 | Authentication Failures               | Password hashing, MFA, session fixation, JWT validation, lockout      | [authentication.md](references/authentication.md)                                                                      |
+| A08 | Software or Data Integrity Failures   | Unsafe deserialization, unsigned updates, untrusted CI artifacts      | [deserialization.md](references/deserialization.md), [file-security.md](references/file-security.md)                   |
+| A09 | Security Logging & Alerting           | Security events logged and alerted, no secrets or PII in logs         | [logging.md](references/logging.md)                                                                                    |
+| A10 | Mishandling of Exceptional Conditions | Fail-open paths, swallowed errors, leaked stack traces, partial state | [error-handling.md](references/error-handling.md)                                                                      |
 
-### A01:2021 Broken Access Control
+Language patterns: [languages-javascript.md](references/languages-javascript.md),
+[languages-python.md](references/languages-python.md). LLM and agent threats (prompt
+injection, tool abuse) are a separate OWASP list: [modern-threats.md](references/modern-threats.md),
+only when that scope is explicit. Secure-by-default habits for new code:
+[hardening-source.md](references/hardening-source.md). One-page checklist:
+[security-checklist.md](references/security-checklist.md).
 
-### A02:2021 Cryptographic Failures
+## Output format
 
-### A03:2021 Injection
+```markdown
+| # | Severity | OWASP 2025 | File:line | Finding | Evidence | Fix |
+```
 
-- SQL, NoSQL, OS injection, XSS as injection class where applicable
-- Prevention: parametrized queries, input validation, output encoding
-
-### A04:2021 Insecure Design
-
-### A05:2021 Security Misconfiguration
-
-- Default credentials, verbose errors, missing patches
-
-### A06:2021 Vulnerable and Outdated Components
-
-- Cross-check with → role-linux for dependency SCA
-
-### A07:2021 Identification and Authentication Failures
-
-- Session handling, weak credentials, MFA, account lockout
-
-### A08:2021 Software and Data Integrity Failures
-
-### A09:2021 Security Logging and Monitoring Failures
-
-### A10:2021 Server-Side Request Forgery (SSRF)
-
-## Best Practices
-
-- Input validation everywhere
-- Output escaping
-- Security headers (CSP, HSTS)
-- Secure secret management
+Severity is `critical`, `high`, `medium`, `low` or `info`. End with the categories
+reviewed, the ones skipped as `not_applicable` and why, and anything left `not_run`
+(for example, no runtime to test a header). Never report PASS for a category you did
+not check.

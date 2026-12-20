@@ -12,6 +12,16 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 - Las descripciones de las 18 skills se reescriben para el contexto: pasan de 7247 a 4897 caracteres (−32 %, unos 600 tokens menos en cada sesión de cada agente, porque Claude Code, Grok Build y OpenCode cargan todas las descripciones al arrancar). Mantienen `Use when`, la exclusión y los `→` a skills vecinas; las palabras clave de enrutado no cambian. Cada skill sube de parche.
 - El contexto de `session-start` se presenta como "Machineroom contract" en lugar de "Machineroom Cursor contract", porque lo reciben los tres agentes.
+- `web-owasp` (8.1.0) pasa a la edición **OWASP Top 10:2025** (Software Supply Chain Failures y Mishandling of Exceptional Conditions entran; SSRF se integra en Broken Access Control) con un procedimiento de revisión, un formato de hallazgos y una tabla que lleva cada categoría a su referencia. Antes la skill citaba la edición 2021 y la mitad de sus categorías eran títulos vacíos.
+- `web-performance` (8.1.0) se reescribe para Lighthouse 13: umbrales de campo (p75) con TTFB, procedimiento medir → culpable → entrega → re-medir y las auditorías _insight_ que sustituyen a las antiguas. `lighthouse-guide.md` deja de usar `--budget-path`, que ya no existe, y pone los umbrales en las aserciones de Lighthouse CI.
+- `project-architecture` (8.1.0) cambia herramientas inexistentes (`madric`, `source-metrics`, `dependency-crawl`) por las reales de cada stack (`madge`, `dependency-cruiser`, `pydeps`, `import-linter`, `cargo tree`, `cargo-modules`, `radon`, `scc`) y añade procedimiento y formato de salida.
+- Las referencias que ningún `SKILL.md` enlazaba (25 en `web-owasp`, 9 en `local-maintenance` y `local-security`, 6 en `role-back`, 4 en `role-front`, 6 en `web-performance`) quedan enlazadas con una tabla de «cuándo leer qué», para que el agente las cargue solo cuando la tarea lo pide.
+- `project-status` agrupa cinco resúmenes de una línea en `references/canon.md`; `verificacion-y-tests.md` pasa a `plan-testing` y `frontend-ui-ux.md` a `role-front`, donde se usan.
+
+### Fixed
+
+- El enrutador de intención (`mr route`, el hook `route-context` y `tools/skill-router/route.py`) solo suma un disparador cuando la frase entera aparece en la petición. Antes bastaba con que una palabra de la petición estuviera dentro de un disparador (`esta` dentro de `estado del repo`), y casi cualquier petición en español acababa en `project-status`. Con disparadores nuevos en español para las 18 skills, un conjunto de 28 peticiones que no se usó para ajustar pasa de 15 a 28 aciertos.
+- Se retiran restos sin uso: `agents-openai.yaml` (de otra herramienta) y dos stubs de `web-owasp` que solo redirigían a `role-linux`.
 
 ### Added
 

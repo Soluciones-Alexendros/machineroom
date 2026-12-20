@@ -56,4 +56,4 @@ make test
 
 - Árbol `docs/` de la plantilla. No sueltes markdown suelto en la raíz salvo los resúmenes pactados.
 - ADRs: `ADR-NNNN-titulo-kebab.md` con Contexto, Decisión, Consecuencias, Prioridad P0/P1, Checklist de implementación, Alternativas.
-- Todo markdown contractual lleva, tras el H1, la sección **Propósito de este documento** (Objetivos / Estructura / Contenido a integrar). Excepción: `CHANGELOG.md` (Keep a Changelog). Detalle en [reutilizacion.md](./reutilizacion.md).
+- Todo markdown contractual lleva, tras el H1, la sección **Propósito de este documento** (Objetivos / Estructura / Contenido a integrar). Excepción: `CHANGELOG.md` (Keep a Changelog). Detalle en [canon.md](./canon.md).

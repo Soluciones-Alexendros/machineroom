@@ -14,6 +14,7 @@ import math
 import pathlib
 import re
 import sys
+import unicodedata
 from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -38,6 +39,63 @@ def load_index():
 
 def tokenize(s: str):
     return re.findall(r"[a-z0-9áéíóúñ]+", s.lower())
+
+
+STOPWORDS = {
+    "de",
+    "del",
+    "el",
+    "la",
+    "las",
+    "los",
+    "en",
+    "con",
+    "un",
+    "una",
+    "uno",
+    "y",
+    "o",
+    "que",
+    "a",
+    "al",
+    "mi",
+    "mis",
+    "tu",
+    "tus",
+    "su",
+    "sus",
+    "por",
+    "para",
+    "es",
+    "son",
+    "the",
+    "of",
+    "and",
+    "or",
+    "to",
+    "in",
+    "on",
+    "with",
+    "for",
+    "my",
+    "this",
+    "that",
+    "is",
+    "are",
+    "an",
+}
+
+
+def phrase(s: str) -> str:
+    """Accent-free tokens without stopwords, space-joined (same rule as `mr route`)."""
+    plain = unicodedata.normalize("NFKD", s.lower())
+    plain = "".join(ch for ch in plain if not unicodedata.combining(ch))
+    return " ".join(t for t in re.findall(r"[a-z0-9]+", plain) if t not in STOPWORDS)
+
+
+def contains_phrase(haystack: str, needle: str) -> bool:
+    """Whole-token containment: `esta` never matches inside `estado`."""
+    return bool(needle) and f" {needle} " in f" {haystack} "
 
 
 def tfidf_score(query_tokens, doc_tokens, query_counter):
@@ -95,13 +153,13 @@ def route(prompt: str, top: int = 3):
         )
         dtok = tokenize(text)
         score = tfidf_score(qtok, dtok, qcounter)
-        # exact trigger boost — critical for Spanish
-        pl = prompt.lower()
+        # exact trigger boost — critical for Spanish; whole phrases only
+        pl = phrase(prompt)
         for trig in sk.get("triggers", []):
-            if trig.lower() in pl:
+            if contains_phrase(pl, phrase(trig)):
                 score += 5.0
         for kw in sk.get("keywords", []):
-            if kw.lower() in qtok or (" " in kw and kw.lower() in pl):
+            if contains_phrase(pl, phrase(kw)):
                 score += 2.0
         ranked.append((score, sk))
     ranked.sort(key=lambda x: x[0], reverse=True)

@@ -7,9 +7,10 @@ Mapping module and package dependencies to detect architectural drift, circular 
 ## Tools
 
 - **madge**: JavaScript/TypeScript dependency graphs
-- **dependency-crawl**: Multi-language dependency analysis
+- **dependency-cruiser**: JavaScript/TypeScript dependency rules (forbidden imports, layers, cycles)
+- **import-linter**: Python layer and independence contracts
 - **pydeps**: Python module dependencies
-- **cargo-deps**: Rust crate dependencies
+- **cargo tree** / **cargo-modules**: Rust crate and module dependencies
 - **go mod graph**: Go module dependencies
 
 ## Procedures
@@ -24,7 +25,8 @@ npx madge --image graph.png src/
 pydeps mypackage --show-deps --max-bacon=2
 
 # Rust
-cargo deps --format dot | dot -Tpng -o graph.png
+cargo tree --edges normal --depth 2
+cargo modules dependencies --package mycrate | dot -Tsvg -o graph.svg
 
 # Go
 go mod graph | grep -v test | head -100

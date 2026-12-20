@@ -31,6 +31,11 @@ def load():
         ("implementa una API backend con background jobs", "role-back"),
         ("implementa una ruta cliente con un formulario frontend", "role-front"),
         ("empaqueta la app en un paquete deb", "role-linux"),
+        ("hay inyección sql en esta consulta", "web-owasp"),
+        ("mejora el INP de la home", "web-performance"),
+        ("revisa la configuración de sshd", "local-security"),
+        ("dibuja el mapa de módulos y detecta acoplamiento", "project-architecture"),
+        ("¿está terminado el proyecto según el DoD?", "project-definition-of-done"),
     ],
 )
 def test_prompt_routes_to_expected_skill(prompt, expected):
@@ -89,3 +94,10 @@ def test_default_top_is_three():
     default = router.route(prompt)
     assert len(default) == 3
     assert [sk["name"] for _, sk in default] == [sk["name"] for _, sk in wide[:3]]
+
+
+def test_trigger_matches_whole_phrases_only():
+    router = load()
+    assert router.contains_phrase("hay inyeccion sql esta consulta", router.phrase("inyección SQL"))
+    assert not router.contains_phrase("esta consulta", router.phrase("estado"))
+    assert router.phrase("Qué falta para la Release") == "falta release"

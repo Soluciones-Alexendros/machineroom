@@ -158,3 +158,4 @@ of the fix, then verify it fails before implementing.
 - [writing-good-tests.md](references/writing-good-tests.md) — state-based tests, DAMP, naming, anti-patterns.
 - [cookbook.md](references/cookbook.md) — worked cases per surface type.
 - [rationalizations-and-flags.md](references/rationalizations-and-flags.md) — rationalizations, red flags, checklist.
+- [verificacion-y-tests.md](references/verificacion-y-tests.md) — critical code: invariants, property-based tests, fuzzing, mutation testing.

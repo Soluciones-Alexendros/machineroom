@@ -1,6 +1,6 @@
 # Security checklist (web-owasp)
 
-Checklist operativo. Detalle en cada referencia.
+Checklist operativo alineado con OWASP Top 10:2025. Detalle en cada referencia.
 
 - [ ] Inyección: entradas parametrizadas y allowlists — [injection.md](injection.md)
 - [ ] XSS: escape por contexto y CSP — [xss.md](xss.md)
@@ -12,7 +12,8 @@ Checklist operativo. Detalle en cada referencia.
 - [ ] Deserialización: formatos seguros, sin pickle/eval — [deserialization.md](deserialization.md)
 - [ ] Archivos: validación tipo/tamaño, sin traversal — [file-security.md](file-security.md)
 - [ ] API: auth, rate limit, contratos — [api-security.md](api-security.md)
-- [ ] Logs/errores: sin secretos, IDs de correlación — [logging.md](logging.md)
+- [ ] Logs y alertas: sin secretos, IDs de correlación, alerta en eventos de seguridad — [logging.md](logging.md)
+- [ ] Condiciones excepcionales: fallar cerrado, sin trazas al cliente, sin estado a medias — [error-handling.md](error-handling.md)
 - [ ] Configuración: defaults seguros, secretos fuera del repo — [misconfiguration.md](misconfiguration.md)
 - [ ] Datos personales: minimización y retención — [data-protection.md](data-protection.md)
 - [ ] Supply chain: lockfiles, auditoría de dependencias — [supply-chain.md](supply-chain.md)

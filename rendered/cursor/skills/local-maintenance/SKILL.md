@@ -27,15 +27,11 @@ metadata:
 
 ## Overview
 
-Systematic Linux system maintenance by an IA agent: hygiene, updates, ordering, optimization and
-suggestions. Graduated modes (quick/complete audit, routine, optimization, cleanup) with
-read-only execution by default, deterministic command validation by risk level, reversible
-snapshots and system health KPIs. Defensive security (hardening, records/forensics, vulnerabilities,
-scans, AppArmor) is NOT this skill: handled by sister local-security skill. Use when asked:
-auditing a Linux system, routine review, cleaning packages/caches/logs, orphan pacman/AUR,
-boot or resource optimization, OS health-check, or periodic maintenance of Arch/EndeavourOS/
-CachyOS/Debian/RHEL. Includes guided interaction to select objective, mode and depth according
-to context.
+Linux system maintenance for an agent: hygiene, updates, cleanup, boot and resource
+optimization, with a 0-100 Health Score. Read-only by default; writing modes go through
+a reversible snapshot and a deterministic risk gate. Reference platform: Arch/Omarchy;
+Debian and RHEL through adapters. Starts with a short guided interaction to pick the
+objective, mode and depth.
 
 ## When to Use
 
@@ -47,7 +43,7 @@ to context.
 - For OS health-check
 - Periodic maintenance of Arch/EndeavourOS/CachyOS/Debian/RHEL
 
-## Not for:
+## Not for
 
 - Hardening/forensics (→ local-security)
 
@@ -95,3 +91,19 @@ probe_system.py  →  audit_quick.py / audit_full.py  →  report_render.py  →
   `security`, which only covers exposure checks (NET-04). Pure hardening (SSH/KR/FS-05-08/
   AU/UA/CR/FW/SD) stays in `local-security`.
 - Bands: 90-100 Excellent, 70-89 Good, 50-69 Fair, 0-49 Critical.
+
+## References
+
+Read on demand, not up front:
+
+| When                                         | Read                                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| First contact: pick objective, mode, depth   | [guided-interaction.md](references/guided-interaction.md)                         |
+| Before any writing mode                      | [safety-policy.md](references/safety-policy.md)                                   |
+| Before remediating a finding                 | [pitfalls.md](references/pitfalls.md) (known false positives)                     |
+| Meaning of a check ID (PKG-, FS-, LOG-, ...) | [audit-checklist.md](references/audit-checklist.md)                               |
+| How the Health Score is computed             | [metrics-scoring.md](references/metrics-scoring.md)                               |
+| Arch, Omarchy, EndeavourOS, CachyOS          | [arch-maintenance.md](references/arch-maintenance.md)                             |
+| Debian, Ubuntu, RHEL, Fedora                 | [debian-rhel-adapters.md](references/debian-rhel-adapters.md)                     |
+| Junk files, stale builds, disk space         | [cribado-source.md](references/cribado-source.md)                                 |
+| Which hygiene controls this skill verifies   | [hardening-baseline.md](references/hardening-baseline.md) (rest → local-security) |
