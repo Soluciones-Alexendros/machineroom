@@ -26,6 +26,8 @@ pub struct Options {
     pub native: bool,
     pub check_home: bool,
     pub config_home: Option<PathBuf>,
+    /// Diagnose the `mr install --user` destinations instead of `<target>/.<harness>`.
+    pub user: bool,
 }
 
 impl Default for Options {
@@ -40,6 +42,7 @@ impl Default for Options {
             native: false,
             check_home: false,
             config_home: None,
+            user: false,
         }
     }
 }
@@ -281,10 +284,17 @@ fn home_checks(options: &Options, home: &Path, package: Option<&str>, checks: &m
     }
 }
 
-fn skills_check(harness: &str, root: &Path, source: &Path, home: &Path, names: &Skills) -> Value {
+fn skills_check(
+    harness: &str,
+    root: &Path,
+    source: &Path,
+    home: &Path,
+    names: &Skills,
+    user: bool,
+) -> Value {
     let id = format!("{harness}-skill-links");
     let report = |outcome, detail: String| check(&id, "A", outcome, detail);
-    let mut target = match harness::layout::project_target(harness, root) {
+    let mut target = match harness::layout::target(harness, root, user, Some(home)) {
         Ok(target) => target,
         Err(error) => return report("fail", error.to_string()),
     };
@@ -552,7 +562,14 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
                 &names,
             ));
         }
-        checks.push(skills_check(harness, &target, &source, &home, &names));
+        checks.push(skills_check(
+            harness,
+            &target,
+            &source,
+            &home,
+            &names,
+            options.user,
+        ));
         if harness == "claude-code" {
             checks.extend(claude::checks(&target, &names, options.native, &home));
         }

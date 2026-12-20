@@ -11,7 +11,7 @@ use std::process::{Command, ExitCode};
 const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr doctor --fast --runtime DIR [--json]
        mr doctor --sandbox [--json]
-       mr doctor [--harness all|codex|opencode|grok-build|claude-code|cursor] [--source DIR] [--target DIR] [--native] [--json]
+       mr doctor [--harness all|codex|opencode|grok-build|claude-code|cursor] [--source DIR] [--target DIR | --user] [--native] [--json]
        mr validate --release DIR [--json]
        mr validate --development [--root DIR] [--check-index] [--skip-pytest]
        mr validate [--root DIR] [--check-index] [--sync-docs] [--json]
@@ -438,6 +438,7 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
             Some("--native") => options.native = true,
             Some("--full") => options.full = true,
             Some("--check-home") => options.check_home = true,
+            Some("--user") => options.user = true,
             Some("--target") => options.target = PathBuf::from(arg()?),
             Some("--source") => options.source = Some(PathBuf::from(arg()?)),
             Some("--home") => options.home = Some(PathBuf::from(arg()?)),
@@ -456,6 +457,15 @@ fn harness_doctor(args: Vec<OsString>) -> Result<u8> {
             }
             _ => return Err(USAGE.into()),
         }
+    }
+    if options.user {
+        // User-scope destinations live under $HOME (OpenCode under XDG); the
+        // harness layout resolves each one from this root.
+        options.target = options
+            .home
+            .clone()
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+            .ok_or("doctor --user requires HOME")?;
     }
     let source = options.source.as_deref().unwrap_or(&options.target);
     if !options.target.is_dir() || !source.is_dir() {

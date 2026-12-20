@@ -721,3 +721,58 @@ fn claude_hook_conflict_aborts_without_rewriting_settings() {
     );
     assert!(!repo.join(".claude/.machineroom-install.json").exists());
 }
+
+#[test]
+fn doctor_user_checks_user_scope_destinations() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let config = home.join(".config");
+    let doctor = |harness_name: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .env_clear()
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("PATH", "/nonexistent")
+            .args(["doctor", "--harness", harness_name, "--user", "--source"])
+            .arg(&source)
+            .arg("--json")
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (output.status.code(), report)
+    };
+    let skill_check = |report: &Value, harness_name: &str| -> Value {
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|check| check["id"] == format!("{harness_name}-skill-links"))
+            .cloned()
+            .unwrap()
+    };
+
+    for harness_name in ["grok-build", "opencode"] {
+        let (_, report) = doctor(harness_name);
+        assert_eq!(
+            skill_check(&report, harness_name)["outcome"],
+            "not_applicable",
+            "{report}"
+        );
+        let installed = install_harness(&source, &repo, harness_name, true, Some(&home), false);
+        assert_eq!(installed["scope"], "user", "{installed}");
+        // The bare fixture fails unrelated release checks; only the harness gate matters here.
+        let (_, report) = doctor(harness_name);
+        let check = skill_check(&report, harness_name);
+        assert_eq!(check["outcome"], "pass", "{report}");
+        let target = layout::user_target(harness_name, Some(&home)).unwrap();
+        file(&target.join("skills/alpha/SKILL.md"), "tampered\n");
+        let (code, report) = doctor(harness_name);
+        assert_eq!(code, Some(1), "{report}");
+        assert_eq!(skill_check(&report, harness_name)["outcome"], "fail");
+    }
+}

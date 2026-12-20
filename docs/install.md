@@ -156,6 +156,7 @@ RUNTIME="${XDG_DATA_HOME:-$HOME/.local/share}/machineroom"
 mr doctor --fast --runtime "$RUNTIME/current"
 mr doctor --harness codex --target ~/Work/mi-proyecto --source "$RUNTIME/current"
 mr doctor --harness claude-code --target ~/Work/mi-proyecto --source "$RUNTIME/current"
+mr doctor --harness all --user --source "$RUNTIME/current"
 mr verify --repo ~/Work/mi-proyecto
 ```
 
@@ -166,6 +167,9 @@ mr verify --repo ~/Work/mi-proyecto
   `--source` apunta al runtime instalado (de donde salieron los paquetes); sin él, `mr`
   valida el `--target` como si fuera un checkout y un proyecto consumidor falla por no
   tener `package.json` ni `skills/registry.yaml` propios.
+- `mr doctor --user` revisa los destinos de `mr install --user` (`~/.claude`, `~/.cursor`,
+  `~/.agents` y `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`) en lugar de `<target>/.<arnés>`.
+  Sin `--user`, `mr doctor` mira el proyecto del directorio actual y no ve una instalación de usuario.
 - `mr doctor --harness all` añade los arneses ausentes como motivos informativos y sigue
   pasando; el gate de lo instalado es el `--harness` concreto.
 - `mr verify --repo DIR` es la postvalidación: compara el runtime instalado con su
