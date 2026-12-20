@@ -782,3 +782,120 @@ fn doctor_user_checks_user_scope_destinations() {
         assert_eq!(skill_check(&report, harness_name)["outcome"], "fail");
     }
 }
+
+#[test]
+fn opencode_config_install_prunes_owned_skills_and_keeps_agents() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let target = layout::project_target("opencode", &repo).unwrap();
+    let request = |components| install::Request {
+        harness: "opencode".into(),
+        source: source.clone(),
+        repo: repo.clone(),
+        user: false,
+        home: None,
+        components,
+        dry_run: false,
+    };
+    install::install(&request(install::Components::Skills)).unwrap();
+    assert!(target.join("skills/alpha/SKILL.md").is_file());
+    // A foreign skill next to ours must survive the switch.
+    file(&target.join("skills/foreign/SKILL.md"), "# foreign\n");
+
+    let report = install::install(&request(install::Components::Config)).unwrap();
+    assert_eq!(report["components"], "config", "{report}");
+    assert_eq!(report["installed"], 0, "{report}");
+    assert_eq!(report["pruned"], 2, "{report}");
+    assert!(!target.join("skills/alpha").exists());
+    assert!(!target.join("skills/beta").exists());
+    assert!(target.join("skills/foreign/SKILL.md").is_file());
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(target.join(install::MANIFEST)).unwrap()).unwrap();
+    assert_eq!(manifest["components"], "config");
+    assert_eq!(manifest["skills"], json!([]));
+    assert!(
+        manifest["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|file| file["path"] == "agents/mr-verifier.md"),
+        "{manifest}"
+    );
+    let verified = verify::report(&source, &target, "opencode").unwrap();
+    assert_eq!(verified.outcome(), "pass", "{:?}", verified.errors);
+
+    let error = install::install(&install::Request {
+        harness: "codex".into(),
+        ..request(install::Components::Config)
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("only supported for opencode"));
+}
+
+#[test]
+fn doctor_all_user_requires_one_catalog_per_client() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let config = layout::user_target("opencode", Some(&home))
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
+    let user_install = |harness_name: &str, components| {
+        install::install(&install::Request {
+            harness: harness_name.into(),
+            source: source.clone(),
+            repo: repo.clone(),
+            user: true,
+            home: Some(home.clone()),
+            components,
+            dry_run: false,
+        })
+        .unwrap()
+    };
+    let doctor = || -> BTreeMap<String, String> {
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .env_clear()
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("PATH", "/nonexistent")
+            .args(["doctor", "--harness", "all", "--user", "--source"])
+            .arg(&source)
+            .arg("--json")
+            .current_dir(&repo)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|check| {
+                (
+                    check["id"].as_str().unwrap().to_owned(),
+                    check["outcome"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+
+    user_install("opencode", install::Components::Config);
+    let checks = doctor();
+    assert_eq!(checks["opencode-single-catalog"], "fail", "{checks:?}");
+
+    user_install("claude-code", install::Components::Full);
+    let checks = doctor();
+    assert_eq!(checks["opencode-single-catalog"], "pass", "{checks:?}");
+    assert_eq!(checks["discovery-duplicates"], "pass", "{checks:?}");
+
+    // Codex writes ~/.agents/skills, which Grok Build and OpenCode also read.
+    user_install("codex", install::Components::Skills);
+    let checks = doctor();
+    assert_eq!(checks["discovery-duplicates"], "fail", "{checks:?}");
+}

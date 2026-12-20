@@ -6,7 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.1.13] - 2026-12-20
+## [12.2.0] - 2026-12-20
+
+### Added
+
+- Instalación única para Claude Code, Grok Build y OpenCode ([ADR-0033](docs/architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)): `mr install --harness all` instala el catálogo una vez en `.claude` (`claude-code` `full`) y OpenCode con el nuevo `--components config`, que solo registra sus agents. Las skills que OpenCode tenía de una instalación anterior se retiran mediante el journal. `grok-build` y `codex` salen de `all` y siguen disponibles por nombre.
+- `mr doctor --harness all` comprueba `opencode-single-catalog` y avisa con `discovery-duplicates` cuando Grok Build u OpenCode ven una skill del catálogo en más de una raíz.
 
 ### Fixed
 
@@ -1070,8 +1075,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Estructura `skills/<nombre>/` con frontmatter normalizado (`license: MIT`, `metadata` con autor, versión, dominio e idioma).
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
-[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.13...HEAD
-[12.1.13]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.1.13
+[Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...HEAD
+[12.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.2.0
 [12.1.12]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...v12.1.12
 [12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11
 [12.1.10]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.9...v12.1.10

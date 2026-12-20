@@ -333,6 +333,130 @@ fn skills_check(
     legacy_links(harness, &target, source, home, names)
 }
 
+/// An OpenCode `config` install ships no skills: it is only valid next to the
+/// claude-code install whose `.claude/skills` OpenCode discovers.
+fn single_catalog(root: &Path, home: &Path, names: &Skills, user: bool) -> Option<Value> {
+    let report = |outcome, detail: String| check("opencode-single-catalog", "A", outcome, detail);
+    let opencode = harness::layout::target("opencode", root, user, Some(home)).ok()?;
+    let manifest = read_json(&opencode.join(harness::install::MANIFEST));
+    if manifest["components"].as_str() != Some("config") {
+        return None;
+    }
+    let claude = harness::layout::target("claude-code", root, user, Some(home)).ok()?;
+    if !claude.join(harness::install::MANIFEST).is_file() {
+        return Some(report(
+            "fail",
+            format!(
+                "opencode is config-only but no claude-code catalog is installed at {}",
+                claude.display()
+            ),
+        ));
+    }
+    let missing: Vec<_> = names
+        .difference(&skills(&claude.join("skills")))
+        .cloned()
+        .collect();
+    Some(if missing.is_empty() {
+        report(
+            "pass",
+            format!(
+                "opencode discovers {} skills from {}",
+                names.len(),
+                claude.join("skills").display()
+            ),
+        )
+    } else {
+        report(
+            "fail",
+            format!("claude-code catalog misses: {}", missing.join(", ")),
+        )
+    })
+}
+
+/// Skill roots each client loads, from its current documentation: Grok Build's
+/// terminal UI reads `.grok`, the Claude Code tree and `~/.agents`; OpenCode
+/// reads its own root plus the `.claude` and `.agents` compatibility roots.
+fn discovery_roots(root: &Path, home: &Path, user: bool) -> Vec<(&'static str, Vec<PathBuf>)> {
+    let opencode = harness::layout::target("opencode", root, user, Some(home))
+        .unwrap_or_else(|_| root.join(".opencode"));
+    let base = if user { home } else { root };
+    vec![
+        (
+            "grok-tui",
+            vec![
+                base.join(".grok/skills"),
+                base.join(".claude/skills"),
+                home.join(".agents/skills"),
+            ],
+        ),
+        (
+            "opencode",
+            vec![
+                base.join(".claude/skills"),
+                base.join(".agents/skills"),
+                opencode.join("skills"),
+            ],
+        ),
+    ]
+}
+
+/// A catalog skill materialized in two roots of the same client is loaded
+/// twice (or silently shadowed) and costs context tokens for nothing.
+fn discovery_duplicates(root: &Path, home: &Path, names: &Skills, user: bool) -> Value {
+    let mut duplicates = Vec::new();
+    for (client, roots) in discovery_roots(root, home, user) {
+        let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+        let mut unique = BTreeSet::new();
+        for skills_root in roots {
+            let canonical = skills_root.canonicalize().unwrap_or(skills_root.clone());
+            if !unique.insert(canonical) {
+                continue;
+            }
+            for name in skills(&skills_root).intersection(names) {
+                *seen.entry(name.clone()).or_default() += 1;
+            }
+        }
+        let repeated: Vec<_> = seen
+            .into_iter()
+            .filter(|(_, count)| *count > 1)
+            .map(|(name, _)| name)
+            .collect();
+        if !repeated.is_empty() {
+            duplicates.push(format!(
+                "{client} loads {} skills more than once ({}...)",
+                repeated.len(),
+                repeated
+                    .iter()
+                    .take(3)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    let mut item = if duplicates.is_empty() {
+        check(
+            "discovery-duplicates",
+            "B",
+            "pass",
+            "each client discovers the catalog once",
+        )
+    } else {
+        check(
+            "discovery-duplicates",
+            "B",
+            "fail",
+            format!(
+                "{}; reinstall with `mr install --harness all` and uninstall the extra harnesses",
+                duplicates.join("; ")
+            ),
+        )
+    };
+    // Advisory: duplicates waste context but every copy is still verified.
+    item["required"] = json!(false);
+    item
+}
+
 /// Historical symlink install: retained so pre-M11 installations still pass.
 fn legacy_links(harness: &str, target: &Path, source: &Path, home: &Path, names: &Skills) -> Value {
     let id = format!("{harness}-skill-links");
@@ -588,6 +712,12 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
         if options.native && harness != "claude-code" {
             checks.push(native::native_discovery(harness, &target, &names));
         }
+    }
+    if options.harness == "all" || options.harness == "opencode" {
+        checks.extend(single_catalog(&target, &home, &names, options.user));
+    }
+    if options.harness == "all" {
+        checks.push(discovery_duplicates(&target, &home, &names, options.user));
     }
     checks.extend(surface::checks(&target, options.native));
     let (user_config, config_check) = config::user_config(&home, &config_home, &config_before);

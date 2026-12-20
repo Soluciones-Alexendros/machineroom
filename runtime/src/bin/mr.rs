@@ -20,7 +20,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr install [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade]
                   [--runtime DIR] [--dry-run] [--json]
                   [--harness all|grok-build|codex|opencode|claude-code] [--repo DIR|--user]
-                  [--components skills|full] [--verify] [--uninstall]
+                  [--components skills|full|config] [--verify] [--uninstall]
        mr update [--check|--apply|--auto] [--channel stable|beta] [--maintenance-window HH:MM-HH:MM]
                  [--version VERSION] [--source DIR [--allow-unauthenticated]] [--allow-downgrade] [--runtime DIR] [--json]
        mr uninstall [--harness all|grok-build|codex|opencode|claude-code] [--repo DIR|--user] [--runtime DIR] [--dry-run] [--json]
@@ -146,7 +146,11 @@ fn install_command(args: Vec<OsString>) -> Result<u8> {
                 "--components full is only supported for grok-build and claude-code".into(),
             );
         }
-        Some(_) => return Err("--components must be skills|full".into()),
+        Some("config") if harness == "opencode" => {}
+        Some("config") => {
+            return Err("--components config is only supported for opencode".into());
+        }
+        Some(_) => return Err("--components must be skills|full|config".into()),
     }
     if request.verify && request.uninstall {
         return Err("--verify and --uninstall are mutually exclusive".into());

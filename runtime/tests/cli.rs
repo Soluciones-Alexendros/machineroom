@@ -452,3 +452,67 @@ fn legacy_entry_points_stay_retired() {
         );
     }
 }
+
+#[test]
+fn install_all_materializes_one_catalog_for_every_client() {
+    let temp = tempdir().unwrap();
+    let home = temp.path();
+    let source = home.join("source");
+    let runtime = home.join("runtime");
+    fixture(&source, "1.0.0");
+    for agent in ["example", "mr-verifier"] {
+        file(
+            &source.join(format!(".cursor/agents/{agent}.md")),
+            &format!("---\nname: {agent}\ndescription: {agent}\nreadonly: true\n---\n# {agent}\n"),
+        );
+    }
+    file(
+        &source.join("rendered/claude-code/skills/example/SKILL.md"),
+        "---\nname: example\nmetadata:\n  version: \"1.0.0\"\n---\n# Claude\n",
+    );
+    file(
+        &source.join("rendered/claude-code/agents/mr-verifier.md"),
+        "---\nname: mr-verifier\n---\n",
+    );
+    file(
+        &source.join("rendered/claude-code/rules/machineroom.md"),
+        "# rules\n",
+    );
+    file(
+        &source.join("rendered/claude-code/mcp.json"),
+        r#"{"mcpServers":{"machineroom":{"command":"mr-mcp","args":["--repo","."]}}}"#,
+    );
+    write_inventory(&source);
+
+    let output = mr(home)
+        .args(["install", "--allow-unauthenticated", "--source"])
+        .arg(&source)
+        .args(["--runtime"])
+        .arg(&runtime)
+        .args(["--harness", "all", "--user", "--verify", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let report = json(&output);
+    let harnesses = report["harnesses"].as_object().unwrap();
+    assert_eq!(
+        harnesses.keys().cloned().collect::<Vec<_>>(),
+        ["claude-code", "opencode"],
+        "{report}"
+    );
+    assert_eq!(report["harnesses"]["claude-code"]["components"], "full");
+    assert_eq!(report["harnesses"]["opencode"]["components"], "config");
+    assert_eq!(report["verify"]["outcome"], "pass", "{report}");
+    assert!(home.join(".claude/skills/example/SKILL.md").is_file());
+    assert!(
+        home.join(".config/opencode/agents/mr-verifier.md")
+            .is_file()
+    );
+    assert!(!home.join(".config/opencode/skills/example").exists());
+    assert!(!home.join(".cursor").exists());
+    assert!(!home.join(".agents").exists());
+}

@@ -268,10 +268,17 @@ pub fn report(source: &Path, target: &Path, harness: &str) -> Result<Report> {
             manifest["harness"].as_str().unwrap_or("missing")
         ));
     }
-    let expected: Vec<packages::Package> = packages::names(source)
-        .into_iter()
-        .map(|name| packages::build_installed(source, &name, harness))
-        .collect::<Result<Vec<_>>>()?;
+    // A `config` install ships no skill packages: the client reads the single
+    // catalog of the claude-code install (checked by the doctor).
+    let config_only = manifest["components"].as_str() == Some("config");
+    let expected: Vec<packages::Package> = if config_only {
+        Vec::new()
+    } else {
+        packages::names(source)
+            .into_iter()
+            .map(|name| packages::build_installed(source, &name, harness))
+            .collect::<Result<Vec<_>>>()?
+    };
     let expected_names: BTreeSet<&str> = expected
         .iter()
         .map(|package| package.name.as_str())

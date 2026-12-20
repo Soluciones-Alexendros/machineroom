@@ -26,6 +26,9 @@ pub const SCHEMA_VERSION: u64 = 2;
 pub enum Components {
     Skills,
     Full,
+    /// Harness configuration only (agents), no skill packages: the client
+    /// discovers the single catalog that `claude-code` materializes.
+    Config,
 }
 
 impl Components {
@@ -33,7 +36,18 @@ impl Components {
         match value {
             None | Some("skills") => Ok(Self::Skills),
             Some("full") => Ok(Self::Full),
-            Some(other) => Err(format!("--components must be skills|full, got '{other}'").into()),
+            Some("config") => Ok(Self::Config),
+            Some(other) => {
+                Err(format!("--components must be skills|full|config, got '{other}'").into())
+            }
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Skills => "skills",
+            Self::Full => "full",
+            Self::Config => "config",
         }
     }
 }
@@ -639,6 +653,13 @@ pub fn install(request: &Request) -> Result<Value> {
         )
         .into());
     }
+    if request.components == Components::Config && request.harness != "opencode" {
+        return Err(format!(
+            "--components config is only supported for opencode, not {}",
+            request.harness
+        )
+        .into());
+    }
     let source = fs::canonicalize(&request.source)?;
     let names = packages::names(&source);
     if names.is_empty() {
@@ -671,13 +692,33 @@ pub fn install(request: &Request) -> Result<Value> {
     }
     Journal::recover(&target)?;
 
-    let packages: Vec<packages::Package> = names
-        .iter()
-        .map(|name| packages::build_installed(&source, name, &request.harness))
-        .collect::<Result<Vec<_>>>()?;
+    let packages: Vec<packages::Package> = if request.components == Components::Config {
+        Vec::new()
+    } else {
+        names
+            .iter()
+            .map(|name| packages::build_installed(&source, name, &request.harness))
+            .collect::<Result<Vec<_>>>()?
+    };
     let previous = fs::read(target.join(MANIFEST))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    // Skill packages this harness owned before and no longer ships (for
+    // example a switch to `config`): removed through the journal.
+    let pruned: Vec<PathBuf> = previous
+        .as_ref()
+        .and_then(|previous| previous["skills"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|skill| skill["name"].as_str())
+        .filter(|name| safe_relative(name) && !packages.iter().any(|package| package.name == *name))
+        .map(|name| target.join("skills").join(name))
+        .filter(|directory| {
+            directory.is_dir()
+                && !directory.is_symlink()
+                && directory.join(SKILL_MANIFEST).is_file()
+        })
+        .collect();
     let legacy_links = if request.harness == "codex" {
         legacy_codex_links(
             &target,
@@ -753,11 +794,12 @@ pub fn install(request: &Request) -> Result<Value> {
     let mut result = json!({
         "status": "ok",
         "harness": request.harness,
-        "components": if request.components == Components::Full { "full" } else { "skills" },
+        "components": request.components.as_str(),
         "scope": if request.user { "user" } else { "project" },
         "target": target,
         "source_root": source,
         "installed": packages.len(),
+        "pruned": pruned.len(),
         "changed": changed,
         "skipped": skipped,
         "conflicts": 0,
@@ -840,6 +882,9 @@ pub fn install(request: &Request) -> Result<Value> {
         ))
     };
     let run = (|| -> Result<()> {
+        for directory in &pruned {
+            journal.record(&target, directory)?;
+        }
         for package in &packages {
             let destination = target.join("skills").join(&package.name);
             let staging = staged(&target, &package.name);
@@ -900,7 +945,7 @@ pub fn install(request: &Request) -> Result<Value> {
             "installer": "mr",
             "harness": request.harness,
             "scope": if request.user { "user" } else { "project" },
-            "components": if request.components == Components::Full { "full" } else { "skills" },
+            "components": request.components.as_str(),
             "source_root": source,
             "source_version": source_version(&source),
             "skills": skills,

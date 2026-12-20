@@ -70,7 +70,8 @@ cerrar tu terminal. La CI ejecuta este mismo bloque, extraído de este documento
 `gh` simulado (`scripts/tests/test_install_snippet.sh`) y contra la release publicada
 (smoke post-release de `release.yml`).
 
-Sustituye `codex` por `grok-build`, `opencode` o `claude-code`, o usa `--harness all` para los cuatro.
+Sustituye `codex` por `grok-build`, `opencode` o `claude-code`, o usa `--harness all` para la
+[instalación única](#instalación-única-para-los-tres-agentes) de Claude Code, Grok Build y OpenCode.
 `--verify` convierte la instalación en su propio gate: sale distinto de 0 si algún digest
 no coincide. Otras opciones: `--dry-run` preflight sin escribir, `--components skills|full`
 (`full` para `grok-build` y `claude-code`, y es su valor por defecto) y `--repo DIR` para el proyecto
@@ -109,6 +110,29 @@ instalado traiga los binarios. Un `git archive` del checkout más `bin/` y el lo
 sirve como payload. No se acepta un checkout con `.git`, y sin `--version` se usa la
 versión de `package.json`.
 
+## Instalación única para los tres agentes
+
+```bash
+mr install --harness all --user
+mr doctor --harness all --user --source "${XDG_DATA_HOME:-$HOME/.local/share}/machineroom/current"
+```
+
+`--harness all` instala el catálogo **una sola vez**, en `~/.claude` (o `<repo>/.claude` con
+`--repo`), con skills, agents, MCP y hooks. OpenCode recibe solo sus perfiles de agente
+(`--components config`) porque ya lee `.claude/skills`, y el terminal de Grok Build lee el
+árbol de Claude Code sin nada más. Si OpenCode tenía skills de una instalación anterior,
+`mr install` las retira. La decisión y sus fuentes están en
+[ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md).
+
+`grok-build` (`.cursor`, la app de escritorio de Grok Build) y `codex` (`.agents`) no entran
+en `all`. Si venías de una instalación con los cuatro arneses, retíralos para que ningún
+cliente cargue las skills dos veces; `mr doctor` lo avisa con `discovery-duplicates`:
+
+```bash
+mr uninstall --harness grok-build --user
+mr uninstall --harness codex --user
+```
+
 ## Instalación de cada arnés
 
 Proyecto (escribe solo dentro del repo):
@@ -133,7 +157,7 @@ mr install --harness claude-code --user
 | ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
 | Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
 | Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents                                                |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents (`config`: solo agents)                        |
 | Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
 El detalle de componentes, manifiestos y migración de `~/.codex/skills` está en
@@ -170,6 +194,9 @@ mr verify --repo ~/Work/mi-proyecto
 - `mr doctor --user` revisa los destinos de `mr install --user` (`~/.claude`, `~/.cursor`,
   `~/.agents` y `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`) en lugar de `<target>/.<arnés>`.
   Sin `--user`, `mr doctor` mira el proyecto del directorio actual y no ve una instalación de usuario.
+- `mr doctor --harness all` comprueba además `opencode-single-catalog` (un OpenCode `config`
+  exige el catálogo de `claude-code`) y avisa con `discovery-duplicates` si un cliente ve una
+  skill en más de una raíz.
 - `mr doctor --harness all` añade los arneses ausentes como motivos informativos y sigue
   pasando; el gate de lo instalado es el `--harness` concreto.
 - `mr verify --repo DIR` es la postvalidación: compara el runtime instalado con su

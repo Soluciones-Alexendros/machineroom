@@ -48,6 +48,22 @@ pub fn expand_harness(value: &str) -> Result<Vec<String>> {
     )
 }
 
+/// `mr install --harness all` materializes one skill catalog: `claude-code`
+/// owns it and OpenCode (which also reads `.claude/skills`) only receives its
+/// configuration. Grok Build's terminal UI reads the Claude Code tree natively.
+/// `grok-build` (desktop `.cursor`) and `codex` stay available by name.
+pub const SINGLE_INSTALL: [&str; 2] = ["claude-code", "opencode"];
+
+fn install_harnesses(value: &str) -> Result<Vec<String>> {
+    if value == "all" {
+        return Ok(SINGLE_INSTALL
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect());
+    }
+    expand_harness(value)
+}
+
 fn home() -> Result<PathBuf> {
     Ok(PathBuf::from(
         std::env::var_os("HOME").ok_or("HOME is required")?,
@@ -73,7 +89,12 @@ pub fn install(request: &InstallRequest) -> Result<(Value, u8)> {
         .harness
         .as_deref()
         .ok_or("install requires --harness")?;
-    let harnesses = expand_harness(harness)?;
+    let single = harness == "all";
+    let harnesses = if request.uninstall {
+        expand_harness(harness)?
+    } else {
+        install_harnesses(harness)?
+    };
     if request.uninstall {
         return uninstall(&UninstallRequest {
             harness: request.harness.clone(),
@@ -111,6 +132,7 @@ pub fn install(request: &InstallRequest) -> Result<(Value, u8)> {
     for harness_name in &harnesses {
         let spec = harness::layout::spec(harness_name)?;
         let components = match request.components.as_deref() {
+            _ if single && harness_name == "opencode" => harness::install::Components::Config,
             None if spec.full_components => harness::install::Components::Full,
             value => harness::install::Components::parse(value)?,
         };
