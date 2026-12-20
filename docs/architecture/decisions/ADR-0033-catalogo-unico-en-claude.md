@@ -66,7 +66,7 @@ panel de estado, que lee `mr doctor`.
 - [x] `install --harness all` → `claude-code` + `opencode` (`config`).
 - [x] Checks `opencode-single-catalog` y `discovery-duplicates` en `mr doctor`.
 - [x] MCP de MachineRoom en `opencode.json` (OpenCode no lee `~/.claude.json`).
-- [ ] Job de CI de instalación única sobre Arch.
+- [x] Job de CI de instalación única sobre Arch (`test_single_install.sh` en `e2e-install-matrix`).
 
 ## Alternativas
 

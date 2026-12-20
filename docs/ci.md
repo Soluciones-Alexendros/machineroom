@@ -170,6 +170,15 @@ Dentro de cada celda (SO × `grok-build`/`codex`/`opencode`):
 8. `mr uninstall --harness X --repo DIR` no deja ficheros, manifiestos ni restos de
    staging, y conserva el runtime compartido.
 
+En cada distro, el mismo job ejecuta además
+[`scripts/tests/test_single_install.sh`](../scripts/tests/test_single_install.sh), la
+instalación única de [ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md):
+`mr install --harness all --user` deja el catálogo solo en `~/.claude`, OpenCode recibe agents
+y MCP sin copia de skills, nada se escribe en `~/.cursor` ni `~/.agents`, y
+`mr doctor --harness all --user` pasa con `opencode-single-catalog`, `opencode-mcp` y
+`discovery-duplicates`. Una copia extra de `codex` debe salir como duplicado y los uninstall
+deben conservar las claves ajenas de `opencode.json`. Solo necesita bash, coreutils y grep.
+
 El script es fail-closed: `set -euo pipefail`, asserts sobre la salida JSON real y
 códigos de salida `0` (pass), `1` (fallo) y `3` (`not_run` con motivo). Nunca convierte
 una dependencia ausente en un PASS.

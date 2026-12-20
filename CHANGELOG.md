@@ -12,6 +12,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 - Instalación única para Claude Code, Grok Build y OpenCode ([ADR-0033](docs/architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)): `mr install --harness all` instala el catálogo una vez en `.claude` (`claude-code` `full`) y OpenCode con el nuevo `--components config`, que solo registra sus agents. Las skills que OpenCode tenía de una instalación anterior se retiran mediante el journal. `grok-build` y `codex` salen de `all` y siguen disponibles por nombre.
 - OpenCode recibe el MCP de MachineRoom: `mr install` fusiona `mcp.servers.machineroom` en `opencode.json` (OpenCode no lee `~/.claude.json`), respeta claves ajenas y ficheros con comentarios, y `mr uninstall` lo retira. `mr doctor` lo comprueba con `opencode-mcp`.
+- `scripts/tests/test_single_install.sh` cubre la instalación única en `e2e-install-matrix` (Ubuntu, Debian 12 y Arch).
 - `mr doctor --harness all` comprueba `opencode-single-catalog` y avisa con `discovery-duplicates` cuando Grok Build u OpenCode ven una skill del catálogo en más de una raíz.
 
 ### Fixed
