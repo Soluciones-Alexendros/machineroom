@@ -118,7 +118,7 @@ mr doctor --harness all --user --source "${XDG_DATA_HOME:-$HOME/.local/share}/ma
 ```
 
 `--harness all` instala el catálogo **una sola vez**, en `~/.claude` (o `<repo>/.claude` con
-`--repo`), con skills, agents, MCP y hooks. OpenCode recibe solo sus perfiles de agente
+`--repo`), con skills, agents, MCP y hooks. OpenCode recibe solo sus perfiles de agente y el MCP
 (`--components config`) porque ya lee `.claude/skills`, y el terminal de Grok Build lee el
 árbol de Claude Code sin nada más. Si OpenCode tenía skills de una instalación anterior,
 `mr install` las retira. La decisión y sus fuentes están en
@@ -157,7 +157,7 @@ mr install --harness claude-code --user
 | ----------- | ------------------- | -------------------------------------------- | ------------------------------------------------------------- |
 | Grok Build  | `<repo>/.cursor`    | `~/.cursor`                                  | skills, agents, hooks, rules (`--user` sin rule)              |
 | Codex CLI   | `<repo>/.agents`    | `~/.agents`                                  | skills                                                        |
-| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents (`config`: solo agents)                        |
+| OpenCode    | `<repo>/.opencode`  | `${XDG_CONFIG_HOME:-$HOME/.config}/opencode` | skills, agents, MCP (`config`: agents y MCP)                  |
 | Claude Code | `<repo>/.claude`    | `~/.claude`                                  | skills, agents, rule (`--user` sin rule), MCP, hooks (`full`) |
 
 El detalle de componentes, manifiestos y migración de `~/.codex/skills` está en
@@ -194,7 +194,7 @@ mr verify --repo ~/Work/mi-proyecto
 - `mr doctor --user` revisa los destinos de `mr install --user` (`~/.claude`, `~/.cursor`,
   `~/.agents` y `${XDG_CONFIG_HOME:-$HOME/.config}/opencode`) en lugar de `<target>/.<arnés>`.
   Sin `--user`, `mr doctor` mira el proyecto del directorio actual y no ve una instalación de usuario.
-- `mr doctor --harness all` comprueba además `opencode-single-catalog` (un OpenCode `config`
+- `mr doctor --harness all` comprueba además `opencode-single-catalog`, `opencode-mcp` (un OpenCode `config`
   exige el catálogo de `claude-code`) y avisa con `discovery-duplicates` si un cliente ve una
   skill en más de una raíz.
 - `mr doctor --harness all` añade los arneses ausentes como motivos informativos y sigue

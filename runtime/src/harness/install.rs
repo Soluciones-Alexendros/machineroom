@@ -825,6 +825,17 @@ pub fn install(request: &Request) -> Result<Value> {
     fs::create_dir_all(&target)?;
     let mut journal = Journal::open(&target)?;
     let mut snapshots = Vec::new();
+    if request.harness == "opencode" {
+        let config = crate::surface::opencode_config_path(
+            &request.repo,
+            request.user,
+            request.home.as_deref(),
+        )?;
+        snapshots.push((
+            config.clone(),
+            config.is_file().then(|| fs::read(&config)).transpose()?,
+        ));
+    }
     if request.harness == "claude-code" {
         let mcp =
             crate::surface::claude_mcp_path(&request.repo, request.user, request.home.as_deref())?;
@@ -863,6 +874,14 @@ pub fn install(request: &Request) -> Result<Value> {
             )?);
         }
         Ok(records)
+    } else if request.harness == "opencode" {
+        crate::surface::merge_opencode_mcp(
+            &request.repo,
+            request.user,
+            request.home.as_deref(),
+            &source,
+        )
+        .map(|record| record.into_iter().collect())
     } else {
         Ok(Vec::new())
     } {
@@ -874,6 +893,12 @@ pub fn install(request: &Request) -> Result<Value> {
             return Err(error);
         }
     };
+    if request.harness == "opencode" && settings.is_empty() {
+        result["notes"] = json!([
+            "opencode.json has comments and was not rewritten; add mcp.servers.machineroom by hand \
+             (see docs/harness-setup.md)"
+        ]);
+    }
     let staged = |target: &Path, name: &str| {
         target.join(format!(
             ".machineroom-stage-{}-{}-{name}",
@@ -1189,6 +1214,15 @@ pub fn uninstall(
                 } else {
                     retained.push(label.into());
                 }
+            }
+        }
+    }
+    if harness == "opencode" {
+        for record in manifest["settings"].as_array().into_iter().flatten() {
+            if crate::surface::restore_opencode_mcp(record)? {
+                removed.push("mcp".into());
+            } else {
+                retained.push("mcp".into());
             }
         }
     }

@@ -899,3 +899,58 @@ fn doctor_all_user_requires_one_catalog_per_client() {
     let checks = doctor();
     assert_eq!(checks["discovery-duplicates"], "fail", "{checks:?}");
 }
+
+#[test]
+fn opencode_install_registers_mcp_and_uninstall_restores_foreign_config() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let config = repo.join("opencode.json");
+    file(&config, r#"{"theme":"dark"}"#);
+
+    let report = install_harness(&source, &repo, "opencode", false, None, false);
+    assert!(report["notes"].is_null(), "{report}");
+    let data: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(data["theme"], "dark");
+    assert_eq!(
+        data["mcp"]["servers"]["machineroom"],
+        json!({
+            "type": "local",
+            "command": [source.join("bin/mr-mcp").to_str().unwrap(), "--repo", "."]
+        })
+    );
+    // Idempotent: a second install keeps one identical entry.
+    install_harness(&source, &repo, "opencode", false, None, false);
+
+    install::uninstall("opencode", &repo, false, None, false).unwrap();
+    let data: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(data, json!({"theme": "dark"}));
+
+    // A config with comments is never rewritten.
+    let commented = "// mine\n{\"theme\":\"dark\"}\n";
+    file(&config, commented);
+    let report = install_harness(&source, &repo, "opencode", false, None, false);
+    assert!(
+        report["notes"][0].as_str().unwrap().contains("comments"),
+        "{report}"
+    );
+    assert_eq!(fs::read_to_string(&config).unwrap(), commented);
+
+    // A foreign machineroom entry is a conflict, not an overwrite.
+    install::uninstall("opencode", &repo, false, None, false).unwrap();
+    let foreign = r#"{"mcp":{"servers":{"machineroom":{"type":"local","command":["other"]}}}}"#;
+    file(&config, foreign);
+    let error = install::install(&install::Request {
+        harness: "opencode".into(),
+        source: source.clone(),
+        repo: repo.clone(),
+        user: false,
+        home: None,
+        components: install::Components::Skills,
+        dry_run: false,
+    })
+    .unwrap_err();
+    assert!(error.to_string().contains("already differs"), "{error}");
+    assert_eq!(fs::read_to_string(&config).unwrap(), foreign);
+}

@@ -373,6 +373,45 @@ fn single_catalog(root: &Path, home: &Path, names: &Skills, user: bool) -> Optio
     })
 }
 
+/// OpenCode does not read `~/.claude.json`: MachineRoom's MCP server must be in
+/// `opencode.json` and point at the installed runtime.
+fn opencode_mcp(root: &Path, home: &Path, user: bool) -> Option<Value> {
+    let report = |outcome, detail: String| check("opencode-mcp", "A", outcome, detail);
+    let target = harness::layout::target("opencode", root, user, Some(home)).ok()?;
+    let manifest = read_json(&target.join(harness::install::MANIFEST));
+    // The entry points at the runtime the harness was installed from.
+    let source = PathBuf::from(manifest["source_root"].as_str()?);
+    let source = source.as_path();
+    let path = crate::surface::opencode_config_path(root, user, Some(home)).ok()?;
+    let expected = crate::surface::opencode_mcp_server(source).ok()?;
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    let found = config::jsonc(&text)
+        .ok()
+        .map(|data| data["mcp"]["servers"]["machineroom"].clone());
+    Some(match found {
+        Some(server) if server == expected => report(
+            "pass",
+            format!("mcp.servers.machineroom in {}", path.display()),
+        ),
+        Some(Value::Null) | None => {
+            let mut item = report(
+                "fail",
+                format!("mcp.servers.machineroom missing from {}", path.display()),
+            );
+            item["required"] = json!(false);
+            item
+        }
+        Some(_) => report(
+            "fail",
+            format!(
+                "mcp.servers.machineroom in {} does not point at {}",
+                path.display(),
+                source.join("bin/mr-mcp").display()
+            ),
+        ),
+    })
+}
+
 /// Skill roots each client loads, from its current documentation: Grok Build's
 /// terminal UI reads `.grok`, the Claude Code tree and `~/.agents`; OpenCode
 /// reads its own root plus the `.claude` and `.agents` compatibility roots.
@@ -715,6 +754,7 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
     }
     if options.harness == "all" || options.harness == "opencode" {
         checks.extend(single_catalog(&target, &home, &names, options.user));
+        checks.extend(opencode_mcp(&target, &home, options.user));
     }
     if options.harness == "all" {
         checks.push(discovery_duplicates(&target, &home, &names, options.user));

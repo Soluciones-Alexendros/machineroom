@@ -587,6 +587,116 @@ pub fn restore_claude_mcp(record: &Value) -> Result<bool> {
     Ok(true)
 }
 
+/// OpenCode reads `opencode.json` from `${XDG_CONFIG_HOME:-~/.config}/opencode`
+/// (user) or the project root.
+pub fn opencode_config_path(repo: &Path, user: bool, home: Option<&Path>) -> Result<PathBuf> {
+    if user {
+        let target = crate::harness::layout::user_target("opencode", home)?;
+        return Ok(target.join("opencode.json"));
+    }
+    Ok(std::path::absolute(repo)?.join("opencode.json"))
+}
+
+/// OpenCode's local MCP entry (`mcp.servers.<name>`, `command` as an array).
+/// JSON strings are not shell-expanded, so the runtime path is absolute.
+pub fn opencode_mcp_server(runtime: &Path) -> Result<Value> {
+    let command = runtime
+        .join("bin/mr-mcp")
+        .to_str()
+        .ok_or("runtime MCP path must be UTF-8")?
+        .to_owned();
+    Ok(json!({"type": "local", "command": [command, "--repo", "."]}))
+}
+
+/// Merge `mcp.servers.machineroom` into `opencode.json`. A differing owned key
+/// aborts; a file with comments is left untouched (returns `None`) because
+/// rewriting it would drop them.
+pub fn merge_opencode_mcp(
+    repo: &Path,
+    user: bool,
+    home: Option<&Path>,
+    runtime: &Path,
+) -> Result<Option<Value>> {
+    let path = opencode_config_path(repo, user, home)?;
+    let existed = path.is_file();
+    let before = if existed {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let mut document = if before.trim().is_empty() {
+        Map::new()
+    } else {
+        match serde_json::from_str::<Value>(&before) {
+            Ok(Value::Object(map)) => map,
+            Ok(_) => return Err(format!("{} must be a JSON object", path.display()).into()),
+            Err(_) => return Ok(None),
+        }
+    };
+    let owned = opencode_mcp_server(runtime)?;
+    let servers = document
+        .entry("mcp")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or("opencode.json: mcp must be an object")?
+        .entry("servers")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or("opencode.json: mcp.servers must be an object")?;
+    match servers.get("machineroom") {
+        Some(existing) if existing != &owned => {
+            return Err("settings conflict: mcp.servers.machineroom already differs".into());
+        }
+        Some(_) => {}
+        None => {
+            servers.insert("machineroom".into(), owned);
+        }
+    }
+    let after = pretty_json(&Value::Object(document))?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&path, after.as_bytes())?;
+    Ok(Some(json!({
+        "path": path.to_string_lossy(),
+        "created": !existed,
+        "owned": "mcp.servers.machineroom",
+        "sha256": digest_bytes(after.as_bytes()),
+    })))
+}
+
+/// Remove the OpenCode MCP merge only when the file digest still matches.
+pub fn restore_opencode_mcp(record: &Value) -> Result<bool> {
+    let Some(path) = record["path"].as_str().map(PathBuf::from) else {
+        return Ok(false);
+    };
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let current = fs::read_to_string(&path)?;
+    if digest_bytes(current.as_bytes()) != record["sha256"].as_str().unwrap_or_default() {
+        return Ok(false);
+    }
+    let mut document = parse_json_object(&current)?;
+    if let Some(mcp) = document.get_mut("mcp").and_then(Value::as_object_mut) {
+        if let Some(servers) = mcp.get_mut("servers").and_then(Value::as_object_mut) {
+            servers.remove("machineroom");
+            if servers.is_empty() {
+                mcp.remove("servers");
+            }
+        }
+        if mcp.is_empty() {
+            document.remove("mcp");
+        }
+    }
+    if document.is_empty() && record["created"].as_bool() == Some(true) {
+        fs::remove_file(&path)?;
+    } else {
+        fs::write(&path, pretty_json(&Value::Object(document))?)?;
+    }
+    Ok(true)
+}
+
 /// Project hooks live in `<repo>/.claude/settings.json`; user hooks live in
 /// `<home>/.claude/settings.json`.
 pub fn claude_settings_path(repo: &Path, user: bool, home: Option<&Path>) -> Result<PathBuf> {
