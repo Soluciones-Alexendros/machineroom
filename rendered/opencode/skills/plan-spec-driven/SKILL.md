@@ -1,6 +1,6 @@
 ---
 name: plan-spec-driven
-description: "Squeeze a vague idea into the best approved specification, not the first draft. Interview with short forms, research current references, contrast options, and stop before any implementation. Use when the user asks for a spec, SDD, specification, technical design, feature plan, ADR or acceptance criteria. Not for autonomous industrial execution (→ plan-agentic-loop) or direct implementation (→ plan-testing)."
+description: "Turn a vague idea into the best approved specification: short interview forms, current research, compared options, stop before implementing. Use when asked for a spec, SDD, technical design, ADR or acceptance criteria. Not for autonomous execution (→ plan-agentic-loop) or implementation (→ plan-testing)."
 metadata:
   author: "Soluciones-Alexendros"
   domain: "plan"
@@ -13,7 +13,7 @@ metadata:
     - approval
   language: "en"
   type: "orchestrator"
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Plan Spec-Driven

@@ -55,7 +55,7 @@ Optional spec fields (`compatibility`, `allowed-tools`) may be added when they a
 
 ## Description (template)
 
-Third person, within 1024 characters:
+Third person. The spec allows 1024 characters, but every agent loads every description in every session, so the catalog budget is **≤ 400 characters per skill and ≤ 5400 for the whole catalog** (`tools/validate/skill_spec.py`). Put detail in the body, not in the description:
 
 `[Capability]. Use when [contexts]. Not for [limit] (→ neighbor-skill).`
 

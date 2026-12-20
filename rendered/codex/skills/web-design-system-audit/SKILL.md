@@ -1,6 +1,6 @@
 ---
 name: web-design-system-audit
-description: "Read-only audit of the design system and style implementation quality of a single GitHub repository (and optional deployed website). Produce evidence-backed findings, executive summary, recommended action mode and a handoff ready for later specification work. Use when auditing design systems, style consistency or UI implementation quality. Not for accessibility/SEO/legal compliance (→ web-compliance), performance (→ web-performance) or writing a full specification (→ plan-specification)."
+description: "Read-only audit of a repository's design system and style implementation (optionally its live site), with evidence, summary and a spec-ready handoff. Use when auditing design consistency or UI quality. Not for compliance (→ web-compliance), performance (→ web-performance) or full specs (→ plan-specification)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob
@@ -16,7 +16,7 @@ metadata:
     - style-audit
   language: "en"
   type: "audit"
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # Web Design System Audit

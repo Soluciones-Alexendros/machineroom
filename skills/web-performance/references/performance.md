@@ -5,7 +5,7 @@ renderizado, caching HTTP/CDN y tecnologías. Todo en español.
 
 ## Herramientas
 
-Lighthouse 12 (si disponible), web-vitals.js v4/5 (atributo `web-vitals/attribution`
+Lighthouse 13 (si disponible; auditorías «insight»), web-vitals.js v4/5 (atributo `web-vitals/attribution`
 para diagnosticar LCP/CLS/INP), curl timing, DevTools Performance/Network,
 análisis de recursos y waterfall.
 
@@ -37,7 +37,7 @@ real de usuarios). Ante discrepancia, manda field.
 ## Procedimiento
 
 1. Detectar stack (headers, `__NEXT_DATA__`, generadores) y medir TTFB con curl.
-2. Medir CWV con Lighthouse 12 o web-vitals.js; anotar LCP, INP, CLS con evidencia y origen lab/field.
+2. Medir CWV con Lighthouse 13 o web-vitals.js; anotar LCP, INP, CLS con evidencia y origen lab/field.
 3. Medir tamaño de página por tipo de recurso y número de requests; waterfall de bloqueantes.
 4. Verificar compresión (Brotli/Gzip/Zstd) y headers de caché (Cache-Control, ETag, CDN).
 5. Revisar estrategia de rendering e hidración; listar JS bloqueante y third-parties.

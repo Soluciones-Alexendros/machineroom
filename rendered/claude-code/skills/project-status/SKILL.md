@@ -1,6 +1,6 @@
 ---
 name: project-status
-description: "Product status orchestrator: read development state (branch, plans, uncommitted work, CI), report health and pending work, hygienise branches and uncommitted changes, then close the increment with local gates, versioning, packaging and publication. Use when asking about repo status, where work stands, cleaning up branches before continuing, or closing and releasing an increment. Not for spec authorship (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom)."
+description: "Product status and close-out: branch, plans, uncommitted work and CI; health report, branch hygiene, then local gates, versioning, packaging and release. Use when asking where work stands or closing an increment. Not for specs (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom)."
 license: MIT
 compatibility: grok-build, claude-code, codex, opencode
 allowed-tools: Read, Grep, Glob, Bash, Write
@@ -19,7 +19,7 @@ metadata:
     - branch-cleanup
   language: "en"
   type: "orchestrator"
-  version: "10.0.2"
+  version: "10.0.3"
 ---
 
 # Project Status
@@ -173,3 +173,7 @@ python tools/workspace-router/run.py --phase STATUS --repo . --json
 - [verification-guide.md](references/verification-guide.md) — evidence checklist.
 - [source-guide.md](references/source-guide.md) — authority hierarchy.
 - [citation-guide.md](references/citation-guide.md) — citation formats.
+- [canon.md](references/canon.md) — where the fleet canon lives (ADRs, template, CI callers) and its fixed merge rules.
+- [adrs-indice.md](references/adrs-indice.md) — pointer to the live ADR table.
+- [coding-standards.md](references/coding-standards.md) — cross-stack script, lockfile and docs conventions.
+- [testing.md](references/testing.md) — fleet CI test pyramid and smoke contract.

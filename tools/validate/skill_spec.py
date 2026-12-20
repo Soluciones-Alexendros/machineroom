@@ -34,6 +34,11 @@ ARROW_RE = re.compile(r"→\s*`?((?:plan|local|project|web|role)-[a-z0-9-]+)`?")
 H2_RE = re.compile(r"^## (.+?)\s*$", re.M)
 PROHIBITED_DIRS = {"agents", "infrastructure", "languages"}
 MAX_DESCRIPTION_CHARS = 1024
+# Every agent loads every description in every session (docs/STANDARD.md#description-template):
+# keep each one short and the whole catalog inside a fixed context budget.
+MAX_SKILL_DESCRIPTION_BUDGET = 400
+MAX_CATALOG_DESCRIPTION_BUDGET = 5400
+DESCRIPTION_CHARS: dict[str, int] = {}
 MAX_NAME_CHARS = 64
 DOMINIOS = {"plan", "local", "project", "web", "role"}
 TIPOS = {"atomic", "orchestrator", "router", "audit"}
@@ -307,6 +312,9 @@ def check_skill_md_locations(root: Path) -> None:
 def check_description(skill: str, desc: str, names: set[str]) -> None:
     if not (1 <= len(desc) <= MAX_DESCRIPTION_CHARS):
         err(skill, f"description len={len(desc)} (1-1024)")
+    elif len(desc) > MAX_SKILL_DESCRIPTION_BUDGET:
+        err(skill, f"description len={len(desc)} > budget {MAX_SKILL_DESCRIPTION_BUDGET}")
+    DESCRIPTION_CHARS[skill] = len(desc)
     if "Use when" not in desc:
         err(skill, "description without 'Use when'")
     if "Not for" not in desc and "Do not use" not in desc:
@@ -629,7 +637,10 @@ def main() -> int:
     check_skill_md_locations(root)
     for s in sdirs:
         check_skill(root, s, names)
-    print(f"skills: {len(sdirs)}, errores: {len(ERRORS)}")
+    total = sum(DESCRIPTION_CHARS.values())
+    if total > MAX_CATALOG_DESCRIPTION_BUDGET:
+        ERRORS.append(f"[catalog] descriptions total {total} chars > budget {MAX_CATALOG_DESCRIPTION_BUDGET}")
+    print(f"skills: {len(sdirs)}, description chars: {total}, errores: {len(ERRORS)}")
     for e in ERRORS:
         print("FAIL", e)
     print("SPEC:", "OK" if not ERRORS else "CON-FALLOS")

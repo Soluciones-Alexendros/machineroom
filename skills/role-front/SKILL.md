@@ -1,16 +1,14 @@
 ---
 name: role-front
 description:
-  "Specialist role for frontend application work: UI stability, browser
-  compatibility, state coherence across routes, and clear communication contracts
-  between client and server. Use when implementing or fixing frontend features, client
-  state, routing surfaces or interaction flows. Not for visual direction or design
-  tokens (external Impeccable skill), a11y/SEO audits (→ web-compliance), or
-  performance audits (→ web-performance)."
+  "Frontend role: UI stability, browser compatibility, client state across routes and
+  client/server contracts. Use when building or fixing frontend features or flows. Not for visual
+  direction (external Impeccable skill), a11y/SEO (→ web-compliance) or performance (→
+  web-performance)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "8.0.2"
   domain: role
   type: atomic
   language: en
@@ -75,6 +73,15 @@ audits (→ web-performance); backend routes and data stores (→ role-back).
 - Handle timeouts, 4xx and 5xx with user-visible, actionable feedback
 - Idempotent retries only where the API guarantees safety
 - Never put secrets or privileged tokens in client-visible code
+
+### Pattern references
+
+Read the one the task touches: [routing-patterns.md](references/routing-patterns.md)
+(routes, guards, deep links), [state-management.md](references/state-management.md)
+(local, server and URL state), [form-patterns.md](references/form-patterns.md)
+(validation, submit, errors), [api-contracts.md](references/api-contracts.md)
+(typed boundaries, error mapping). Before handing off UI work, run the
+[frontend-ui-ux.md](references/frontend-ui-ux.md) checklist (WCAG 2.2 AA, states, responsive).
 
 ## Re-entry
 

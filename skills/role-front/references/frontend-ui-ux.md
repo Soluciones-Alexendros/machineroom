@@ -1,6 +1,6 @@
 # Pulido de frontend: checklist UI/UX
 
-Aplicar en la Fase 6 cuando el repositorio tiene interfaz de usuario. Verificar visualmente (capturas con navegador) siempre que sea posible: el CSS que se lee bien puede renderizarse mal.
+Aplicar al cerrar trabajo de interfaz (antes del PR o en la auditoría de cierre de project-status). Verificar visualmente (capturas con navegador) siempre que sea posible: el CSS que se lee bien puede renderizarse mal.
 
 ## Contenido
 

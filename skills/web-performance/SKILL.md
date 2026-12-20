@@ -1,15 +1,13 @@
 ---
 name: web-performance
 description:
-  "Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12,
-  TTFB/FCP, rendering (SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and
-  technical frontend diagnosis. Use when performing performance audit, Lighthouse/CWV,
-  load optimization, stability visual, caching or technical frontend diagnosis. Not
-  for compliance audits (→ web-compliance) nor backend load testing."
+  "Web performance audit: Core Web Vitals, Lighthouse, TTFB, rendering strategy, HTTP/CDN caching
+  and load optimization. Use when diagnosing frontend speed. Not for compliance (→ web-compliance)
+  or backend load testing."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.2"
+  version: "8.1.0"
   domain: web
   type: audit
   language: en
@@ -29,42 +27,51 @@ allowed-tools: Read, Grep, Glob
 
 ## Overview
 
-Web performance audit: Core Web Vitals (LCP, INP, CLS), Lighthouse 12, TTFB/FCP, rendering
-(SSR/SSG/ISR/islands), caching HTTP/CDN, load optimization and technical frontend diagnosis.
-Use when performing performance audit, Lighthouse/CWV, load optimization, stability
-visual, caching or technical frontend diagnosis.
+Frontend performance audit: Core Web Vitals (LCP, INP, CLS), server response (TTFB),
+rendering strategy (SSR, SSG, ISR, islands, CSR), HTTP and CDN caching, and asset
+delivery. Findings are tied to a measured metric, lab or field, and to the resource
+that causes it.
 
 ## When to Use
 
-- When performance audit is requested
-- For Lighthouse/CWV
-- For load optimization
-- For visual stability (CLS)
-- For HTTP/CDN caching
-- For technical frontend diagnosis
+- A page is slow to load, janky on interaction or shifts while loading.
+- The operator asks for Lighthouse, PageSpeed, Core Web Vitals or a caching review.
+- Before shipping a change to rendering mode, images, fonts, third-party scripts or
+  cache headers.
 
-## Not for:
+Not for: legal, accessibility or SEO compliance (→ web-compliance), backend load or
+stress testing, security headers as a security finding (→ web-owasp).
 
-not for compliance audits (→ web-compliance) nor backend load testing. CWV overlaps SEO/accessibility (→ web-compliance).
+## Thresholds (75th percentile, field data)
 
-- Legal compliance or accessibility (→ web-compliance)
+| Metric | Good     | Poor     |
+| ------ | -------- | -------- |
+| LCP    | ≤ 2.5 s  | > 4.0 s  |
+| INP    | ≤ 200 ms | > 500 ms |
+| CLS    | ≤ 0.1    | > 0.25   |
+| TTFB   | ≤ 0.8 s  | > 1.8 s  |
 
-## Core Web Vitals
+## Procedure
 
-| Metric | Meaning                   | Good Threshold |
-| ------ | ------------------------- | -------------- |
-| LCP    | Largest Contentful Paint  | < 2.5s         |
-| INP    | Interaction to Next Paint | < 200ms        |
-| CLS    | Cumulative Layout Shift   | < 0.1          |
+1. **Measure first.** Field data when it exists (CrUX, PageSpeed Insights, RUM with
+   `web-vitals` attribution); otherwise lab with Lighthouse 13. Say which one each
+   number comes from: lab and field disagree, and only field data decides CWV status.
+2. **Find the culprit.** Use the Lighthouse 13 insight audits: `lcp-phases-insight` and
+   `lcp-discovery-insight` for LCP, `interaction-to-next-paint-insight` for INP,
+   `cls-culprits-insight` for CLS, `document-latency-insight` for TTFB,
+   `render-blocking-insight`, `image-delivery-insight`, `use-cache-insight`,
+   `third-parties-insight`. Details: [lighthouse-guide.md](references/lighthouse-guide.md),
+   [cwv-deep-dive.md](references/cwv-deep-dive.md).
+3. **Check delivery.** Cache-Control and CDN behaviour per asset class
+   ([caching-strategies.md](references/caching-strategies.md)) and whether the rendering
+   mode fits the page ([rendering-modes.md](references/rendering-modes.md)).
+4. **Fix and re-measure.** One change at a time, same conditions, before and after.
 
-## Lighthouse 12
+Spanish working checklist: [performance.md](references/performance.md). Crawl and
+indexing checks that affect speed: [seo-tecnico.md](references/seo-tecnico.md).
 
-- Generates complete report
-- Multiple categories
-- Weighted scores
+## Output format
 
-## Caching
-
-- HTTP caching headers
-- CDN configuration
-- Strategic browser cache
+`| # | Metric | Value (lab/field) | Culprit (resource or code) | Fix | Expected gain |`,
+then the before/after numbers for anything changed. A metric you could not measure is
+`not_run` with the reason (no URL, no browser, no field data).

@@ -1,15 +1,13 @@
 ---
 name: role-back
 description:
-  "Specialist role for backend application work: data at rest and in motion,
-  routes, deployments, robustness and application security. Includes patterns for
-  cache/KV, queues, rate limiting, object storage and search. Use when implementing
-  APIs, persistence, jobs or server-side integrations. Not for host hardening (→ local-security),
-  OWASP code audit (→ web-owasp), or dependency SCA (→ role-linux)."
+  "Backend role: APIs, persistence, jobs, deployments, robustness and app security, with cache,
+  queue, rate-limit, storage and search patterns. Use when implementing server-side work. Not for
+  host hardening (→ local-security), OWASP audits (→ web-owasp) or dependency SCA (→ role-linux)."
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "8.0.1"
+  version: "8.0.2"
   domain: role
   type: atomic
   language: en
@@ -91,6 +89,14 @@ Cloud, SQS, S3, Elasticsearch, etc.). Prefer official SDKs for the pinned versio
 | Object / blob | Uploads, exports, static assets    | Signed URLs; never trust client Content-Type alone         |
 | Search        | Full-text / filtered retrieval     | Index as derived data; source of truth stays in primary DB |
 | Vector / RAG  | Embeddings retrieval               | Separate ingest from query; cite sources in answers        |
+
+Pattern details, with code shapes and failure modes:
+[cache-patterns.md](references/cache-patterns.md),
+[queue-patterns.md](references/queue-patterns.md),
+[rate-limit-patterns.md](references/rate-limit-patterns.md),
+[storage-patterns.md](references/storage-patterns.md),
+[search-patterns.md](references/search-patterns.md),
+[vector-patterns.md](references/vector-patterns.md). Read only the one the task needs.
 
 When the repo already depends on Upstash packages, follow that project's
 patterns and the current Upstash docs — do not invent a parallel stack.

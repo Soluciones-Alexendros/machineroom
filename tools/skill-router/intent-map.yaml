@@ -13,6 +13,12 @@ intents:
       - journal vacuum
       - huérfanos
       - cribar filesystem
+      - sistema lento
+      - espacio en disco
+      - disco lleno
+      - actualiza el sistema
+      - pacman
+      - caché de paquetes
   salud_sistema:
     skills:
       - local-maintenance
@@ -34,6 +40,16 @@ intents:
       - auditd
       - seguridad host
       - forense
+      - ssh
+      - sshd
+      - fail2ban
+      - selinux
+      - bastionado
+      - postura de seguridad
+      - puerto abierto
+      - puertos abiertos
+      - cis benchmark
+      - rootkit
   estado_proyecto:
     skills:
       - project-status
@@ -58,18 +74,22 @@ intents:
       - semver
       - cierra repo
       - cierra el incremento
-      - empaqueta
       - lanza release
   arquitectura:
     skills:
       - project-architecture
-      - project-status
     patterns:
       - revisa la arquitectura
       - acoplamiento
       - deepening
       - mapa de módulos
       - C4
+      - arquitectura
+      - dependencias circulares
+      - estructura del código
+      - deriva arquitectónica
+      - capas
+      - módulos
   compliance:
     skills:
       - web-compliance
@@ -79,6 +99,13 @@ intents:
       - seo
       - accesibilidad
       - compliance
+      - rgpd
+      - lopd
+      - lssi
+      - cookies
+      - aviso legal
+      - eaa
+      - ley de accesibilidad
   performance:
     skills:
       - web-performance
@@ -87,6 +114,20 @@ intents:
       - core web vitals
       - ttfb
       - performance
+      - rendimiento web
+      - velocidad de carga
+      - carga lenta
+      - página lenta
+      - web lenta
+      - página tarda
+      - tarda en cargar
+      - lcp
+      - inp
+      - cls
+      - cdn
+      - pagespeed
+      - optimiza las imágenes
+      - bundle
   owasp:
     skills:
       - web-owasp
@@ -96,6 +137,22 @@ intents:
       - sqli
       - inyección
       - vulnerabilidad código
+      - vulnerabilidades
+      - vulnerabilidad
+      - inyección sql
+      - sql injection
+      - csrf
+      - ssrf
+      - jwt
+      - sesiones
+      - autenticación
+      - autorización
+      - control de acceso
+      - revisión de seguridad
+      - security review
+      - seguridad del código
+      - seguridad de este endpoint
+      - secretos en el código
   hooks:
     skills:
       - project-status
@@ -123,6 +180,11 @@ intents:
       - worker
       - cron
       - ruta api
+      - api rest
+      - base de datos
+      - colas
+      - rate limiting
+      - webhook
   frontend:
     skills:
       - role-front
@@ -137,6 +199,11 @@ intents:
       - ruta cliente
       - formulario
       - navegación
+      - react
+      - vue
+      - svelte
+      - gestión de estado
+      - accesible en el cliente
   clean_code:
     skills:
       - role-clean-code
@@ -152,6 +219,14 @@ intents:
       - funciones pequeñas
       - duplicated code
       - código duplicado
+      - refactoriza
+      - refactorizar
+      - ilegible
+      - legibilidad
+      - simplifica esta función
+      - refactorízalo
+      - código ilegible
+      - malos nombres
   especificar:
     skills:
       - plan-specification
@@ -160,6 +235,10 @@ intents:
       - spec
       - desglosa tareas
       - task breakdown
+      - especifica
+      - especificar
+      - requisitos
+      - criterios de aceptación
   definition_of_done:
     skills:
       - project-definition-of-done
@@ -171,6 +250,11 @@ intents:
       - assess repository readiness
       - gaps to Done
       - how close to Done
+      - dar por terminado
+      - definición de hecho
+      - está terminado
+      - listo para entregar
+      - cuánto falta
   agentic_loop:
     skills:
       - plan-agentic-loop
@@ -181,6 +265,11 @@ intents:
       - industrial pipeline until DoD
       - continuous autonomous build
       - continuous autonomous build until DoD
+      - bucle autónomo
+      - modo autónomo
+      - sin supervisión
+      - hasta cerrar el plan
+      - trabaja solo hasta
   spec_driven:
     skills:
       - plan-spec-driven
@@ -191,6 +280,10 @@ intents:
       - exprime esta idea
       - especificación aprobada
       - contraste de opciones de spec
+      - guiado por especificación
+      - spec driven development
+      - decisions.md
+      - registro de decisiones
   design_system_audit:
     skills:
       - web-design-system-audit
@@ -201,6 +294,11 @@ intents:
       - design audit
       - style audit
       - auditoría de design system
+      - sistema de diseño
+      - design tokens
+      - tokens de diseño
+      - paleta de color
+      - tipografía
   plan_de_tests:
     skills:
       - plan-testing
@@ -215,6 +313,12 @@ intents:
       - tests integrados
       - plan de tests
       - qa
+      - tests
+      - test
+      - pruebas
+      - escribe tests
+      - tests unitarios
+      - test de integración
   linux_engineering:
     skills:
       - role-linux
@@ -231,6 +335,15 @@ intents:
       - compatibilidad
       - despliegue
       - instalación
+      - empaqueta
+      - paquete
+      - flatpak
+      - appimage
+      - rpm
+      - npm audit
+      - dependencias vulnerables
+      - vulnerabilidades en dependencias
+      - unidad systemd
   machineroom_self:
     skills:
       - project-machineroom
