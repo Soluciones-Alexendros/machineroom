@@ -14,6 +14,7 @@
         <button
           role="tab"
           id="tab-status"
+          data-route="estado"
           aria-selected="true"
           aria-controls="view-status"
         >
@@ -22,12 +23,21 @@
         <button
           role="tab"
           id="tab-docs"
+          data-route="docs"
           aria-selected="false"
           aria-controls="view-docs"
         >
           Documentación
         </button>
       </nav>
+      <button
+        type="button"
+        id="open-palette"
+        class="palette-button"
+        aria-keyshortcuts="Control+K"
+      >
+        Comandos <kbd>Ctrl K</kbd>
+      </button>
       <div class="theme" role="radiogroup" aria-label="Tema">
         <button type="button" role="radio" data-theme-choice="system">
           Sistema
@@ -45,7 +55,9 @@
       <section id="view-status" role="tabpanel" aria-labelledby="tab-status">
         <div class="toolbar">
           <p id="meta" class="meta">Comprobando…</p>
-          <button id="refresh" type="button">Comprobar ahora</button>
+          <button id="refresh" type="button" aria-keyshortcuts="Control+R">
+            Comprobar ahora
+          </button>
         </div>
         <div id="lamps" class="lamps" aria-live="polite"></div>
         <ul class="legend">
@@ -82,6 +94,21 @@
       </article>
     </template>
 
-    <script src="main.js"></script>
+    <dialog id="palette" aria-label="Paleta de comandos">
+      <input
+        id="palette-input"
+        type="search"
+        placeholder="Escribe un comando o una vista"
+        aria-controls="palette-list"
+        autocomplete="off"
+      />
+      <ul id="palette-list" role="listbox" aria-label="Comandos"></ul>
+      <p class="palette-help">
+        <kbd>↑</kbd> <kbd>↓</kbd> elegir · <kbd>Intro</kbd> ejecutar ·
+        <kbd>Esc</kbd> cerrar
+      </p>
+    </dialog>
+
+    <script type="module" src="main.js"></script>
   </body>
 </html>

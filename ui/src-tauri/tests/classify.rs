@@ -45,7 +45,7 @@ fn healthy_install_at_rest_is_all_green() {
         &clean_fast(),
         &Activity::default(),
     );
-    let ids: Vec<_> = lamps.iter().map(|lamp| lamp.id).collect();
+    let ids: Vec<_> = lamps.iter().map(|lamp| lamp.id.as_str()).collect();
     assert_eq!(ids, ["runtime", "claude-code", "grok-build", "opencode"]);
     for lamp in &lamps {
         assert_eq!(lamp.led, Led::Green, "{}: {:?}", lamp.id, lamp.findings);

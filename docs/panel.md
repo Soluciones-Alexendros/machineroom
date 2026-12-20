@@ -3,13 +3,14 @@
 ### Propósito de este documento
 
 - **Objetivos:** qué muestra el panel de MachineRoom, de dónde salen sus pilotos y cómo se construye e instala en Arch/Omarchy.
-- **Estructura:** Pilotos → Origen de los datos → Construir y probar → Instalar en Arch → Límites.
+- **Estructura:** Pilotos → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
 - **Contenido a integrar según contexto:** si cambian los ids de `mr doctor` o los arneses, actualiza la tabla de pilotos y `ui/src-tauri/src/status.rs` a la vez.
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
-el estado de la instalación única con un piloto por pieza. Se refresca cada 30 segundos
-y con el botón «Comprobar ahora». El selector de la cabecera fija el tema (Sistema, Claro u
-Oscuro); «Sistema» sigue al tema del escritorio y la elección se guarda entre sesiones. La pestaña «Documentación» se completa en el paso
+el estado de la instalación única con un piloto por pieza. Abre al instante con el último
+estado guardado y se actualiza solo cuando algo cambia (ver «Refresco y coste»). El selector
+de la cabecera fija el tema (Sistema, Claro u Oscuro); «Sistema» sigue al tema del escritorio
+y la elección se guarda entre sesiones. La pestaña «Documentación» se completa en el paso
 siguiente del plan.
 
 ## Pilotos
@@ -43,9 +44,52 @@ mr doctor --fast --runtime "$RUNTIME" --json
 La gravedad sale del campo `severity` de cada comprobación (`error` si es obligatoria,
 `warning` si no). Los procesos en marcha se leen de `/proc` (`comm` y `argv[0]`).
 
+## Refresco y coste
+
+El panel no lanza `mr doctor` en bucle. Un planificador (`ui/src-tauri/src/probe.rs`) decide:
+
+| Cuándo                                                      | Qué se ejecuta                              |
+| ----------------------------------------------------------- | ------------------------------------------- |
+| Cada 5 s                                                    | Barrido de `/proc` (azul o verde)           |
+| Cada 60 s                                                   | `mr doctor --fast`                          |
+| Al arrancar, cada 10 min, con «Comprobar ahora» o un cambio | `mr doctor --harness all --user` y `--fast` |
+
+En reposo son 6 comprobaciones completas por hora (antes, 120). «Un cambio» lo detecta
+`watch.rs` con inotify, sin recorrer árboles: el enlace `current` y `bin/mr` del runtime, su
+`.runtime-manifest.json`, `~/.claude/skills/`, `~/.claude/settings.json`, `~/.grok/skills/`,
+la configuración y las skills de OpenCode y `/run/machineroom-pacman-updated` (lo escribe el
+hook de pacman tras actualizar un agente). Los cambios se agrupan 500 ms y el vigilante pide
+como mucho una comprobación cada 30 s.
+
+El último estado se guarda en `${XDG_CACHE_HOME:-~/.cache}/machineroom/panel/snapshot.json`.
+Al abrir, el panel lo enseña en cursiva con «dato guardado, comprobando…» hasta que llega la
+primera comprobación real. La cabecera dice siempre cuánto hace de la última comprobación
+completa.
+
+## Bandeja y ventana
+
+- Si el escritorio tiene bandeja (en Omarchy, el módulo `tray` de Waybar), el panel pone un
+  icono del color del peor piloto con el menú «Abrir panel», «Comprobar ahora» y «Salir».
+  Cerrar la ventana la oculta en la bandeja; «Salir» cierra el panel.
+- Sin bandeja, cerrar la ventana cierra el panel.
+- Instancia única: volver a lanzar `machineroom-panel` enfoca la ventana abierta (usa D-Bus).
+
+## Teclado
+
+| Atajo       | Acción                                                 |
+| ----------- | ------------------------------------------------------ |
+| `Ctrl+K`    | Paleta de comandos: vistas, comprobar y tema           |
+| `Ctrl+R`    | Comprobar ahora (no recarga la ventana)                |
+| `1`, `2`, … | Ir a la vista de ese número (fuera de campos de texto) |
+| `←` `→`     | Cambiar de pestaña con el foco en las pestañas         |
+
+Cada vista tiene su dirección: `#/estado`, `#/docs`. La pestaña de documentación acepta
+`#/docs/<ruta>#<ancla>` para enlazar una página concreta.
+
 ## Construir y probar
 
-Dependencias de sistema: WebKitGTK 4.1, GTK 3 y librsvg (en Arch, `webkit2gtk-4.1`).
+Dependencias de sistema: WebKitGTK 4.1, GTK 3, librsvg y libayatana-appindicator para la
+bandeja (en Arch, `webkit2gtk-4.1` y `libayatana-appindicator`).
 El frontend es HTML, CSS y JavaScript sin paso de build, así que basta con Cargo:
 
 ```bash
@@ -55,7 +99,16 @@ ui/src-tauri/target/release/machineroom-panel
 ```
 
 Los tests de `ui/src-tauri/tests/classify.rs` clasifican salidas reales de `mr doctor`
-guardadas en `tests/fixtures/`.
+guardadas en `tests/fixtures/`; los de `tests/scheduling.rs` cubren el planificador, la
+cache, el vigilante y el icono de la bandeja.
+
+El frontend se prueba sin WebKitGTK: `ui/tests/frontend.test.mjs` sirve `ui/src` y sustituye
+`window.__TAURI__` por un simulacro. Necesita Playwright con Chromium:
+
+```bash
+npm i -g playwright && npx playwright install chromium
+NODE_PATH="$(npm root -g)" node --test ui/tests/*.test.mjs
+```
 
 ## Instalar en Arch
 
@@ -70,5 +123,6 @@ No incluye el runtime: el panel lee el que instala `mr install` (o `machineroom-
 ## Límites
 
 - El panel solo lee: no instala, repara ni actualiza. Para eso, `mr` ([install.md](install.md)).
+  Las acciones de reparación llegan en la fase F3 del [plan del panel v2](../tasks/plan-panel-v2-rediseno.md).
 - Azul significa que el proceso del agente existe, no que esté usando una skill en ese momento.
 - Codex no tiene piloto: queda fuera de la instalación única ([ADR-0033](architecture/decisions/ADR-0033-catalogo-unico-en-claude.md)).
