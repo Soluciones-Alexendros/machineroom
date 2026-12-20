@@ -262,9 +262,11 @@ multiplican el uso diario; F6 lo deja listo para distribuir.
 - **Manual en Omarchy**: lista de comprobación por fase (bandeja, Waybar, notificación,
   reparación real de un enlace roto en una instalación de prueba).
 
-## 11. Decisiones que necesitan al operador
+## 11. Decisiones del operador
 
-| #   | Pregunta                                                                     | Recomendación                                                            |
+Aprobadas el 2026-12-20: el operador aceptó todas las recomendaciones (Q1–Q5).
+
+| #   | Pregunta                                                                     | Decisión                                                                 |
 | --- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Q1  | ¿Remedios y explicaciones en `mr doctor` (runtime) o en una tabla del panel? | En doctor (A2): una sola fuente, sirve también a la CLI y a los agentes. |
 | Q2  | ¿Se permiten `update-apply` y `rollback` desde el panel?                     | Sí, con confirmación reforzada y verificación.                           |
