@@ -40,6 +40,15 @@
         </button>
         <button
           role="tab"
+          id="tab-learn"
+          data-route="aprender"
+          aria-selected="false"
+          aria-controls="view-learn"
+        >
+          Aprender
+        </button>
+        <button
+          role="tab"
           id="tab-docs"
           data-route="docs"
           aria-selected="false"
@@ -54,7 +63,7 @@
         class="palette-button"
         aria-keyshortcuts="Control+K"
       >
-        Comandos <kbd>Ctrl K</kbd>
+        <span class="label">Comandos</span> <kbd>Ctrl K</kbd>
       </button>
       <div class="theme" role="radiogroup" aria-label="Tema">
         <button type="button" role="radio" data-theme-choice="system">
@@ -77,6 +86,15 @@
             Comprobar ahora
           </button>
         </div>
+        <section
+          id="advice"
+          class="advice-box"
+          aria-labelledby="advice-title"
+          hidden
+        >
+          <h2 id="advice-title">Qué hacer ahora</h2>
+          <ul id="advice-list"></ul>
+        </section>
         <div id="lamps" class="lamps" aria-live="polite"></div>
         <ul class="legend">
           <li><span class="led green"></span>Correcto, en reposo</li>
@@ -134,9 +152,38 @@
           cambian algo se simulan primero, piden confirmación y se verifican
           después.
         </p>
+        <h2>Acciones</h2>
         <div id="actions" class="actions-grid"></div>
         <h2>Historial</h2>
         <ul id="journal" class="journal"></ul>
+      </section>
+
+      <section
+        id="view-learn"
+        role="tabpanel"
+        aria-labelledby="tab-learn"
+        hidden
+      >
+        <h2>¿Qué skill responde?</h2>
+        <p class="meta">
+          Escribe lo que le pedirías a Claude Code, Grok Build u OpenCode y mira
+          qué skill de MachineRoom se activaría. Usa el catálogo instalado y no
+          cambia nada.
+        </p>
+        <form id="route-form" class="route-form">
+          <input
+            id="route-input"
+            type="search"
+            maxlength="400"
+            placeholder="p. ej. revisa la accesibilidad de mi web"
+            aria-label="Frase para probar"
+            autocomplete="off"
+          />
+          <button type="submit" class="primary">Probar</button>
+        </form>
+        <ul id="route-examples" class="chips" aria-label="Ejemplos"></ul>
+        <p id="route-note" class="meta" role="status" aria-live="polite"></p>
+        <ol id="route-results" class="route-results"></ol>
       </section>
 
       <section id="view-docs" role="tabpanel" aria-labelledby="tab-docs" hidden>

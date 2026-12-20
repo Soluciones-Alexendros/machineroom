@@ -1,9 +1,11 @@
 //! Panel de escritorio de MachineRoom (Tauri 2).
 pub mod actions;
+pub mod advice;
 pub mod alerts;
 pub mod cache;
 pub mod cli;
 pub mod journal;
+pub mod learn;
 pub mod probe;
 pub mod report;
 pub mod status;
@@ -114,6 +116,33 @@ fn machineroom_journal() -> Vec<journal::Entry> {
 }
 
 /// Abre el panel. Con `hidden` (autoarranque) empieza en la bandeja, si la hay.
+/// Consejos «Qué hacer ahora», de más a menos urgente.
+#[tauri::command]
+fn machineroom_advice(prober: tauri::State<'_, Prober>) -> Vec<advice::Advice> {
+    advice::advise(
+        prober.current().as_ref(),
+        &journal::read(&journal::journal_path()),
+        cli::autostart_path().is_file(),
+        status::now(),
+    )
+}
+
+/// Activa el autoarranque en la bandeja (o lo quita) y devuelve el estado final.
+#[tauri::command]
+fn machineroom_autostart(enable: bool) -> Result<bool, String> {
+    cli::set_autostart(enable)?;
+    Ok(cli::autostart_path().is_file())
+}
+
+/// Qué skill respondería a una frase (`mr route`, solo lee).
+#[tauri::command]
+async fn machineroom_route(text: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || learn::route(&status::runtime_dir(), &text))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// Abre el panel. Con `hidden` (autoarranque) empieza en la bandeja, si la hay.
 pub fn run(hidden: bool) {
     let cache_file = cache::cache_path();
     let prober = Prober::new(cache::load(&cache_file));
@@ -188,7 +217,10 @@ pub fn run(hidden: bool) {
             machineroom_actions,
             machineroom_action_plan,
             machineroom_action_run,
-            machineroom_journal
+            machineroom_journal,
+            machineroom_advice,
+            machineroom_autostart,
+            machineroom_route
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar el panel de MachineRoom");

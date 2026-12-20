@@ -6,6 +6,21 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.9.0] - 2026-12-20
+
+### Added
+
+- Panel: bloque «Qué hacer ahora» en Estado con los tres consejos más urgentes (`advice.rs`): arreglar lo que está en rojo o ámbar, revisar una acción que no resolvió, comprobar si el dato es viejo, buscar actualización, activar el autoarranque y probar frases. Cada consejo abre la acción, la ficha o el comando que propone; ninguno ejecuta nada solo ([docs/panel.md](docs/panel.md#qué-hacer-ahora)).
+- Panel: pestaña Aprender (`#/aprender`, tecla `4`) con un probador de enrutado: escribe una frase y ve qué skill se activaría y con qué puntuación (`mr route --top 3` contra el catálogo instalado), con frases de ejemplo.
+
+### Changed
+
+- Cabecera del panel ajustada para que las cinco pestañas quepan en la ventana por defecto (980 px).
+
+### Fixed
+
+- Panel: contraste AA en botones rellenos, insignias de error y «nuevo» y enlaces de las fichas (azul de acento `#0f62d6`, enlaces claros en tema oscuro), bloques de comando desplazables con el teclado y orden de encabezados en Mantenimiento. axe-core (WCAG 2.1 AA y buenas prácticas) no da ninguna infracción en las vistas Estado, Diagnóstico, Mantenimiento, Aprender ni en el diálogo de acción, en tema claro y oscuro.
+
 ## [12.8.0] - 2026-12-20
 
 ### Added

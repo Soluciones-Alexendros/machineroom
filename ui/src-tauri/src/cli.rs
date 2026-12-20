@@ -127,6 +127,11 @@ X-GNOME-Autostart-enabled=true
     )
 }
 
+/// Escribe (o borra) la entrada de autoarranque.
+pub fn set_autostart(enable: bool) -> Result<(), String> {
+    autostart(if enable { "enable" } else { "disable" }).map(|_| ())
+}
+
 fn autostart(action: &str) -> Result<String, String> {
     let path = autostart_path();
     match action {

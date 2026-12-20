@@ -129,7 +129,11 @@ export async function open(action) {
       el("h2", {}, plan.title),
       el("p", {}, plan.description),
       el("p", { class: "muted" }, "Comando:"),
-      el("pre", {}, el("code", { id: "action-command" }, shell(plan.command))),
+      el(
+        "pre",
+        { tabindex: "0" },
+        el("code", { id: "action-command" }, shell(plan.command))
+      ),
       plan.preview
         ? el(
             "p",

@@ -9,6 +9,9 @@
   --blue: #1677ff;
   --amber: #e69a00;
   --red: #e0352b;
+  /* Botones rellenos y enlaces: azul más oscuro que el piloto, contraste AA con blanco. */
+  --accent: #0f62d6;
+  --link: #0f62d6;
   font-family: system-ui, sans-serif;
 }
 
@@ -21,6 +24,7 @@
     --text: #e8eaee;
     --muted: #9aa2b1;
     --line: #2c323c;
+    --link: #7aaeff;
   }
 }
 
@@ -31,6 +35,7 @@
   --text: #e8eaee;
   --muted: #9aa2b1;
   --line: #2c323c;
+  --link: #7aaeff;
 }
 
 * {
@@ -527,8 +532,8 @@ button.copy {
 
 .badge.error {
   color: #fff;
-  background: var(--red);
-  border-color: var(--red);
+  background: #c02a21;
+  border-color: #c02a21;
 }
 
 .badge.warning {
@@ -538,8 +543,8 @@ button.copy {
 }
 
 .badge.new {
-  color: var(--blue);
-  border-color: var(--blue);
+  color: var(--link);
+  border-color: var(--link);
 }
 
 .check .body {
@@ -623,7 +628,7 @@ button.copy:focus-visible,
 }
 
 .check .body a {
-  color: var(--blue);
+  color: var(--link);
 }
 
 /* Mantenimiento y diálogo de acción (F3) */
@@ -664,8 +669,8 @@ button.copy:focus-visible,
   font-size: 13px;
   padding: 5px 12px;
   border-radius: 6px;
-  border: 1px solid var(--blue);
-  background: var(--blue);
+  border: 1px solid var(--accent);
+  background: var(--accent);
   color: #fff;
   cursor: pointer;
   white-space: nowrap;
@@ -774,4 +779,147 @@ button:disabled {
 }
 .fix-run {
   margin: 0.3rem 0;
+}
+
+/* Qué hacer ahora y Aprender (F5) */
+button.primary {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.primary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.advice-box {
+  margin: 0 0 1rem;
+}
+.advice-box h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+#advice-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.advice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+}
+.advice.error {
+  border-left-color: var(--red);
+}
+.advice.warning {
+  border-left-color: var(--amber);
+}
+.advice .text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.advice .text span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.advice .buttons {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+.route-form {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.route-form input {
+  flex: 1;
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+.chips {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.route-results {
+  padding-left: 1.4rem;
+}
+.route-result {
+  margin: 0.4rem 0;
+}
+.route-result .skill {
+  display: inline-block;
+  min-width: 12rem;
+}
+.route-result .meter {
+  display: inline-block;
+  width: 14rem;
+  height: 0.6rem;
+  border-radius: 4px;
+  background: rgb(127 127 127 / 18%);
+  vertical-align: middle;
+  margin: 0 0.6rem;
+}
+.route-result .meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.route-result .score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cabecera con cinco pestañas: cabe en la ventana por defecto (980 px). */
+.bar {
+  gap: 16px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+}
+.tabs button {
+  white-space: nowrap;
+  padding: 8px;
+}
+.palette-button kbd {
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .palette-button .label {
+    display: none;
+  }
+  .tabs button {
+    padding: 8px 6px;
+  }
+  .theme button {
+    padding: 3px 7px;
+  }
 }
