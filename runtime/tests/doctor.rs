@@ -149,11 +149,16 @@ fn healthy_install_passes_and_freezes_the_report_schema() {
 
     for check in checks(&report) {
         let keys: Vec<_> = check.as_object().unwrap().keys().cloned().collect();
-        assert_eq!(
-            keys,
-            vec!["id", "level", "outcome", "detail", "required", "severity"]
-        );
-        for key in ["id", "level", "outcome", "detail", "severity"] {
+        let mut expected = vec![
+            "id", "level", "outcome", "detail", "required", "severity", "title", "why", "doc",
+        ];
+        if check.get("fix").is_some() {
+            expected.push("fix");
+        }
+        assert_eq!(keys, expected);
+        for key in [
+            "id", "level", "outcome", "detail", "severity", "title", "why", "doc",
+        ] {
             assert!(check[key].is_string(), "{key} must be a string: {check}");
         }
         assert!(check["required"].is_boolean());

@@ -1,6 +1,7 @@
 //! Panel de escritorio de MachineRoom (Tauri 2).
 pub mod cache;
 pub mod probe;
+pub mod report;
 pub mod status;
 pub mod tray;
 pub mod watch;
@@ -34,6 +35,20 @@ async fn machineroom_refresh(
     tauri::async_runtime::spawn_blocking(move || prober.refresh_blocking(Duration::from_secs(180)))
         .await
         .map_err(|error| error.to_string())
+}
+
+/// Informe del último estado en `markdown` o `json`, con `$HOME` abreviado.
+#[tauri::command]
+fn machineroom_report(prober: tauri::State<'_, Prober>, format: String) -> Result<String, String> {
+    let snapshot = prober
+        .current()
+        .ok_or("todavía no hay ninguna comprobación")?;
+    let home = std::env::var("HOME").unwrap_or_default();
+    match format.as_str() {
+        "markdown" => Ok(report::markdown(&snapshot, &home)),
+        "json" => Ok(report::json(&snapshot, &home)),
+        other => Err(format!("formato desconocido: {other}")),
+    }
 }
 
 pub fn run() {
@@ -84,7 +99,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             machineroom_status,
-            machineroom_refresh
+            machineroom_refresh,
+            machineroom_report
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar el panel de MachineRoom");

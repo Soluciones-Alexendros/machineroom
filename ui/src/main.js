@@ -2,6 +2,7 @@
 import * as keys from "./keys.js";
 import * as palette from "./palette.js";
 import * as router from "./router.js";
+import * as diagnosis from "./views/diagnosis.js";
 import * as status from "./views/status.js";
 
 const THEMES = { system: "Sistema", light: "Claro", dark: "Oscuro" };
@@ -34,6 +35,12 @@ for (const [choice, name] of Object.entries(THEMES)) {
   });
 }
 
+palette.register({
+  id: "copy-report",
+  label: "Copiar informe de diagnóstico",
+  run: () => diagnosis.copyReport("markdown"),
+});
+
 keys.setup({
   palette: palette.open,
   refresh: status.refresh,
@@ -41,4 +48,5 @@ keys.setup({
   go: (route) => router.go(route, { focus: true }),
 });
 
+diagnosis.setup();
 status.setup();

@@ -3,7 +3,7 @@
 ### Propósito de este documento
 
 - **Objetivos:** qué muestra el panel de MachineRoom, de dónde salen sus pilotos y cómo se construye e instala en Arch/Omarchy.
-- **Estructura:** Pilotos → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
+- **Estructura:** Pilotos → Diagnóstico → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
 - **Contenido a integrar según contexto:** si cambian los ids de `mr doctor` o los arneses, actualiza la tabla de pilotos y `ui/src-tauri/src/status.rs` a la vez.
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
@@ -30,6 +30,26 @@ siguiente del plan.
 | OpenCode    | `opencode-*`                                                                  | `opencode` |
 
 Cada piloto lista las comprobaciones que no pasan, con su id y el detalle de `mr doctor`.
+
+## Diagnóstico
+
+La pestaña «Diagnóstico» enseña todas las comprobaciones de `mr doctor`, agrupadas por piloto.
+Por defecto solo las que no pasan; los filtros cambian a errores, avisos o todo, y el buscador
+encuentra por id, título o detalle (sin importar los acentos). Cada comprobación se despliega con:
+
+- **qué es y por qué importa** (`title` y `why` de `mr doctor`);
+- **el detalle** tal como lo da `mr doctor`;
+- **el remedio** (`fix`): la vista previa sin cambios (`--dry-run`) y el arreglo, listos para
+  copiar. Los remedios `manual` (desinstalar un arnés, editar un proyecto) solo se describen;
+- **el comando para reproducirla** en la terminal con `jq`;
+- **el enlace a la documentación** (`#/docs/<ruta>#<ancla>`).
+
+Lo nuevo desde la comprobación completa anterior lleva la marca «nuevo», y la cabecera dice qué
+se resolvió. «Copiar informe» deja en el portapapeles un Markdown con el estado y los remedios, y
+«Copiar JSON» el estado completo; en los dos `$HOME` aparece como `~`. Un hallazgo de la pestaña
+Estado enlaza a su ficha (`#/diagnostico/<piloto>/<check>`).
+
+El panel todavía no ejecuta los arreglos: eso llega en la fase F3, con confirmación y verificación.
 
 ## Origen de los datos
 
@@ -76,14 +96,14 @@ completa.
 
 ## Teclado
 
-| Atajo       | Acción                                                 |
-| ----------- | ------------------------------------------------------ |
-| `Ctrl+K`    | Paleta de comandos: vistas, comprobar y tema           |
-| `Ctrl+R`    | Comprobar ahora (no recarga la ventana)                |
-| `1`, `2`, … | Ir a la vista de ese número (fuera de campos de texto) |
-| `←` `→`     | Cambiar de pestaña con el foco en las pestañas         |
+| Atajo         | Acción                                                 |
+| ------------- | ------------------------------------------------------ |
+| `Ctrl+K`      | Paleta de comandos: vistas, comprobar y tema           |
+| `Ctrl+R`      | Comprobar ahora (no recarga la ventana)                |
+| `1`, `2`, `3` | Ir a la vista de ese número (fuera de campos de texto) |
+| `←` `→`       | Cambiar de pestaña con el foco en las pestañas         |
 
-Cada vista tiene su dirección: `#/estado`, `#/docs`. La pestaña de documentación acepta
+Cada vista tiene su dirección: `#/estado`, `#/diagnostico`, `#/docs`. La pestaña de documentación acepta
 `#/docs/<ruta>#<ancla>` para enlazar una página concreta.
 
 ## Construir y probar

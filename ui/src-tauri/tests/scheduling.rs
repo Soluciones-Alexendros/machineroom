@@ -125,6 +125,7 @@ fn prober_serves_cache_then_live_and_reacts_to_activity() {
         lamps: Vec::new(),
         checked_at: 1,
         cached: true,
+        delta: Default::default(),
     };
     let prober = Prober::new(Some(cached.clone()));
     assert_eq!(prober.current(), Some(cached));
@@ -169,6 +170,7 @@ fn cache_round_trip_marks_snapshot_as_cached() {
         lamps: Vec::new(),
         checked_at: 42,
         cached: false,
+        delta: Default::default(),
     };
     cache::save(&path, &live).unwrap();
     let back = cache::load(&path).unwrap();

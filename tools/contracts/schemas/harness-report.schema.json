@@ -19,17 +19,35 @@
     "reasons"
   ],
   "properties": {
-    "schema_version": { "type": "integer", "const": 1 },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
     "harness": {
       "type": "string",
       "enum": ["grok-build", "codex", "opencode", "cursor", "all"]
     },
-    "harness_version": { "type": ["string", "null"] },
-    "package_version": { "type": ["string", "null"] },
-    "source": { "type": "string" },
-    "ref": { "type": "string" },
-    "target": { "type": "string" },
-    "components": { "type": "array", "items": { "type": "string" } },
+    "harness_version": {
+      "type": ["string", "null"]
+    },
+    "package_version": {
+      "type": ["string", "null"]
+    },
+    "source": {
+      "type": "string"
+    },
+    "ref": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "checks": {
       "type": "array",
       "items": {
@@ -44,35 +62,99 @@
           "severity"
         ],
         "properties": {
-          "id": { "type": "string", "minLength": 1 },
-          "level": { "type": "string", "enum": ["A", "B", "C", "contract"] },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "type": "string",
+            "enum": ["A", "B", "C", "contract"]
+          },
           "outcome": {
             "type": "string",
             "enum": ["pass", "fail", "blocked", "not_run", "not_applicable"]
           },
-          "detail": { "type": "string" },
-          "required": { "type": "boolean" },
-          "severity": { "type": "string", "enum": ["error", "warning", "info"] }
+          "detail": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["error", "warning", "info"]
+          },
+          "title": {
+            "type": "string",
+            "description": "Operator-facing name of the check (panel v2)."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why the check matters, in one sentence."
+          },
+          "doc": {
+            "type": "string",
+            "description": "Repository-relative doc path, optionally with #anchor."
+          },
+          "fix": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scope", "summary"],
+            "description": "Proposed remedy for a check that does not pass. A proposal, not an authorization: clients run argv only if it matches their own allowlist.",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": ["runtime", "harness", "manual"]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "argv": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2
+              },
+              "dry_run": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2
+              }
+            }
+          }
         }
       }
     },
     "capabilities": {
       "type": "object",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": {
+        "type": "string"
+      }
     },
     "digest": {
       "type": "object",
       "additionalProperties": false,
       "required": ["verified", "scope", "value", "expected", "version"],
       "properties": {
-        "verified": { "type": "boolean" },
+        "verified": {
+          "type": "boolean"
+        },
         "scope": {
           "type": "string",
           "enum": ["runtime", "home-runtime", "checkout"]
         },
-        "value": { "type": ["string", "null"] },
-        "expected": { "type": ["string", "null"] },
-        "version": { "type": ["string", "null"] }
+        "value": {
+          "type": ["string", "null"]
+        },
+        "expected": {
+          "type": ["string", "null"]
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
       }
     },
     "skill_catalog": {
@@ -80,7 +162,10 @@
       "additionalProperties": false,
       "required": ["count", "skills", "registry"],
       "properties": {
-        "count": { "type": "integer", "minimum": 0 },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
         "skills": {
           "type": "array",
           "items": {
@@ -88,8 +173,13 @@
             "additionalProperties": false,
             "required": ["name", "version"],
             "properties": {
-              "name": { "type": "string", "minLength": 1 },
-              "version": { "type": ["string", "null"] }
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": ["string", "null"]
+              }
             }
           }
         },
@@ -98,9 +188,18 @@
           "additionalProperties": false,
           "required": ["present", "path", "drift"],
           "properties": {
-            "present": { "type": "boolean" },
-            "path": { "type": "string" },
-            "drift": { "type": "array", "items": { "type": "string" } }
+            "present": {
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            },
+            "drift": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -110,16 +209,35 @@
       "additionalProperties": false,
       "required": ["present", "unchanged", "files", "changed"],
       "properties": {
-        "present": { "type": "boolean" },
-        "unchanged": { "type": "boolean" },
-        "files": { "type": "array", "items": { "type": "string" } },
-        "changed": { "type": "array", "items": { "type": "string" } }
+        "present": {
+          "type": "boolean"
+        },
+        "unchanged": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "outcome": {
       "type": "string",
       "enum": ["pass", "fail", "blocked", "not_run"]
     },
-    "reasons": { "type": "array", "items": { "type": "string" } }
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   }
 }

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 mod claude;
 pub(crate) mod config;
 mod cursor;
+mod guide;
 mod integrity;
 mod native;
 mod skills;
@@ -686,12 +687,13 @@ fn overall<'a>(checks: impl Iterator<Item = &'a Value> + Clone) -> &'static str 
         .unwrap_or("pass")
 }
 
-fn finalize(checks: &mut [Value]) {
+fn finalize(checks: &mut [Value], context: &guide::Context) {
     for item in checks.iter_mut() {
         let outcome = item["outcome"].as_str().unwrap_or_default().to_owned();
         let required = outcome != "not_applicable" && item["required"].as_bool().unwrap_or(true);
         item["required"] = json!(required);
         item["severity"] = json!(severity(&outcome, required));
+        guide::annotate(item, context);
     }
 }
 
@@ -792,7 +794,15 @@ pub fn report(options: &Options) -> Result<(Value, u8)> {
     checks.extend(surface::checks(&target, options.native));
     let (user_config, config_check) = config::user_config(&home, &config_home, &config_before);
     checks.push(config_check);
-    finalize(&mut checks);
+    let target_text = target.display().to_string();
+    finalize(
+        &mut checks,
+        &guide::Context {
+            version: package.as_deref(),
+            user: options.user,
+            target: &target_text,
+        },
+    );
     let outcome = overall(checks.iter());
     let reasons: Vec<_> = checks
         .iter()

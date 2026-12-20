@@ -24,12 +24,41 @@ pub enum Led {
     Red,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Finding {
     pub id: String,
     pub outcome: String,
     pub severity: String,
     pub detail: String,
+    /// Nombre legible, qué importa y dónde leer más: los pone `mr doctor` (F2).
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub why: Option<String>,
+    #[serde(default)]
+    pub doc: Option<String>,
+    /// Remedio propuesto por `mr doctor` cuando el check no pasa.
+    #[serde(default)]
+    pub fix: Option<Fix>,
+}
+
+/// Propuesta de arreglo. El panel solo ejecutará un `argv` que case con su
+/// catálogo cerrado de acciones (F3); aquí solo se describe.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Fix {
+    pub scope: String,
+    pub summary: String,
+    #[serde(default)]
+    pub argv: Option<Vec<String>>,
+    #[serde(default)]
+    pub dry_run: Option<Vec<String>>,
+}
+
+/// Qué cambió entre dos comprobaciones completas (ids `piloto/check`).
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Delta {
+    pub new: Vec<String>,
+    pub resolved: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -38,7 +67,11 @@ pub struct Lamp {
     pub label: String,
     pub led: Led,
     pub summary: String,
+    /// Lo que hay que enseñar en la tarjeta: lo que no pasa.
     pub findings: Vec<Finding>,
+    /// Todas las comprobaciones del piloto, para la vista Diagnóstico.
+    #[serde(default)]
+    pub checks: Vec<Finding>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +85,9 @@ pub struct Snapshot {
     /// `true` si viene de la cache de disco y aún no se ha vuelto a comprobar.
     #[serde(default)]
     pub cached: bool,
+    /// Cambios frente a la comprobación completa anterior.
+    #[serde(default)]
+    pub delta: Delta,
 }
 
 impl Snapshot {
@@ -62,6 +98,28 @@ impl Snapshot {
             .map(|lamp| lamp.led)
             .max()
             .unwrap_or(Led::Red)
+    }
+}
+
+/// Ids `piloto/check` de lo que no pasa.
+pub fn failing(snapshot: &Snapshot) -> BTreeSet<String> {
+    snapshot
+        .lamps
+        .iter()
+        .flat_map(|lamp| {
+            lamp.findings
+                .iter()
+                .map(move |finding| format!("{}/{}", lamp.id, finding.id))
+        })
+        .collect()
+}
+
+/// Qué apareció y qué se resolvió entre `before` y `after`.
+pub fn delta(before: &Snapshot, after: &Snapshot) -> Delta {
+    let (old, new) = (failing(before), failing(after));
+    Delta {
+        new: new.difference(&old).cloned().collect(),
+        resolved: old.difference(&new).cloned().collect(),
     }
 }
 
@@ -123,11 +181,18 @@ fn findings(report: &Value) -> Vec<Finding> {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|check| Finding {
-            id: check["id"].as_str().unwrap_or_default().to_owned(),
-            outcome: check["outcome"].as_str().unwrap_or_default().to_owned(),
-            severity: check["severity"].as_str().unwrap_or("info").to_owned(),
-            detail: check["detail"].as_str().unwrap_or_default().to_owned(),
+        .map(|check| {
+            let text = |key: &str| check[key].as_str().map(str::to_owned);
+            Finding {
+                id: text("id").unwrap_or_default(),
+                outcome: text("outcome").unwrap_or_default(),
+                severity: text("severity").unwrap_or_else(|| "info".into()),
+                detail: text("detail").unwrap_or_default(),
+                title: text("title"),
+                why: text("why"),
+                doc: text("doc"),
+                fix: serde_json::from_value(check["fix"].clone()).ok(),
+            }
         })
         .collect()
 }
@@ -159,6 +224,22 @@ fn summary(led: Led) -> String {
         Led::Red => "Hay errores",
     }
     .to_owned()
+}
+
+fn install_all(last: &str) -> Vec<String> {
+    ["mr", "install", "--harness", "all", "--user", last]
+        .map(String::from)
+        .to_vec()
+}
+
+/// Hallazgo sintético de `mr doctor --fast` (no es un check del informe completo).
+fn integrity() -> Finding {
+    Finding {
+        title: Some("Integridad del runtime".into()),
+        why: Some("`mr doctor --fast` compara el runtime con su manifiesto sin red.".into()),
+        doc: Some("docs/repair-contract.md#mr-diagnose".into()),
+        ..Finding::default()
+    }
 }
 
 /// Agrupa un informe de `mr doctor --harness all --user` y uno de
@@ -194,12 +275,14 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
                 .as_str()
                 .unwrap_or("mr doctor --fast no pasa")
                 .into(),
+            ..integrity()
         }),
         None => runtime.push(Finding {
             id: "runtime-integrity".into(),
             outcome: "not_run".into(),
             severity: "error".into(),
             detail: "mr doctor --fast no devolvió un informe".into(),
+            ..integrity()
         }),
     }
     for warning in fast["warnings"].as_array().into_iter().flatten() {
@@ -208,6 +291,10 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
             outcome: "warning".into(),
             severity: "warning".into(),
             detail: warning.as_str().unwrap_or_default().into(),
+            title: Some("Aviso del runtime".into()),
+            why: Some("`mr doctor --fast` avisa de algo que no rompe la instalación.".into()),
+            doc: Some("docs/install.md#verificación".into()),
+            fix: None,
         });
     }
     let led = worst(&runtime).unwrap_or(if activity.any(&["mr-mcp"]) {
@@ -220,7 +307,8 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
         label: "Runtime".into(),
         led,
         summary: summary(led),
-        findings: visible(runtime),
+        findings: visible(runtime.clone()),
+        checks: runtime,
     });
 
     for group in &GROUPS {
@@ -244,6 +332,16 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
                 outcome: "not_installed".into(),
                 severity: "warning".into(),
                 detail: "No instalado: ejecuta `mr install --harness all --user`".into(),
+                title: Some("Instalación".into()),
+                why: Some("Este agente no tiene la instalación única de MachineRoom.".into()),
+                doc: Some("docs/install.md#instalación-única-para-los-tres-agentes".into()),
+                fix: Some(Fix {
+                    scope: "harness".into(),
+                    summary: "Instalar la instalación única (Claude Code, Grok Build y OpenCode)."
+                        .into(),
+                    argv: Some(install_all("--verify")),
+                    dry_run: Some(install_all("--dry-run")),
+                }),
             });
         }
         // El terminal de Grok Build lee el catálogo de Claude Code (ADR-0033).
@@ -254,6 +352,20 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
                 severity: "warning".into(),
                 detail: "Grok Build usa el catálogo de ~/.claude, que no está instalado o no pasa"
                     .into(),
+                title: Some("Catálogo compartido".into()),
+                why: Some(
+                    "El terminal de Grok Build lee las skills de Claude Code (ADR-0033).".into(),
+                ),
+                doc: Some(
+                    "docs/architecture/decisions/ADR-0033-catalogo-unico-en-claude.md".into(),
+                ),
+                fix: Some(Fix {
+                    scope: "harness".into(),
+                    summary: "Instalar la instalación única (Claude Code, Grok Build y OpenCode)."
+                        .into(),
+                    argv: Some(install_all("--verify")),
+                    dry_run: Some(install_all("--dry-run")),
+                }),
             });
         }
         let led = worst(&mine).unwrap_or(if activity.any(group.processes) {
@@ -266,7 +378,8 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
             label: group.label.into(),
             led,
             summary: summary(led),
-            findings: visible(mine),
+            findings: visible(mine.clone()),
+            checks: mine,
         });
     }
     lamps
@@ -362,7 +475,12 @@ fn missing_runtime(runtime: &Path) -> Snapshot {
             outcome: "fail".into(),
             severity: "error".into(),
             detail,
+            title: Some("Runtime".into()),
+            why: Some("Sin runtime no hay `mr`, ni skills, ni MCP para ningún agente.".into()),
+            doc: Some("docs/install.md#instalación-en-un-comando".into()),
+            fix: None,
         }],
+        checks: Vec::new(),
     }];
     for group in &GROUPS {
         lamps.push(Lamp {
@@ -371,6 +489,7 @@ fn missing_runtime(runtime: &Path) -> Snapshot {
             led: Led::Red,
             summary: summary(Led::Red),
             findings: Vec::new(),
+            checks: Vec::new(),
         });
     }
     Snapshot {
@@ -379,6 +498,7 @@ fn missing_runtime(runtime: &Path) -> Snapshot {
         lamps,
         checked_at: now(),
         cached: false,
+        delta: Delta::default(),
     }
 }
 
@@ -393,6 +513,7 @@ pub fn build(runtime: &Path, report: &Value, fast: &Value, activity: &Activity) 
         lamps: classify(report, fast, activity),
         checked_at: now(),
         cached: false,
+        delta: Delta::default(),
     }
 }
 

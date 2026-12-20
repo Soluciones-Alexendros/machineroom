@@ -163,6 +163,8 @@ impl Prober {
         let mut last_fast: Option<Instant> = None;
         let mut last_full: Option<Instant> = None;
         let mut checked_at = 0;
+        let mut last_full_snapshot: Option<Snapshot> = None;
+        let mut last_delta = status::Delta::default();
         loop {
             let requested = {
                 let mut state = lock.lock().unwrap();
@@ -185,8 +187,13 @@ impl Prober {
             let mut next = status::build(&runtime, &report, &fast, &source.activity());
             if work == Work::Full {
                 checked_at = next.checked_at;
+                if let Some(previous) = &last_full_snapshot {
+                    last_delta = status::delta(previous, &next);
+                }
+                last_full_snapshot = Some(next.clone());
             }
             next.checked_at = checked_at;
+            next.delta = last_delta.clone();
             let notify = {
                 let mut state = lock.lock().unwrap();
                 let changed = state.snapshot.as_ref() != Some(&next);
