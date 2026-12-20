@@ -28,6 +28,14 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 - `tools/validate/skill_spec.py` impone un presupuesto de contexto: ≤ 400 caracteres por descripción y ≤ 5400 para el catálogo entero ([STANDARD.md](docs/STANDARD.md#description-template)).
 - Snapshot del catálogo `docs/architecture/skill-index-12.3.0.json`.
 
+## [12.2.1] - 2026-12-20
+
+### Changed
+
+- CI más ligero: `runtime-build` compila `mr` y `mr-mcp` (musl release) una vez y las celdas de `e2e-install-matrix` usan ese artefacto en lugar de recompilar; `runtime-rust` y `runtime-build` usan `rust-cache` (solo `main` la guarda). `distro-smoke`, `coexistence-matrix` y `claude-install` pasan a ser pasos de `e2e-install-matrix`, y Semgrep (`sast`) entra en `security`. Ninguna comprobación desaparece ([docs/ci.md](docs/ci.md)).
+- `ci.yml` deja de relanzarse al editar el PR; el nuevo `pr-title.yml` revalida el título Conventional Commits en segundos.
+- Los runs muestran resúmenes en la pestaña _Summary_: `ci-gate` publica la tabla job → resultado, `runtime-build` tamaño y digest de los binarios, y cada celda e2e sus escenarios. Los jobs tienen nombres legibles. `arch-canary.yml` gana `concurrency`.
+
 ## [12.2.0] - 2026-12-20
 
 ### Added
@@ -1050,7 +1058,7 @@ constants, fallbacks and history.
 - `construir-upstash` 1.0.0 -> 1.0.1 (patch)
 - `verificar-compliance` 2.0.0 -> 2.0.1 (patch)
 
-  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
+  Limpieza de referencias aspiracionales a skills inexistentes (web-nextjs, datos-\*, cli-upstash, entorno-aislado); linaje absorbido (web-playwright, webapp-testing, web-rendimiento) conservado
 
 - `construir-typescript` 1.0.0 -> 2.0.0 (major)
 - `construir-upstash` 0.4.0 -> 1.0.0 (major)
@@ -1100,7 +1108,8 @@ Primera publicación pública del repo `Soluciones-Alexendros/autoworkspace` (21
 - Validadores `tools/validate/` (spec + enlaces), CI en `.github/workflows/` y `run-validation.sh` agregado.
 
 [Unreleased]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.3.0...HEAD
-[12.3.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...v12.3.0
+[12.3.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.1...v12.3.0
+[12.2.1]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.2.0...v12.2.1
 [12.2.0]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.12...v12.2.0
 [12.1.12]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.11...v12.1.12
 [12.1.11]: https://github.com/Soluciones-Alexendros/machineroom/compare/v12.1.10...v12.1.11

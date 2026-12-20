@@ -2,8 +2,10 @@ name: CI
 
 on:
   workflow_dispatch:
+  # `edited` dropped: retitling or editing the body re-ran (and cancelled) the whole
+  # pipeline. pr-title.yml re-checks the Conventional Commits title on edits.
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -17,11 +19,13 @@ jobs:
   # E10: shared first job. Every lane that consumes uv, cargo, node or gh waits
   # for this instead of discovering a missing tool minutes into setup.
   preflight:
+    name: Preflight
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-preflight.yml
 
   pipeline-python:
+    name: Python
     needs: preflight
     permissions:
       contents: read
@@ -34,6 +38,7 @@ jobs:
       uv-project: tools
 
   pipeline-node:
+    name: Node
     needs: preflight
     permissions:
       contents: read
@@ -48,6 +53,7 @@ jobs:
       e2e: false
 
   canon:
+    name: Canon
     needs: preflight
     permissions:
       contents: read
@@ -70,6 +76,7 @@ jobs:
   # Consolidated lane: repository gates, workflow linting, pinned caller path and
   # run-validation used to be four jobs with four checkouts. They run once here.
   gates:
+    name: Repo gates (hygiene, shellcheck, zizmor, versions)
     needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -156,6 +163,7 @@ jobs:
         run: uv run --project tools bash run-validation.sh --skip-pytest
 
   private-denylist:
+    name: Private denylist (main)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: preflight
     runs-on: ubuntu-latest
@@ -178,6 +186,7 @@ jobs:
         run: uv run --project tools python3 tools/validate/private_denylist.py
 
   changes:
+    name: Detect changed paths
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -218,6 +227,7 @@ jobs:
           fi
 
   diagrams:
+    name: Architecture diagrams
     needs: [preflight, changes]
     if: needs.changes.outputs.diagrams == 'true'
     permissions:
@@ -246,8 +256,10 @@ jobs:
           path: docs/architecture/diagrams/rendered/
           retention-days: 14
 
-  # Consolidated security lane: secret scan + license gate shared one checkout.
+  # Consolidated security lane: secret scan, license gate and Semgrep share one
+  # checkout (Semgrep used to be its own `sast` job).
   security:
+    name: Security (secrets, SBOM licences, Semgrep)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -287,38 +299,6 @@ jobs:
           python3 tools/validate/license_gate.py \
             --sbom "$SBOM" \
             --allowlist tools/validate/license_allowlist.txt
-
-  # CodeQL keeps the exact job id `codeql`: code scanning identifies this
-  # configuration as `ci.yml:codeql`. Renaming it leaves the configuration in
-  # `main` unresolvable and the PR check reports NEUTRAL.
-  codeql:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
-        with:
-          languages: python,actions
-          queries: security-extended
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
-
-  # Semgrep stays separate: it does not own a code-scanning configuration.
-  sast:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Install Semgrep 1.186.0 (pinned wheel SHA-256)
         env:
           SEMGREP_VERSION: "1.186.0"
@@ -341,105 +321,30 @@ jobs:
             --config p/python --config r/bash \
             scripts/ tools/ skills/
 
-  distro-smoke:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ubuntu-native
-            runs-on: ubuntu-latest
-          - name: debian-12-slim
-            runs-on: ubuntu-latest
-            # debian 12-slim linux/amd64 (hub digest 2026-11)
-            container: debian@sha256:c67e92c8099ba22853ab4cfda7cfb494d253d6012ca82dee98ba8976772af018
-          - name: archlinux
-            runs-on: ubuntu-latest
-            # archlinux:latest linux/amd64 (hub digest 2026-11)
-            container: archlinux@sha256:fcee73ea1b96e236248f53a213f71276cc9072d9025b58bce9915e32f19963ae
-    name: distro-smoke (${{ matrix.name }})
-    runs-on: ${{ matrix.runs-on }}
-    container: ${{ matrix.container }}
-    timeout-minutes: 15
+  # CodeQL keeps the exact job id `codeql`: code scanning identifies this
+  # configuration as `ci.yml:codeql`. Renaming it leaves the configuration in
+  # `main` unresolvable and the PR check reports NEUTRAL.
+  codeql:
+    name: CodeQL (python, actions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
+      security-events: write
     steps:
-      - name: Ensure bash curl git python3
-        shell: sh
-        run: |
-          set -eu
-          need_bash=0
-          need_curl=0
-          need_git=0
-          need_python=0
-          command -v bash >/dev/null 2>&1 || need_bash=1
-          command -v curl >/dev/null 2>&1 || need_curl=1
-          command -v git >/dev/null 2>&1 || need_git=1
-          command -v python3 >/dev/null 2>&1 || need_python=1
-          if [ "$need_bash$need_curl$need_git$need_python" != "0000" ]; then
-            if command -v apt-get >/dev/null 2>&1; then
-              apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                bash curl git ca-certificates python3
-            elif command -v pacman >/dev/null 2>&1; then
-              pacman -Sy --noconfirm --needed archlinux-keyring
-              pacman -Sy --noconfirm --needed bash curl git python
-            else
-              echo "missing package manager (need apt-get or pacman)"
-              exit 1
-            fi
-          fi
-          if ! command -v bash >/dev/null 2>&1; then
-            echo "missing package: bash"
-            exit 1
-          fi
-          if ! command -v curl >/dev/null 2>&1; then
-            echo "missing package: curl"
-            exit 1
-          fi
-          if ! command -v git >/dev/null 2>&1; then
-            echo "missing package: git"
-            exit 1
-          fi
-          if ! command -v python3 >/dev/null 2>&1; then
-            echo "missing package: python3"
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: bash -n scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          find scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
-      - name: mr install --dry-run (grok-build codex opencode claude-code)
-        # Minimal distro images have no Rust toolchain; their full install path is
-        # covered by e2e-install-matrix, which ships prebuilt static binaries.
-        if: ${{ !matrix.container }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          mkdir -p "$tmp/stage" "$tmp/home"
-          git archive HEAD | tar -x -C "$tmp/stage"
-          cargo build --locked --manifest-path runtime/Cargo.toml --bin mr --bin mr-mcp
-          mkdir -p "$tmp/stage/bin"
-          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$tmp/stage/bin/"
-          "$tmp/stage/bin/mr" release lock --root "$tmp/stage"
-          export HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share"
-          # A local payload is unauthenticated by design: the opt-in is explicit.
-          "$tmp/stage/bin/mr" install --version "$version" --source "$tmp/stage" \
-            --allow-unauthenticated --json >/dev/null
-          for harness in grok-build codex opencode claude-code; do
-            "$tmp/stage/bin/mr" install --dry-run --harness "$harness" --repo "$tmp/$harness" --json \
-              >"$tmp/$harness.json"
-            python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["status"] == "simulated", d' \
-              "$tmp/$harness.json"
-            test ! -e "$tmp/$harness"
-          done
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
+        with:
+          languages: python,actions
+          queries: security-extended
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
 
   runtime-rust:
+    name: Rust runtime (fmt, clippy, tests)
     needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -453,11 +358,18 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: false
+      - name: Add musl target
+        run: rustup target add x86_64-unknown-linux-musl
+      # Only main writes the cache: PRs restore it but cannot poison it.
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+        with:
+          workspaces: runtime
+          key: musl-debug
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check static Linux runtime
         run: |
           set -euo pipefail
           target=x86_64-unknown-linux-musl
-          rustup target add "$target"
           cargo fmt --manifest-path runtime/Cargo.toml --check
           cargo clippy --locked --manifest-path runtime/Cargo.toml --target "$target" --all-targets -- -D warnings
           cargo test --locked --manifest-path runtime/Cargo.toml --target "$target"
@@ -470,11 +382,64 @@ jobs:
           export MR_BIN="$PWD/runtime/target/x86_64-unknown-linux-musl/debug/mr"
           uv run --frozen --project tools bash scripts/tests/test_install_snippet.sh
 
-  # #175: install matrix (OS × harness) on clean homes; corruption/repair, offline
-  # update and rollback. Runs the same script the release smoke uses.
-  e2e-install-matrix:
-    name: e2e-install-matrix (${{ matrix.distro }})
+  # One static release build feeds every install lane. They used to compile the
+  # runtime five more times (three matrix legs, coexistence, claude-install).
+  runtime-build:
+    name: Build static mr (musl release)
     needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add musl target
+        run: rustup target add x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+        with:
+          workspaces: runtime
+          key: musl-release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: cargo build --release (mr, mr-mcp)
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-musl
+          cargo build --locked --release --manifest-path runtime/Cargo.toml \
+            --target "$target" --bin mr --bin mr-mcp
+          mkdir -p dist
+          install -m 0755 "runtime/target/$target/release/mr" "runtime/target/$target/release/mr-mcp" dist/
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo "## Static runtime"
+            echo
+            echo "\`$(dist/mr --version 2>/dev/null || echo 'mr (version n/a)')\`"
+            echo
+            echo "| Binary | Size | SHA-256 |"
+            echo "| --- | --- | --- |"
+            for bin in mr mr-mcp; do
+              size=$(du -h "dist/$bin" | cut -f1)
+              sum=$(sha256sum "dist/$bin" | cut -c1-16)
+              echo "| \`$bin\` | $size | \`${sum}…\` |"
+            done
+          } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: mr-runtime
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+  # #175 + ADR-0033: install matrix (OS × harness) on clean homes; corruption/repair,
+  # offline update, rollback and the single ~/.claude install. The ubuntu-native leg
+  # also covers the former distro-smoke dry-run, claude-install and coexistence-matrix
+  # jobs; the container legs prove the scripts parse under each distro's bash.
+  e2e-install-matrix:
+    name: Install e2e (${{ matrix.distro }})
+    needs: [preflight, runtime-build]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -495,22 +460,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build static runtime for the matrix
-        run: |
-          set -euo pipefail
-          rustup target add x86_64-unknown-linux-musl
-          cargo build --locked --release --manifest-path runtime/Cargo.toml \
-            --target x86_64-unknown-linux-musl --bin mr --bin mr-mcp
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v6.0.0
+        with:
+          name: mr-runtime
+          path: ${{ runner.temp }}/e2e/bin
       - name: Prepare release payloads A and B
         run: |
           set -euo pipefail
-          target=x86_64-unknown-linux-musl
           stage="$RUNNER_TEMP/e2e"
-          rm -rf "$stage"
-          mkdir -p "$stage/bin" "$stage/payload-a"
-          cp "runtime/target/$target/release/mr" "$stage/bin/mr"
-          cp "runtime/target/$target/release/mr-mcp" "$stage/bin/mr-mcp"
           chmod 0755 "$stage/bin/mr" "$stage/bin/mr-mcp"
+          rm -rf "$stage/payload-a" "$stage/payload-b"
+          mkdir -p "$stage/payload-a"
           git archive HEAD | tar -x -C "$stage/payload-a"
           mkdir -p "$stage/payload-a/bin"
           cp "$stage/bin/mr" "$stage/bin/mr-mcp" "$stage/payload-a/bin/"
@@ -546,7 +506,36 @@ jobs:
           print(f"payload A={version_a} payload B={version_b}")
           PY
           "$stage/bin/mr" release lock --root "$stage/payload-b"
-      - name: Run matrix on the runner (ubuntu-native)
+      - name: bash -n scripts in the distro container
+        if: matrix.image != ''
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          docker run --rm --volume "$PWD/scripts:/e2e/scripts:ro" "$IMAGE" \
+            bash -c 'shopt -s globstar nullglob; n=0; for f in /e2e/scripts/**/*.sh; do bash -n "$f"; n=$((n + 1)); done; echo "bash -n OK: $n scripts"'
+      - name: Dry-run per harness (grok-build codex opencode claude-code)
+        id: dry_run
+        if: matrix.image == ''
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/e2e"
+          tmp="$(mktemp -d)"
+          version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+          mkdir -p "$tmp/home"
+          export HOME="$tmp/home" XDG_DATA_HOME="$tmp/home/.local/share"
+          # A local payload is unauthenticated by design: the opt-in is explicit.
+          "$stage/bin/mr" install --version "$version" --source "$stage/payload-a" \
+            --allow-unauthenticated --json >/dev/null
+          for harness in grok-build codex opencode claude-code; do
+            "$stage/bin/mr" install --dry-run --harness "$harness" --repo "$tmp/$harness" --json \
+              >"$tmp/$harness.json"
+            python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["status"] == "simulated", d' \
+              "$tmp/$harness.json"
+            test ! -e "$tmp/$harness"
+          done
+      - name: Matrix on the runner (ubuntu-native)
+        id: matrix_native
         if: matrix.image == ''
         env:
           DISTRO: ${{ matrix.distro }}
@@ -564,7 +553,8 @@ jobs:
               --harness "$harness" \
               --work "$work"
           done
-      - name: Run matrix in the distro container
+      - name: Matrix in the distro container
+        id: matrix_container
         if: matrix.image != ''
         env:
           DISTRO: ${{ matrix.distro }}
@@ -593,6 +583,7 @@ jobs:
           done
       # ADR-0033: one catalog in ~/.claude for Claude Code, Grok Build and OpenCode.
       - name: Single install on the runner (ubuntu-native)
+        id: single_native
         if: matrix.image == ''
         run: |
           set -euo pipefail
@@ -602,6 +593,7 @@ jobs:
           bash scripts/tests/test_single_install.sh \
             --binaries "$stage/bin" --payload "$stage/payload-a" --work "$work"
       - name: Single install in the distro container
+        id: single_container
         if: matrix.image != ''
         env:
           IMAGE: ${{ matrix.image }}
@@ -619,59 +611,56 @@ jobs:
             --volume "$work:/e2e/work" \
             "$IMAGE" bash /e2e/single.sh \
             --binaries /e2e/bin --payload /e2e/payload-a --work /e2e/work/run
-
-  coexistence-matrix:
-    name: coexistence-matrix
-    needs: preflight
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build runtime
-        run: cargo build --locked --manifest-path runtime/Cargo.toml --bins
-      - name: Coexistence matrix
-        env:
-          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
-        run: bash scripts/tests/test_coexistence_matrix.sh
-
-  claude-install:
-    name: claude-install
-    needs: preflight
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build runtime
-        run: cargo build --locked --manifest-path runtime/Cargo.toml --bins
-      - name: Stage a local payload
-        run: |
-          set -euo pipefail
-          stage="$RUNNER_TEMP/claude-payload"
-          rm -rf "$stage"
-          mkdir -p "$stage/bin"
-          git archive HEAD | tar -x -C "$stage"
-          install -m 0755 runtime/target/debug/mr runtime/target/debug/mr-mcp "$stage/bin/"
-          "$stage/bin/mr" release lock --root "$stage"
-          echo "PAYLOAD=$stage" >> "$GITHUB_ENV"
       - name: Claude install, doctor and run parity
-        env:
-          MR_BIN: ${{ github.workspace }}/runtime/target/debug/mr
+        id: claude_install
+        if: matrix.image == ''
         run: |
           set -euo pipefail
-          bash scripts/tests/test_claude_install.sh \
-            --binaries "$PWD/runtime/target/debug" \
-            --payload "$PAYLOAD" \
+          stage="$RUNNER_TEMP/e2e"
+          MR_BIN="$stage/bin/mr" bash scripts/tests/test_claude_install.sh \
+            --binaries "$stage/bin" \
+            --payload "$stage/payload-a" \
             --work "$RUNNER_TEMP/claude-install"
+      - name: Coexistence matrix (Claude Code, Grok, OpenCode surfaces)
+        id: coexistence
+        if: matrix.image == ''
+        run: |
+          set -euo pipefail
+          MR_BIN="$RUNNER_TEMP/e2e/bin/mr" bash scripts/tests/test_coexistence_matrix.sh
+      - name: Summary
+        if: always()
+        env:
+          DISTRO: ${{ matrix.distro }}
+          O_DRY_RUN: ${{ steps.dry_run.outcome }}
+          O_MATRIX: ${{ steps.matrix_native.outcome == 'skipped' && steps.matrix_container.outcome || steps.matrix_native.outcome }}
+          O_SINGLE: ${{ steps.single_native.outcome == 'skipped' && steps.single_container.outcome || steps.single_native.outcome }}
+          O_CLAUDE: ${{ steps.claude_install.outcome }}
+          O_COEXIST: ${{ steps.coexistence.outcome }}
+        run: |
+          set -euo pipefail
+          icon() {
+            case "$1" in
+              success) echo "✅ success" ;;
+              failure) echo "❌ failure" ;;
+              cancelled) echo "⛔ cancelled" ;;
+              skipped) echo "⏭️ not_applicable" ;;
+              *) echo "❔ not_run" ;;
+            esac
+          }
+          {
+            echo "## Install e2e — ${DISTRO}"
+            echo
+            echo "| Scenario | Result |"
+            echo "| --- | --- |"
+            echo "| Dry-run × 4 harnesses | $(icon "$O_DRY_RUN") |"
+            echo "| Matrix grok-build · codex · opencode (repair, offline update, rollback) | $(icon "$O_MATRIX") |"
+            echo "| Single install in ~/.claude (ADR-0033) | $(icon "$O_SINGLE") |"
+            echo "| Claude install, doctor, run parity | $(icon "$O_CLAUDE") |"
+            echo "| Coexistence of surfaces | $(icon "$O_COEXIST") |"
+          } >>"$GITHUB_STEP_SUMMARY"
 
   arch-canary-manual:
+    name: Arch canary (manual)
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
@@ -686,6 +675,7 @@ jobs:
   # F6.1: required when path filter matches; hard-fail on auditor crash / missing
   # evidence or blocking findings (fail-on-blocking=true; Wave C GO 2026-12-06).
   readiness:
+    name: Readiness audit
     needs: [preflight, changes]
     if: needs.changes.outputs.readiness == 'true'
     permissions:
@@ -714,12 +704,9 @@ jobs:
         readiness,
         security,
         codeql,
-        sast,
-        distro-smoke,
         runtime-rust,
+        runtime-build,
         e2e-install-matrix,
-        coexistence-matrix,
-        claude-install,
       ]
     if: always()
     permissions: {}
@@ -734,8 +721,8 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           REQUIRED_JOBS: >-
             preflight pipeline-python pipeline-node canon gates private-denylist
-            changes diagrams readiness security codeql sast distro-smoke runtime-rust
-            e2e-install-matrix coexistence-matrix claude-install
+            changes diagrams readiness security codeql runtime-rust runtime-build
+            e2e-install-matrix
           # PR: private-denylist skipped by contract; diagrams/readiness may skip by path filter.
           # workflow_dispatch: private-denylist skipped (main-push only).
           ALLOWED_SKIPS: ${{ github.event_name == 'pull_request' && 'private-denylist diagrams readiness' || (github.event_name == 'workflow_dispatch' && 'private-denylist' || '') }}
