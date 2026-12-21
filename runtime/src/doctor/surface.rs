@@ -190,7 +190,13 @@ fn duplicate_check(repo: &Path) -> Value {
             .or_else(|| duplicate_detail(client, "rule", &rules))
             .or_else(|| duplicate_detail(client, "hook", &hooks))
         {
-            return check("surface-duplicates", "B", "fail", detail);
+            let mut item = check("surface-duplicates", "B", "fail", detail);
+            // Without `mr surface` installs the duplicates belong to other tools
+            // (Omarchy defaults, operator skills): report them, do not gate on them.
+            if !surfaces_installed(repo) {
+                item["required"] = serde_json::json!(false);
+            }
+            return item;
         }
     }
     if !seen_any {
@@ -209,6 +215,12 @@ fn duplicate_check(repo: &Path) -> Value {
         "pass",
         "each client discovers every component once",
     )
+}
+
+fn surfaces_installed(repo: &Path) -> bool {
+    surface::SPECS
+        .iter()
+        .any(|spec| repo.join(spec.root).join(MANIFEST).is_file())
 }
 
 fn duplicate_detail(client: &str, kind: &str, counts: &BTreeMap<String, usize>) -> Option<String> {
