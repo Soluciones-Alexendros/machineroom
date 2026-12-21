@@ -24,7 +24,7 @@ fn age(path: &Path, days: u64) {
         .unwrap()
         .as_secs();
     let then = libc::timespec {
-        tv_sec: (now - days * 86_400) as libc::time_t,
+        tv_sec: (now - days * 86_400).try_into().unwrap(),
         tv_nsec: 0,
     };
     let times = [then, then];
