@@ -1,0 +1,843 @@
+{
+  "python": {
+    "skills/local-maintenance/scripts/audit_full.py": {
+      "branches": 75.0,
+      "lines": 83.53
+    },
+    "skills/local-maintenance/scripts/audit_quick.py": {
+      "branches": 50.0,
+      "lines": 84.62
+    },
+    "skills/local-maintenance/scripts/check_deps.py": {
+      "branches": 79.17,
+      "lines": 91.38
+    },
+    "skills/local-maintenance/scripts/clean_routine.py": {
+      "branches": 37.36,
+      "lines": 59.07
+    },
+    "skills/local-maintenance/scripts/common.py": {
+      "branches": 45.54,
+      "lines": 68.06
+    },
+    "skills/local-maintenance/scripts/probe_system.py": {
+      "branches": 54.17,
+      "lines": 87.17
+    },
+    "skills/local-maintenance/scripts/report_render.py": {
+      "branches": 44.44,
+      "lines": 65.07
+    },
+    "skills/local-maintenance/scripts/risk_gate.py": {
+      "branches": 77.78,
+      "lines": 80.69
+    },
+    "skills/local-maintenance/scripts/session_logger.py": {
+      "branches": 60.0,
+      "lines": 83.04
+    },
+    "skills/local-maintenance/scripts/snapshot_state.py": {
+      "branches": 69.29,
+      "lines": 78.54
+    },
+    "skills/local-security/scripts/apparmor_lifecycle.py": {
+      "branches": 59.09,
+      "lines": 84.62
+    },
+    "skills/local-security/scripts/forense_collector.py": {
+      "branches": 46.0,
+      "lines": 75.65
+    },
+    "skills/local-security/scripts/harden_plan.py": {
+      "branches": 73.33,
+      "lines": 82.91
+    },
+    "skills/local-security/scripts/scan_orchestrator.py": {
+      "branches": 80.77,
+      "lines": 84.26
+    },
+    "skills/local-security/scripts/vulns_check.py": {
+      "branches": 91.67,
+      "lines": 95.83
+    },
+    "skills/project-status/scripts/inicio_plan.py": {
+      "branches": 48.25,
+      "lines": 71.08
+    },
+    "skills/project-status/scripts/scan_repo.py": {
+      "branches": 77.6,
+      "lines": 82.65
+    },
+    "skills/web-compliance/scripts/audit_page.py": {
+      "branches": 71.54,
+      "lines": 77.8
+    },
+    "skills/web-compliance/scripts/contrast.py": {
+      "branches": 83.33,
+      "lines": 93.75
+    },
+    "skills/web-compliance/scripts/report.py": {
+      "branches": 59.38,
+      "lines": 82.73
+    },
+    "skills/web-compliance/scripts/score.py": {
+      "branches": 80.77,
+      "lines": 83.42
+    },
+    "tools/_bootstrap.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/agents/generate.py": {
+      "branches": 64.29,
+      "lines": 82.89
+    },
+    "tools/bootstrap_cli.py": {
+      "branches": 75.0,
+      "lines": 93.33
+    },
+    "tools/contracts/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/contracts/env.py": {
+      "branches": 0.0,
+      "lines": 45.45
+    },
+    "tools/contracts/loader.py": {
+      "branches": 54.05,
+      "lines": 75.61
+    },
+    "tools/contracts/plan.py": {
+      "branches": 90.91,
+      "lines": 94.29
+    },
+    "tools/contracts/render_execution_contract.py": {
+      "branches": 61.11,
+      "lines": 82.14
+    },
+    "tools/contracts/result.py": {
+      "branches": 66.67,
+      "lines": 83.02
+    },
+    "tools/contracts/validate_contracts.py": {
+      "branches": 0.0,
+      "lines": 0.0
+    },
+    "tools/execution/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/execution/approval.py": {
+      "branches": 50.0,
+      "lines": 78.33
+    },
+    "tools/execution/deny_list.py": {
+      "branches": 85.0,
+      "lines": 88.33
+    },
+    "tools/execution/evidence.py": {
+      "branches": 65.22,
+      "lines": 73.48
+    },
+    "tools/execution/ops.py": {
+      "branches": 63.79,
+      "lines": 77.89
+    },
+    "tools/execution/preflight.py": {
+      "branches": 71.05,
+      "lines": 84.09
+    },
+    "tools/execution/registry.py": {
+      "branches": 37.1,
+      "lines": 58.49
+    },
+    "tools/harness/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/harness/arch_canary.py": {
+      "branches": 52.0,
+      "lines": 57.49
+    },
+    "tools/harness/benchmark_hooks.py": {
+      "branches": 62.5,
+      "lines": 73.24
+    },
+    "tools/harness/bootstrap.py": {
+      "branches": 61.11,
+      "lines": 65.75
+    },
+    "tools/harness/installer.py": {
+      "branches": 0.0,
+      "lines": 73.53
+    },
+    "tools/harness/naming.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/harness/policy.py": {
+      "branches": 65.0,
+      "lines": 94.03
+    },
+    "tools/harness/runtime.py": {
+      "branches": 70.45,
+      "lines": 75.43
+    },
+    "tools/harness/subprocess_run.py": {
+      "branches": 0.0,
+      "lines": 38.1
+    },
+    "tools/native_hook.py": {
+      "branches": 40.0,
+      "lines": 64.81
+    },
+    "tools/operator_routines.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/plan_runtime.py": {
+      "branches": 0.0,
+      "lines": 35.14
+    },
+    "tools/readiness/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/__main__.py": {
+      "branches": 100.0,
+      "lines": 0.0
+    },
+    "tools/readiness/adapters/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/adapters/base.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/adapters/ci_gate.py": {
+      "branches": 71.88,
+      "lines": 84.04
+    },
+    "tools/readiness/adapters/cyclonedx.py": {
+      "branches": 90.0,
+      "lines": 91.23
+    },
+    "tools/readiness/adapters/inactive.py": {
+      "branches": 100.0,
+      "lines": 88.89
+    },
+    "tools/readiness/adapters/junit.py": {
+      "branches": 83.33,
+      "lines": 86.84
+    },
+    "tools/readiness/adapters/sarif.py": {
+      "branches": 100.0,
+      "lines": 86.36
+    },
+    "tools/readiness/adapters/skills.py": {
+      "branches": 81.82,
+      "lines": 85.71
+    },
+    "tools/readiness/adapters/structure.py": {
+      "branches": 88.89,
+      "lines": 87.14
+    },
+    "tools/readiness/catalog.py": {
+      "branches": 70.0,
+      "lines": 89.91
+    },
+    "tools/readiness/cli.py": {
+      "branches": 51.56,
+      "lines": 70.5
+    },
+    "tools/readiness/discovery.py": {
+      "branches": 96.43,
+      "lines": 98.18
+    },
+    "tools/readiness/evaluation/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/evaluation/engine.py": {
+      "branches": 76.47,
+      "lines": 85.86
+    },
+    "tools/readiness/evidence/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/evidence/normalize.py": {
+      "branches": 75.0,
+      "lines": 88.57
+    },
+    "tools/readiness/exceptions_loader.py": {
+      "branches": 64.29,
+      "lines": 75.81
+    },
+    "tools/readiness/findings/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/findings/dedup.py": {
+      "branches": 84.38,
+      "lines": 94.9
+    },
+    "tools/readiness/host_rules.py": {
+      "branches": 62.5,
+      "lines": 90.91
+    },
+    "tools/readiness/paths.py": {
+      "branches": 66.67,
+      "lines": 80.49
+    },
+    "tools/readiness/planning/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/planning/dag.py": {
+      "branches": 92.31,
+      "lines": 98.36
+    },
+    "tools/readiness/release_gate.py": {
+      "branches": 66.67,
+      "lines": 81.4
+    },
+    "tools/readiness/reporting/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/reporting/consumers.py": {
+      "branches": 65.38,
+      "lines": 84.38
+    },
+    "tools/readiness/reporting/cycle.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/reporting/extract.py": {
+      "branches": 32.14,
+      "lines": 57.45
+    },
+    "tools/readiness/reporting/generate_reference.py": {
+      "branches": 33.33,
+      "lines": 55.1
+    },
+    "tools/readiness/reporting/proposals.py": {
+      "branches": 70.0,
+      "lines": 92.31
+    },
+    "tools/readiness/reporting/report.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/reporting/roadmap.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/runner.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/scan_bridge.py": {
+      "branches": 66.67,
+      "lines": 90.91
+    },
+    "tools/readiness/staging/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/readiness/staging/offline.py": {
+      "branches": 0.0,
+      "lines": 0.0
+    },
+    "tools/schema_refs.py": {
+      "branches": 58.33,
+      "lines": 93.22
+    },
+    "tools/skill-index/generate.py": {
+      "branches": 68.6,
+      "lines": 82.55
+    },
+    "tools/skill-index/load.py": {
+      "branches": 60.42,
+      "lines": 80.0
+    },
+    "tools/skill-router/route.py": {
+      "branches": 50.0,
+      "lines": 64.81
+    },
+    "tools/skill_index_load.py": {
+      "branches": 50.0,
+      "lines": 91.67
+    },
+    "tools/state_paths.py": {
+      "branches": 83.33,
+      "lines": 91.23
+    },
+    "tools/structured_failure.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/validate/adr_index.py": {
+      "branches": 81.82,
+      "lines": 84.62
+    },
+    "tools/validate/agents.py": {
+      "branches": 66.3,
+      "lines": 71.9
+    },
+    "tools/validate/ci_gate.py": {
+      "branches": 95.83,
+      "lines": 98.95
+    },
+    "tools/validate/contract_parity.py": {
+      "branches": 55.0,
+      "lines": 73.33
+    },
+    "tools/validate/coverage_ratchet.py": {
+      "branches": 100.0,
+      "lines": 98.25
+    },
+    "tools/validate/docs_ssot.py": {
+      "branches": 93.75,
+      "lines": 92.5
+    },
+    "tools/validate/g1_run_expressions.py": {
+      "branches": 70.83,
+      "lines": 81.03
+    },
+    "tools/validate/hygiene.py": {
+      "branches": 92.11,
+      "lines": 88.33
+    },
+    "tools/validate/license_gate.py": {
+      "branches": 72.06,
+      "lines": 82.07
+    },
+    "tools/validate/naming_gate.py": {
+      "branches": 86.67,
+      "lines": 80.28
+    },
+    "tools/validate/private_denylist.py": {
+      "branches": 78.57,
+      "lines": 90.0
+    },
+    "tools/validate/project_stack.py": {
+      "branches": 73.08,
+      "lines": 80.0
+    },
+    "tools/validate/release_coherence.py": {
+      "branches": 61.79,
+      "lines": 71.12
+    },
+    "tools/validate/schema_ssot.py": {
+      "branches": 88.33,
+      "lines": 88.32
+    },
+    "tools/validate/skill_links.py": {
+      "branches": 81.15,
+      "lines": 84.98
+    },
+    "tools/validate/skill_spec.py": {
+      "branches": 49.16,
+      "lines": 66.74
+    },
+    "tools/version/bump.py": {
+      "branches": 45.24,
+      "lines": 59.44
+    },
+    "tools/version/cut_tag.py": {
+      "branches": 52.56,
+      "lines": 64.57
+    },
+    "tools/workspace-router/__init__.py": {
+      "branches": 100.0,
+      "lines": 100.0
+    },
+    "tools/workspace-router/phase_advance.py": {
+      "branches": 65.52,
+      "lines": 84.28
+    },
+    "tools/workspace-router/project_load.py": {
+      "branches": 65.79,
+      "lines": 85.23
+    },
+    "tools/workspace-router/run.py": {
+      "branches": 34.62,
+      "lines": 49.31
+    },
+    "tools/workspace-router/status_bump.py": {
+      "branches": 50.0,
+      "lines": 92.86
+    },
+    "tools/workspace-router/status_io.py": {
+      "branches": 72.22,
+      "lines": 85.15
+    },
+    "tools/workspace-router/task_lifecycle.py": {
+      "branches": 51.79,
+      "lines": 76.5
+    }
+  },
+  "runtime": {
+    "runtime/src/activation.rs": {
+      "functions": 95.65,
+      "lines": 85.71,
+      "regions": 77.16
+    },
+    "runtime/src/bin/mr-mcp.rs": {
+      "functions": 14.29,
+      "lines": 14.18,
+      "regions": 12.96
+    },
+    "runtime/src/bin/mr.rs": {
+      "functions": 94.59,
+      "lines": 78.29,
+      "regions": 75.81
+    },
+    "runtime/src/catalog.rs": {
+      "functions": 70.91,
+      "lines": 78.17,
+      "regions": 75.51
+    },
+    "runtime/src/deny_list.rs": {
+      "functions": 81.48,
+      "lines": 81.28,
+      "regions": 79.56
+    },
+    "runtime/src/doctor.rs": {
+      "functions": 77.05,
+      "lines": 71.81,
+      "regions": 72.52
+    },
+    "runtime/src/doctor/claude.rs": {
+      "functions": 88.46,
+      "lines": 78.68,
+      "regions": 82.1
+    },
+    "runtime/src/doctor/config.rs": {
+      "functions": 80.0,
+      "lines": 77.13,
+      "regions": 78.24
+    },
+    "runtime/src/doctor/cursor.rs": {
+      "functions": 92.31,
+      "lines": 86.03,
+      "regions": 89.9
+    },
+    "runtime/src/doctor/guide.rs": {
+      "functions": 94.74,
+      "lines": 96.75,
+      "regions": 98.55
+    },
+    "runtime/src/doctor/integrity.rs": {
+      "functions": 75.0,
+      "lines": 63.3,
+      "regions": 76.19
+    },
+    "runtime/src/doctor/native.rs": {
+      "functions": 8.33,
+      "lines": 3.04,
+      "regions": 4.04
+    },
+    "runtime/src/doctor/skills.rs": {
+      "functions": 73.68,
+      "lines": 84.32,
+      "regions": 83.23
+    },
+    "runtime/src/doctor/surface.rs": {
+      "functions": 95.0,
+      "lines": 82.52,
+      "regions": 83.5
+    },
+    "runtime/src/harness/install.rs": {
+      "functions": 84.16,
+      "lines": 77.57,
+      "regions": 76.24
+    },
+    "runtime/src/harness/layout.rs": {
+      "functions": 61.54,
+      "lines": 71.21,
+      "regions": 69.39
+    },
+    "runtime/src/harness/verify.rs": {
+      "functions": 100.0,
+      "lines": 76.06,
+      "regions": 75.57
+    },
+    "runtime/src/hook.rs": {
+      "functions": 90.32,
+      "lines": 82.14,
+      "regions": 81.37
+    },
+    "runtime/src/lib.rs": {
+      "functions": 100.0,
+      "lines": 94.76,
+      "regions": 88.92
+    },
+    "runtime/src/lifecycle.rs": {
+      "functions": 73.91,
+      "lines": 71.33,
+      "regions": 72.2
+    },
+    "runtime/src/mcp.rs": {
+      "functions": 83.33,
+      "lines": 69.43,
+      "regions": 60.97
+    },
+    "runtime/src/migrations.rs": {
+      "functions": 85.71,
+      "lines": 76.39,
+      "regions": 73.4
+    },
+    "runtime/src/native_adapter.rs": {
+      "functions": 88.46,
+      "lines": 88.25,
+      "regions": 85.59
+    },
+    "runtime/src/native_audit.rs": {
+      "functions": 91.18,
+      "lines": 92.31,
+      "regions": 88.4
+    },
+    "runtime/src/native_plan.rs": {
+      "functions": 69.23,
+      "lines": 52.12,
+      "regions": 45.89
+    },
+    "runtime/src/native_plan/exec.rs": {
+      "functions": 84.62,
+      "lines": 83.79,
+      "regions": 79.46
+    },
+    "runtime/src/native_plan/state.rs": {
+      "functions": 100.0,
+      "lines": 80.13,
+      "regions": 75.15
+    },
+    "runtime/src/packages.rs": {
+      "functions": 80.0,
+      "lines": 91.92,
+      "regions": 87.13
+    },
+    "runtime/src/plan_run.rs": {
+      "functions": 90.0,
+      "lines": 79.59,
+      "regions": 81.52
+    },
+    "runtime/src/plan_worker.rs": {
+      "functions": 78.95,
+      "lines": 78.21,
+      "regions": 74.06
+    },
+    "runtime/src/plan_worker/evidence.rs": {
+      "functions": 90.0,
+      "lines": 86.46,
+      "regions": 82.8
+    },
+    "runtime/src/plan_worker/receipts.rs": {
+      "functions": 78.38,
+      "lines": 69.22,
+      "regions": 63.64
+    },
+    "runtime/src/plan_worker/receipts/tree.rs": {
+      "functions": 100.0,
+      "lines": 75.65,
+      "regions": 67.73
+    },
+    "runtime/src/plan_worker/schedule.rs": {
+      "functions": 88.89,
+      "lines": 88.98,
+      "regions": 83.52
+    },
+    "runtime/src/plan_worker/transitions.rs": {
+      "functions": 100.0,
+      "lines": 83.8,
+      "regions": 81.4
+    },
+    "runtime/src/plan_worker/worktrees.rs": {
+      "functions": 90.91,
+      "lines": 80.82,
+      "regions": 73.89
+    },
+    "runtime/src/promote.rs": {
+      "functions": 88.46,
+      "lines": 79.63,
+      "regions": 75.9
+    },
+    "runtime/src/registered.rs": {
+      "functions": 46.43,
+      "lines": 41.72,
+      "regions": 39.21
+    },
+    "runtime/src/registered/artifacts.rs": {
+      "functions": 83.33,
+      "lines": 78.42,
+      "regions": 73.71
+    },
+    "runtime/src/registered/operator.rs": {
+      "functions": 100.0,
+      "lines": 93.11,
+      "regions": 90.89
+    },
+    "runtime/src/registered/operator/evidence.rs": {
+      "functions": 92.86,
+      "lines": 91.67,
+      "regions": 85.71
+    },
+    "runtime/src/registered/operator/handlers.rs": {
+      "functions": 77.08,
+      "lines": 72.48,
+      "regions": 70.2
+    },
+    "runtime/src/registered/review.rs": {
+      "functions": 93.33,
+      "lines": 94.5,
+      "regions": 91.17
+    },
+    "runtime/src/registered/toolchain.rs": {
+      "functions": 69.23,
+      "lines": 40.86,
+      "regions": 47.24
+    },
+    "runtime/src/release.rs": {
+      "functions": 94.57,
+      "lines": 90.36,
+      "regions": 82.61
+    },
+    "runtime/src/release_lock.rs": {
+      "functions": 81.25,
+      "lines": 88.63,
+      "regions": 82.23
+    },
+    "runtime/src/render/frontmatter.rs": {
+      "functions": 100.0,
+      "lines": 68.0,
+      "regions": 66.67
+    },
+    "runtime/src/render/mcp.rs": {
+      "functions": 100.0,
+      "lines": 100.0,
+      "regions": 98.25
+    },
+    "runtime/src/render/mod.rs": {
+      "functions": 100.0,
+      "lines": 96.23,
+      "regions": 90.89
+    },
+    "runtime/src/render/profiles.rs": {
+      "functions": 95.65,
+      "lines": 97.47,
+      "regions": 95.02
+    },
+    "runtime/src/render/rules.rs": {
+      "functions": 100.0,
+      "lines": 96.67,
+      "regions": 96.0
+    },
+    "runtime/src/render/skills.rs": {
+      "functions": 91.67,
+      "lines": 90.94,
+      "regions": 84.74
+    },
+    "runtime/src/repair.rs": {
+      "functions": 78.12,
+      "lines": 69.02,
+      "regions": 64.69
+    },
+    "runtime/src/router.rs": {
+      "functions": 92.86,
+      "lines": 94.01,
+      "regions": 92.87
+    },
+    "runtime/src/sandbox.rs": {
+      "functions": 61.54,
+      "lines": 52.9,
+      "regions": 54.35
+    },
+    "runtime/src/surface.rs": {
+      "functions": 91.3,
+      "lines": 82.25,
+      "regions": 78.9
+    },
+    "runtime/src/update.rs": {
+      "functions": 100.0,
+      "lines": 87.2,
+      "regions": 80.54
+    }
+  },
+  "ui": {
+    "ui/src-tauri/src/actions.rs": {
+      "functions": 96.77,
+      "lines": 93.2,
+      "regions": 93.17
+    },
+    "ui/src-tauri/src/advice.rs": {
+      "functions": 80.0,
+      "lines": 92.91,
+      "regions": 92.78
+    },
+    "ui/src-tauri/src/alerts.rs": {
+      "functions": 88.89,
+      "lines": 97.3,
+      "regions": 96.36
+    },
+    "ui/src-tauri/src/cache.rs": {
+      "functions": 66.67,
+      "lines": 86.21,
+      "regions": 84.21
+    },
+    "ui/src-tauri/src/cli.rs": {
+      "functions": 47.06,
+      "lines": 65.22,
+      "regions": 62.55
+    },
+    "ui/src-tauri/src/journal.rs": {
+      "functions": 50.0,
+      "lines": 67.57,
+      "regions": 76.71
+    },
+    "ui/src-tauri/src/learn.rs": {
+      "functions": 83.33,
+      "lines": 89.13,
+      "regions": 89.16
+    },
+    "ui/src-tauri/src/lib.rs": {
+      "functions": 0.0,
+      "lines": 0.0,
+      "regions": 0.0
+    },
+    "ui/src-tauri/src/main.rs": {
+      "functions": 0.0,
+      "lines": 0.0,
+      "regions": 0.0
+    },
+    "ui/src-tauri/src/probe.rs": {
+      "functions": 68.75,
+      "lines": 86.76,
+      "regions": 88.18
+    },
+    "ui/src-tauri/src/report.rs": {
+      "functions": 100.0,
+      "lines": 87.04,
+      "regions": 89.9
+    },
+    "ui/src-tauri/src/status.rs": {
+      "functions": 78.72,
+      "lines": 73.67,
+      "regions": 74.23
+    },
+    "ui/src-tauri/src/tray.rs": {
+      "functions": 33.33,
+      "lines": 27.27,
+      "regions": 30.6
+    },
+    "ui/src-tauri/src/watch.rs": {
+      "functions": 72.73,
+      "lines": 60.29,
+      "regions": 54.95
+    }
+  }
+}

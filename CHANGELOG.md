@@ -6,6 +6,19 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Added
+
+- `make coverage` (`scripts/coverage.sh`): cobertura de Python (ramas y subprocesos, `config/coverage.toml`), del runtime y del panel Tauri, comparada con `config/coverage-baseline.json` por `tools/validate/coverage_ratchet.py`, que falla si un fichero pierde cobertura y da `not_run` si falta un carril ([plan](tasks/plan-tests-unitarios.md)).
+
+### Changed
+
+- `make test` ejecuta la misma suite que la CI (`pytest` desde la raíz).
+- Tests del runtime: los que lanzan `mr` con el entorno vacío conservan `LLVM_PROFILE_FILE`, así la cobertura del runtime deja de perder ejecuciones (78,3% real frente al 59,5% medido antes).
+
+### Removed
+
+- `tools/harness/activation.py` y `tools/harness/base.py`, sin uso desde v11.0.0.
+
 ## [12.9.1] - 2026-12-21
 
 ### Added

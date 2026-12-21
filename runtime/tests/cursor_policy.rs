@@ -1,6 +1,8 @@
 //! N17: a remote Cursor agent that dies before any shell step says nothing about the
 //! installed `beforeShellExecution` hook. The level-C probe reports `blocked`, never
 //! `fail`, so a flaky remote run is not read as a policy regression.
+mod common;
+use common::ClearEnv;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -36,7 +38,7 @@ fn policy_check(policy_exit: u8) -> Value {
         std::env::var("PATH").unwrap_or_default()
     );
     let output = Command::new(env!("CARGO_BIN_EXE_mr"))
-        .env_clear()
+        .env_clear_keep_coverage()
         .env("HOME", temp.path())
         .env("PATH", path)
         .args(["doctor", "--harness", "cursor", "--native", "--json"])

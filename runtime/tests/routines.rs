@@ -3,6 +3,8 @@
 //! no module declared them, so `mr route` did not exist (the grok-build
 //! `route_context` hook always reported "no catalog match") and both routines ended
 //! `blocked`.
+mod common;
+use common::ClearEnv;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -19,7 +21,10 @@ fn repo_root() -> PathBuf {
 
 fn run(binary: &Path, home: &Path, cwd: &Path, args: &[&str]) -> Output {
     let mut command = Command::new(binary);
-    command.env_clear().env("HOME", home).current_dir(cwd);
+    command
+        .env_clear_keep_coverage()
+        .env("HOME", home)
+        .current_dir(cwd);
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }

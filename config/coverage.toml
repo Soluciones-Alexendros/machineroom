@@ -1,0 +1,23 @@
+# Medición de cobertura del producto (plan de tests unitarios, F0).
+# Úsalo con `make coverage`; la CI conserva de momento su `pytest --cov` propio.
+[tool.coverage.run]
+branch = true
+source = ["tools", "skills"]
+omit = [
+  "*/tests/*",
+  "*/test_*.py",
+  "*/conftest.py",
+  "tools/.venv/*",
+]
+# Mide también los validadores y scripts que los tests lanzan como subproceso.
+patch = ["subprocess"]
+parallel = true
+data_file = ".coverage-reports/python/.coverage"
+
+[tool.coverage.report]
+skip_covered = true
+exclude_also = [
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]

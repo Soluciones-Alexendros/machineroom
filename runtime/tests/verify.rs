@@ -5,6 +5,8 @@
 //! `gh release download` and records every attestation call, so tests can prove that an
 //! invalid checksum or `SHA256SUMS` aborts before the attestation runs and that a rejected
 //! attestation aborts before any activation state exists.
+mod common;
+use common::ClearEnv;
 use flate2::{Compression, write::GzEncoder};
 use machineroom_runtime::doctor_fast;
 use serde_json::{Value, json};
@@ -156,7 +158,7 @@ impl Release {
 
     fn mr(&self) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mr"));
-        cmd.env_clear()
+        cmd.env_clear_keep_coverage()
             .env("HOME", &self.home)
             .env("XDG_DATA_HOME", &self.data)
             .env("MR_GH_BIN", self.root.path().join("bin/gh"))

@@ -4,6 +4,8 @@
 //! reaches the network or needs a real GitHub CLI. The fixture publishes local
 //! release archives and records every invocation, which lets the tests prove what
 //! was (and was not) downloaded.
+mod common;
+use common::ClearEnv;
 use flate2::{Compression, write::GzEncoder};
 use machineroom_runtime::migrations;
 use serde_json::{Value, json};
@@ -179,7 +181,7 @@ impl Fixture {
     fn mr(&self) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mr"));
         command
-            .env_clear()
+            .env_clear_keep_coverage()
             .env("HOME", &self.home)
             .env("XDG_DATA_HOME", &self.data)
             .env("MR_GH_BIN", self.root.path().join("bin/gh"))

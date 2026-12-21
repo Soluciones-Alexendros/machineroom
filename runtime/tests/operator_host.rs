@@ -1,3 +1,5 @@
+mod common;
+use common::ClearEnv;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -71,7 +73,7 @@ impl Fixture {
     fn command(&self) -> Command {
         let mut command = Command::new(MR);
         command
-            .env_clear()
+            .env_clear_keep_coverage()
             .env("HOME", self.home())
             .env("SNAPSHOT_DIR", self.snapshots())
             .env("MR_HOST_ROOT", self.host_root())

@@ -1,3 +1,5 @@
+mod common;
+use common::ClearEnv;
 use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -105,7 +107,7 @@ fn installed_run_records_the_bundle_and_rejects_mr_core_after_retirement() {
     );
     let run = || {
         Command::new(home.join(".machineroom/bin/mr"))
-            .env_clear()
+            .env_clear_keep_coverage()
             .env("HOME", home)
             .arg("run")
             .arg(&plan)
@@ -124,7 +126,7 @@ fn installed_run_records_the_bundle_and_rejects_mr_core_after_retirement() {
 
 fn mr(home: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_mr"));
-    cmd.env_clear().env("HOME", home);
+    cmd.env_clear_keep_coverage().env("HOME", home);
     cmd
 }
 

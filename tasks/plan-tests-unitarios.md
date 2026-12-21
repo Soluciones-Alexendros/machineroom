@@ -109,8 +109,11 @@ pierde (H8). Por eso salen al 0% módulos que sí tienen tests (`repair.rs`, `up
 | 23 ficheros entre 60% y 85%       |        |           | `doctor*`, `plan_worker*`, `harness/*`, `surface.rs`, `hook.rs`, `deny_list.rs`…   |
 | 12 ficheros ≥ 85%                 |        |           | `render/*`, `router.rs`, `release_lock.rs`, `packages.rs`, `registered/review.rs`… |
 
-La cifra real se conocerá tras F0 (corregir H8). Los objetivos de la sección 4 se fijan contra
-esa nueva base, no contra esta.
+Tras corregir H8 en F0, la cifra real es **78,3% de líneas, 83,7% de funciones y 75,6% de
+regiones** (tabla de F0). `repair.rs` pasa a 69%, `update.rs` a 87%, `release.rs` a 90% y
+`registered/operator/handlers.rs` a 72%. Los huecos reales que quedan son `doctor/native.rs`
+(3%), `bin/mr-mcp.rs` (14%), `registered/toolchain.rs` (41%), `registered.rs` (42%),
+`native_plan.rs` (52%) y `sandbox.rs` (53%).
 
 ### 2.3 Rust: panel Tauri (`ui/src-tauri/`)
 
@@ -201,24 +204,35 @@ Python y **≥ 90% de líneas y regiones** en Rust.
 Cada fase es un PR independiente con su propio commit de tests; ninguna baja un umbral ya
 alcanzado. Orden por riesgo: primero lo que ejecuta o instala cosas en la máquina del operador.
 
-### F0. Instrumentación y decisiones previas (1 PR, sin tests nuevos)
+### F0. Instrumentación y decisiones previas — hecho
 
-- `[tool.coverage]` en `tools/pyproject.toml`: `source = ["tools", "skills"]`, `branch = true`,
-  `omit` de `*/tests/*`, `test_*.py` y `.venv`, `patch = ["subprocess"]`, `parallel = true`.
-  Comprobar que los `main()` lanzados por subproceso pasan a contar (H3).
-- `make coverage`: Python (`pytest` + `coverage combine` + informe JSON y HTML), Rust runtime y
-  panel (`cargo llvm-cov --json`) y frontend (F4). Informes en `.coverage-reports/`, ignorado.
-- `tools/validate/coverage_ratchet.py`: lee los informes, compara con
-  `config/coverage-baseline.json` (versionado) y falla si un módulo baja; `--update` sube la
-  base cuando mejora. Así el umbral solo puede subir.
-- Unificar `make test` con la suite de la CI (H5).
-- Corregir H8: helper `mr_command()` en `runtime/tests/common/` que haga `env_clear()` y
-  reenvíe `LLVM_PROFILE_FILE` si existe; usarlo en los 12 ficheros. Repetir la medición y
-  sustituir la tabla 2.2 por la cifra real.
-- Decidir H6: borrar `tools/harness/activation.py` y `base.py` si nada los usa, o
-  documentar quién los usa y añadirlos a F2.
-- Aceptación: `make coverage` reproduce las cifras de la sección 2 (más las de subprocesos) y
-  `coverage_ratchet.py` pasa contra la base recién escrita.
+- `config/coverage.toml`: `source = ["tools", "skills"]`, `branch = true`, `omit` de tests y
+  `.venv`, `patch = ["subprocess"]`, `parallel = true`. Fichero propio y no
+  `tools/pyproject.toml` para no cambiar el `pytest --cov` de la CI hasta que el hilo de
+  workflows lo adopte (sección 9). Los `main()` lanzados por subproceso ya cuentan:
+  `hygiene.py` pasa de 55% a 89% y `workspace-router/run.py` de 26% a 46% sin tests nuevos.
+- `make coverage` → `scripts/coverage.sh`: carriles `python`, `runtime` y `ui` con informes en
+  `.coverage-reports/` (ignorado). El frontend se añade en F4. Un carril cuya herramienta falta
+  o cuyos tests fallan no deja informe y sale `not_run` (código 3).
+- `tools/validate/coverage_ratchet.py` + `config/coverage-baseline.json` (versionado, 193
+  ficheros): falla si un fichero baja en cualquier métrica. Admite una caída de 0,1 puntos o de
+  3 elementos del fichero (líneas, ramas, funciones o regiones), lo que sea mayor: dos medidas
+  seguidas del runtime difieren en 1 función de `native_adapter.rs` y de `router.rs` (bucle
+  de supervisión con plazo). `--update` sube la base y nunca la baja; un fichero borrado sale
+  de la comparación. Hacer deterministas esos dos tests queda en F1/F3.
+- `make test` recoge lo mismo que la CI (`pytest` desde la raíz: 932 tests).
+- H8 corregido: `runtime/tests/common/mod.rs` con `env_clear_keep_coverage()`, usado en los 12
+  ficheros. Bajo cobertura pasan los 202 tests y no queda ningún `*.profraw` suelto.
+- H6: `tools/harness/activation.py` y `tools/harness/base.py` retirados (sin ningún import
+  desde v11.0.0; su función vive en `runtime/src/activation.rs`).
+
+Base real tras F0 (sustituye a las cifras de la sección 2 como punto de partida):
+
+| Carril       | Líneas | Ramas / regiones | Funciones                        |
+| ------------ | -----: | ---------------: | -------------------------------- |
+| Python       |  76,7% |      63,8% ramas | 1.125, de ellas 153 sin ejecutar |
+| Runtime Rust |  78,3% |   75,6% regiones | 83,7% (1.333 de 1.593)           |
+| Panel Tauri  |  70,5% |   69,4% regiones | 62,6% (129 de 206)               |
 
 ### F1. Grupo A: seguridad y ejecución
 
