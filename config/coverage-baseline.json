@@ -513,9 +513,9 @@
       "regions": 97.7
     },
     "runtime/src/doctor/claude.rs": {
-      "functions": 88.46,
-      "lines": 80.62,
-      "regions": 83.53
+      "functions": 89.66,
+      "lines": 97.53,
+      "regions": 95.48
     },
     "runtime/src/doctor/config.rs": {
       "functions": 95.45,
