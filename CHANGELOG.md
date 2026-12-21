@@ -6,6 +6,10 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+### Added
+
+- Informe `docs/release/verificacion-local-2026-12-21.md`: pasada local completa (carriles del repo y batería de Omarchy) con la causa de los fallos de las pruebas nativas por los shims de mise y el estado de la instalación real del host.
+
 ## [12.8.0] - 2026-12-20
 
 ### Added
