@@ -10,7 +10,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Security
 
-- `risk_gate.py` (`local-maintenance` 9.0.6): daba R0 (permitir) a comandos peligrosos escritos de otra forma. Ahora reconoce `env` y las opciones de `sudo`/`doas` (`env X=1 rm -rf /`, `sudo -n pacman -Syu`), cualquier forma de `rm` recursivo (`-fr`, `-r -f`, `--recursive`, `--`) y las redirecciones o `tee` a una ruta protegida desde un comando de solo lectura (`cat x > /etc/fstab`).
+- `risk_gate.py` (`local-maintenance` 9.0.6): daba R0 (permitir) a comandos peligrosos escritos de otra forma. Ahora reconoce `env` y las opciones de `sudo`/`doas` (`env X=1 rm -rf /`, `sudo -n pacman -Syu`), cualquier forma de `rm` recursivo (`-fr`, `-r -f`, `--recursive`, `--`) y las redirecciones o `tee` a una ruta protegida desde un comando de solo lectura (`cat x > /etc/fstab`). También clasifica cada orden encadenada con `;`, `&`, `&&`, `||`, `|` o salto de línea y se queda con el riesgo más alto (`true; mkfs.ext4 /dev/sda` es R3), y bloquea `curl … | bash` y `| sudo sh`.
 
 ### Fixed
 

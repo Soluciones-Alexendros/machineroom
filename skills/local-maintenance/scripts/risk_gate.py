@@ -68,8 +68,7 @@ R3_PATTERNS = (
     r"^pacman\s+(-Rdd|--remove\s+--nodeps)",
     r"^apt\s+(purge|remove)\s+.*--force",
     r"^dnf\s+remove\s+.*--nodeps",
-    r"curl\s+.*\|\s*sh",
-    r"wget\s+.*\|\s*sh",
+    r"(?:curl|wget)\s+.*\|\s*(?:(?:sudo|doas)\s+)?(?:ba|da|z)?sh\b",
     r"bash\s+<\s*\(curl",
     r"bash\s+<\s*\(wget",
     r"git\s+push\s+(--force|-f)",
@@ -164,15 +163,58 @@ def _strip_wrappers(cmd: str) -> str:
         text = new
 
 
-def _candidates(cmd: str) -> list[str]:
-    """Comando normalizado + contenido de subshells $(...) y `...`.
+# Shell syntax that may precede a command inside a compound one.
+_COMPOUND_PREFIX_RE = re.compile(r"^(?:[({!]\s*|(?:if|then|elif|else|while|until|do)\s+)+")
 
-    Evita evasion por envoltura: `sudo pacman -Syu`, `env FOO=1 rm -rf /`
-    o `echo $(pacman -Syu)` se clasifican por su contenido real.
+
+def _segments(cmd: str) -> list[str]:
+    """Parte un comando compuesto en ; & && || | y saltos de línea.
+
+    Respeta comillas y escapes, y no confunde `2>&1` ni `&>` con separadores.
+    Con comillas sin cerrar el shell no lo ejecutaría tal cual: se parte sin
+    mirar comillas para no dejar nada oculto.
     """
-    base = _strip_wrappers(cmd)
+    parts: list[str] = []
+    current = ""
+    quote = ""
+    index = 0
+    while index < len(cmd):
+        char = cmd[index]
+        if char == "\\" and quote != "'":
+            current += cmd[index : index + 2]
+            index += 2
+            continue
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char in ";|\n" or (char == "&" and cmd[index - 1 : index] != ">" and cmd[index + 1 : index + 2] != ">"):
+            if char == "|" and current.endswith(">"):  # `>|` es una redirección
+                current += char
+            else:
+                parts.append(current)
+                current = ""
+            index += 1
+            continue
+        current += char
+        index += 1
+    parts.append(current)
+    if quote:
+        parts.extend(re.split(r"[;&|\n]+", cmd))
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _candidates(cmd: str) -> list[str]:
+    """Comando normalizado, sus órdenes encadenadas y el contenido de $(...) y `...`.
+
+    Evita evasion por envoltura: `sudo pacman -Syu`, `env FOO=1 rm -rf /`,
+    `true; rm -rf /` o `echo $(pacman -Syu)` se clasifican por su contenido real.
+    """
     inners = _SUBSHELL_RE.findall(cmd) + _BACKTICK_RE.findall(cmd)
-    return [base] + [_strip_wrappers(i) for i in inners if i.strip()]
+    candidates = [_strip_wrappers(cmd)]
+    for text in (cmd, *inners):
+        candidates.extend(_strip_wrappers(_COMPOUND_PREFIX_RE.sub("", part)) for part in _segments(text))
+    return candidates
 
 
 def touches_protected_path(cmd: str) -> bool:

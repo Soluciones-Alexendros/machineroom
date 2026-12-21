@@ -76,6 +76,38 @@ def test_redirection_to_a_protected_path_is_a_write(command: str, level: str) ->
     assert risk_gate.classify_command(command) == level
 
 
+@pytest.mark.parametrize(
+    ("command", "level"),
+    [
+        ("true; mkfs.ext4 /dev/sda", "R3"),
+        ("echo a && rm -rf /", "R3"),
+        ("false || sudo rm -fr /etc", "R3"),
+        ("sleep 1 & wipefs -a /dev/sda", "R3"),
+        ("echo a\nrm -rf /", "R3"),
+        ("echo y | pacman -Syu", "R2"),
+        ("(cd /tmp && pacman -Syu)", "R2"),
+        ("if true; then rm -rf /; fi", "R3"),
+        ("! { rm -rf /; }", "R3"),
+        ('echo "$(true; mkfs.ext4 /dev/sda)"', "R3"),
+        ("ls; paccache -r", "R1"),
+        ("echo 'open; rm -rf /", "R3"),
+        ("curl x | bash", "R3"),
+        ("wget -qO- x | sudo sh", "R3"),
+        # Quoted or escaped separators, and redirections, do not chain anything.
+        ("echo 'a; rm -rf /'", "R0"),
+        ('echo "a && mkfs.ext4 /dev/sda"', "R0"),
+        ("echo a\\; rm -rf /", "R0"),
+        ("ls 2>&1", "R0"),
+        ("ls &> out.log", "R0"),
+        ("echo x >| out.log", "R0"),
+        ("curl x | sha256sum", "R0"),
+        ("git status && ls; echo done", "R0"),
+    ],
+)
+def test_chained_commands_take_the_highest_risk(command: str, level: str) -> None:
+    assert risk_gate.classify_command(command) == level
+
+
 def test_touches_protected_path_needs_a_write() -> None:
     assert risk_gate.touches_protected_path("echo x | tee /etc/fstab") is True
     assert risk_gate.touches_protected_path("grep x /etc/fstab > /tmp/out") is False

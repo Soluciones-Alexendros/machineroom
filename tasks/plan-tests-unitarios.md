@@ -268,9 +268,9 @@ Pendiente, para F5: `registered.rs` (66%), `registered/toolchain.rs` (73%) y `sa
 llegan al objetivo. Lo que falta corre dentro de bubblewrap con un scope de systemd, y hoy solo lo
 ejecuta `scripts/tests/test_toolchain_scope.sh`, que necesita el binario estático.
 
-`risk_gate.py` sigue sin separar órdenes encadenadas (`true; mkfs.ext4 /dev/sda` da R0) y su regla
-R1 para `rm` en `/tmp/` nunca se aplica a `rm -rf /tmp/x`, que es R3. Son decisiones de política
-del operador y no se han cambiado.
+`risk_gate.py` clasifica cada orden encadenada por separado, por decisión del operador
+(2026-12-21). Su regla R1 para `rm` en `/tmp/` nunca se aplica a `rm -rf /tmp/x`, que es R3: es una
+decisión de política y no se ha cambiado.
 
 ### F2. Grupo B: instalación, actualización y ciclo de vida — hecho (v12.9.3)
 
