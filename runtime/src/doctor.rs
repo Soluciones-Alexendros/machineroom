@@ -553,6 +553,20 @@ fn legacy_links(harness: &str, target: &Path, source: &Path, home: &Path, names:
             format!("{harness} is not installed at {}", target.display()),
         );
     }
+    // A skills directory shared with other tools, without any catalog id, is
+    // not a MachineRoom install: the harness was never installed or was removed.
+    if !names
+        .iter()
+        .any(|name| fs::symlink_metadata(destination.join(name)).is_ok())
+    {
+        return report(
+            "not_applicable",
+            format!(
+                "{harness} has no MachineRoom skills at {}",
+                destination.display()
+            ),
+        );
+    }
     let mut relative = 0;
     for name in names {
         let link = destination.join(name);

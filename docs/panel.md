@@ -251,6 +251,10 @@ npm i -g playwright && npx playwright install chromium
 NODE_PATH="$(npm root -g)" node --test ui/tests/*.test.mjs
 ```
 
+En Omarchy, `bash scripts/test-omarchy.sh` lanza todo lo anterior y además el panel real
+(`scripts/tests/test_panel_desktop.sh`); las pruebas manuales del escritorio están en
+[pruebas-omarchy.md](pruebas-omarchy.md).
+
 ## Instalar en Arch
 
 ```bash

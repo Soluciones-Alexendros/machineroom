@@ -195,6 +195,18 @@ fn healthy_install_passes_and_freezes_the_report_schema() {
 }
 
 #[test]
+fn foreign_skills_directory_without_catalog_ids_is_not_an_install() {
+    let scratch = Scratch::new();
+    scratch.healthy();
+    let skills = scratch.target().join(".cursor/skills");
+    fs::remove_dir_all(&skills).unwrap();
+    fs::create_dir_all(skills.join("someone-elses-skill")).unwrap();
+    let (report, _) = doctor::report(&scratch.options()).unwrap();
+    let link = by_id(&report, "grok-build-skill-links");
+    assert_eq!(link["outcome"], "not_applicable", "{link}");
+}
+
+#[test]
 fn broken_install_lists_every_deviation() {
     let scratch = Scratch::new();
     scratch.healthy();
