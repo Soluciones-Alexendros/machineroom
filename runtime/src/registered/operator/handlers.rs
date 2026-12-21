@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+mod tests;
+
 const MAX_FILES: u64 = 10_000;
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_METADATA: u64 = 1024 * 1024;
@@ -274,10 +277,7 @@ fn create_snapshot(repo: &Path, params: &Value, timeout: u64) -> Result<Output> 
         .map(str::to_owned)
         .unwrap_or_else(generate_snapshot_id);
     let id = snapshot_id(&id)?.to_owned();
-    let store = snapshot_directory(params)?;
-    fs::create_dir_all(&store)?;
-    let directory = store.join(&id);
-    fs::create_dir(&directory)?;
+    // Validated first: a rejected request must not leave a directory that blocks its id.
     let sources: Vec<String> = params["sources"]
         .as_array()
         .into_iter()
@@ -289,6 +289,10 @@ fn create_snapshot(repo: &Path, params: &Value, timeout: u64) -> Result<Output> 
                 .ok_or_else(|| "snapshot sources must be paths".into())
         })
         .collect::<Result<_>>()?;
+    let store = snapshot_directory(params)?;
+    fs::create_dir_all(&store)?;
+    let directory = store.join(&id);
+    fs::create_dir(&directory)?;
     let archive = directory.join("data.tar.gz");
     let (archive_sha256, archive_bytes) = match write_snapshot(&sources, &archive, timeout) {
         Ok(result) => result,

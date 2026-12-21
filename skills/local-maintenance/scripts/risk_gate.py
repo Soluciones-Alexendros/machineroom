@@ -52,6 +52,8 @@ PROTECTED_PATHS = (
 )
 
 R3_PATTERNS = (
+    # Recursive rm in any flag spelling: -fr, -r -f, -rfv, --recursive, "--".
+    r"^rm\s+(?:-\S*\s+)*(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\s+(?:-\S*\s+)*[/*~]",
     r"^rm\s+(-rf?\s+)?/",
     r"^rm\s+(-rf?\s+)?\*",
     r"^rm\s+(-rf?\s+)?~",
@@ -66,8 +68,7 @@ R3_PATTERNS = (
     r"^pacman\s+(-Rdd|--remove\s+--nodeps)",
     r"^apt\s+(purge|remove)\s+.*--force",
     r"^dnf\s+remove\s+.*--nodeps",
-    r"curl\s+.*\|\s*sh",
-    r"wget\s+.*\|\s*sh",
+    r"(?:curl|wget)\s+.*\|\s*(?:(?:sudo|doas)\s+)?(?:ba|da|z)?sh\b",
     r"bash\s+<\s*\(curl",
     r"bash\s+<\s*\(wget",
     r"git\s+push\s+(--force|-f)",
@@ -144,8 +145,11 @@ def matches_pattern(cmd: str, patterns: tuple[str, ...]) -> bool:
 
 _SUBSHELL_RE = re.compile(r"\$\((.*?)\)")
 _BACKTICK_RE = re.compile(r"`(.*?)`")
-_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+")
-_SUDO_PREFIX_RE = re.compile(r"^(sudo|doas|run0|command|builtin)\s+")
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]*\s+")
+# Wrapper plus its own flags; the listed short flags of sudo/doas/env take a value.
+_SUDO_PREFIX_RE = re.compile(r"^(?:(?:sudo|doas|run0|env)(?:\s+(?:-[ugCDhpRrTtUS]\s+\S+|-\S+))*|command|builtin)\s+")
+# Files a redirection (>, >>, >|, &>) or tee writes to.
+_WRITE_TARGET_RE = re.compile(r"(?:>[>|]?|\btee\s+(?:-\S+\s+)*)\s*[\"']?([^\s\"'|;&<>]+)")
 
 
 def _strip_wrappers(cmd: str) -> str:
@@ -159,15 +163,58 @@ def _strip_wrappers(cmd: str) -> str:
         text = new
 
 
-def _candidates(cmd: str) -> list[str]:
-    """Comando normalizado + contenido de subshells $(...) y `...`.
+# Shell syntax that may precede a command inside a compound one.
+_COMPOUND_PREFIX_RE = re.compile(r"^(?:[({!]\s*|(?:if|then|elif|else|while|until|do)\s+)+")
 
-    Evita evasion por envoltura: `sudo pacman -Syu`, `env FOO=1 rm -rf /`
-    o `echo $(pacman -Syu)` se clasifican por su contenido real.
+
+def _segments(cmd: str) -> list[str]:
+    """Parte un comando compuesto en ; & && || | y saltos de línea.
+
+    Respeta comillas y escapes, y no confunde `2>&1` ni `&>` con separadores.
+    Con comillas sin cerrar el shell no lo ejecutaría tal cual: se parte sin
+    mirar comillas para no dejar nada oculto.
     """
-    base = _strip_wrappers(cmd)
+    parts: list[str] = []
+    current = ""
+    quote = ""
+    index = 0
+    while index < len(cmd):
+        char = cmd[index]
+        if char == "\\" and quote != "'":
+            current += cmd[index : index + 2]
+            index += 2
+            continue
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char in ";|\n" or (char == "&" and cmd[index - 1 : index] != ">" and cmd[index + 1 : index + 2] != ">"):
+            if char == "|" and current.endswith(">"):  # `>|` es una redirección
+                current += char
+            else:
+                parts.append(current)
+                current = ""
+            index += 1
+            continue
+        current += char
+        index += 1
+    parts.append(current)
+    if quote:
+        parts.extend(re.split(r"[;&|\n]+", cmd))
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _candidates(cmd: str) -> list[str]:
+    """Comando normalizado, sus órdenes encadenadas y el contenido de $(...) y `...`.
+
+    Evita evasion por envoltura: `sudo pacman -Syu`, `env FOO=1 rm -rf /`,
+    `true; rm -rf /` o `echo $(pacman -Syu)` se clasifican por su contenido real.
+    """
     inners = _SUBSHELL_RE.findall(cmd) + _BACKTICK_RE.findall(cmd)
-    return [base] + [_strip_wrappers(i) for i in inners if i.strip()]
+    candidates = [_strip_wrappers(cmd)]
+    for text in (cmd, *inners):
+        candidates.extend(_strip_wrappers(_COMPOUND_PREFIX_RE.sub("", part)) for part in _segments(text))
+    return candidates
 
 
 def touches_protected_path(cmd: str) -> bool:
@@ -175,8 +222,12 @@ def touches_protected_path(cmd: str) -> bool:
 
     Solo considera escrita la línea de comandos si contiene redirecciones
     de salida (>, >>, | tee), o si es explícitamente un editor/escritor.
-    Comandos de solo lectura como cat, grep, head, ls no se clasifican.
+    Comandos de solo lectura como cat, grep, head, ls no se clasifican, salvo
+    que redirijan su salida a una ruta protegida.
     """
+    if any(target.startswith(PROTECTED_PATHS) for target in _WRITE_TARGET_RE.findall(cmd)):
+        return True
+
     # Whitelist de comandos de solo lectura que no deberían clasificar como R2
     read_only_cmds = (
         "cat",
