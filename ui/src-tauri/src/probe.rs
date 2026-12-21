@@ -87,6 +87,8 @@ impl Source for Installed {
 struct State {
     snapshot: Option<Snapshot>,
     requested: bool,
+    /// Hay una comprobación completa en marcha (empezó antes de lo que se pida ahora).
+    full_running: bool,
     full_done: u64,
     stop: bool,
 }
@@ -116,11 +118,17 @@ impl Prober {
         wake.notify_all();
     }
 
+    /// ¿Hay una comprobación completa pedida que aún no ha empezado?
+    pub fn requested(&self) -> bool {
+        self.inner.0.lock().unwrap().requested
+    }
+
     /// Pide una comprobación completa y espera a que termine (máx. `timeout`).
     pub fn refresh_blocking(&self, timeout: Duration) -> Option<Snapshot> {
         let (lock, wake) = &*self.inner;
         let mut state = lock.lock().unwrap();
-        let target = state.full_done + 1;
+        // La que ya está en marcha puede haber leído el estado de antes.
+        let target = state.full_done + 1 + u64::from(state.full_running);
         state.requested = true;
         wake.notify_all();
         let deadline = Instant::now() + timeout;
@@ -177,6 +185,7 @@ impl Prober {
             let work = due(now, last_fast, last_full, requested, &schedule);
             let runtime = source.runtime();
             if work == Work::Full {
+                lock.lock().unwrap().full_running = true;
                 report = source.full(&runtime);
                 last_full = Some(now);
             }
@@ -200,6 +209,7 @@ impl Prober {
                 state.snapshot = Some(next.clone());
                 if work == Work::Full {
                     state.full_done += 1;
+                    state.full_running = false;
                 }
                 changed || work == Work::Full
             };

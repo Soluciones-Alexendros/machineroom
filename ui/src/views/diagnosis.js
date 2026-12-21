@@ -4,6 +4,7 @@
 import * as dialog from "../action-dialog.js";
 import * as api from "../api.js";
 import { copy } from "../clipboard.js";
+import { shell } from "../dom.js";
 import * as store from "../store.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -66,7 +67,7 @@ function copyButton(label, text) {
 }
 
 function commandBlock(label, argvOrText) {
-  const text = Array.isArray(argvOrText) ? argvOrText.join(" ") : argvOrText;
+  const text = Array.isArray(argvOrText) ? shell(argvOrText) : argvOrText;
   return el(
     "div",
     { class: "command" },
@@ -227,13 +228,25 @@ function render(snapshot) {
   $("#diag-delta").textContent = parts.length
     ? `Desde la comprobación anterior: ${parts.join(" · ")}`
     : "";
-  focusFromHash();
+  showLinked();
 }
 
+// Ficha enlazada que falta por enseñar. Se enseña una vez por navegación: cada
+// repintado (al escribir en el buscador, con cada comprobación) no debe volver
+// a llevarse el foco.
+let linked = null;
+
 /** `#/diagnostico/<piloto>/<check>` abre y enseña ese check. */
-function focusFromHash() {
+function followHash() {
   const [, route, lamp, check] = location.hash.split("/");
-  if (route !== "diagnostico" || !lamp || !check) return;
+  linked = route === "diagnostico" && lamp && check ? { lamp, check } : null;
+  showLinked();
+}
+
+function showLinked() {
+  if (!linked || !store.get()) return;
+  const { lamp, check } = linked;
+  linked = null;
   let row = document.getElementById(`check-${lamp}--${check}`);
   if (!row && filter !== "all") {
     setFilter("all");
@@ -281,6 +294,17 @@ export { copyReport };
 export function setup() {
   for (const button of document.querySelectorAll("[data-filter]")) {
     button.addEventListener("click", () => setFilter(button.dataset.filter));
+    button.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+        event.key
+      ];
+      if (!step) return;
+      event.preventDefault();
+      const all = [...document.querySelectorAll("[data-filter]")];
+      const next = all[(all.indexOf(button) + step + all.length) % all.length];
+      setFilter(next.dataset.filter);
+      next.focus();
+    });
   }
   $("#diag-search").addEventListener("input", (event) => {
     query = normalize(event.target.value.trim());
@@ -290,8 +314,9 @@ export function setup() {
   $("#copy-report").addEventListener("click", () => copyReport("markdown"));
   $("#copy-json").addEventListener("click", () => copyReport("json"));
   document.addEventListener("machineroom:route", (event) => {
-    if (event.detail === "diagnostico") focusFromHash();
+    if (event.detail === "diagnostico") followHash();
   });
   setFilter(filter);
   store.subscribe(render);
+  followHash();
 }

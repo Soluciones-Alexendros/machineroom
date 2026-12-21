@@ -508,49 +508,49 @@
       "regions": 97.58
     },
     "runtime/src/doctor.rs": {
-      "functions": 77.05,
-      "lines": 71.81,
-      "regions": 72.52
+      "functions": 96.83,
+      "lines": 98.94,
+      "regions": 97.7
     },
     "runtime/src/doctor/claude.rs": {
-      "functions": 88.46,
-      "lines": 78.68,
-      "regions": 82.1
+      "functions": 89.66,
+      "lines": 97.53,
+      "regions": 95.48
     },
     "runtime/src/doctor/config.rs": {
-      "functions": 80.0,
-      "lines": 77.13,
-      "regions": 78.24
+      "functions": 95.45,
+      "lines": 99.2,
+      "regions": 98.72
     },
     "runtime/src/doctor/cursor.rs": {
       "functions": 92.31,
-      "lines": 86.03,
-      "regions": 89.9
+      "lines": 96.71,
+      "regions": 96.27
     },
     "runtime/src/doctor/guide.rs": {
       "functions": 94.74,
-      "lines": 96.75,
-      "regions": 98.55
+      "lines": 97.4,
+      "regions": 99.13
     },
     "runtime/src/doctor/integrity.rs": {
-      "functions": 75.0,
-      "lines": 63.3,
-      "regions": 76.19
+      "functions": 100.0,
+      "lines": 100.0,
+      "regions": 100.0
     },
     "runtime/src/doctor/native.rs": {
-      "functions": 8.33,
-      "lines": 3.04,
-      "regions": 4.04
+      "functions": 100.0,
+      "lines": 98.7,
+      "regions": 96.5
     },
     "runtime/src/doctor/skills.rs": {
-      "functions": 73.68,
-      "lines": 84.32,
-      "regions": 83.23
+      "functions": 100.0,
+      "lines": 100.0,
+      "regions": 98.39
     },
     "runtime/src/doctor/surface.rs": {
       "functions": 95.0,
-      "lines": 82.52,
-      "regions": 83.5
+      "lines": 99.19,
+      "regions": 98.3
     },
     "runtime/src/harness/install.rs": {
       "functions": 88.89,
@@ -771,8 +771,8 @@
   "ui": {
     "ui/src-tauri/src/actions.rs": {
       "functions": 96.77,
-      "lines": 93.2,
-      "regions": 93.17
+      "lines": 93.53,
+      "regions": 93.72
     },
     "ui/src-tauri/src/advice.rs": {
       "functions": 80.0,
@@ -780,24 +780,29 @@
       "regions": 92.78
     },
     "ui/src-tauri/src/alerts.rs": {
-      "functions": 88.89,
-      "lines": 97.3,
-      "regions": 96.36
+      "functions": 100.0,
+      "lines": 100.0,
+      "regions": 100.0
     },
     "ui/src-tauri/src/cache.rs": {
-      "functions": 66.67,
-      "lines": 86.21,
-      "regions": 84.21
+      "functions": 83.33,
+      "lines": 96.55,
+      "regions": 91.23
     },
     "ui/src-tauri/src/cli.rs": {
-      "functions": 47.06,
-      "lines": 65.22,
-      "regions": 62.55
+      "functions": 82.35,
+      "lines": 96.38,
+      "regions": 95.63
+    },
+    "ui/src-tauri/src/commands.rs": {
+      "functions": 100.0,
+      "lines": 100.0,
+      "regions": 98.36
     },
     "ui/src-tauri/src/journal.rs": {
-      "functions": 50.0,
-      "lines": 67.57,
-      "regions": 76.71
+      "functions": 100.0,
+      "lines": 97.3,
+      "regions": 94.59
     },
     "ui/src-tauri/src/learn.rs": {
       "functions": 83.33,
@@ -815,29 +820,29 @@
       "regions": 0.0
     },
     "ui/src-tauri/src/probe.rs": {
-      "functions": 68.75,
-      "lines": 86.76,
-      "regions": 88.18
+      "functions": 76.47,
+      "lines": 91.49,
+      "regions": 92.95
     },
     "ui/src-tauri/src/report.rs": {
       "functions": 100.0,
-      "lines": 87.04,
-      "regions": 89.9
+      "lines": 94.2,
+      "regions": 96.27
     },
     "ui/src-tauri/src/status.rs": {
-      "functions": 78.72,
-      "lines": 73.67,
-      "regions": 74.23
+      "functions": 97.87,
+      "lines": 95.74,
+      "regions": 95.35
     },
     "ui/src-tauri/src/tray.rs": {
       "functions": 33.33,
-      "lines": 27.27,
-      "regions": 30.6
+      "lines": 36.36,
+      "regions": 38.81
     },
     "ui/src-tauri/src/watch.rs": {
-      "functions": 72.73,
-      "lines": 60.29,
-      "regions": 54.95
+      "functions": 100.0,
+      "lines": 97.06,
+      "regions": 96.7
     }
   }
 }

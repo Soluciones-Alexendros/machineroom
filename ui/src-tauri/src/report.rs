@@ -13,11 +13,25 @@ fn led_word(led: Led) -> &'static str {
 }
 
 fn shorten(text: &str, home: &str) -> String {
-    if home.len() > 1 {
-        text.replace(home, "~")
-    } else {
-        text.to_owned()
+    let home = home.trim_end_matches('/');
+    if home.is_empty() {
+        return text.to_owned();
     }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(home) {
+        let after = &rest[at + home.len()..];
+        // `/home/anabel` no es el `$HOME` de `/home/ana`.
+        let inside = after
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '-'));
+        out.push_str(&rest[..at]);
+        out.push_str(if inside { home } else { "~" });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Markdown legible: un apartado por piloto con lo que no pasa y su remedio.

@@ -255,6 +255,7 @@ fn integrity() -> Finding {
 /// `mr doctor --fast` en un piloto por agente más el del runtime.
 pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> {
     let all = findings(report);
+    let reported = report["checks"].is_array();
     let owned = |finding: &Finding| {
         GROUPS.iter().any(|group| {
             group
@@ -274,6 +275,18 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
         .filter(|finding| !owned(finding) && !finding.id.starts_with("codex-"))
         .cloned()
         .collect();
+    if !reported {
+        runtime.push(Finding {
+            id: "doctor-report".into(),
+            outcome: "not_run".into(),
+            severity: "error".into(),
+            detail: "mr doctor no devolvió un informe".into(),
+            title: Some("Comprobación completa".into()),
+            why: Some("Sin el informe de `mr doctor` no se sabe cómo están los agentes.".into()),
+            doc: Some("docs/harness-setup.md#arneses-y-destinos".into()),
+            fix: None,
+        });
+    }
     match fast["outcome"].as_str() {
         Some("pass") => {}
         Some(outcome) => runtime.push(Finding {
@@ -331,6 +344,16 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
             })
             .cloned()
             .collect();
+        if !reported {
+            mine.push(Finding {
+                id: format!("{}-unchecked", group.id),
+                outcome: "not_run".into(),
+                severity: "warning".into(),
+                detail: "Sin comprobar: mr doctor no devolvió un informe".into(),
+                title: Some("Sin comprobar".into()),
+                ..Finding::default()
+            });
+        }
         let missing = group.install_check.is_some_and(|id| {
             mine.iter()
                 .any(|finding| finding.id == id && finding.outcome == "not_applicable")
@@ -357,7 +380,7 @@ pub fn classify(report: &Value, fast: &Value, activity: &Activity) -> Vec<Lamp> 
             });
         }
         // El terminal de Grok Build lee el catálogo de Claude Code (ADR-0033).
-        if group.id == "grok-build" && claude_catalog.as_deref() != Some("pass") {
+        if reported && group.id == "grok-build" && claude_catalog.as_deref() != Some("pass") {
             mine.push(Finding {
                 id: "grok-build-catalog".into(),
                 outcome: "not_installed".into(),

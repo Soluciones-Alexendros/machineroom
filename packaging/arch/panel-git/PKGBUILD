@@ -1,7 +1,7 @@
 # Panel de estado de MachineRoom (Tauri 2) desde la rama de desarrollo.
 # Lee el runtime instalado por `machineroom` / `machineroom-git` y no lo sustituye.
 pkgname=machineroom-panel-git
-pkgver=12.10.2.r0.g000000000
+pkgver=12.10.3.r0.g000000000
 pkgrel=1
 pkgdesc='MachineRoom status panel: per-agent LEDs and documentation (Tauri 2)'
 arch=('x86_64')

@@ -4,6 +4,7 @@ pub mod advice;
 pub mod alerts;
 pub mod cache;
 pub mod cli;
+pub mod commands;
 pub mod journal;
 pub mod learn;
 pub mod probe;
@@ -46,15 +47,8 @@ async fn machineroom_refresh(
 /// Informe del último estado en `markdown` o `json`, con `$HOME` abreviado.
 #[tauri::command]
 fn machineroom_report(prober: tauri::State<'_, Prober>, format: String) -> Result<String, String> {
-    let snapshot = prober
-        .current()
-        .ok_or("todavía no hay ninguna comprobación")?;
     let home = std::env::var("HOME").unwrap_or_default();
-    match format.as_str() {
-        "markdown" => Ok(report::markdown(&snapshot, &home)),
-        "json" => Ok(report::json(&snapshot, &home)),
-        other => Err(format!("formato desconocido: {other}")),
-    }
+    commands::export(&prober, &format, &home)
 }
 
 /// Evento con cada línea de salida de la acción en marcha.
@@ -65,11 +59,7 @@ pub const ACTION_DONE: &str = "action://done";
 /// Planes de todas las acciones del catálogo, para la vista Mantenimiento.
 #[tauri::command]
 fn machineroom_actions() -> Vec<actions::Plan> {
-    let runtime = actions::runtime();
-    actions::catalog()
-        .iter()
-        .filter_map(|action| action.plan(&runtime).ok())
-        .collect()
+    commands::plans(&actions::runtime())
 }
 
 /// Plan de una acción concreta (p. ej. el `fix` de un check) sin ejecutarla.
@@ -90,23 +80,16 @@ async fn machineroom_action_run(
     let runner = runner.inner().clone();
     let prober = prober.inner().clone();
     let emitter = app.clone();
-    let outcome = tauri::async_runtime::spawn_blocking(move || {
-        runner.run(&action, &actions::runtime(), preview, &|line| {
+    let entry = tauri::async_runtime::spawn_blocking(move || {
+        let paths = (&*actions::runtime(), &*journal::journal_path());
+        commands::run_action(&runner, &prober, paths, &action, preview, &|line| {
             let _ = emitter.emit(ACTION_LINE, line);
         })
     })
     .await
     .map_err(|error| error.to_string())??;
-    let entry = journal::Entry {
-        at: status::now(),
-        outcome: outcome.clone(),
-    };
-    let _ = journal::append(&journal::journal_path(), &entry);
-    if !outcome.preview && outcome.result != actions::ActionResult::Done {
-        prober.request_full();
-    }
     let _ = app.emit(ACTION_DONE, &entry);
-    Ok(outcome)
+    Ok(entry.outcome)
 }
 
 /// Historial de acciones, de la más reciente a la más antigua.
@@ -115,7 +98,6 @@ fn machineroom_journal() -> Vec<journal::Entry> {
     journal::read(&journal::journal_path())
 }
 
-/// Abre el panel. Con `hidden` (autoarranque) empieza en la bandeja, si la hay.
 /// Consejos «Qué hacer ahora», de más a menos urgente.
 #[tauri::command]
 fn machineroom_advice(prober: tauri::State<'_, Prober>) -> Vec<advice::Advice> {
@@ -172,18 +154,14 @@ pub fn run(hidden: bool) {
             let notifier = handle.clone();
             let last = Mutex::new(prober.current());
             prober.spawn(Installed, Schedule::default(), move |snapshot| {
-                let _ = cache::save(&cache_file, snapshot);
-                if let Ok(mut last) = last.lock() {
-                    if let Some(alert) = alerts::worsened(last.as_ref(), snapshot) {
-                        use tauri_plugin_notification::NotificationExt;
-                        let _ = notifier
-                            .notification()
-                            .builder()
-                            .title(alert.title)
-                            .body(alert.body)
-                            .show();
-                    }
-                    *last = Some(snapshot.clone());
+                if let Some(alert) = commands::publish(&last, &cache_file, snapshot) {
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = notifier
+                        .notification()
+                        .builder()
+                        .title(alert.title)
+                        .body(alert.body)
+                        .show();
                 }
                 if let Some(tray) = &tray_icon {
                     tray::update(tray, snapshot);

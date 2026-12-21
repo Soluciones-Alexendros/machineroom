@@ -362,7 +362,11 @@ pub fn execute(argv: &[String], on_line: &(dyn Fn(Line) + Sync)) -> Run {
         let pump = |stream: &'static str, reader: Box<dyn std::io::Read + Send>| {
             let collected = &collected;
             scope.spawn(move || {
-                for text in BufReader::new(reader).lines().map_while(Result::ok) {
+                // Con `lines()`, un byte que no es UTF-8 cerraría la tubería y
+                // mataría al comando a medias (SIGPIPE).
+                for bytes in BufReader::new(reader).split(b'\n').map_while(Result::ok) {
+                    let text = String::from_utf8_lossy(&bytes);
+                    let text = text.strip_suffix('\r').unwrap_or(&text).to_owned();
                     on_line(Line {
                         stream,
                         text: text.clone(),
@@ -386,8 +390,8 @@ pub fn execute(argv: &[String], on_line: &(dyn Fn(Line) + Sync)) -> Run {
     run.outcome = lines
         .iter()
         .rev()
-        .find_map(|line| serde_json::from_str::<Value>(line).ok())
-        .and_then(|value| value["outcome"].as_str().map(str::to_owned));
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(|value| value["outcome"].as_str().map(str::to_owned));
     let skip = lines.len().saturating_sub(TAIL);
     run.tail = lines.into_iter().skip(skip).collect();
     run

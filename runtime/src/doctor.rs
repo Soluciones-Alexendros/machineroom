@@ -711,7 +711,28 @@ fn finalize(checks: &mut [Value], context: &guide::Context) {
     }
 }
 
+/// `mr` restores the default SIGPIPE so that `mr ... | head` ends quietly. The
+/// diagnosis also writes to clients that may already be gone: there a broken pipe
+/// is a finding, not a reason to die without a report. Children still start with
+/// the default action, because `Command` resets it.
+struct IgnoreBrokenPipe(libc::sighandler_t);
+
+impl IgnoreBrokenPipe {
+    fn new() -> Self {
+        // SAFETY: SIG_IGN installs no handler code.
+        Self(unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) })
+    }
+}
+
+impl Drop for IgnoreBrokenPipe {
+    fn drop(&mut self) {
+        // SAFETY: restores the disposition that `new` replaced.
+        unsafe { libc::signal(libc::SIGPIPE, self.0) };
+    }
+}
+
 pub fn report(options: &Options) -> Result<(Value, u8)> {
+    let _broken_pipe = IgnoreBrokenPipe::new();
     let target = options.target.canonicalize()?;
     let source = options
         .source

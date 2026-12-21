@@ -6,6 +6,22 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.10.3] - 2026-12-22
+
+### Fixed
+
+- `mr doctor --native`: un cliente que se cierra a mitad de la consulta (por ejemplo, un Codex sin `app-server`) ya no mata a `mr` sin informe; sale como `blocked`.
+- `mr doctor --harness cursor --native`: si `.cursor/hooks.json` era un enlace, la sonda lo deja como enlace y no como copia. Un `agent` que no responde a `--version` ya no se describe como ausente del `PATH`.
+- Panel: si `mr doctor` no devuelve un informe, los agentes salen en ámbar («Sin comprobar») y el runtime en rojo. Antes salían en verde.
+- Panel: una acción cuya salida no es UTF-8 ya no se corta a medias, y «Comprobar ahora» espera a una comprobación nueva aunque hubiera otra en marcha.
+- Panel: al llegar a Diagnóstico desde un enlace se puede escribir en el buscador; antes cada pulsación devolvía el foco a la ficha. Los filtros se mueven con las flechas.
+- Panel: con un diálogo abierto no se abre otra acción ni la paleta, ni se cambia de vista. Un error al comprobar o al activar el autoarranque se queda a la vista.
+- Panel: el informe exportado solo abrevia tu `$HOME`, no rutas que empiezan igual (`/home/ana` y `/home/anabel`); los comandos copiados llevan comillas si hacen falta; el autoarranque escapa `%` y las rutas XDG relativas se ignoran.
+
+### Changed
+
+- Tests del grupo D del [plan](tasks/plan-tests-unitarios.md) (F4): `mr doctor` y panel. La lógica de los comandos del panel vive en `ui/src-tauri/src/commands.rs`, sin ventana.
+
 ## [12.10.2] - 2026-12-22
 
 ### Fixed

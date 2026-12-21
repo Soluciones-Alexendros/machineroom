@@ -92,6 +92,7 @@ export async function refresh() {
   try {
     store.set(await api.refresh());
   } catch (error) {
+    latest = null; // lo que hay en pantalla ya no es ese snapshot
     renderError(String(error?.message ?? error));
   } finally {
     busy = false;
