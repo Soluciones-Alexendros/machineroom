@@ -373,7 +373,7 @@ fn merge_settings(repo: &Path, spec: &Spec, source: &Path) -> Result<Vec<Value>>
             String::new()
         };
         let after = match target.kind {
-            SettingsKind::Json => merge_json_mcp(&before, &snippet)?,
+            SettingsKind::Json => merge_json_mcp(&before, &snippet, None)?,
             SettingsKind::OpenCode => merge_opencode(&before, &snippet)?,
             SettingsKind::Toml => merge_toml_mcp(&before, &snippet)?,
         };
@@ -448,8 +448,16 @@ fn owned_label(kind: &SettingsKind) -> &'static str {
     }
 }
 
-fn merge_json_mcp(before: &str, snippet: &[u8]) -> Result<String> {
-    let owned = owned_json_server(snippet)?;
+/// A server entry written by an older MachineRoom with the legacy command.
+fn legacy_server(existing: &Value) -> bool {
+    existing["command"].as_str() == Some(crate::render::mcp::LEGACY_MCP_COMMAND)
+}
+
+fn merge_json_mcp(before: &str, snippet: &[u8], command: Option<&str>) -> Result<String> {
+    let mut owned = owned_json_server(snippet)?;
+    if let Some(command) = command {
+        owned["command"] = json!(command);
+    }
     let mut document = parse_json_object(before)?;
     let servers = document
         .entry("mcpServers")
@@ -457,6 +465,9 @@ fn merge_json_mcp(before: &str, snippet: &[u8]) -> Result<String> {
         .as_object_mut()
         .ok_or("mcpServers must be an object")?;
     match servers.get("machineroom") {
+        Some(existing) if legacy_server(existing) => {
+            servers.insert("machineroom".into(), owned);
+        }
         Some(existing) if existing != &owned => {
             return Err("settings conflict: mcpServers.machineroom already differs".into());
         }
@@ -477,6 +488,9 @@ fn merge_opencode(before: &str, snippet: &[u8]) -> Result<String> {
         .as_object_mut()
         .ok_or("mcp must be an object")?;
     match servers.get("machineroom") {
+        Some(existing) if legacy_server(existing) => {
+            servers.insert("machineroom".into(), owned);
+        }
         Some(existing) if existing != &owned => {
             return Err("settings conflict: mcp.machineroom already differs".into());
         }
@@ -491,6 +505,9 @@ fn merge_opencode(before: &str, snippet: &[u8]) -> Result<String> {
 fn merge_toml_mcp(before: &str, snippet: &[u8]) -> Result<String> {
     let block = toml_block(std::str::from_utf8(snippet).map_err(|_| "MCP snippet must be UTF-8")?)?;
     if let Ok(existing) = toml_block(before) {
+        if existing.contains(crate::render::mcp::LEGACY_MCP_COMMAND) {
+            return Ok(ensure_newline(&before.replacen(&existing, &block, 1)));
+        }
         if existing != block {
             return Err("settings conflict: mcp_servers.machineroom already differs".into());
         }
@@ -547,7 +564,19 @@ pub fn merge_claude_mcp(
     } else {
         String::new()
     };
-    let after = merge_json_mcp(&before, &snippet)?;
+    // `~/.claude.json` is read by Claude Code and Grok from any directory: the
+    // absolute runtime path works there without any variable expansion.
+    let absolute = if user {
+        Some(
+            std::path::absolute(source.join("bin/mr-mcp"))?
+                .to_str()
+                .ok_or("runtime MCP path must be UTF-8")?
+                .to_owned(),
+        )
+    } else {
+        None
+    };
+    let after = merge_json_mcp(&before, &snippet, absolute.as_deref())?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -582,7 +611,13 @@ pub fn restore_claude_mcp(record: &Value) -> Result<bool> {
         }
     } else {
         let stripped = strip_owned(&current, &SettingsKind::Json)?;
-        fs::write(&path, stripped)?;
+        // The file predates MachineRoom: keep it valid JSON for its client
+        // instead of leaving a 0-byte `~/.claude.json`.
+        if stripped.trim().is_empty() {
+            fs::write(&path, "{}\n")?;
+        } else {
+            fs::write(&path, stripped)?;
+        }
     }
     Ok(true)
 }

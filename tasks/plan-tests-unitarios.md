@@ -319,7 +319,7 @@ Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
 `status.yaml` admite un solo plan activo y ninguna orden lo cerraba; el operador decidió añadir
 `mr plan close`, que entra en esta misma fase.
 
-### F4. Grupo D: diagnóstico y panel — hecho (v12.10.2)
+### F4. Grupo D: diagnóstico y panel — hecho (v12.10.3)
 
 - `runtime/src/doctor*.rs`: cada comprobación con su caso verde, ámbar (aviso) y rojo (error),
   y `--fast`, `--sandbox`, `--native`.
@@ -336,8 +336,7 @@ Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
 - Requisito local: instalar `playwright` para Node (sin sudo) o declarar el carril `not_run`.
 - Resultado: la cobertura JS se midió una vez con `page.coverage`, sin informe permanente ni
   dependencia nueva. Quedan sin cubrir el pegamento de ventana (`lib.rs`, `main.rs` y la
-  construcción de la bandeja en `tray.rs`) y los huecos de `doctor/claude.rs`, que esperan al
-  PR 267 porque toca el mismo fichero.
+  construcción de la bandeja en `tray.rs`).
 
 ### F5. Grupos E, F y G: validadores, scripts de skill y shell
 

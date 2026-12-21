@@ -6,7 +6,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.10.2] - 2026-12-21
+## [12.10.3] - 2026-12-22
 
 ### Fixed
 
@@ -21,6 +21,16 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 ### Changed
 
 - Tests del grupo D del [plan](tasks/plan-tests-unitarios.md) (F4): `mr doctor` y panel. La lógica de los comandos del panel vive en `ui/src-tauri/src/commands.rs`, sin ventana.
+
+## [12.10.2] - 2026-12-22
+
+### Fixed
+
+- El servidor MCP de MachineRoom no arrancaba en Claude Code ni en Grok: el comando `${MACHINEROOM_RUNTIME:-$HOME/...}` no lo expande ninguno de los dos. Los snippets usan ahora `${HOME}/...`, la instalación de usuario escribe la ruta absoluta del runtime en `~/.claude.json` y la reinstalación migra la entrada antigua sin conflicto.
+- `mr doctor --user --native` de Claude Code fallaba siempre: arrancado desde HOME, Claude carga `~/.claude/skills` como skills de usuario (`user=`), no de proyecto.
+- `mr doctor --user` marcaba `claude-code-settings` en fallo en cuanto Claude Code reescribía `~/.claude.json`, su fichero de estado; ahí solo se comprueba la clave de MachineRoom.
+- `mr uninstall --harness claude-code --user` dejaba `~/.claude.json` vacío (0 bytes, JSON inválido) cuando solo contenía la entrada de MachineRoom; ahora queda `{}`.
+- Dos tests (`promote`, `bump.py`) comparaban mensajes de git en inglés y fallaban con git en otro idioma; fijan `LC_ALL=C`.
 
 ## [12.10.1] - 2026-12-21
 

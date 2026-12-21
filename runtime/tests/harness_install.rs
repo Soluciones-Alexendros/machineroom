@@ -596,6 +596,99 @@ fn claude_user_install_omits_the_project_rule() {
 }
 
 #[test]
+fn claude_user_install_writes_an_absolute_mcp_command_and_migrates_the_legacy_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    // A config written by <= 12.9.3: neither Claude Code nor Grok expanded it.
+    fs::write(
+        home.join(".claude.json"),
+        json!({"theme": "dark", "mcpServers": {"machineroom": {
+            "command": "${MACHINEROOM_RUNTIME:-$HOME/.local/share/machineroom/current}/bin/mr-mcp",
+            "args": ["--repo", "."]
+        }}})
+        .to_string(),
+    )
+    .unwrap();
+
+    install_harness(&source, &repo, "claude-code", true, Some(&home), false);
+    let config: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(home.join(".claude.json")).unwrap()).unwrap();
+    let command = config["mcpServers"]["machineroom"]["command"]
+        .as_str()
+        .unwrap();
+    assert!(Path::new(command).is_absolute(), "{command}");
+    assert!(command.ends_with("/bin/mr-mcp"), "{command}");
+    assert!(!command.contains('$'), "{command}");
+    assert_eq!(config["theme"], "dark");
+}
+
+#[test]
+fn claude_user_doctor_tolerates_claude_rewriting_its_own_state_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join(".claude.json"), r#"{"numStartups": 1}"#).unwrap();
+    install_harness(&source, &repo, "claude-code", true, Some(&home), false);
+    // Claude Code updates its own keys on every start.
+    let path = home.join(".claude.json");
+    let mut config: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    config["numStartups"] = json!(2);
+    fs::write(&path, config.to_string()).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .args([
+            "doctor",
+            "--harness",
+            "claude-code",
+            "--user",
+            "--json",
+            "--source",
+        ])
+        .arg(&source)
+        .output()
+        .unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let settings = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["id"] == "claude-code-settings")
+        .unwrap();
+    assert_eq!(settings["outcome"], "pass", "{settings}");
+}
+
+#[test]
+fn claude_user_uninstall_keeps_a_preexisting_config_valid_json() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = claude_fixture(&temp.path().join("source"));
+    let repo = temp.path().join("repo");
+    let home = temp.path().join("home");
+    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join(".claude.json"), "{}\n").unwrap();
+    install_harness(&source, &repo, "claude-code", true, Some(&home), false);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .args(["uninstall", "--harness", "claude-code", "--user", "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let text = fs::read_to_string(home.join(".claude.json")).unwrap();
+    let config: serde_json::Value = serde_json::from_str(&text).expect(&text);
+    assert!(config.get("mcpServers").is_none(), "{text}");
+}
+
+#[test]
 fn claude_uninstall_preserves_other_harnesses_and_restores_mcp() {
     let temp = tempfile::tempdir().unwrap();
     let source = claude_fixture(&temp.path().join("source"));

@@ -498,7 +498,7 @@
       "path": "rendered/claude-code/mcp.json",
       "surface": "claude-code",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "sha256": "b7316e3e36afab3f331de34798426aefe604b69feb5492f52bec8f3969ba76f7",
       "capability": "not_expressible",
       "loss": [
         {
@@ -825,7 +825,7 @@
       "path": "rendered/codex/mcp.toml",
       "surface": "codex",
       "component": "mcp",
-      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588",
+      "sha256": "43261aa3ea261efb52dfa1998ac5416c7a480c16eaf092ec5b8e28a2815f0b7b",
       "capability": "not_expressible",
       "loss": [
         {
@@ -1072,7 +1072,7 @@
       "path": "rendered/cursor/mcp.json",
       "surface": "cursor",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "sha256": "b7316e3e36afab3f331de34798426aefe604b69feb5492f52bec8f3969ba76f7",
       "capability": "not_expressible",
       "loss": [
         {
@@ -1501,7 +1501,7 @@
       "path": "rendered/grok-agents-window/mcp.json",
       "surface": "grok-agents-window",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "sha256": "b7316e3e36afab3f331de34798426aefe604b69feb5492f52bec8f3969ba76f7",
       "capability": "not_expressible",
       "loss": [
         {
@@ -2218,7 +2218,7 @@
       "path": "rendered/grok-tui/mcp.toml",
       "surface": "grok-tui",
       "component": "mcp",
-      "sha256": "ca395d83c75e64e1697f314e5602841ef510c4f9ea8a0ffcaa4dc5dec392b588",
+      "sha256": "43261aa3ea261efb52dfa1998ac5416c7a480c16eaf092ec5b8e28a2815f0b7b",
       "capability": "not_expressible",
       "loss": [
         {
@@ -2983,7 +2983,7 @@
       "path": "rendered/opencode/mcp.json",
       "surface": "opencode",
       "component": "mcp",
-      "sha256": "05617b8df22030f495734725b063e14d86e8024708dd10c14c891e16f5985d0d",
+      "sha256": "b7316e3e36afab3f331de34798426aefe604b69feb5492f52bec8f3969ba76f7",
       "capability": "not_expressible",
       "loss": [
         {

@@ -252,6 +252,212 @@ fn claude_native_discovery_reads_the_client_project_skill_count() {
 }
 
 #[test]
+fn claude_native_discovery_accepts_user_skills_when_started_from_home() {
+    let fixture = Fixture::new();
+    let bin = fixture.root.join("stub-bin");
+    fs::create_dir_all(&bin).unwrap();
+    let stub = bin.join("claude");
+    let skills = fixture.project.join(".claude/skills");
+    let count = fs::read_dir(&skills).unwrap().count();
+    fs::write(
+        &stub,
+        format!(
+            "#!/bin/sh\nlog=\"\"\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --debug-file ]; then log=\"$2\"; shift 2; continue; fi\n  shift\ndone\nprintf '%s\\n' 'Loading skills from: managed=/etc/claude-code/.claude/skills, user={}, project=[]' 'Loaded {count} unique skills ({count} unconditional, managed: 0, user: {count}, project: 0)' > \"$log\"\n",
+            skills.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("HOME", &fixture.home)
+        .env("XDG_CONFIG_HOME", fixture.home.join(".config"))
+        .args([
+            "doctor",
+            "--harness",
+            "claude-code",
+            "--native",
+            "--json",
+            "--target",
+        ])
+        .arg(&fixture.project)
+        .arg("--source")
+        .arg(&fixture.source)
+        .arg("--home")
+        .arg(&fixture.home)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        by_id(&report, "claude-code-native-discovery")["outcome"],
+        "pass",
+        "{report}"
+    );
+}
+
+fn detail_of(fixture: &Fixture, id: &str) -> (String, String) {
+    let (report, _) = doctor::report(&fixture.options()).unwrap();
+    let check = by_id(&report, id);
+    let text = |key: &str| check[key].as_str().unwrap().to_owned();
+    (text("outcome"), text("detail"))
+}
+
+fn manifest_path(fixture: &Fixture) -> PathBuf {
+    fixture
+        .project
+        .join(".claude")
+        .join(machineroom_runtime::harness::install::MANIFEST)
+}
+
+#[test]
+fn claude_settings_check_names_what_is_wrong_with_each_merge() {
+    let fixture = Fixture::new();
+    let path = manifest_path(&fixture);
+    let healthy = fs::read_to_string(&path).unwrap();
+    let original: Value = serde_json::from_str(&healthy).unwrap();
+    let broken = fixture.root.join("broken.json");
+    fs::write(&broken, "{}").unwrap();
+    let record = original["settings"][0].clone();
+    let with = |key: &str, value: Value| {
+        let mut record = record.clone();
+        record[key] = value;
+        serde_json::json!([record])
+    };
+    for (settings, expected) in [
+        (serde_json::json!([]), "missing from manifest"),
+        (serde_json::json!([{}]), "settings path missing"),
+        (
+            with("path", fixture.root.join("gone.json").to_str().into()),
+            "missing settings file",
+        ),
+        (
+            with("path", broken.to_str().into()),
+            "owned settings key missing",
+        ),
+    ] {
+        let mut manifest = original.clone();
+        manifest["settings"] = settings;
+        fs::write(&path, manifest.to_string()).unwrap();
+        let (outcome, detail) = detail_of(&fixture, "claude-code-settings");
+        assert_eq!(outcome, "fail", "{detail}");
+        assert!(detail.contains(expected), "{detail} / {expected}");
+    }
+    fs::write(&path, healthy).unwrap();
+    assert_eq!(detail_of(&fixture, "claude-code-settings").0, "pass");
+}
+
+#[test]
+fn claude_shell_gate_check_runs_the_installed_handler() {
+    let fixture = Fixture::new();
+    let path = fixture.project.join(".claude/settings.json");
+    let healthy = fs::read_to_string(&path).unwrap();
+    let id = "claude-code-shell-gate";
+    let with_command = |command: &str| {
+        let mut document: Value = serde_json::from_str(&healthy).unwrap();
+        for group in document["hooks"]["PreToolUse"].as_array_mut().unwrap() {
+            for handler in group["hooks"].as_array_mut().unwrap() {
+                handler["command"] = command.into();
+            }
+        }
+        document.to_string()
+    };
+    // A gate that allows everything must not pass the diagnosis.
+    let lax = fixture.root.join("lax-gate");
+    fs::write(
+        &lax,
+        "#!/bin/sh\ncat >/dev/null\necho '{\"hookSpecificOutput\":{\"permissionDecision\":\"allow\"}}'\n",
+    )
+    .unwrap();
+    fs::set_permissions(&lax, fs::Permissions::from_mode(0o755)).unwrap();
+    for (settings, expected) in [
+        ("not json".to_owned(), "not JSON"),
+        ("{}".to_owned(), "handler missing"),
+        (with_command(""), "incomplete"),
+        (with_command("/nonexistent/mr"), "allow: No such file"),
+        (
+            with_command(lax.to_str().unwrap()),
+            "deny: decision=allow exit=0, expected deny/2",
+        ),
+    ] {
+        fs::write(&path, settings).unwrap();
+        let (outcome, detail) = detail_of(&fixture, id);
+        assert_eq!(outcome, "fail", "{detail}");
+        assert!(detail.contains(expected), "{detail} / {expected}");
+    }
+    fs::remove_file(&path).unwrap();
+    let (outcome, detail) = detail_of(&fixture, id);
+    assert_eq!(outcome, "fail");
+    assert!(detail.contains("missing .claude/settings.json"), "{detail}");
+
+    let mut manifest: Value =
+        serde_json::from_str(&fs::read_to_string(manifest_path(&fixture)).unwrap()).unwrap();
+    manifest["components"] = "skills".into();
+    fs::write(manifest_path(&fixture), manifest.to_string()).unwrap();
+    assert_eq!(detail_of(&fixture, id).0, "not_applicable");
+}
+
+#[test]
+fn claude_native_discovery_explains_an_unusable_answer() {
+    let fixture = Fixture::new();
+    let bin = fixture.root.join("stub-bin");
+    fs::create_dir_all(&bin).unwrap();
+    let stub = bin.join("claude");
+    let skills = fixture.project.join(".claude/skills");
+    let own = format!("project=[{}]", skills.display());
+    for (lines, exit, outcome, expected) in [
+        ("", 7, "blocked", "exited 7: no session".to_owned()),
+        ("", 0, "blocked", "project skills directory".to_owned()),
+        (
+            "project=[/elsewhere/skills]",
+            0,
+            "fail",
+            "from /elsewhere/skills, expected".to_owned(),
+        ),
+        (own.as_str(), 0, "blocked", "project skill count".to_owned()),
+        (
+            &format!("{own}\nLoaded 1 unique skills (user: 400, project: 1)"),
+            0,
+            "fail",
+            "discovered 1 project skills".to_owned(),
+        ),
+    ] {
+        fs::write(
+            &stub,
+            format!(
+                "#!/bin/sh\n[ \"$2\" = --debug-file ] || exit 9\ncat > \"$3\" <<'LOG'\n{lines}\nLOG\necho 'no session' >&2\nexit {exit}\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env("HOME", &fixture.home)
+            .env("XDG_CONFIG_HOME", fixture.home.join(".config"))
+            .args(["doctor", "--harness", "claude-code", "--native", "--json"])
+            .arg("--target")
+            .arg(&fixture.project)
+            .arg("--source")
+            .arg(&fixture.source)
+            .arg("--home")
+            .arg(&fixture.home)
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let native = by_id(&report, "claude-code-native-discovery");
+        assert_eq!(native["outcome"], outcome, "{native}");
+        let detail = native["detail"].as_str().unwrap();
+        assert!(detail.contains(&expected), "{detail} / {expected}");
+    }
+    let left = fs::read_dir(&fixture.home)
+        .unwrap()
+        .filter_map(|entry| entry.unwrap().file_name().into_string().ok())
+        .filter(|name| name.starts_with("mr-claude-discovery-"))
+        .count();
+    assert_eq!(left, 0, "the probe must not leave its log in HOME");
+}
+
+#[test]
 fn claude_install_keeps_mr_run_and_mcp_blocked_contract() {
     let fixture = Fixture::new();
     let cli = Command::new(env!("CARGO_BIN_EXE_mr"))

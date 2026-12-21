@@ -2,8 +2,17 @@ use super::{Bundle, push_artifact, push_loss};
 use crate::Result;
 use std::path::Path;
 
+/// MCP command written into client configs. Claude Code and Grok expand
+/// `${HOME}` but not a bare `$HOME` nor a nested default such as
+/// `${MACHINEROOM_RUNTIME:-$HOME/...}`; user installs replace it with the
+/// absolute runtime path.
+pub const MCP_COMMAND: &str = "${HOME}/.local/share/machineroom/current/bin/mr-mcp";
+/// Command shipped up to 12.9.3: no client started it. Installs migrate it.
+pub const LEGACY_MCP_COMMAND: &str =
+    "${MACHINEROOM_RUNTIME:-$HOME/.local/share/machineroom/current}/bin/mr-mcp";
+
 pub fn render(_root: &Path, bundle: &mut Bundle) -> Result<()> {
-    let command = "${MACHINEROOM_RUNTIME:-$HOME/.local/share/machineroom/current}/bin/mr-mcp";
+    let command = MCP_COMMAND;
     let json_bytes = format!(
         "{{\n  \"mcpServers\": {{\n    \"machineroom\": {{\n      \"command\": {},\n      \"args\": [\"--repo\", \".\"]\n    }}\n  }}\n}}\n",
         serde_json::to_string(command)?
