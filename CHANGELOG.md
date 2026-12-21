@@ -6,7 +6,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.9.4] - 2026-12-21
+## [12.9.5] - 2026-12-21
 
 ### Security
 
