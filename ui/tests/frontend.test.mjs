@@ -161,6 +161,67 @@ function mockTauri(snapshot) {
           return Object.keys(PLANS).map((id) => plan({ id }));
         if (command === "machineroom_action_plan") return plan(args.action);
         if (command === "machineroom_journal") return [...journal];
+        if (command === "machineroom_advice") {
+          const list = [
+            {
+              id: "fix/opencode/opencode-mcp",
+              level: "error",
+              title: "OpenCode: Servidor MCP en OpenCode",
+              body: "Reinstalar. Se puede arreglar desde el panel.",
+              route: "diagnostico/opencode/opencode-mcp",
+              action: { id: "reinstall-agent", harness: "all" },
+              command: null,
+            },
+            {
+              id: "autostart",
+              level: "info",
+              title: "Arranca el panel con la sesión",
+              body: "Se queda en la bandeja.",
+              route: null,
+              action: null,
+              command: "autostart",
+            },
+            {
+              id: "update-check",
+              level: "info",
+              title: "Busca si hay una versión nueva",
+              body: "Solo consulta.",
+              route: null,
+              action: { id: "diagnose-runtime" },
+              command: null,
+            },
+            {
+              id: "learn-route",
+              level: "info",
+              title: "Prueba qué skill responde",
+              body: "",
+              route: "aprender",
+              action: null,
+              command: null,
+            },
+          ];
+          return window.__autostart
+            ? list.filter((a) => a.id !== "autostart")
+            : list;
+        }
+        if (command === "machineroom_autostart") {
+          window.__autostart = args.enable;
+          return args.enable;
+        }
+        if (command === "machineroom_route") {
+          window.__routeArgs = args;
+          if (args.text.includes("xyzzy"))
+            return { outcome: "out_of_scope", abstain: true, results: [] };
+          return {
+            outcome: "pass",
+            abstain: false,
+            query: args.text,
+            results: [
+              { name: "web-compliance", score: 5.66 },
+              { name: "web-performance", score: 1.18 },
+            ],
+          };
+        }
         if (command === "machineroom_action_run") {
           window.__runs.push(args);
           const p = plan(args.action);
@@ -257,11 +318,15 @@ test("abre al instante desde la cache, sin lanzar una comprobación completa", a
   assert.match(meta, /hace 10 min/);
   assert.match(meta, /dato guardado/);
   // Solo lecturas baratas: estado guardado, catálogo e historial; nunca doctor.
-  assert.deepEqual((await page.evaluate(() => window.__calls)).sort(), [
-    "machineroom_actions",
-    "machineroom_journal",
-    "machineroom_status",
-  ]);
+  assert.deepEqual(
+    [...new Set(await page.evaluate(() => window.__calls))].sort(),
+    [
+      "machineroom_actions",
+      "machineroom_advice",
+      "machineroom_journal",
+      "machineroom_status",
+    ]
+  );
   // El detalle de doctor se pinta como texto, nunca como HTML.
   assert.equal(await page.locator(".finding b").count(), 0);
   assert.deepEqual(errors, []);
@@ -312,7 +377,7 @@ test("la paleta filtra sin acentos y ejecuta con Intro", async () => {
   );
   await page.keyboard.type("documentacion");
   assert.deepEqual(await page.locator("#palette-list li").allTextContents(), [
-    "Ir a Documentación4",
+    "Ir a Documentación5",
   ]);
   await page.keyboard.press("Enter");
   assert.equal(
@@ -529,6 +594,79 @@ test("Mantenimiento: lo que solo lee corre solo y lo arriesgado pide escribir la
   assert.deepEqual(await page.locator("#palette-list li").allTextContents(), [
     "Acción: Volver a la versión anterior",
   ]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Qué hacer ahora enseña los tres consejos más urgentes y actúa", async () => {
+  const { page, errors } = await open();
+  await page.waitForSelector("#advice:not([hidden]) .advice");
+  assert.deepEqual(
+    await page
+      .locator("#advice-list .advice")
+      .evaluateAll((items) => items.map((item) => item.dataset.advice)),
+    ["fix/opencode/opencode-mcp", "autostart", "update-check"]
+  );
+  await page
+    .locator('[data-advice="autostart"] button', { hasText: "Activar" })
+    .click();
+  await page.waitForFunction(
+    () => !document.querySelector('[data-advice="autostart"]')
+  );
+  assert.equal(await page.evaluate(() => window.__autostart), true);
+  await page
+    .locator('[data-advice="fix/opencode/opencode-mcp"] button', {
+      hasText: "Arreglar",
+    })
+    .click();
+  await page.locator("#action-dialog").waitFor();
+  assert.equal(
+    await page.locator("#action-dialog h2").textContent(),
+    "Reinstalar todos los agentes"
+  );
+  await page.locator("#action-close").click();
+  await page
+    .locator('[data-advice="fix/opencode/opencode-mcp"] button', {
+      hasText: "Ver detalle",
+    })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelector("#check-opencode--opencode-mcp")?.open
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Aprender prueba frases contra el enrutador", async () => {
+  const { page, errors } = await open(SNAPSHOT, "#/aprender");
+  await page.locator("#route-examples button").first().click();
+  await page.waitForSelector(".route-result");
+  assert.deepEqual(
+    await page.locator(".route-result .skill").allTextContents(),
+    ["web-compliance", "web-performance"]
+  );
+  assert.equal(
+    await page
+      .locator(".route-result .meter span")
+      .first()
+      .evaluate((node) => node.style.width),
+    "100%"
+  );
+  assert.match(
+    await page.locator("#route-note").textContent(),
+    /Se activaría web-compliance/
+  );
+  await page.locator("#route-input").fill("xyzzy");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#route-note")
+      .textContent.startsWith("Ninguna skill")
+  );
+  assert.equal(await page.locator(".route-result").count(), 0);
+  assert.deepEqual(await page.evaluate(() => window.__routeArgs), {
+    text: "xyzzy",
+  });
   assert.deepEqual(errors, []);
   await page.close();
 });

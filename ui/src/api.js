@@ -50,3 +50,13 @@ export const onActionLine = (handler) => on("action://line", handler);
 
 /** Fin de una acción, con su entrada de historial. */
 export const onActionDone = (handler) => on("action://done", handler);
+
+/** Consejos «Qué hacer ahora», de más a menos urgente. */
+export const advice = () => invoke("machineroom_advice");
+
+/** Activa (`true`) o quita el autoarranque; resuelve con el estado final. */
+export const setAutostart = (enable) =>
+  invoke("machineroom_autostart", { enable });
+
+/** Qué skill respondería a `text` (`mr route --json --top 3`). */
+export const route = (text) => invoke("machineroom_route", { text });

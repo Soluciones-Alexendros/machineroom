@@ -2,7 +2,9 @@
 import * as keys from "./keys.js";
 import * as palette from "./palette.js";
 import * as router from "./router.js";
+import * as advice from "./views/advice.js";
 import * as diagnosis from "./views/diagnosis.js";
+import * as learn from "./views/learn.js";
 import * as maintenance from "./views/maintenance.js";
 import * as status from "./views/status.js";
 
@@ -51,6 +53,8 @@ keys.setup({
 
 diagnosis.setup();
 status.setup();
+advice.setup({ refresh: status.refresh });
+learn.setup();
 maintenance.setup().then((plans) => {
   for (const plan of plans) {
     palette.register({
