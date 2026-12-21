@@ -100,7 +100,7 @@ run_stage() {
     3) RESULT[$id]=not_run ;;
     *) RESULT[$id]=fail ;;
   esac
-  REASON[$id]=$(grep -E '^(not_run|blocked|ERROR|FAIL|  FAIL)' "$log" | tail -1 | cut -c1-140)
+  REASON[$id]=$(grep -E '^(not_run:|blocked:|ERROR|FAIL|  FAIL|\[warn\] Code style|test result: FAILED)' "$log" | tail -1 | cut -c1-140)
   [ -z "${REASON[$id]}" ] && [ "$rc" != 0 ] && REASON[$id]=$(tail -1 "$log" | cut -c1-140)
   printf '  %-8s %4ss  %s\n' "${RESULT[$id]}" "${SECONDS_TAKEN[$id]}" "${REASON[$id]}"
 }

@@ -90,7 +90,14 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
   echo "not_run: sin WAYLAND_DISPLAY ni DISPLAY; solo se probó la CLI" >&2
   exit 3
 fi
-if pgrep -u "$(id -u)" -f '(^|/)machineroom-panel( |$)' >/dev/null 2>&1; then
+panel_running() { # by executable name, so this script's own argv never matches
+  local exe
+  for exe in /proc/[0-9]*/exe; do
+    [ "$(basename "$(readlink "$exe" 2>/dev/null)")" = machineroom-panel ] && return 0
+  done
+  return 1
+}
+if panel_running; then
   [ "$FAILS" = 0 ] || exit 1
   echo "not_run: ya hay un machineroom-panel abierto en esta sesión (instancia única); ciérralo con «Salir» y repite" >&2
   exit 3
