@@ -60,14 +60,21 @@ def _migrate_status_data(data: dict[str, Any]) -> dict[str, Any]:
     return migrated
 
 
+def _read_status(path: Path) -> dict[str, Any]:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as exc:
+        raise ValueError(f"unreadable {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError("status.yaml must be a mapping")
+    return data
+
+
 def load_status(repo: Path | str) -> dict[str, Any]:
     path = status_path(Path(repo))
     if not path.is_file():
         return _default_status()
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not isinstance(data, dict):
-        raise ValueError("status.yaml must be a mapping")
-    return _migrate_status_data(data)
+    return _migrate_status_data(_read_status(path))
 
 
 def migrate_status(repo: Path | str, *, write: bool = True) -> dict[str, Any]:
@@ -86,12 +93,7 @@ def _with_status_lock(root: Path, fn: Callable[[dict[str, Any]], dict[str, Any] 
     with open(lock_path, "a+", encoding="utf-8") as lockf:
         fcntl.flock(lockf.fileno(), fcntl.LOCK_EX)
         try:
-            if path.is_file():
-                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-                if not isinstance(data, dict):
-                    raise ValueError("status.yaml must be a mapping")
-            else:
-                data = _default_status()
+            data = _read_status(path) if path.is_file() else _default_status()
             data = _migrate_status_data(data)
             new_data = fn(data)
             if new_data is None:

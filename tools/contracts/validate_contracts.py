@@ -40,6 +40,8 @@ def _validate_standalone(skill_path: Path) -> int:
 
 
 def _collect_registry_errors(root: Path) -> tuple[list[str], dict[str, Any]]:
+    if not (root / "skills").is_dir():
+        return [f"skills directory missing: {root / 'skills'}"], {}
     errors = check_registry(root=root)
     cat = catalog(root)
     try:

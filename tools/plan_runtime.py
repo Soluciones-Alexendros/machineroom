@@ -46,15 +46,18 @@ def command(mode: str) -> list[str]:
 
 
 def call(operation: str, *, pass_fds: tuple[int, ...] = (), **fields: Any) -> Any:
-    result = subprocess.run(
-        command("__plan-worker"),
-        input=json.dumps({"operation": operation, **fields}),
-        text=True,
-        capture_output=True,
-        check=False,
-        pass_fds=pass_fds,
-        timeout=120,
-    )
+    try:
+        result = subprocess.run(
+            command("__plan-worker"),
+            input=json.dumps({"operation": operation, **fields}),
+            text=True,
+            capture_output=True,
+            check=False,
+            pass_fds=pass_fds,
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f"Rust plan worker timed out: {operation}") from exc
     if result.returncode:
         raise ValueError(result.stderr.strip() or f"Rust plan worker failed: {operation}")
     return json.loads(result.stdout)

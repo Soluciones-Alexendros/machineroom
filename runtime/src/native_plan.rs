@@ -21,6 +21,7 @@ mod state;
 const TASK: &str = "preparar-cambio";
 const SKILL: &str = "plan-specification";
 const PLAN_CHANGED: &str = "el plan guardado o la revisión Git ha cambiado. Genera un plan nuevo.";
+const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 fn sha(bytes: &[u8]) -> String {
@@ -89,7 +90,7 @@ struct Reviewed {
 
 impl Reviewed {
     fn build(intention: &str, harness: &str, repo: &Path) -> Result<(Self, Value)> {
-        if !reviewed_intent(intention) || !matches!(harness, "grok-build" | "codex" | "opencode") {
+        if !reviewed_intent(intention) || !HARNESSES.contains(&harness) {
             return Err(PLAN_CHANGED.into());
         }
         let repo = repo.canonicalize()?;
@@ -197,6 +198,12 @@ pub(crate) fn generate(
     let harness = harness
         .or_else(|| mentioned.first().copied())
         .unwrap_or("grok-build");
+    if !HARNESSES.contains(&harness) {
+        return blocked(&format!(
+            "agente no admitido: {harness}. Usa uno de: {}",
+            HARNESSES.join(", ")
+        ));
+    }
     let (_, plan) = Reviewed::build(intention, harness, repo)?;
     let content = serde_json::to_string_pretty(&plan)?;
     if let Some(out) = out {
