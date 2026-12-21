@@ -281,21 +281,25 @@ pub fn promote(repo: &Path, run: Option<&str>, apply_changes: bool) -> Result<Va
     if !status.trim().is_empty() {
         return Err("promotion requires a clean tracked worktree".into());
     }
-    for patch in &patches {
-        apply(&repo, &patch.path, true, false)?;
-    }
-    let mut applied: Vec<&Patch> = Vec::new();
-    for patch in &patches {
-        if let Err(error) = apply(&repo, &patch.path, false, false) {
-            for previous in applied.iter().rev() {
-                let _ = apply(&repo, &previous.path, false, true);
+    // Patches are cumulative: each one is checked against the result of the previous
+    // ones, exactly as `replay` did, never against the untouched tree.
+    let mut applied = 0;
+    let outcome = patches.iter().try_for_each(|patch| -> Result<()> {
+        apply(&repo, &patch.path, false, false)?;
+        applied += 1;
+        verify_manifest(&repo, &patch.manifest)
+    });
+    if let Err(error) = outcome {
+        for patch in patches[..applied].iter().rev() {
+            if let Err(undo) = apply(&repo, &patch.path, false, true) {
+                return Err(format!(
+                    "{error}; rollback of {} also failed, inspect the worktree: {undo}",
+                    patch.task
+                )
+                .into());
             }
-            return Err(error);
         }
-        applied.push(patch);
-    }
-    for patch in &patches {
-        verify_manifest(&repo, &patch.manifest)?;
+        return Err(error);
     }
     result["applied"] = json!(true);
     result["dry_run"] = json!(false);

@@ -8,10 +8,8 @@ consume them; deleting this module is tracked for M12 (#171).
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 
 # Payload copied from a verified release into ``$HOME/.machineroom``.
 RUNTIME_PAYLOAD_DIRS = ("skills", ".cursor/agents", ".cursor/hooks", ".cursor/rules", "rendered")
@@ -78,27 +76,3 @@ HARNESS_SPECS: dict[Harness, HarnessSpec] = {
         binary="opencode",
     ),
 }
-
-
-def spec_for(harness: Harness | str) -> HarnessSpec:
-    return HARNESS_SPECS[Harness(harness)]
-
-
-def project_target(spec: HarnessSpec, repo: Path) -> Path:
-    return repo.resolve() / spec.project_root
-
-
-def user_target(spec: HarnessSpec, home: Path | None = None) -> Path:
-    home = (home or Path.home()).resolve()
-    base = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") if spec.xdg_config else home
-    return base / spec.user_root
-
-
-def catalog_skills(runtime: Path) -> dict[str, Path]:
-    """Return ``{name: skill_dir}`` for the runtime skill catalog."""
-    root = runtime / "skills"
-    if not root.is_dir():
-        return {}
-    return {
-        path.name: path.resolve() for path in sorted(root.iterdir()) if path.is_dir() and (path / "SKILL.md").is_file()
-    }

@@ -26,7 +26,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / "skills"
-CHANGELOG = ROOT / "CHANGELOG.md"
+CHANGELOG_NAME = "CHANGELOG.md"
 
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z][0-9A-Za-z.-]*))?$")
 VERSION_LINE_RE = re.compile(r'^(\s*version:\s*)["\']?(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)["\']?(\s*)$')
@@ -141,13 +141,15 @@ def resolve_base(base: str, root: Path = ROOT) -> str:
     raise RuntimeError("sin base git resoluble (ni base, ni main, ni HEAD)")
 
 
-def changed_paths(base: str, root: Path = ROOT) -> list[str]:
+def changed_paths(base: str, root: Path = ROOT, *, strict: bool = False) -> list[str]:
+    """Rutas cambiadas frente a ``base``. ``strict`` no admite un diff que git no pudo hacer."""
     paths: set[str] = set()
     try:
         out = git(["diff", "--name-only", f"{base}...HEAD"], root)
         paths.update(p for p in out.splitlines() if p.strip())
     except RuntimeError:
-        pass
+        if strict:
+            raise
     st = git(["status", "--porcelain"], root)
     for line in st.splitlines():
         name = line[3:].strip().strip('"')
@@ -178,9 +180,10 @@ def latest_repo_tag(root: Path = ROOT) -> str | None:
     return out.lstrip("v") if out else None
 
 
-def update_changelog(entries: list[tuple[str, str, str, str]], message: str | None) -> None:
+def update_changelog(entries: list[tuple[str, str, str, str]], message: str | None, root: Path = ROOT) -> None:
     header = "# Changelog\n"
-    text = CHANGELOG.read_text(encoding="utf-8") if CHANGELOG.is_file() else header
+    changelog = root / CHANGELOG_NAME
+    text = changelog.read_text(encoding="utf-8") if changelog.is_file() else header
     if not text.endswith("\n"):
         text += "\n"
     lines = [f"- `{skill}` {old} -> {new} ({kind})" for skill, old, new, kind in entries]
@@ -193,7 +196,7 @@ def update_changelog(entries: list[tuple[str, str, str, str]], message: str | No
         head, sep, rest = text.partition("\n")
         insert = f"{head}\n\n## [Unreleased]\n\n{block}\n"
         text = insert + (sep + rest if sep else "")
-    CHANGELOG.write_text(text, encoding="utf-8")
+    changelog.write_text(text, encoding="utf-8")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -229,8 +232,11 @@ def resolve_targets(args: argparse.Namespace, root: Path) -> list[str]:
     if args.all:
         return list_skills(root)
     if args.auto:
-        base = resolve_base(args.base, root)
-        return [s for s in skills_from_paths(changed_paths(base, root)) if (root / "skills" / s).is_dir()]
+        # La puerta compara con la base pedida o falla: otra base daría un «nada que exigir» falso.
+        base = args.base if args.check else resolve_base(args.base, root)
+        changed = skills_from_paths(changed_paths(base, root, strict=args.check))
+        # Una skill borrada puede dejar su carpeta con residuos: ya no hay versión que subir.
+        return [s for s in changed if (root / "skills" / s / "SKILL.md").is_file()]
     raise ValueError("indicar objetivo: --skills, --all o --auto")
 
 
@@ -308,10 +314,10 @@ def _emit_tag(
 
 def _run_check(args: Any, targets: list[str], root: Path) -> int:
     try:
-        base = resolve_base(args.base, root)
-    except RuntimeError as e:
-        return _fail(str(e))
-    return cmd_check(targets, base, root)
+        git(["rev-parse", "--verify", "--quiet", f"{args.base}^{{commit}}"], root)
+    except RuntimeError:
+        return _fail(f"base git no resoluble: {args.base}")
+    return cmd_check(targets, args.base, root)
 
 
 def _resolve_kind(raw: str | None) -> str:
@@ -325,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root).resolve()
     try:
         targets = resolve_targets(args, root)
-    except ValueError as e:
+    except (ValueError, RuntimeError) as e:
         return _fail(str(e))
     if args.check:
         return _run_check(args, targets, root)
@@ -343,9 +349,12 @@ def main(argv: list[str] | None = None) -> int:
     top = max((k for _, _, _, k in entries), key=lambda k: RANK[k])
     repo_next = _report_repo(top, root)
     if not args.dry_run and not args.no_changelog and entries:
-        update_changelog(entries, args.message)
+        update_changelog(entries, args.message, root)
         print("CHANGELOG: entrada [Unreleased] actualizada")
-    _emit_tag(args, entries, repo_next, top, root)
+    try:
+        _emit_tag(args, entries, repo_next, top, root)
+    except RuntimeError as e:
+        return _fail(str(e))
     return 0
 
 
