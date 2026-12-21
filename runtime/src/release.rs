@@ -476,10 +476,8 @@ fn update_block(
 fn record_update(current: &Path, update: &Value) -> Result<()> {
     let mut manifest = read_json(&current.join(MANIFEST))?;
     manifest["update"] = update.clone();
-    let mut file = File::create(current.join(MANIFEST))?;
-    writeln!(file, "{}", serde_json::to_string_pretty(&manifest)?)?;
-    file.sync_all()?;
-    Ok(())
+    // Atomic: a truncated manifest would leave the active runtime unidentifiable.
+    crate::repair::write_manifest(current, &manifest)
 }
 
 fn compose(payload: Option<&Value>, authentication: Option<&Value>) -> Value {
@@ -1350,5 +1348,83 @@ mod tests {
                 .contains("lock changed after verification"),
             "{error}"
         );
+    }
+
+    fn packed(names: &[&str]) -> (tempfile::TempDir, Result<PathBuf>) {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("archive.tar.gz");
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
+            File::create(&path).unwrap(),
+            flate2::Compression::fast(),
+        ));
+        for name in names {
+            let mut header = tar::Header::new_ustar();
+            // Written raw: `append_data` refuses the hostile names under test.
+            header.as_mut_bytes()[..name.len()].copy_from_slice(name.as_bytes());
+            header.set_mode(0o755);
+            header.set_size(0);
+            if name.ends_with('/') {
+                header.set_entry_type(tar::EntryType::Directory);
+            }
+            header.set_cksum();
+            builder.append(&header, io::empty()).unwrap();
+        }
+        builder.into_inner().unwrap().finish().unwrap();
+        let result = unpack(&path, temp.path());
+        (temp, result)
+    }
+
+    #[test]
+    fn hostile_archives_never_write_outside_the_extraction_directory() {
+        for (names, expected) in [
+            (&["../escape"][..], "unsafe release archive path"),
+            (&["/tmp/escape"], "unsafe release archive path"),
+            (&["a/../../escape"], "unsafe release archive path"),
+            (&["a/x", "a/x"], "duplicate entry"),
+            (&["a/x", "b/x"], "single top-level directory"),
+            (&["file"], "single top-level directory"),
+            (&[], "single top-level directory"),
+        ] {
+            let (temp, result) = packed(names);
+            let error = result.unwrap_err().to_string();
+            assert!(error.contains(expected), "{names:?}: {error}");
+            assert!(!temp.path().join("escape").exists());
+        }
+        let (_temp, root) = packed(&["a/", "a/bin/tool"]);
+        let tool = root.unwrap().join("bin/tool");
+        assert_eq!(tool.metadata().unwrap().permissions().mode() & 0o777, 0o755);
+    }
+
+    #[test]
+    fn civil_dates_cover_leap_years_and_both_sides_of_the_epoch() {
+        for (days, date) in [
+            (0, (1970, 1, 1)),
+            (-1, (1969, 12, 31)),
+            (11_016, (2000, 2, 29)),
+            (11_017, (2000, 3, 1)),
+            (20_819, (2027, 1, 1)),
+            (-719_469, (0, 2, 29)),
+        ] {
+            assert_eq!(civil_date(days), date, "{days}");
+        }
+    }
+
+    #[test]
+    fn hook_commands_are_quoted_for_paths_with_spaces() {
+        let temp = tempfile::tempdir().unwrap();
+        let hooks = temp.path().join(".cursor/hooks.json");
+        fs::create_dir(temp.path().join(".cursor")).unwrap();
+        let text = r#"{"hooks":{"stop":[{"command":"mr hook x"},{"command":"other"},{}]}}"#;
+        fs::write(&hooks, text).unwrap();
+        absolute_hooks(temp.path(), Path::new("/it's here")).unwrap();
+        let data = read_json(&hooks).unwrap();
+        assert_eq!(
+            data["hooks"]["stop"],
+            json!([{"command": "'/it'\"'\"'s here/bin/mr' hook x"}, {"command": "other"}, {}])
+        );
+        for invalid in ["{}", r#"{"hooks":{"stop":1}}"#] {
+            fs::write(&hooks, invalid).unwrap();
+            assert!(absolute_hooks(temp.path(), Path::new("/r")).is_err());
+        }
     }
 }

@@ -583,3 +583,139 @@ fn offline_source_update_applies_and_rolls_back_without_gh() {
     assert_eq!(rolled["version"], "1.0.0");
     assert_eq!(fixture.version(), "1.0.0");
 }
+
+/// `.machineroom` belongs to the project: a planted `.bak` link must not redirect a write.
+#[test]
+fn migration_backup_never_follows_a_link() {
+    let temp = tempfile::tempdir().unwrap();
+    let state = temp.path().join("project/.machineroom");
+    let victim = temp.path().join("victim");
+    file(&victim, "user data");
+    let original = "schema_version: 1\nphase: VALIDATE\n";
+    file(&state.join("status.yaml"), original);
+    std::os::unix::fs::symlink(&victim, state.join("status.yaml.bak")).unwrap();
+    let report = migrations::apply(&temp.path().join("project")).unwrap();
+    assert_eq!(report["applied"][0]["id"], "status-schema-2", "{report}");
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "user data");
+    let backup = state.join("status.yaml.bak");
+    assert!(!backup.is_symlink());
+    assert_eq!(fs::read_to_string(backup).unwrap(), original);
+}
+
+/// The migrated `project.yaml` is still one document with every original value.
+#[test]
+fn project_migration_keeps_a_single_document() {
+    for original in [
+        "name: demo\n",
+        "---\nname: demo\n",
+        "# comment\n---\nname: demo\n",
+        "--- # comment\nname: demo\n",
+        "\n---\r\nname: demo\r\n",
+        "%YAML 1.2\n---\nname: demo\n",
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(".machineroom/project.yaml");
+        file(&path, original);
+        let report = migrations::apply(temp.path()).unwrap();
+        assert_eq!(report["applied"][0]["id"], "project-schema-1", "{report}");
+        let text = fs::read_to_string(&path).unwrap();
+        let migrated: Value = yaml_serde::from_str(&text)
+            .unwrap_or_else(|error| panic!("{original:?} -> {text:?}: {error}"));
+        assert_eq!(migrated, json!({"schema_version": 1, "name": "demo"}));
+        assert_eq!(text.replacen("schema_version: 1\n", "", 1), original);
+        let again = migrations::apply(temp.path()).unwrap();
+        assert_eq!(again["unchanged"][0]["schema_version"], 1, "{again}");
+    }
+}
+
+/// Documents the text edit cannot express are reported, never rewritten.
+#[test]
+fn project_migration_skips_what_it_cannot_edit() {
+    for original in ["{name: demo}\n", "--- {name: demo}\n", "  name: demo\n"] {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join(".machineroom/project.yaml");
+        file(&path, original);
+        let report = migrations::apply(temp.path()).unwrap();
+        assert_eq!(report["skipped"][1]["id"], "project-schema-1", "{report}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        assert!(!path.with_extension("yaml.bak").exists());
+    }
+}
+
+#[test]
+fn migrations_report_state_they_must_not_touch() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("project");
+    fs::create_dir(&project).unwrap();
+    let state = project.join(".machineroom");
+    assert_eq!(migrations::apply(&project).unwrap()["outcome"], "skipped");
+    std::os::unix::fs::symlink(temp.path(), &state).unwrap();
+    let report = migrations::apply(&project).unwrap();
+    assert!(
+        report["reason"].as_str().unwrap().contains("symlink"),
+        "{report}"
+    );
+    fs::remove_file(&state).unwrap();
+    file(&state, "not a directory");
+    assert!(migrations::apply(&project).is_err());
+    fs::remove_file(&state).unwrap();
+
+    fs::create_dir_all(state.join("project.yaml")).unwrap();
+    for (text, reason) in [
+        ("", "status.yaml is empty"),
+        ("schema_version: 9\n", "unsupported status schema_version 9"),
+    ] {
+        file(&state.join("status.yaml"), text);
+        let report = migrations::apply(&project).unwrap();
+        assert_eq!(report["skipped"][0]["reason"], reason, "{report}");
+        assert_eq!(report["skipped"][1]["reason"], "not a regular file");
+        assert_eq!(fs::read_to_string(state.join("status.yaml")).unwrap(), text);
+    }
+    file(&state.join("status.yaml"), "- a list\n");
+    let error = migrations::apply(&project).unwrap_err().to_string();
+    assert!(error.contains("must be a mapping"), "{error}");
+    fs::remove_file(state.join("status.yaml")).unwrap();
+    fs::remove_dir(state.join("project.yaml")).unwrap();
+    file(&state.join("project.yaml"), "");
+    let report = migrations::apply(&project).unwrap();
+    assert_eq!(report["skipped"][1]["reason"], "project.yaml is empty");
+}
+
+/// The runtime is current but the project state is broken: the update says so.
+#[test]
+fn update_fails_when_the_project_state_cannot_be_migrated() {
+    let fixture = Fixture::new();
+    let old = fixture.source("1.0.0");
+    let new = fixture.source("2.0.0");
+    fixture.publish(&new);
+    fixture.tags(&["v2.0.0"]);
+    fixture.install(&old);
+    file(
+        &fixture.project.join(".machineroom/status.yaml"),
+        "- a list\n",
+    );
+    let report = failure(&fixture.update(&["--json"]));
+    assert_eq!(report["migrations"]["outcome"], "fail", "{report}");
+    assert_eq!(fixture.version(), "2.0.0");
+}
+
+/// An open window (equal bounds) lets `--auto` apply; an empty channel is an error.
+#[test]
+fn auto_applies_inside_the_window_and_needs_a_release() {
+    let fixture = Fixture::new();
+    let old = fixture.source("1.0.0");
+    let new = fixture.source("2.0.0");
+    fixture.publish(&new);
+    fixture.install(&old);
+    fixture.tags(&["nightly", "v3.0.0-rc.1"]);
+    let report = failure(&fixture.update(&["--auto", "--json"]));
+    let detail = report["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("no release found in channel stable"),
+        "{report}"
+    );
+    fixture.tags(&["v2.0.0"]);
+    let args = ["--auto", "--maintenance-window", "03:00-03:00", "--json"];
+    assert_eq!(success(&fixture.update(&args))["outcome"], "applied");
+    assert_eq!(fixture.version(), "2.0.0");
+}

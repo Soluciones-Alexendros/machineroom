@@ -532,3 +532,182 @@ fn source_tree_must_match_its_authenticated_sibling_archive() {
         "the tampered tree reached the active runtime"
     );
 }
+
+fn validate(release: &Release, path: &Path) -> Output {
+    release
+        .mr()
+        .env("FIXTURE", release.root.path())
+        .env("APPROVED", "true")
+        .args(["validate", "--release"])
+        .arg(path)
+        .output()
+        .unwrap()
+}
+
+/// The archive itself can be validated, always against its published checksums.
+#[test]
+fn validate_release_accepts_an_archive_only_with_its_checksums() {
+    let release = Release::new();
+    let report = failure(&validate(&release, &release.archive));
+    let detail = report["detail"].as_str().unwrap();
+    assert!(detail.contains("requires a SHA256SUMS file"), "{report}");
+
+    let digest = archive_digest(&release.archive);
+    for (text, expected) in [
+        (
+            format!("{digest}  other.tar.gz\n"),
+            "missing from SHA256SUMS",
+        ),
+        (format!("nothex  {ARCHIVE}\n"), "invalid SHA256SUMS digest"),
+    ] {
+        sums(release.root.path(), &text);
+        let report = failure(&validate(&release, &release.archive));
+        let detail = report["detail"].as_str().unwrap();
+        assert!(detail.contains(expected), "{report}");
+    }
+    sums(
+        release.root.path(),
+        &format!("{}  *{ARCHIVE}\n", digest.to_uppercase()),
+    );
+    let output = validate(&release, &release.archive);
+    assert!(output.status.success(), "{}", combined(&output));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["archive_sha256"], digest);
+    assert_eq!(report["source"], "release");
+
+    let report = failure(&validate(&release, Path::new("/dev/null")));
+    let detail = report["detail"].as_str().unwrap();
+    assert!(detail.contains("must be a file or directory"), "{report}");
+}
+
+/// Checksums that name an artifact that is not there are a broken release, not a local tree.
+#[test]
+fn listed_artifact_that_is_missing_fails_validation() {
+    let release = Release::new();
+    sums(
+        release.root.path(),
+        &format!("{}  {ARCHIVE}\n", "0".repeat(64)),
+    );
+    fs::remove_file(&release.archive).unwrap();
+    let report = failure(&validate(&release, &release.source));
+    let detail = report["detail"].as_str().unwrap();
+    assert!(detail.contains("release artifact is missing"), "{report}");
+    sums(release.root.path(), "0  something-else\n");
+    let output = validate(&release, &release.source);
+    assert!(output.status.success(), "{}", combined(&output));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["source"], "local");
+}
+
+/// Payloads that must be refused before any activation state exists.
+#[test]
+fn unusable_sources_are_refused_without_state() {
+    type Break = fn(&Path);
+    let cases: [(Break, &str); 6] = [
+        (
+            |root| fs::create_dir(root.join(".git")).unwrap(),
+            "development checkout refused",
+        ),
+        (
+            |root| file(&root.join("machineroom.lock"), r#"{"schema_version":2}"#),
+            "unsupported machineroom.lock",
+        ),
+        (
+            |root| fs::remove_file(root.join("package.json")).unwrap(),
+            "No such file",
+        ),
+        (
+            |root| file(&root.join("extra.txt"), "x"),
+            "unlisted payload file: extra.txt",
+        ),
+        (
+            |root| fs::remove_file(root.join("tools/structured_failure.py")).unwrap(),
+            "lists missing files",
+        ),
+        (
+            |root| {
+                fs::remove_dir_all(root.join("rendered")).unwrap();
+                write_inventory(root);
+            },
+            "payload directory missing: rendered",
+        ),
+    ];
+    for (alter, expected) in cases {
+        let release = Release::new();
+        alter(&release.source);
+        let output = release
+            .mr()
+            .args(["install", "--allow-unauthenticated", "--source"])
+            .arg(&release.source)
+            .output()
+            .unwrap();
+        let report = failure(&output);
+        assert!(
+            report["detail"].as_str().unwrap().contains(expected),
+            "{expected}: {report}"
+        );
+        release.assert_no_state();
+    }
+}
+
+#[test]
+fn install_refuses_unsafe_destinations() {
+    let release = Release::new();
+    let install = |runtime: Option<&Path>| {
+        let mut command = release.mr();
+        command
+            .args(["install", "--allow-unauthenticated", "--source"])
+            .arg(&release.source);
+        if let Some(runtime) = runtime {
+            command.arg("--runtime").arg(runtime);
+        }
+        command.output().unwrap()
+    };
+    for runtime in [
+        release.source.join("inside"),
+        release.root.path().to_owned(),
+        PathBuf::from("/etc"),
+    ] {
+        let report = failure(&install(Some(&runtime)));
+        let detail = report["detail"].as_str().unwrap();
+        assert!(detail.contains("overlaps the source"), "{report}");
+    }
+    let elsewhere = release.root.path().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, release.home.join(".machineroom")).unwrap();
+    let report = failure(&install(None));
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("unmanaged home runtime alias")
+    );
+    assert!(fs::read_dir(&elsewhere).unwrap().next().is_none());
+}
+
+/// A runtime at the pre-XDG path is imported once; the alias then points to the new home.
+#[test]
+fn legacy_home_runtime_is_imported() {
+    let release = Release::new();
+    let alias = release.home.join(".machineroom");
+    let install = |runtime: Option<&Path>| {
+        let mut command = release.mr();
+        command
+            .args(["install", "--allow-unauthenticated", "--source"])
+            .arg(&release.source);
+        if let Some(runtime) = runtime {
+            command.arg("--runtime").arg(runtime);
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{}", combined(&output));
+    };
+    install(Some(&alias));
+    assert!(alias.is_dir() && !alias.is_symlink());
+    install(None);
+    assert!(alias.is_symlink());
+    assert_eq!(
+        alias.canonicalize().unwrap(),
+        release.current().canonicalize().unwrap()
+    );
+    assert_eq!(release.manifest()["version"], VERSION);
+}

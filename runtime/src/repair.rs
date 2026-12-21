@@ -388,7 +388,17 @@ fn harness_report(name: &str, repo: &Path, runtime: &Path) -> Result<Value> {
             "detail": "no native harness install manifest (legacy links are diagnosed by mr doctor)"
         }));
     }
-    let verified = harness::verify::report(runtime, &target, name)?;
+    // The check derives the catalog from the runtime. A runtime too damaged to derive it is
+    // what `repair` is for, so the harness is left unchecked instead of failing the command.
+    let verified = match harness::verify::report(runtime, &target, name) {
+        Ok(verified) => verified,
+        Err(error) => {
+            return Ok(json!({
+                "status": "not_run", "target": target,
+                "detail": format!("cannot check the harness against this runtime: {error}")
+            }));
+        }
+    };
     Ok(json!({
         "status": if verified.outcome() == "pass" { "ok" } else { "drift" },
         "target": target, "manifest": harness::install::MANIFEST,
@@ -422,7 +432,17 @@ fn repair_harnesses(options: &Options, runtime: &Path) -> Result<Vec<Value>> {
         let Ok(manifest) = read_json(&target.join(harness::install::MANIFEST)) else {
             continue;
         };
-        let verified = harness::verify::report(runtime, &target, harness_name)?;
+        let verified = match harness::verify::report(runtime, &target, harness_name) {
+            Ok(verified) => verified,
+            // Simulating over a damaged runtime: nothing to compare with until it is restored.
+            Err(error) if options.dry_run => {
+                repaired.push(json!({
+                    "harness": harness_name, "status": "not_run", "detail": error.to_string()
+                }));
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
         if verified.errors.is_empty() {
             continue;
         }
@@ -498,7 +518,8 @@ fn repairable(inspection: &Inspection) -> Vec<String> {
         .filter(|item| REPAIRABLE.contains(&item["status"].as_str().unwrap_or_default()))
         .filter_map(|item| item["path"].as_str().map(str::to_owned))
         .collect();
-    paths.sort();
+    // The inventory hashes the installed files, so it is regenerated once they are back.
+    paths.sort_by(|left, right| (left == INVENTORY, left).cmp(&(right == INVENTORY, right)));
     paths
 }
 
@@ -542,24 +563,17 @@ fn restore(runtime: &Path, source: &Path, relative: &str) -> Result<(String, u32
     let target = runtime.join(relative);
     let parent = target.parent().ok_or("missing repair parent")?;
     fs::create_dir_all(parent)?;
-    // A tracked path holding a symlink or special file is replaced by a fresh
-    // regular file; the link itself is unlinked, never followed.
-    if let Ok(current) = fs::symlink_metadata(&target)
-        && !current.is_file()
-    {
-        fs::remove_file(&target)?;
-    }
+    // Written aside and renamed over the target: a symlink or special file is replaced,
+    // never followed; a running `bin/mr` or `bin/mr-mcp`, which cannot be opened for
+    // writing (ETXTBSY), keeps its old inode; and a crash never leaves half a file.
     let mut input = File::open(&payload)?;
-    let mut output = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(&target)?;
+    let mut output = tempfile::NamedTempFile::new_in(parent)?;
     io::copy(&mut input, &mut output)?;
-    output.set_permissions(Permissions::from_mode(metadata.mode() & 0o777))?;
-    output.sync_all()?;
+    output
+        .as_file()
+        .set_permissions(Permissions::from_mode(metadata.mode() & 0o777))?;
+    output.as_file().sync_all()?;
+    output.persist(&target)?;
     if REWRITTEN.contains(&relative) {
         release::absolute_hooks(runtime, runtime)?;
     }
@@ -615,7 +629,7 @@ fn regenerate_inventory(root: &Path, tracked: &Map<String, Value>) -> Result<(St
     ))
 }
 
-fn write_manifest(root: &Path, manifest: &Value) -> Result<()> {
+pub(crate) fn write_manifest(root: &Path, manifest: &Value) -> Result<()> {
     let timestamp = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let temporary = root.join(format!(
         ".runtime-manifest.{}.{timestamp}.tmp",

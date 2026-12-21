@@ -85,6 +85,19 @@ impl Journal {
         })
     }
 
+    /// Recover before a real run. A dry run writes nothing, and simulating on top of a
+    /// half-swapped tree would report the wrong plan, so it says what is pending.
+    fn settle(target: &Path, dry_run: bool) -> Result<()> {
+        if dry_run && target.join(JOURNAL).is_file() {
+            return Err(format!(
+                "interrupted install pending recovery in {}; run without --dry-run to recover it",
+                target.display()
+            )
+            .into());
+        }
+        Self::recover(target)
+    }
+
     /// Restore a journal left behind by an interrupted install.
     fn recover(target: &Path) -> Result<()> {
         let path = target.join(JOURNAL);
@@ -140,20 +153,25 @@ impl Journal {
                     .and_then(|name| name.to_str())
                     .unwrap_or("entry")
             );
-            let backup = self.backups.join(&name);
-            fs::rename(destination, &backup)?;
-            Some(name)
+            Some(self.backups.join(name))
         } else {
             None
         };
         self.entries.push(Entry {
             destination: destination.to_owned(),
-            backup: backup.clone().map(|name| self.backups.join(name)),
+            backup: backup.clone(),
         });
-        self.persist(target, destination, backup.as_deref())
+        // Write-ahead: the entry reaches the disk before the destination moves, so a
+        // crash in between leaves a recorded backup that does not exist yet and
+        // recovery keeps the destination as it is.
+        self.persist(target)?;
+        if let Some(backup) = backup {
+            fs::rename(destination, backup)?;
+        }
+        Ok(())
     }
 
-    fn persist(&self, target: &Path, _destination: &Path, _backup: Option<&str>) -> Result<()> {
+    fn persist(&self, target: &Path) -> Result<()> {
         let entries: Vec<Value> = self
             .entries
             .iter()
@@ -180,28 +198,28 @@ impl Journal {
     }
 
     fn rollback(self) {
-        let _ = recover_entries(&self.backups, &self.entries);
+        recover_entries(&self.entries);
         let _ = fs::remove_dir_all(&self.backups);
         let _ = fs::remove_file(&self.path);
     }
 }
 
-fn recover_entries(backups: &Path, entries: &[Entry]) -> Result<()> {
+fn recover_entries(entries: &[Entry]) {
     for entry in entries.iter().rev() {
         let destination = &entry.destination;
+        // A recorded backup that was never made means the original is still in place.
+        if entry.backup.as_ref().is_some_and(|backup| !backup.exists()) {
+            continue;
+        }
         if destination.is_dir() && !destination.is_symlink() {
             let _ = fs::remove_dir_all(destination);
         } else {
             let _ = fs::remove_file(destination);
         }
-        if let Some(backup) = &entry.backup
-            && backup.exists()
-        {
+        if let Some(backup) = &entry.backup {
             let _ = fs::rename(backup, destination);
         }
     }
-    let _ = backups;
-    Ok(())
 }
 
 fn safe_relative(path: &str) -> bool {
@@ -690,7 +708,7 @@ pub fn install(request: &Request) -> Result<Value> {
         )
         .into());
     }
-    Journal::recover(&target)?;
+    Journal::settle(&target, request.dry_run)?;
 
     let packages: Vec<packages::Package> = if request.components == Components::Config {
         Vec::new()
@@ -824,7 +842,15 @@ pub fn install(request: &Request) -> Result<Value> {
 
     fs::create_dir_all(&target)?;
     let mut journal = Journal::open(&target)?;
-    let mut snapshots = Vec::new();
+    // The manifest is replaced in place, so a failure after that point restores it too.
+    let mut snapshots = vec![(
+        target.join(MANIFEST),
+        target
+            .join(MANIFEST)
+            .is_file()
+            .then(|| fs::read(target.join(MANIFEST)))
+            .transpose()?,
+    )];
     if request.harness == "opencode" {
         let config = crate::surface::opencode_config_path(
             &request.repo,
@@ -858,7 +884,21 @@ pub fn install(request: &Request) -> Result<Value> {
             ));
         }
     }
-    let settings = match if request.harness == "claude-code" {
+    // A closure, so an error in any merge reaches the rollback below instead of
+    // returning with the settings merged so far already written.
+    let merge = || -> Result<Vec<Value>> {
+        if request.harness == "opencode" {
+            return crate::surface::merge_opencode_mcp(
+                &request.repo,
+                request.user,
+                request.home.as_deref(),
+                &source,
+            )
+            .map(|record| record.into_iter().collect());
+        }
+        if request.harness != "claude-code" {
+            return Ok(Vec::new());
+        }
         let mut records = vec![crate::surface::merge_claude_mcp(
             &request.repo,
             request.user,
@@ -874,17 +914,8 @@ pub fn install(request: &Request) -> Result<Value> {
             )?);
         }
         Ok(records)
-    } else if request.harness == "opencode" {
-        crate::surface::merge_opencode_mcp(
-            &request.repo,
-            request.user,
-            request.home.as_deref(),
-            &source,
-        )
-        .map(|record| record.into_iter().collect())
-    } else {
-        Ok(Vec::new())
-    } {
+    };
+    let settings = match merge() {
         Ok(settings) => settings,
         Err(error) => {
             journal.rollback();
@@ -1043,6 +1074,20 @@ fn remove_empty(path: &Path) {
     }
 }
 
+/// The settings file of a record, unless a project manifest points out of its repository.
+///
+/// A project manifest travels with the repository, so it is not trusted to name files
+/// elsewhere. The user manifest lives in the operator's own home.
+fn owned_settings(record: &Value, repo: &Path, user: bool) -> bool {
+    let Some(path) = record["path"].as_str() else {
+        return false;
+    };
+    user || fs::canonicalize(path)
+        .ok()
+        .zip(fs::canonicalize(repo).ok())
+        .is_some_and(|(path, repo)| path.starts_with(repo))
+}
+
 fn legacy_uninstall(target: &Path, manifest_path: &Path) -> Result<Value> {
     let manifest = read_json(manifest_path)?;
     let source_root = manifest["source_root"]
@@ -1053,9 +1098,9 @@ fn legacy_uninstall(target: &Path, manifest_path: &Path) -> Result<Value> {
     for resource in manifest["resources"].as_array().into_iter().flatten() {
         let (relative, kind) = match resource {
             Value::String(name) => (format!("skills/{name}"), "symlink"),
-            Value::Object(entry) => (
-                entry["path"].as_str().unwrap_or_default().to_owned(),
-                entry["kind"].as_str().unwrap_or("symlink"),
+            Value::Object(_) => (
+                resource["path"].as_str().unwrap_or_default().to_owned(),
+                resource["kind"].as_str().unwrap_or("symlink"),
             ),
             _ => continue,
         };
@@ -1107,7 +1152,7 @@ pub fn uninstall(
     {
         target = legacy;
     }
-    Journal::recover(&target)?;
+    Journal::settle(&target, dry_run)?;
     let manifest_path = target.join(MANIFEST);
     if !manifest_path.is_file() {
         for legacy in [LEGACY_MANIFEST, LEGACY_FULL_MANIFEST] {
@@ -1138,14 +1183,17 @@ pub fn uninstall(
     let mut removed: Vec<String> = Vec::new();
     let mut retained: Vec<String> = Vec::new();
     for skill in manifest["skills"].as_array().into_iter().flatten() {
-        let Some(name) = skill["name"].as_str() else {
+        // The manifest of a project is repository content: a name that leaves
+        // `skills/` or an entry without digest never authorizes a removal.
+        let Some(name) = skill["name"].as_str().filter(|name| safe_relative(name)) else {
             continue;
         };
         let destination = target.join("skills").join(name);
         if !destination.exists() && !destination.is_symlink() {
             continue;
         }
-        let matches = installed_digest(&destination).as_deref() == skill["digest"].as_str()
+        let matches = installed_digest(&destination)
+            .is_some_and(|digest| skill["digest"].as_str() == Some(digest.as_str()))
             || (destination.is_symlink()
                 && manifest["source_root"].as_str().is_some_and(|root| {
                     fs::canonicalize(&destination).is_ok_and(|destination| {
@@ -1204,7 +1252,9 @@ pub fn uninstall(
                 } else {
                     "mcp"
                 };
-                let restored = if label == "hooks" {
+                let restored = if !owned_settings(record, repo, user) {
+                    false
+                } else if label == "hooks" {
                     crate::surface::restore_claude_hooks(record)?
                 } else {
                     crate::surface::restore_claude_mcp(record)?
@@ -1219,7 +1269,7 @@ pub fn uninstall(
     }
     if harness == "opencode" {
         for record in manifest["settings"].as_array().into_iter().flatten() {
-            if crate::surface::restore_opencode_mcp(record)? {
+            if owned_settings(record, repo, user) && crate::surface::restore_opencode_mcp(record)? {
                 removed.push("mcp".into());
             } else {
                 retained.push("mcp".into());

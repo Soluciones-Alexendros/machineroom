@@ -178,14 +178,29 @@ fn project_schema_1(path: &Path) -> Result<Change> {
             schema: schema.as_u64().unwrap_or(1),
         });
     }
-    let mut migrated = String::from("schema_version: 1\n");
-    match text.split_once('\n') {
-        Some((head, rest)) if head.trim() == "---" => {
-            migrated.push_str(head);
-            migrated.push('\n');
-            migrated.push_str(rest);
+    // The key goes inside the document: before a `---` marker it would become a
+    // document of its own and the project would lose every other value.
+    let mut start = 0;
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let content = line.trim();
+        offset += line.len();
+        if content == "---" || content.starts_with("--- #") {
+            start = offset;
+            break;
         }
-        _ => migrated.push_str(&text),
+        if !(content.is_empty() || content.starts_with(['#', '%'])) {
+            break;
+        }
+    }
+    let migrated = format!("{}schema_version: 1\n{}", &text[..start], &text[start..]);
+    let mut expected = mapping.clone();
+    expected.insert("schema_version".into(), json!(1));
+    if yaml_serde::from_str::<Value>(&migrated).ok() != Some(Value::Object(expected)) {
+        return Ok(Change::Skipped {
+            reason: "cannot add schema_version without rewriting project.yaml; add it by hand"
+                .into(),
+        });
     }
     let backup = backup(path, &bytes)?;
     replace(path, migrated.as_bytes())?;
@@ -196,14 +211,9 @@ fn backup(path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     let mut name = path.as_os_str().to_owned();
     name.push(".bak");
     let backup = PathBuf::from(name);
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&backup)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
+    // The project owns this directory: renaming over the path replaces a planted
+    // symlink, while opening it would write through to its target.
+    replace(&backup, bytes)?;
     Ok(backup)
 }
 

@@ -342,6 +342,10 @@ fn harness_fixture(root: &Path) -> PathBuf {
         file(&source.join(name), "# fixture\n");
     }
     file(
+        &source.join(".cursor/agents/example.md"),
+        "---\ndescription: d\n---\n# fixture\n",
+    );
+    file(
         &source.join("skills/example/SKILL.md"),
         "---\nname: example\nmetadata:\n  version: \"1.0.0\"\n---\n# Example\n",
     );
@@ -424,4 +428,134 @@ fn repair_restores_the_runtime_before_rematerializing_harnesses() {
         pristine,
         "repair must not re-materialize the harness from the corrupt runtime"
     );
+}
+
+/// A running executable cannot be opened for writing (`ETXTBSY`): `mr repair` runs from
+/// the runtime it repairs and `mr-mcp` stays alive as long as the client does.
+#[test]
+fn a_running_binary_is_repaired() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let source = root.join("source");
+    fixture(&source, "1.0.0");
+    fs::create_dir_all(source.join("bin")).unwrap();
+    for name in ["mr", "mr-mcp"] {
+        fs::copy("/bin/sleep", source.join("bin").join(name)).unwrap();
+    }
+    write_inventory(&source);
+    let runtime = root.join("runtime");
+    install(root, &source, &runtime);
+    let binary = runtime.join("bin/mr-mcp");
+    let expected = binary.metadata().unwrap().mode();
+    fs::set_permissions(&binary, std::os::unix::fs::PermissionsExt::from_mode(0o777)).unwrap();
+    let mut running = Command::new(&binary).arg("60").spawn().unwrap();
+
+    let output = run(root, "repair", &runtime, Some(&source), None, &[]);
+    running.kill().unwrap();
+    running.wait().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(report(&output)["status"], "ok");
+    assert_eq!(binary.metadata().unwrap().mode(), expected);
+}
+
+/// The harness check reads the runtime catalog, so it cannot be a condition to repair it.
+#[test]
+fn unreadable_runtime_skill_is_repaired_with_a_harness_installed() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let source = harness_fixture(root);
+    let runtime = root.join("runtime");
+    install(root, &source, &runtime);
+    let repo = root.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    let installed = mr(root)
+        .args(["install", "--harness", "codex", "--repo"])
+        .arg(&repo)
+        .arg("--runtime")
+        .arg(&runtime)
+        .output()
+        .unwrap();
+    assert!(installed.status.success(), "{installed:?}");
+    fs::write(runtime.join("skills/example/SKILL.md"), "garbage").unwrap();
+
+    let diagnosed = run(root, "diagnose", &runtime, None, Some(&repo), &[]);
+    assert_eq!(diagnosed.status.code(), Some(1), "{diagnosed:?}");
+    let diagnosed = report(&diagnosed);
+    assert_eq!(
+        status_of(&diagnosed, "skills/example/SKILL.md").as_deref(),
+        Some("corrupt")
+    );
+    assert_eq!(diagnosed["harnesses"]["codex"]["status"], "not_run");
+    assert_eq!(diagnosed["harnesses"]["opencode"]["status"], "not_run");
+
+    let dry = run(
+        root,
+        "repair",
+        &runtime,
+        Some(&source),
+        Some(&repo),
+        &["--dry-run"],
+    );
+    let dry = report(&dry);
+    assert_eq!(dry["planned"], json!(["skills/example/SKILL.md"]), "{dry}");
+    assert_eq!(dry["harnesses_repaired"][0]["status"], "not_run", "{dry}");
+
+    let repaired = run(root, "repair", &runtime, Some(&source), Some(&repo), &[]);
+    assert_eq!(repaired.status.code(), Some(0), "{repaired:?}");
+    let repaired = report(&repaired);
+    assert_eq!(repaired["status"], "ok", "{repaired}");
+    assert_eq!(repaired["harnesses_repaired"], json!([]), "{repaired}");
+}
+
+/// Only the harness drifted: a dry run names it, the real run rebuilds it.
+#[test]
+fn drifted_harness_is_rebuilt_from_a_healthy_runtime() {
+    let temp = tempdir().unwrap();
+    let root = temp.path();
+    let source = harness_fixture(root);
+    let runtime = root.join("runtime");
+    install(root, &source, &runtime);
+    let repo = root.join("repo");
+    fs::create_dir_all(&repo).unwrap();
+    for harness in ["codex", "grok-build", "opencode"] {
+        let installed = mr(root)
+            .args(["install", "--harness", harness, "--components", "skills"])
+            .arg("--repo")
+            .arg(&repo)
+            .arg("--runtime")
+            .arg(&runtime)
+            .output()
+            .unwrap();
+        assert!(installed.status.success(), "{installed:?}");
+        let root = match harness {
+            "codex" => ".agents",
+            "opencode" => ".opencode",
+            _ => ".cursor",
+        };
+        let skill = repo.join(root).join("skills/example/SKILL.md");
+        let pristine = fs::read(&skill).unwrap();
+        fs::write(&skill, "tampered").unwrap();
+
+        let dry = report(&run(
+            temp.path(),
+            "repair",
+            &runtime,
+            None,
+            Some(&repo),
+            &["--dry-run", "--harness", harness],
+        ));
+        assert_eq!(dry["harnesses"][harness]["status"], "drift", "{dry}");
+        assert_eq!(dry["harnesses_repaired"][0]["status"], "simulated");
+        assert_eq!(fs::read(&skill).unwrap(), b"tampered");
+        let fixed = report(&run(
+            temp.path(),
+            "repair",
+            &runtime,
+            None,
+            Some(&repo),
+            &["--harness", harness],
+        ));
+        assert_eq!(fixed["harnesses_repaired"][0]["status"], "repaired");
+        assert_eq!(fs::read(&skill).unwrap(), pristine);
+    }
 }

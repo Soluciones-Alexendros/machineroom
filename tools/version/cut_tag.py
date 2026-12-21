@@ -139,9 +139,14 @@ def cmd_check_repo(args: argparse.Namespace) -> int:
     root = args.root
     pkg = package_version(root)
     tagged = latest_tag(root)
-    r = git(["diff", "--name-only", f"{args.base}...HEAD"], root, check=False)
+    try:
+        r = git(["diff", "--name-only", f"{args.base}...HEAD"], root)
+        st = git(["status", "--porcelain"], root)
+    except RuntimeError as exc:
+        # Sin diff no hay nada comprobado: una base ausente no puede salir como OK.
+        print(f"CHECK-REPO: fail git_error {exc}")
+        return 1
     changed = [line.strip() for line in r.stdout.splitlines() if line.strip()]
-    st = git(["status", "--porcelain"], root, check=False)
     for line in st.stdout.splitlines():
         name = line[3:].strip().strip('"')
         if " -> " in name:
