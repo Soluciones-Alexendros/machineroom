@@ -18,7 +18,7 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$ROOT"
+cd "$ROOT" || exit 2
 
 ALL_STAGES=(deps setup static python runtime smoke panel-unit panel-frontend payload
   single-install e2e-matrix claude-install coexistence native-claude native-grok
