@@ -1,6 +1,6 @@
 [package]
 name = "machineroom-panel"
-version = "12.9.3"
+version = "12.10.0"
 description = "Panel de estado de MachineRoom: pilotos por agente y documentación"
 edition = "2024"
 license = "MIT"

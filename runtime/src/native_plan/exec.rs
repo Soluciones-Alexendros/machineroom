@@ -420,6 +420,7 @@ fn write_integrated(
         &plan.repo,
         workspace_run,
         &json!({
+            "schema_version": 1,
             "run_id": workspace_run, "base_revision": plan.base, "order": order,
             "files": files, "sha256": sha256, "staging_digest": receipts::staging_digest(staging)?
         }),
@@ -524,6 +525,14 @@ fn execute_task(
                 &operation,
                 &input,
             )?;
+            // A rejected completion must not leave the patch in staging or in `accepted`.
+            let completed = transitions::complete(&json!({
+                "status": status, "task_id": id, "run_id": operation_run,
+                "plan_id": plan.id, "plan_digest": plan.digest,
+                "output_digest": integration.receipt["output_digest"],
+                "skill": integration.receipt["skill"],
+                "tasks": plan.document["tasks"], "updated_at": timestamp
+            }))?;
             receipts::integrate_staging(
                 &workspace.staging,
                 &integration.patch,
@@ -534,13 +543,7 @@ fn execute_task(
                 "patch": integration.patch, "manifest": integration.manifest
             }));
             write_integrated(plan, workspace_run, accepted, &workspace.staging)?;
-            transitions::complete(&json!({
-                "status": status, "task_id": id, "run_id": operation_run,
-                "plan_id": plan.id, "plan_digest": plan.digest,
-                "output_digest": integration.receipt["output_digest"],
-                "skill": integration.receipt["skill"],
-                "tasks": plan.document["tasks"], "updated_at": timestamp
-            }))
+            Ok(completed)
         })
     })();
     let cleanup = remove_worktree(plan, workspace, &candidate_name);
@@ -558,6 +561,80 @@ fn execute_task(
     };
     cleanup?;
     result
+}
+
+/// Run every admissible task in dependency order; the caller owns the staging worktree.
+fn run_waves(
+    plan: &Plan,
+    store: &state::Store,
+    binary: &Path,
+    workspace: &Workspace,
+    workspace_run: &str,
+) -> Result<Vec<Value>> {
+    let mut accepted = Vec::new();
+    let mut results = Vec::new();
+    'waves: for wave in plan.waves()? {
+        for id in &wave {
+            if CANCELLED.load(Ordering::Relaxed) {
+                break 'waves;
+            }
+            let current = store.load()?;
+            let task = plan.task(id)?;
+            match current["tasks"][id.as_str()]["state"].as_str() {
+                Some("succeeded") => {
+                    let binding = plan.binding(task);
+                    let (patch, manifest) = receipts::resume_task(&binding, &current)?;
+                    receipts::integrate_staging(&workspace.staging, &patch, &manifest, &plan.base)?;
+                    accepted.push(json!({"patch": patch, "manifest": manifest}));
+                    write_integrated(plan, workspace_run, &accepted, &workspace.staging)?;
+                    results.push(json!({
+                        "task_id": id, "outcome": "succeeded",
+                        "run_id": current["tasks"][id.as_str()]["run_id"],
+                        "detail": "resumed receipt-bound evidence"
+                    }));
+                }
+                Some("pending" | "ready") => {
+                    if let Some(dependency) = strings(task, "depends_on")?
+                        .into_iter()
+                        .find(|dep| current["tasks"][dep.as_str()]["state"] != "succeeded")
+                    {
+                        results.push(json!({
+                            "task_id": id, "outcome": "blocked", "run_id": "",
+                            "detail": format!("dependency not succeeded: {dependency}")
+                        }));
+                        continue;
+                    }
+                    let result = run_task(
+                        plan,
+                        store,
+                        binary,
+                        workspace,
+                        task,
+                        &mut accepted,
+                        workspace_run,
+                    )?;
+                    let outcome = result["outcome"].as_str().unwrap_or("failed").to_owned();
+                    let halt = outcome != "succeeded" && task["on_failure"] == "stop";
+                    results.push(result);
+                    if halt {
+                        break 'waves;
+                    }
+                }
+                Some("failed" | "cancelled" | "blocked") => {
+                    results.push(json!({
+                        "task_id": id, "outcome": current["tasks"][id.as_str()]["state"],
+                        "run_id": current["tasks"][id.as_str()]["run_id"],
+                        "detail": current["tasks"][id.as_str()]["detail"]
+                    }));
+                    if task["on_failure"] == "stop" {
+                        break 'waves;
+                    }
+                }
+                _ => return Err("invalid saved task state".into()),
+            }
+        }
+    }
+    Ok(results)
 }
 
 pub(crate) fn execute(plan: &Value) -> Result<u8> {
@@ -603,60 +680,11 @@ pub(crate) fn execute(plan: &Value) -> Result<u8> {
         staging: root.join("staging"),
     };
     create_worktree(&plan, &workspace, "staging")?;
+    let results = run_waves(&plan, &store, &binary, &workspace, &workspace_run);
+    let cleanup = remove_worktree(&plan, &workspace, "staging");
+    let results = results?;
+    cleanup?;
 
-    let mut accepted = Vec::new();
-    let mut results = Vec::new();
-    'waves: for wave in plan.waves()? {
-        for id in &wave {
-            if CANCELLED.load(Ordering::Relaxed) {
-                break 'waves;
-            }
-            let current = store.load()?;
-            let task = plan.task(id)?;
-            match current["tasks"][id.as_str()]["state"].as_str() {
-                Some("succeeded") => {
-                    let binding = plan.binding(task);
-                    let (patch, manifest) = receipts::resume_task(&binding, &current)?;
-                    receipts::integrate_staging(&workspace.staging, &patch, &manifest, &plan.base)?;
-                    accepted.push(json!({"patch": patch, "manifest": manifest}));
-                    write_integrated(&plan, &workspace_run, &accepted, &workspace.staging)?;
-                    results.push(json!({
-                        "task_id": id, "outcome": "succeeded",
-                        "run_id": current["tasks"][id.as_str()]["run_id"],
-                        "detail": "resumed receipt-bound evidence"
-                    }));
-                }
-                Some("pending" | "ready") => {
-                    let result = run_task(
-                        &plan,
-                        &store,
-                        &binary,
-                        &workspace,
-                        task,
-                        &mut accepted,
-                        &workspace_run,
-                    )?;
-                    let outcome = result["outcome"].as_str().unwrap_or("failed").to_owned();
-                    let halt = outcome != "succeeded" && task["on_failure"] == "stop";
-                    results.push(result);
-                    if halt {
-                        break 'waves;
-                    }
-                }
-                Some("failed" | "cancelled" | "blocked") => {
-                    results.push(json!({
-                        "task_id": id, "outcome": current["tasks"][id.as_str()]["state"],
-                        "run_id": current["tasks"][id.as_str()]["run_id"],
-                        "detail": current["tasks"][id.as_str()]["detail"]
-                    }));
-                    if task["on_failure"] == "stop" {
-                        break 'waves;
-                    }
-                }
-                _ => return Err("invalid saved task state".into()),
-            }
-        }
-    }
     let final_status = store.load()?;
     let states: Vec<&str> = plan
         .tasks
@@ -676,7 +704,6 @@ pub(crate) fn execute(plan: &Value) -> Result<u8> {
     } else {
         "blocked"
     };
-    remove_worktree(&plan, &workspace, "staging")?;
     println!("{}", json!({"outcome": outcome, "results": results}));
     Ok(match outcome {
         "pass" => 0,

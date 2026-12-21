@@ -226,10 +226,11 @@ fn lexical(description: &str, triggers: &[String], keywords: &[String], query: &
 }
 
 fn modified_paths(repo: &Path) -> Vec<String> {
+    // `-z` keeps names verbatim; without it git quotes spaces and non-ASCII.
     let output = Command::new("git")
         .arg("-C")
         .arg(repo)
-        .args(["status", "--porcelain"])
+        .args(["status", "--porcelain", "-z"])
         .output();
     let Ok(output) = output else {
         return Vec::new();
@@ -237,26 +238,27 @@ fn modified_paths(repo: &Path) -> Vec<String> {
     if !output.status.success() {
         return Vec::new();
     }
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .filter_map(|line| {
-            let path = line.get(3..)?.trim();
-            if path.is_empty() {
-                None
-            } else {
-                Some(path.rsplit(" -> ").next().unwrap_or(path).to_owned())
-            }
-        })
-        .collect()
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut entries = text.split_terminator('\0');
+    let mut paths = Vec::new();
+    while let Some(entry) = entries.next() {
+        let (Some(state), Some(path)) = (entry.get(..2), entry.get(3..)) else {
+            continue;
+        };
+        // A rename or copy is followed by its original path.
+        if state.contains(['R', 'C']) {
+            entries.next();
+        }
+        paths.push(path.to_owned());
+    }
+    paths
 }
 
 fn phase(repo: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(repo.join(".machineroom/status.yaml")).ok()?;
-    text.lines().find_map(|line| {
-        line.trim()
-            .strip_prefix("phase:")
-            .map(|value| value.trim().trim_matches('"').to_owned())
-    })
+    // YAML with comments when hand-written, JSON when the native writer saved it.
+    let bytes = std::fs::read(repo.join(".machineroom/status.yaml")).ok()?;
+    let status: Value = yaml_serde::from_slice(&bytes).ok()?;
+    status["phase"].as_str().map(str::to_owned)
 }
 
 fn context_boosts(repo: &Path) -> (BTreeMap<String, f64>, Vec<String>) {
@@ -524,5 +526,103 @@ mod tests {
         .unwrap();
         assert_eq!(report["outcome"], "out_of_scope", "{report}");
         assert_eq!(report["abstain"], true);
+    }
+
+    #[test]
+    fn phase_is_read_from_every_form_the_status_file_takes() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join(".machineroom");
+        std::fs::create_dir(&state).unwrap();
+        let template =
+            std::fs::read_to_string(root().join("templates/harness/status.yaml")).unwrap();
+        // The native writer persists JSON, a YAML subset.
+        for text in [
+            template.as_str(),
+            "phase: DEFINE\n",
+            "phase: 'DEFINE'\n",
+            "{\n  \"advance\": 1,\n  \"phase\": \"DEFINE\"\n}\n",
+        ] {
+            std::fs::write(state.join("status.yaml"), text).unwrap();
+            assert_eq!(phase(temp.path()).as_deref(), Some("DEFINE"), "{text}");
+        }
+        std::fs::write(state.join("status.yaml"), "a: [").unwrap();
+        assert_eq!(phase(temp.path()), None);
+    }
+
+    #[test]
+    fn each_phase_boosts_its_skill() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join(".machineroom");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::write(state.join("project.yaml"), "name: demo\n").unwrap();
+        for (phase, skill, boost) in [
+            ("DEFINE", "plan-specification", 3.0),
+            ("VALIDATE", "plan-testing", 3.0),
+            ("INTEGRATE", "project-status", 4.0),
+            ("IMPLEMENT", "project-status", 1.0),
+        ] {
+            std::fs::write(state.join("status.yaml"), format!("phase: {phase}\n")).unwrap();
+            let (boosts, signals) = context_boosts(temp.path());
+            assert_eq!(boosts.get(skill), Some(&boost), "{phase}");
+            assert!(signals.contains(&format!("phase:{phase}")));
+        }
+    }
+
+    #[test]
+    fn changed_files_boost_their_skill_even_with_unusual_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@local"])
+                .args(args)
+                .current_dir(temp.path())
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        };
+        assert!(modified_paths(temp.path()).is_empty());
+        git(&["init", "-q"]);
+        std::fs::write(temp.path().join("old.txt"), "contenido\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "base"]);
+        for name in [
+            "docs/guía nueva.md",
+            "web/a.ts",
+            "tests/a.py",
+            "runtime/x.rs",
+            "skills/a",
+        ] {
+            let path = temp.path().join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        std::fs::create_dir_all(temp.path().join(".github/workflows")).unwrap();
+        git(&["mv", "old.txt", ".github/workflows/ci.yml"]);
+        git(&["add", "."]);
+        std::fs::create_dir(temp.path().join("tasks")).unwrap();
+        let (boosts, signals) = context_boosts(temp.path());
+        assert!(
+            signals.contains(&"git:docs/guía nueva.md".to_owned()),
+            "{signals:?}"
+        );
+        assert!(
+            signals.contains(&"git:.github/workflows/ci.yml".to_owned()),
+            "{signals:?}"
+        );
+        assert!(
+            !signals.iter().any(|signal| signal.contains("old.txt")),
+            "{signals:?}"
+        );
+        for (skill, score) in [
+            ("project-architecture", 2.0),
+            ("web-compliance", 2.0),
+            ("plan-testing", 3.0),
+            ("role-linux", 3.0),
+            ("project-machineroom", 6.0),
+            ("project-status", 3.0),
+            ("plan-specification", 1.0),
+        ] {
+            assert_eq!(boosts.get(skill), Some(&score), "{skill}: {boosts:?}");
+        }
     }
 }
