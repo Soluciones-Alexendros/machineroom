@@ -692,4 +692,241 @@ mod tests {
         assert!(validate_export("sbom_generate", sbom).is_ok());
         assert!(validate_export("sbom_generate", b"{}").is_err());
     }
+
+    fn err(result: Result<impl Sized>) -> String {
+        match result {
+            Ok(_) => panic!("must fail"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    fn git_ok(repo: &Path, args: &[&str]) {
+        let status = Command::new("/usr/bin/git")
+            .args(args)
+            .current_dir(repo)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    #[test]
+    fn index_paths_exclude_state_credentials_and_build_output() {
+        for hidden in [
+            ".git/config",
+            ".machineroom/status.yaml",
+            "a/.ssh/id",
+            "conf/.npmrc",
+            ".env",
+            ".env.local",
+            "web/node_modules/x.js",
+            "dist/app.js",
+            ".mr-toolchain/home/x",
+        ] {
+            assert!(
+                source_path(hidden.as_bytes()).unwrap().is_none(),
+                "{hidden}"
+            );
+        }
+        for admitted in [".env.example", "src/main.rs", "src/dist/a", ".envrc"] {
+            assert_eq!(
+                source_path(admitted.as_bytes()).unwrap(),
+                Some(Path::new(admitted))
+            );
+        }
+        for invalid in ["", "/etc/passwd", "../up", "a/../b", "a//b", "./a", "a/"] {
+            assert!(
+                err(source_path(invalid.as_bytes())).contains("invalid path"),
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn tracked_index_and_copy_reproduce_a_git_checkout() {
+        let source = tempfile::tempdir().unwrap();
+        let repo = source.path();
+        git_ok(repo, &["init", "-q"]);
+        fs::create_dir(repo.join("src")).unwrap();
+        fs::write(repo.join("Makefile"), "validate:\n").unwrap();
+        fs::write(repo.join("src/run.sh"), "#!/bin/sh\n").unwrap();
+        fs::set_permissions(repo.join("src/run.sh"), Permissions::from_mode(0o755)).unwrap();
+        fs::write(repo.join("untracked"), "no").unwrap();
+        git_ok(repo, &["add", "Makefile", "src/run.sh"]);
+
+        let root = File::open(repo).unwrap();
+        let index = tracked_index(&root).unwrap();
+        let target = tempfile::tempdir().unwrap();
+        copy_tracked(&root, target.path(), &index).unwrap();
+        let mode = |name: &str| {
+            fs::metadata(target.path().join(name))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777
+        };
+        assert_eq!(mode("Makefile"), 0o600);
+        assert_eq!(mode("src/run.sh"), 0o700);
+        assert!(!target.path().join("untracked").exists());
+    }
+
+    #[test]
+    fn tracked_index_requires_a_git_repository() {
+        let plain = tempfile::tempdir().unwrap();
+        assert!(tracked_index(&File::open(plain.path()).unwrap()).is_err());
+    }
+
+    #[test]
+    fn copy_rejects_malformed_unmerged_and_shared_entries() {
+        let source = tempfile::tempdir().unwrap();
+        fs::write(source.path().join("a"), "a").unwrap();
+        fs::write(source.path().join("shared"), "s").unwrap();
+        fs::hard_link(source.path().join("shared"), source.path().join("alias")).unwrap();
+        let root = File::open(source.path()).unwrap();
+        for (records, message) in [
+            (&b"100644 abc 0 a\0"[..], "invalid Git index record"),
+            (b"100644\ta\0", "missing Git object ID"),
+            (b"100644 abc 2\ta\0", "unmerged or invalid entry"),
+            (b"100644 abc 0 extra\ta\0", "unmerged or invalid entry"),
+            (b"160000 abc 0\ta\0", "not a regular file"),
+            (b"100644 abc 0\tshared\0", "not a private regular file"),
+            (b"100644 abc 0\ta\0", "track a Makefile"),
+            (b"", "track a Makefile"),
+        ] {
+            let target = tempfile::tempdir().unwrap();
+            let error = err(copy_tracked(&root, target.path(), records));
+            assert!(error.contains(message), "{error}");
+        }
+    }
+
+    #[test]
+    fn reports_reject_inconsistent_counts() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = File::open(temp.path()).unwrap();
+        let path = temp.path().join("r.json");
+        for body in [
+            r#"{"failures":0,"errors":0}"#,
+            r#"{"cases":1,"errors":0}"#,
+            r#"{"cases":1,"failures":2,"errors":0}"#,
+            r#"{"cases":1,"failures":0,"errors":1}"#,
+            "not json",
+        ] {
+            fs::write(&path, body).unwrap();
+            assert!(report(&root, "r.json", false).is_err(), "{body}");
+        }
+        assert!(report(&root, "absent.json", false).is_err());
+        symlink("r.json", temp.path().join("link.json")).unwrap();
+        assert!(report(&root, "link.json", false).is_err());
+    }
+
+    #[test]
+    fn sbom_requires_cyclonedx_envelope_and_named_components() {
+        for body in [
+            r#"{"bomFormat":"SPDX","specVersion":"1.6","components":[]}"#,
+            r#"{"bomFormat":"CycloneDX","specVersion":"2.0","components":[]}"#,
+            r#"{"bomFormat":"CycloneDX","specVersion":"1.","components":[]}"#,
+            r#"{"bomFormat":"CycloneDX","specVersion":"1.6"}"#,
+            r#"{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"name":" ","type":"library"}]}"#,
+            r#"{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"name":"a"}]}"#,
+        ] {
+            let error = err(validate_export("sbom_generate", body.as_bytes()));
+            assert!(error.contains("CycloneDX envelope"), "{body}: {error}");
+        }
+        assert!(err(validate_export("local_gates", b"{}")).contains("no artifact verifier"));
+    }
+
+    fn package(members: &[(&str, tar::EntryType, u32, &[u8])]) -> Vec<u8> {
+        let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
+        for (name, kind, mode, body) in members {
+            let mut header = tar::Header::new_gnu();
+            // Written raw: `set_path` refuses the unsafe names under test.
+            header.as_mut_bytes()[..name.len()].copy_from_slice(name.as_bytes());
+            header.set_entry_type(*kind);
+            header.set_mode(*mode);
+            header.set_size(body.len() as u64);
+            header.set_cksum();
+            archive.append(&header, *body).unwrap();
+        }
+        archive.into_inner().unwrap().finish().unwrap()
+    }
+
+    #[test]
+    fn packages_reject_links_privileged_modes_and_unsafe_paths() {
+        use tar::EntryType::{Directory, Regular, Symlink};
+        let ok = package(&[("./", Directory, 0o755, b""), ("./a", Regular, 0o644, b"x")]);
+        // A bare "./" entry normalises to an empty path and is refused.
+        assert!(validate_package(&ok).is_err());
+        validate_package(&package(&[
+            ("d", Directory, 0o755, b""),
+            ("d/a", Regular, 0o644, b"x"),
+        ]))
+        .unwrap();
+        for (members, message) in [
+            (
+                vec![("../a", Regular, 0o644, &b"x"[..])],
+                "duplicate, invalid",
+            ),
+            (
+                vec![("a", Regular, 0o644, b"x"), ("./a", Regular, 0o644, b"y")],
+                "duplicate, invalid",
+            ),
+            (vec![("a", Regular, 0o4755, b"x")], "privileged file mode"),
+            (vec![("a", Symlink, 0o777, b"")], "link or unsupported"),
+            (vec![("d", Directory, 0o755, b"")], "package is empty"),
+            (vec![("a", Regular, 0o644, b"")], "package is empty"),
+        ] {
+            let error = err(validate_package(&package(&members)));
+            assert!(error.contains(message), "{error}");
+        }
+    }
+
+    #[test]
+    fn packages_reject_data_hidden_after_the_terminator() {
+        use std::io::Write as _;
+        let mut tar_bytes = Vec::new();
+        GzDecoder::new(Cursor::new(package(&[(
+            "a",
+            tar::EntryType::Regular,
+            0o644,
+            b"x",
+        )])))
+        .read_to_end(&mut tar_bytes)
+        .unwrap();
+        tar_bytes.extend_from_slice(b"hidden");
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(&tar_bytes).unwrap();
+        let error = err(validate_package(&encoder.finish().unwrap()));
+        assert!(error.contains("after its archive terminator"), "{error}");
+    }
+
+    #[test]
+    fn unknown_operations_have_no_recipe_policy_or_export() {
+        assert!(policy("init").is_none());
+        assert!(export("local_gates").is_none());
+        assert_eq!(policy("red_green").unwrap()["recipe"][1], "test-green");
+        assert_eq!(policy("package").unwrap()["output"], "dist/package.tar.gz");
+        let temp = tempfile::tempdir().unwrap();
+        let root = File::open(temp.path()).unwrap();
+        assert!(err(run_in_scope(&root, temp.path(), "init")).contains("no reviewed recipe"));
+        assert!(err(run_in_guest("init")).contains("no reviewed recipe"));
+        assert!(err(publish_in_guest("package")).contains("requires /work"));
+    }
+
+    // Seccomp filters bind to the calling thread, so the rest of the suite is unaffected.
+    #[test]
+    fn network_filter_denies_sockets_on_the_restricted_thread() {
+        std::thread::spawn(|| {
+            // SAFETY: prctl with integer arguments has no memory preconditions.
+            assert_eq!(
+                unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) },
+                0
+            );
+            deny_network().unwrap();
+            let error = std::net::UdpSocket::bind("127.0.0.1:0").unwrap_err();
+            assert_eq!(error.raw_os_error(), Some(libc::EPERM));
+        })
+        .join()
+        .unwrap();
+        assert!(std::net::UdpSocket::bind("127.0.0.1:0").is_ok());
+    }
 }

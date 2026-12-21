@@ -692,3 +692,250 @@ fn published_plan_digest_is_not_operator_approval() {
     );
     assert!(stale.exists(), "the host must not change without consent");
 }
+
+fn detail(report: &Value) -> &str {
+    report["detail"].as_str().unwrap()
+}
+
+/// Stderr of a review that must fail without reporting a verdict.
+fn rejected_review(fixture: &Fixture, params: &Value) -> String {
+    let mut child = fixture
+        .command()
+        .args(["review", "create_snapshot", "--repo"])
+        .arg(fixture.repo())
+        .args(["--params", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(params.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    String::from_utf8(output.stderr).unwrap()
+}
+
+#[test]
+fn snapshots_reject_unsafe_sources_and_leave_nothing_behind() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let source = fixture.temp.path().join("source");
+    fs::create_dir(&source).unwrap();
+    std::os::unix::fs::symlink("/etc", source.join("link")).unwrap();
+    for (params, message) in [
+        (
+            json!({"snapshot_id": "s", "sources": [source]}),
+            "symbolic links are not snapshotted",
+        ),
+        (
+            json!({"snapshot_id": "s", "sources": ["relative"]}),
+            "must be absolute",
+        ),
+        (json!({"snapshot_id": "s", "sources": [1]}), "must be paths"),
+        (
+            json!({"snapshot_id": "s", "sources": ["/"]}),
+            "no usable name",
+        ),
+        (
+            json!({"snapshot_id": "../s", "sources": []}),
+            "invalid snapshot_id",
+        ),
+    ] {
+        let (code, report) = fixture.run_approved("create_snapshot", &params);
+        assert_eq!(code, 3, "{report}");
+        assert!(detail(&report).contains(message), "{report}");
+    }
+    assert!(!fixture.snapshots().join("s").exists());
+}
+
+#[test]
+fn a_tampered_snapshot_no_longer_authorises_a_mutation() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let cache = fixture.home().join(".cache");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("old"), b"old").unwrap();
+    fixture.snapshot("snap", std::slice::from_ref(&cache));
+    let (code, report) = fixture.run("validate_snapshot", &json!({"snapshot_id": "snap"}));
+    assert_eq!(code, 0, "{report}");
+
+    fs::write(fixture.snapshots().join("snap/data.tar.gz"), b"tampered").unwrap();
+    let params = json!({"snapshot_id": "snap", "max_age_days": 0});
+    let (code, report) = fixture.run_approved("clean_userspace_caches", &params);
+    assert_eq!(code, 3, "{report}");
+    assert!(
+        detail(&report).contains("does not identify a verified snapshot"),
+        "{report}"
+    );
+    assert!(cache.join("old").is_file());
+
+    let metadata = fixture.snapshots().join("snap/metadata.json");
+    fs::write(&metadata, r#"{"schema_version":1,"id":"other"}"#).unwrap();
+    let (code, report) = fixture.run("validate_snapshot", &json!({"snapshot_id": "snap"}));
+    assert_eq!(code, 3, "{report}");
+    assert!(
+        detail(&report).contains("does not match its identifier"),
+        "{report}"
+    );
+}
+
+#[test]
+fn user_cache_cleanup_defaults_to_the_cache_and_protects_browser_profiles() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    fixture.snapshot("snap", &[fixture.home()]);
+    let params = json!({"snapshot_id": "snap", "max_age_days": 0});
+    let (code, report) = fixture.run_approved("clean_userspace_caches", &params);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["result"]["removed_files"], 0);
+
+    let cache = fixture.home().join(".cache");
+    fs::create_dir_all(cache.join("mozilla")).unwrap();
+    fs::write(cache.join("mozilla/keep"), b"k").unwrap();
+    fs::write(cache.join("drop"), b"d").unwrap();
+    let (code, report) = fixture.run_approved("clean_userspace_caches", &params);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["result"]["removed_files"], 1);
+    assert!(cache.join("mozilla/keep").is_file());
+    assert!(!cache.join("drop").exists());
+}
+
+#[test]
+fn publication_rejects_unsafe_input_and_reports_gh_failures() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    fs::write(fixture.repo().join("a.txt"), b"a").unwrap();
+    fs::write(fixture.temp.path().join("outside.txt"), b"o").unwrap();
+    let base = json!({"repository": "o/r", "tag": "v1", "files": ["a.txt"]});
+    for (key, value, message) in [
+        ("repository", json!("o/r/x"), "repository=owner/name"),
+        ("tag", json!("-v1"), "safe tag"),
+        ("files", json!([]), "nonempty files list"),
+        ("files", json!([1]), "must be paths"),
+        ("files", json!(["../outside.txt"]), "escapes the repository"),
+        ("files", json!(["."]), "not a regular file"),
+    ] {
+        let mut params = base.clone();
+        params[key] = value;
+        let (code, report) = fixture.run_approved("publish", &params);
+        assert_eq!(code, 3, "{report}");
+        assert!(detail(&report).contains(message), "{report}");
+    }
+
+    let bin = fixture.temp.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let gh = bin.join("gh");
+    fs::write(&gh, "#!/bin/sh\necho 'no such release' >&2\nexit 1\n").unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let digest = fixture.digest("publish", &base);
+    let (code, report) = fixture.approved_env("publish", &base, &digest, &[("PATH", path)]);
+    assert_eq!(code, 3, "{report}");
+    assert!(
+        detail(&report).contains("gh release create failed: no such release"),
+        "{report}"
+    );
+}
+
+#[test]
+fn host_paths_must_be_present_absolute_and_resolvable() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    fixture.snapshot("snap", &[fixture.home()]);
+    let missing = fixture.host_root().join("missing");
+    for (params, message) in [
+        (json!({"snapshot_id": "snap"}), "directory is required"),
+        (
+            json!({"snapshot_id": "snap", "directory": "var"}),
+            "absolute path",
+        ),
+        (
+            json!({"snapshot_id": "snap", "directory": missing}),
+            "cannot be resolved",
+        ),
+        (
+            json!({"snapshot_id": "snap", "directory": fixture.host_root()}),
+            "escapes the approved host scope",
+        ),
+    ] {
+        for operation in ["clean_package_cache", "clean_journal"] {
+            let (code, report) = fixture.run_approved(operation, &params);
+            assert_eq!(code, 3, "{report}");
+            assert!(detail(&report).contains(message), "{report}");
+        }
+    }
+}
+
+#[test]
+fn operator_key_problems_block_with_their_cause() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let params = json!({"dry_run": true});
+    let digest = fixture.digest("hygiene", &params);
+    let attempt = |token: &str| {
+        let mut command = fixture.command();
+        command.env("MR_OPERATOR_APPROVAL", token);
+        fixture.run_command(command, "hygiene", &params)
+    };
+    let (code, report) = attempt("yes");
+    assert_eq!(code, 3, "{report}");
+    assert!(
+        detail(&report).contains("must be the operator approval token"),
+        "{report}"
+    );
+
+    let key = fixture.home().join(".config/machineroom/approval.key");
+    fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
+    let (_, report) = attempt(&approval_token(&digest));
+    assert!(detail(&report).contains("key unusable"), "{report}");
+    fs::remove_file(&key).unwrap();
+    let (_, report) = attempt(&approval_token(&digest));
+    assert!(
+        detail(&report).contains("key is not configured"),
+        "{report}"
+    );
+}
+
+#[test]
+fn tampered_operator_evidence_fails_review() {
+    let fixture = Fixture::new();
+    fixture.prepare();
+    let source = fixture.temp.path().join("source");
+    fs::create_dir(&source).unwrap();
+    let params = json!({"snapshot_id": "snap", "sources": [source]});
+    let (code, done) = fixture.run_approved("create_snapshot", &params);
+    assert_eq!(code, 0, "{done}");
+    let run = json!({"run_id": done["run_id"]});
+    let path = fixture.repo().join(done["evidence"].as_str().unwrap());
+    let original: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+
+    for (key, value) in [
+        ("kind", json!("other")),
+        ("outcome", json!("failed")),
+        ("operation_id", json!("hygiene")),
+        ("target", json!("/")),
+        ("plan_digest", json!("short")),
+        ("output_digest", json!("0".repeat(64))),
+        ("artifacts", json!([])),
+        ("artifacts", json!(null)),
+    ] {
+        let mut changed = original.clone();
+        changed[key] = value;
+        fs::write(&path, changed.to_string()).unwrap();
+        let error = rejected_review(&fixture, &run);
+        assert!(error.contains("operator evidence"), "{key}: {error}");
+    }
+    fs::write(&path, original.to_string()).unwrap();
+    let (code, report) = fixture.review("create_snapshot", &run);
+    assert_eq!(code, 0, "{report}");
+
+    fs::write(fixture.snapshots().join("snap/data.tar.gz"), b"changed").unwrap();
+    let error = rejected_review(&fixture, &run);
+    assert!(error.contains("evidence artifact"), "{error}");
+}
