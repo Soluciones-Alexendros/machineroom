@@ -149,7 +149,8 @@ fn promote(repo: &Path, apply: bool) -> std::process::Output {
     if apply {
         command.arg("--apply");
     }
-    command.output().unwrap()
+    // git localizes its errors; assertions match the untranslated text.
+    command.env("LC_ALL", "C").output().unwrap()
 }
 
 #[test]

@@ -6,7 +6,7 @@
 //! cannot express are recorded in `rendered/manifest.json`.
 
 mod frontmatter;
-mod mcp;
+pub(crate) mod mcp;
 mod profiles;
 mod rules;
 mod skills;

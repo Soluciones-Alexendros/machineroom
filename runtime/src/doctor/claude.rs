@@ -56,6 +56,13 @@ fn settings_check(repo: &Path) -> Value {
                 format!("owned settings key missing in {}", path.display()),
             );
         }
+        // `~/.claude.json` is Claude Code's live state file (projects, counters,
+        // other MCP servers): it changes on every session, so its foreign keys
+        // cannot be pinned by digest. Only the owned key is checked there.
+        if path.file_name().is_some_and(|name| name == ".claude.json") {
+            verified += 1;
+            continue;
+        }
         match surface::foreign_digest(&text, owned) {
             Ok(digest) if digest == record["foreign_sha256"].as_str().unwrap_or("") => {
                 verified += 1;
@@ -129,55 +136,78 @@ fn native_discovery(repo: &Path, names: &Skills, home: &Path) -> Value {
         );
     }
     let expected = repo.join(".claude/skills");
-    let loaded_from = text.lines().find_map(|line| {
-        let start = line.find("project=[")? + "project=[".len();
-        let end = line[start..].find(']')? + start;
-        Some(line[start..end].to_owned())
-    });
-    let Some(project) = loaded_from else {
-        return report(
-            "blocked",
-            "claude discovery log did not report the project skills directory".into(),
-        );
-    };
-    let expected_text = expected.to_string_lossy();
-    if !project.split(',').any(|path| {
-        Path::new(path.trim())
+    let same = |path: &str| {
+        let path = path.trim();
+        Path::new(path)
             .canonicalize()
             .ok()
             .zip(expected.canonicalize().ok())
             .is_some_and(|(loaded, wanted)| loaded == wanted)
-            || path.trim() == expected_text
-    }) {
-        return report(
-            "fail",
-            format!("claude loaded project skills from {project}, expected {expected_text}"),
-        );
+            || path == expected.to_string_lossy()
+    };
+    // A user install (`--user`, repo = HOME) is loaded as `user=`, not as a
+    // project directory: Claude reports `project=[]` when started from HOME.
+    let user_dir = text.lines().find_map(|line| {
+        let start = line.find("user=")? + "user=".len();
+        let rest = &line[start..];
+        let end = rest.find(", project=").unwrap_or(rest.len());
+        Some(rest[..end].to_owned())
+    });
+    let scope = if user_dir.as_deref().is_some_and(same) {
+        "user"
+    } else {
+        "project"
+    };
+    if scope == "project" {
+        let loaded_from = text.lines().find_map(|line| {
+            let start = line.find("project=[")? + "project=[".len();
+            let end = line[start..].find(']')? + start;
+            Some(line[start..end].to_owned())
+        });
+        let Some(project) = loaded_from else {
+            return report(
+                "blocked",
+                "claude discovery log did not report the project skills directory".into(),
+            );
+        };
+        if !project.split(',').any(same) {
+            return report(
+                "fail",
+                format!(
+                    "claude loaded project skills from {project}, expected {}",
+                    expected.to_string_lossy()
+                ),
+            );
+        }
     }
-    let Some(count) = text.lines().find_map(project_skill_count) else {
+    let Some(count) = text.lines().find_map(|line| skill_count(line, scope)) else {
         return report(
             "blocked",
-            "claude discovery log did not report the project skill count".into(),
+            format!("claude discovery log did not report the {scope} skill count"),
         );
     };
     if count < names.len() {
         return report(
             "fail",
             format!(
-                "claude discovered {count} project skills, catalog has {}",
+                "claude discovered {count} {scope} skills, catalog has {}",
                 names.len()
             ),
         );
     }
     report(
         "pass",
-        format!("{count} project skills discovered by claude --init-only"),
+        format!("{count} {scope} skills discovered by claude --init-only"),
     )
 }
 
-fn project_skill_count(line: &str) -> Option<usize> {
-    let marker = "project: ";
-    let start = line.find(marker)? + marker.len();
+/// Count from `Loaded N unique skills (..., user: N, project: N, ...)`.
+fn skill_count(line: &str, scope: &str) -> Option<usize> {
+    if !line.contains("unique skills") {
+        return None;
+    }
+    let marker = format!("{scope}: ");
+    let start = line.find(&marker)? + marker.len();
     let digits: String = line[start..]
         .chars()
         .take_while(|ch| ch.is_ascii_digit())
