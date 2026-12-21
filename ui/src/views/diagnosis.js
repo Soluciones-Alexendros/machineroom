@@ -70,7 +70,7 @@ function commandBlock(label, argvOrText) {
   return el(
     "div",
     { class: "command" },
-    el("pre", {}, el("code", {}, text)),
+    el("pre", { tabindex: "0" }, el("code", {}, text)),
     copyButton(label, text)
   );
 }

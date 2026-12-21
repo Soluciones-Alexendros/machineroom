@@ -3,7 +3,7 @@
 ### Propósito de este documento
 
 - **Objetivos:** qué muestra el panel de MachineRoom, de dónde salen sus pilotos y cómo se construye e instala en Arch/Omarchy.
-- **Estructura:** Pilotos → Diagnóstico → Mantenimiento → Origen de los datos → Refresco y coste → Bandeja y ventana → Escritorio → Teclado → Construir y probar → Instalar en Arch → Límites.
+- **Estructura:** Pilotos → Qué hacer ahora → Diagnóstico → Mantenimiento → Aprender → Origen de los datos → Refresco y coste → Bandeja y ventana → Escritorio → Teclado → Construir y probar → Instalar en Arch → Límites.
 - **Contenido a integrar según contexto:** si cambian los ids de `mr doctor` o los arneses, actualiza la tabla de pilotos y `ui/src-tauri/src/status.rs` a la vez.
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
@@ -30,6 +30,23 @@ siguiente del plan.
 | OpenCode    | `opencode-*`                                                                  | `opencode` |
 
 Cada piloto lista las comprobaciones que no pasan, con su id y el detalle de `mr doctor`.
+
+## Qué hacer ahora
+
+Encima de los pilotos, la vista Estado enseña los tres consejos más urgentes
+(`ui/src-tauri/src/advice.rs`). Son reglas que solo leen el estado, el historial y si el
+autoarranque está activo, en este orden:
+
+1. cada piloto en rojo y luego en ámbar, con su primer error o aviso: «Arreglar…» si el remedio
+   es una acción del catálogo y «Ver detalle» para su ficha de Diagnóstico;
+2. la última acción real (no simulación) que falló o no se pudo verificar;
+3. el dato tiene más de 30 minutos: «Comprobar ahora»;
+4. no se ha buscado actualización en 7 días: «Hacerlo» lanza `mr update --check`;
+5. el autoarranque no está activo: «Activar» escribe la entrada XDG (ver «Escritorio»);
+6. probar frases en la pestaña Aprender.
+
+Ningún consejo ejecuta nada por sí solo: cada botón abre el diálogo de la acción o hace lo que
+dice.
 
 ## Diagnóstico
 
@@ -84,6 +101,15 @@ Reglas:
 El historial guarda las últimas 200 ejecuciones, simulaciones incluidas, con el comando, el
 código de salida, la duración, las últimas líneas de salida y la verificación, en
 `${XDG_STATE_HOME:-~/.local/state}/machineroom/panel/journal.jsonl`.
+
+## Aprender
+
+La pestaña «Aprender» prueba qué skill respondería a una frase: escribe lo que le pedirías a un
+agente y el panel ejecuta `mr route "<frase>" --catalog <runtime> --top 3 --json` contra el
+catálogo instalado. Enseña las tres skills con su puntuación (léxica: compara palabras, no es una
+probabilidad) o dice que ninguna responde. Sirve para aprender a pedir las cosas y para encontrar
+frases que el `intent-map` no cubre. La frase se limpia antes (sin controles, sin guiones al
+principio para que `mr` no la lea como opción, 400 caracteres como mucho) y se pasa sin shell.
 
 ## Origen de los datos
 
@@ -191,11 +217,11 @@ varias veces.
 | --------- | ------------------------------------------------------ |
 | `Ctrl+K`  | Paleta de comandos: vistas, comprobar, acciones y tema |
 | `Ctrl+R`  | Comprobar ahora (no recarga la ventana)                |
-| `1` … `4` | Ir a la vista de ese número (fuera de campos de texto) |
+| `1` … `5` | Ir a la vista de ese número (fuera de campos de texto) |
 | `←` `→`   | Cambiar de pestaña con el foco en las pestañas         |
 | `Esc`     | Cerrar el diálogo (no mientras corre una acción)       |
 
-Cada vista tiene su dirección: `#/estado`, `#/diagnostico`, `#/mantenimiento`, `#/docs`. La pestaña de documentación acepta
+Cada vista tiene su dirección: `#/estado`, `#/diagnostico`, `#/mantenimiento`, `#/aprender`, `#/docs`. La pestaña de documentación acepta
 `#/docs/<ruta>#<ancla>` para enlazar una página concreta.
 
 ## Construir y probar
@@ -214,7 +240,8 @@ Los tests de `ui/src-tauri/tests/classify.rs` clasifican salidas reales de `mr d
 guardadas en `tests/fixtures/`; los de `tests/scheduling.rs` cubren el planificador, la
 cache, el vigilante y el icono de la bandeja; los de `tests/actions.rs`, el catálogo cerrado,
 el cerrojo, la verificación y el historial con un `mr` falso que registra cada argv; los de
-`tests/desktop.rs`, las notificaciones, el módulo de Waybar y el autoarranque.
+`tests/desktop.rs`, las notificaciones, el módulo de Waybar y el autoarranque; los de
+`tests/learn.rs`, los consejos y el probador de enrutado.
 
 El frontend se prueba sin WebKitGTK: `ui/tests/frontend.test.mjs` sirve `ui/src` y sustituye
 `window.__TAURI__` por un simulacro. Necesita Playwright con Chromium:
