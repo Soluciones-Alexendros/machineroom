@@ -6,6 +6,8 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.9.2] - 2026-12-21
+
 ### Added
 
 - `make coverage` (`scripts/coverage.sh`): cobertura de Python (ramas y subprocesos, `config/coverage.toml`), del runtime y del panel Tauri, comparada con `config/coverage-baseline.json` por `tools/validate/coverage_ratchet.py`, que falla si un fichero pierde cobertura y da `not_run` si falta un carril ([plan](tasks/plan-tests-unitarios.md)).
