@@ -3,7 +3,7 @@
 ### Propósito de este documento
 
 - **Objetivos:** qué muestra el panel de MachineRoom, de dónde salen sus pilotos y cómo se construye e instala en Arch/Omarchy.
-- **Estructura:** Pilotos → Diagnóstico → Mantenimiento → Origen de los datos → Refresco y coste → Bandeja y ventana → Teclado → Construir y probar → Instalar en Arch → Límites.
+- **Estructura:** Pilotos → Diagnóstico → Mantenimiento → Origen de los datos → Refresco y coste → Bandeja y ventana → Escritorio → Teclado → Construir y probar → Instalar en Arch → Límites.
 - **Contenido a integrar según contexto:** si cambian los ids de `mr doctor` o los arneses, actualiza la tabla de pilotos y `ui/src-tauri/src/status.rs` a la vez.
 
 El panel es una ventana de escritorio (`machineroom-panel`, código en `ui/`) que resume
@@ -127,6 +127,63 @@ completa.
   Cerrar la ventana la oculta en la bandeja; «Salir» cierra el panel.
 - Sin bandeja, cerrar la ventana cierra el panel.
 - Instancia única: volver a lanzar `machineroom-panel` enfoca la ventana abierta (usa D-Bus).
+- `machineroom-panel --hidden` arranca directamente en la bandeja (si no hay bandeja, abre la ventana).
+
+## Escritorio: notificaciones, Waybar y autoarranque
+
+**Notificaciones.** Cuando una comprobación nueva deja un piloto en rojo y antes no lo estaba,
+el panel manda una notificación de escritorio (en Omarchy la muestra mako) con el piloto y el
+primer error. No avisa por ámbar, ni al arrancar, ni con el dato guardado, ni mientras el piloto
+siga en rojo.
+
+**Waybar.** `machineroom-panel status --format waybar` lee el último estado guardado y no lanza
+`mr doctor` (unos 18 ms, casi todo carga de bibliotecas). Devuelve `text`, `alt` (el color del
+peor piloto), `class` (el color, más `stale` si el dato tiene más de 30 minutos) y un `tooltip`
+con cada piloto. Módulo de ejemplo para `~/.config/waybar/config.jsonc`:
+
+```jsonc
+"custom/machineroom": {
+  "exec": "machineroom-panel status --format waybar",
+  "return-type": "json",
+  "interval": 15,
+  "on-click": "machineroom-panel",
+  "tooltip": true
+}
+```
+
+Y en `~/.config/waybar/style.css`:
+
+```css
+#custom-machineroom.green {
+  color: #22a447;
+}
+#custom-machineroom.blue {
+  color: #1677ff;
+}
+#custom-machineroom.amber {
+  color: #e69a00;
+}
+#custom-machineroom.red {
+  color: #e0352b;
+}
+#custom-machineroom.stale {
+  opacity: 0.5;
+}
+```
+
+Clic en el módulo abre el panel, o enfoca el que ya está abierto. `status` sin `--format` da una
+línea para la terminal y `--format json` el estado completo.
+
+**Autoarranque.** `machineroom-panel autostart enable` escribe
+`${XDG_CONFIG_HOME:-~/.config}/autostart/machineroom-panel.desktop`, que arranca el panel en la
+bandeja con la sesión (en Hyprland/Omarchy hace falta un lanzador de autostart XDG, o añadir
+`exec-once = machineroom-panel --hidden` a la configuración). `autostart disable` lo borra y
+`autostart status` dice si está.
+
+**Hyprland.** La clase de la ventana es `machineroom-panel` (comprobado en X11; en Wayland debería ser el mismo `app_id`, sin verificar). Para que flote, añade una regla de
+ventana con esa clase en la sintaxis de tu versión de Hyprland
+([reglas de ventana](https://wiki.hypr.land/configuring/core/rules/window-rules/)), que ha cambiado
+varias veces.
 
 ## Teclado
 
@@ -156,7 +213,8 @@ ui/src-tauri/target/release/machineroom-panel
 Los tests de `ui/src-tauri/tests/classify.rs` clasifican salidas reales de `mr doctor`
 guardadas en `tests/fixtures/`; los de `tests/scheduling.rs` cubren el planificador, la
 cache, el vigilante y el icono de la bandeja; los de `tests/actions.rs`, el catálogo cerrado,
-el cerrojo, la verificación y el historial con un `mr` falso que registra cada argv.
+el cerrojo, la verificación y el historial con un `mr` falso que registra cada argv; los de
+`tests/desktop.rs`, las notificaciones, el módulo de Waybar y el autoarranque.
 
 El frontend se prueba sin WebKitGTK: `ui/tests/frontend.test.mjs` sirve `ui/src` y sustituye
 `window.__TAURI__` por un simulacro. Necesita Playwright con Chromium:
