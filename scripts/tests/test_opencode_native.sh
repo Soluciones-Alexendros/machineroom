@@ -180,7 +180,7 @@ print("OpenCode B without opt-in: not_run")
 PY
 
 # A broken link must fail level A even when --native is requested.
-rm -f "$TMP/project/.opencode/skills/role-linux"
+rm -rf "$TMP/project/.opencode/skills/role-linux"
 set +e
 $DOCTOR --harness opencode --target "$TMP/project" --json >"$TMP/static-broken.json"
 broken_rc=$?

@@ -100,7 +100,7 @@ run_stage() {
     3) RESULT[$id]=not_run ;;
     *) RESULT[$id]=fail ;;
   esac
-  REASON[$id]=$(grep -E '^(not_run:|blocked:|ERROR|FAIL|  FAIL|\[warn\] Code style|test result: FAILED)' "$log" | tail -1 | cut -c1-140)
+  REASON[$id]=$(grep -E '^(not_run:|blocked:|ERROR|FAIL|  FAIL|  remedio:|\[warn\] Code style|test result: FAILED)' "$log" | tail -1 | cut -c1-140)
   [ -z "${REASON[$id]}" ] && [ "$rc" != 0 ] && REASON[$id]=$(tail -1 "$log" | cut -c1-140)
   printf '  %-8s %4ss  %s\n' "${RESULT[$id]}" "${SECONDS_TAKEN[$id]}" "${REASON[$id]}"
 }
@@ -128,6 +128,15 @@ stage_deps() {
         pkgs+=("$p")
       fi
     done
+    # A tool already on PATH (mise, rustup, ~/.local/bin) satisfies its package.
+    local -A provides=([git]=git [make]=make [jq]=jq [uv]=uv [nodejs]=node [npm]=npm
+      [python]=python3 [rustup]=cargo)
+    local kept=()
+    for p in "${pkgs[@]}"; do
+      if [ -n "${provides[$p]:-}" ] && command -v "${provides[$p]}" >/dev/null 2>&1; then continue; fi
+      kept+=("$p")
+    done
+    pkgs=("${kept[@]}")
     # rustup and rust conflict: either one is fine.
     if [[ " ${pkgs[*]} " == *" rustup "* ]] && pacman -Qq rust >/dev/null 2>&1; then
       pkgs=("${pkgs[@]/rustup/}")
