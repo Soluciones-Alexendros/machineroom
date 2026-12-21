@@ -234,7 +234,7 @@ Base real tras F0 (sustituye a las cifras de la sección 2 como punto de partida
 | Runtime Rust |  78,3% |   75,6% regiones | 83,7% (1.333 de 1.593)           |
 | Panel Tauri  |  70,5% |   69,4% regiones | 62,6% (129 de 206)               |
 
-### F1. Grupo A: seguridad y ejecución — hecho (v12.9.5)
+### F1. Grupo A: seguridad y ejecución — hecho (v12.10.1)
 
 Python, `tools/execution/`:
 
@@ -262,7 +262,7 @@ Resultado: `tools/execution` queda entre 97% y 100% de líneas y entre 93% y 100
 `release_lock.rs`, `review.rs`, `handlers.rs` y `artifacts.rs` a 93–94%, `hook.rs` a 91% y
 `activation.rs` a 89%. La paridad de la deny list se prueba con 43 comandos en
 `runtime/tests/deny_list_parity.rs`. Los tests sacaron a la luz los fallos que enumera el
-CHANGELOG de la 12.9.5, el más grave en `risk_gate.py`.
+CHANGELOG de la 12.10.1, el más grave en `risk_gate.py`.
 
 Pendiente, para F5: `registered.rs` (66%), `registered/toolchain.rs` (73%) y `sandbox.rs` (76%) no
 llegan al objetivo. Lo que falta corre dentro de bubblewrap con un scope de systemd, y hoy solo lo
@@ -299,7 +299,7 @@ enumera el CHANGELOG de la 12.9.3, el más grave en `mr uninstall`. `mr.rs` (89,
 plan y sandbox, que son de otros grupos. `cut_tag.py` se prueba contra
 un remoto local en `tmp_path`, no con un doble de `git`.
 
-### F3. Grupo C: plan y orquestación
+### F3. Grupo C: plan y orquestación — hecho (v12.10.0)
 
 - `tools/workspace-router/run.py`: cada `_cmd_*` (`init`, `list`, `status`, `migrate_state`…)
   y `_parse_args` con éxito y con estado corrupto; `--bump` rechazado.
@@ -313,6 +313,11 @@ un remoto local en `tmp_path`, no con un doble de `git`.
   transiciones, worktrees, evidencia, calendario), `plan_run.rs`, `router.rs`, `catalog.rs`:
   transición válida e inválida de cada estado, recibo con digest alterado, worktree ya
   existente, plan con ciclo.
+
+Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
+`native_adapter.rs` (89,2%). El CHANGELOG de la 12.10.0 enumera los fallos corregidos.
+`status.yaml` admite un solo plan activo y ninguna orden lo cerraba; el operador decidió añadir
+`mr plan close`, que entra en esta misma fase.
 
 ### F4. Grupo D: diagnóstico y panel
 

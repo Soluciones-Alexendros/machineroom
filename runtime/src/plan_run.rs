@@ -54,7 +54,32 @@ pub fn execute(path: &Path) -> Result<u8> {
     }
 }
 
+fn close(args: &[OsString]) -> Result<u8> {
+    const USAGE: &str = "mr plan close [--repo DIR] [--force]";
+    let mut args = args.iter();
+    let mut repo = None;
+    let mut force = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(args.next().ok_or(USAGE)?));
+            }
+            Some("--force") if !force => force = true,
+            Some("--help" | "-h") => {
+                println!("{USAGE}");
+                return Ok(0);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let repo = repo.map_or_else(std::env::current_dir, Ok)?;
+    crate::native_plan::close(&repo, force)
+}
+
 pub fn generate(args: &[OsString]) -> Result<u8> {
+    if args.first().is_some_and(|first| first == "close") {
+        return close(&args[1..]);
+    }
     const USAGE: &str =
         "mr plan INTENTION [--out PLAN] [--harness grok-build|codex|opencode] [--repo DIR]";
     let mut args = args.iter();
@@ -129,4 +154,95 @@ pub(crate) fn grok_command(args: &[OsString], cwd: &Path) -> Result<Command> {
     }
     process.args(["--sandbox", "enabled"]);
     Ok(process)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(values: &[&str]) -> Vec<OsString> {
+        values.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn grok_command_is_always_sandboxed_in_the_reviewed_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let cwd = temp.path().to_str().unwrap();
+        let plain = args(&["/opt/grok", cwd, "plan", "hola"]);
+        let command = grok_command(&plain, temp.path()).unwrap();
+        let rendered: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_str().unwrap())
+            .collect();
+        assert_eq!(
+            rendered,
+            [
+                "-p",
+                "hola",
+                "--cwd",
+                cwd,
+                "--permission-mode",
+                "plan",
+                "--sandbox",
+                "enabled"
+            ]
+        );
+        let model = args(&["/opt/grok", cwd, "acceptEdits", "hola", "m1"]);
+        let command = grok_command(&model, temp.path()).unwrap();
+        assert!(command.get_args().any(|arg| arg == "m1"));
+        for (values, expected) in [
+            (
+                &["/opt/grok", cwd, "plan"][..],
+                "invalid Grok adapter request",
+            ),
+            (&["grok", cwd, "plan", "x"], "resolved grok executable"),
+            (
+                &["/opt/other", cwd, "plan", "x"],
+                "resolved grok executable",
+            ),
+            (
+                &["/opt/grok", "/", "plan", "x"],
+                "does not match the reviewed worktree",
+            ),
+            (&["/opt/grok", cwd, "bypass", "x"], "permission or prompt"),
+            (&["/opt/grok", cwd, "plan", ""], "permission or prompt"),
+            (
+                &["/opt/grok", cwd, "plan", "x", "--yolo"],
+                "invalid Grok adapter model",
+            ),
+            (
+                &["/opt/grok", cwd, "plan", "x", "a", "b"],
+                "invalid Grok adapter model",
+            ),
+        ] {
+            let error = grok_command(&args(values), temp.path())
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(expected), "{values:?}: {error}");
+        }
+    }
+
+    #[test]
+    fn saved_plans_need_every_identity_field() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("plan.json");
+        let plan = serde_json::json!({
+            "version": 1, "repo": "/r", "intention": "i", "routine": "x", "harness": "h"
+        });
+        std::fs::write(&path, plan.to_string()).unwrap();
+        load_plan(&path).unwrap();
+        for (key, value) in [
+            ("version", Value::from(2)),
+            ("repo", Value::from("relative")),
+            ("intention", Value::Null),
+            ("routine", Value::Null),
+            ("harness", Value::Null),
+        ] {
+            let mut changed = plan.clone();
+            changed[key] = value;
+            std::fs::write(&path, changed.to_string()).unwrap();
+            let error = load_plan(&path).unwrap_err().to_string();
+            assert!(error.contains("expected a saved operator plan"), "{key}");
+        }
+    }
 }

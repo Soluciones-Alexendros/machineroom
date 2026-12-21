@@ -15,7 +15,9 @@ pub(crate) fn activate(request: &Value) -> Result<Value> {
         if current["path"] == path && current["digest"] == digest {
             return Ok(status);
         }
-        return Err("another active plan or plan revision exists; explicit reset required".into());
+        return Err(
+            "another active plan or plan revision exists; close it with `mr plan close`".into(),
+        );
     }
     let tasks = request["tasks"].as_array().ok_or("missing plan tasks")?;
     let first = tasks.first().ok_or("missing first plan task")?;
@@ -44,6 +46,38 @@ pub(crate) fn activate(request: &Value) -> Result<Value> {
     status["phase"] = json!(string(first, "phase")?);
     status["state_revision"] = increment(&status["state_revision"])?;
     status["updated_at"] = json!(string(request, "updated_at")?);
+    Ok(status)
+}
+
+/// Release the active plan. The receipts stay; `closed_plans` keeps its identity and last states.
+pub(crate) fn close(mut status: Value, now: &str) -> Result<Value> {
+    let mut record = status["active_plan"].take();
+    let entry = record
+        .as_object_mut()
+        .filter(|plan| !plan.is_empty())
+        .ok_or("no active plan")?;
+    let states: serde_json::Map<String, Value> = status["tasks"]
+        .as_object()
+        .ok_or("invalid task status")?
+        .iter()
+        .map(|(id, task)| (id.clone(), task["state"].clone()))
+        .collect();
+    entry.insert("tasks".into(), Value::Object(states));
+    entry.insert("closed_at".into(), json!(now));
+    if status["closed_plans"].is_null() {
+        status["closed_plans"] = json!([]);
+    }
+    let closed = status["closed_plans"]
+        .as_array_mut()
+        .ok_or("invalid closed plan history")?;
+    closed.push(record);
+    if closed.len() > 50 {
+        closed.drain(..closed.len() - 50);
+    }
+    status["plan_digest"] = json!("");
+    status["tasks"] = json!({});
+    status["state_revision"] = increment(&status["state_revision"])?;
+    status["updated_at"] = json!(now);
     Ok(status)
 }
 

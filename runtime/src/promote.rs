@@ -237,7 +237,8 @@ pub fn promote(repo: &Path, run: Option<&str>, apply_changes: bool) -> Result<Va
     let repo = repo.canonicalize()?;
     let run = run_directory(&repo, run)?;
     let integrated = read_json(&run.join("integrated.manifest.json"))?;
-    if integrated["schema_version"] != 1 {
+    // Runs saved before 12.10.0 carry the same fields without a version.
+    if !integrated["schema_version"].is_null() && integrated["schema_version"] != 1 {
         return Err("unsupported integrated manifest schema".into());
     }
     let base = integrated["base_revision"]

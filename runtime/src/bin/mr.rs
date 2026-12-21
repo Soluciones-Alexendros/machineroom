@@ -37,6 +37,7 @@ const USAGE: &str = "Usage: mr status [--repo DIR] [--json]
        mr release lock [--root DIR] [--check] [--json]
        mr release lock --append --archive TAR --version VERSION
        mr plan INTENTION [--out PLAN] [--harness NAME] [--repo DIR]
+       mr plan close [--repo DIR] [--force]
        mr plan-operation OPERATION
        mr review OPERATION --repo DIR --params -
        mr run OPERATION --repo DIR [--params -]

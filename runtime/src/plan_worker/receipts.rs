@@ -316,6 +316,7 @@ pub(crate) fn integrate(
         &run,
         staging_name,
         &json!({
+            "schema_version": 1,
             "run_id": workspace_run, "base_revision": binding.base_revision, "order": [task_id],
             "files": manifest["files"], "sha256": manifest["sha256"], "staging_digest": staging_digest
         }),
