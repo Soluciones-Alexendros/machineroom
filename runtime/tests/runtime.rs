@@ -1,3 +1,5 @@
+mod common;
+use common::ClearEnv;
 use machineroom_runtime::{doctor_fast, status, validate_release};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -161,7 +163,7 @@ fn rollback_cli(root: &Path) -> (i32, Value) {
         .args(["rollback", "--runtime"])
         .arg(root)
         .arg("--json")
-        .env_clear()
+        .env_clear_keep_coverage()
         .output()
         .unwrap();
     (

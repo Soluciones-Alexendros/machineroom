@@ -1,4 +1,4 @@
-.PHONY: quality validate lint test smoke diagrams help new-product new-harness validate-harnesses e2e-orchestration readiness
+.PHONY: quality validate lint test coverage smoke diagrams help new-product new-harness validate-harnesses e2e-orchestration readiness
 
 # Carga .env local si existe (sin commitear; ver .env.example / docs/USAGE.md).
 ifneq (,$(wildcard .env))
@@ -11,7 +11,8 @@ help:
 	@echo "  make validate  — run-validation.sh (canonical gate)"
 	@echo "  make quality   — hygiene.py"
 	@echo "  make lint      — hygiene (quality local)"
-	@echo "  make test      — pytest tools/ + skill script tests"
+	@echo "  make test      — pytest (same suite as CI: tools/ + skills/)"
+	@echo "  make coverage  — scripts/coverage.sh (Python, runtime, panel + ratchet)"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
 	@echo "  make validate-harnesses — Codex, Grok Build and OpenCode native discovery (exit 3 = blocked/not_run)"
 	@echo "  make e2e-orchestration — native plan executor + Cursor discovery (exit 3 = blocked/not_run)"
@@ -27,12 +28,12 @@ validate:
 
 lint: quality
 
+# Same collection as CI (`pytest` from the root): tools/ and every skills/ test.
 test:
-	uv run --project tools pytest tools/ \
-		skills/local-maintenance/scripts/tests/ \
-		skills/web-compliance/tests/ \
-		skills/local-security/scripts/tests/ \
-		-q
+	uv run --project tools pytest -q
+
+coverage:
+	bash scripts/coverage.sh
 
 smoke:
 	@if [ "$${CI:-}" = "true" ] || [ "$${MR_SMOKE_FIXTURE:-}" = "1" ]; then \

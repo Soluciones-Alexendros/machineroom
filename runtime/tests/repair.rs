@@ -3,6 +3,8 @@
 //! Fixtures mirror `runtime/tests/install.rs`: a self-contained release payload
 //! with `machineroom.lock`, installed into an isolated runtime directory.
 
+mod common;
+use common::ClearEnv;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -68,7 +70,7 @@ fn fixture(root: &Path, version: &str) {
 
 fn mr(home: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_mr"));
-    cmd.env_clear().env("HOME", home);
+    cmd.env_clear_keep_coverage().env("HOME", home);
     cmd
 }
 

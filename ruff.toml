@@ -28,7 +28,6 @@ max-complexity = 10
 "tools/harness/pi.py" = ["E402"]
 "tools/harness/runtime.py" = ["E402"]
 "tools/harness/cursor_install.py" = ["E402"]
-"tools/harness/base.py" = ["E402"]
 "tools/validate/release_coherence.py" = ["E402"]
 "tools/validate/skill_spec.py" = ["E402"]
 "tools/version/cut_tag.py" = ["E402"]

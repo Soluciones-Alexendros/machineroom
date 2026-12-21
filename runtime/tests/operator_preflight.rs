@@ -1,3 +1,5 @@
+mod common;
+use common::ClearEnv;
 use serde_json::Value;
 use std::process::Command;
 
@@ -8,7 +10,7 @@ fn inspect(operation: &str) -> Value {
     let output = Command::new(MR)
         .args(["plan-operation", operation])
         .current_dir(workspace.path())
-        .env_clear()
+        .env_clear_keep_coverage()
         .output()
         .unwrap();
     assert_eq!(
@@ -90,7 +92,11 @@ fn preflight_accepts_only_operator_profiles_and_no_extra_arguments() {
         &["plan-operation", "init"],
         &["plan-operation", "publish", "--params", "-"],
     ] {
-        let output = Command::new(MR).args(args).env_clear().output().unwrap();
+        let output = Command::new(MR)
+            .args(args)
+            .env_clear_keep_coverage()
+            .output()
+            .unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
     }

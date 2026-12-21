@@ -3,6 +3,8 @@
 //! The test never promotes a missing reference to a pass: rows without an
 //! independent Python implementation are reported as `blocked` with a reason.
 
+mod common;
+use common::ClearEnv;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -26,7 +28,7 @@ fn python_reference(args: &[&str], home: &Path) -> Option<Output> {
         .args(["run", "--frozen", "--project", "tools", "python3"])
         .args(args)
         .current_dir(&root)
-        .env_clear()
+        .env_clear_keep_coverage()
         .env("HOME", home)
         .env(
             "PATH",
@@ -50,7 +52,7 @@ fn python_reference(args: &[&str], home: &Path) -> Option<Output> {
 fn native(args: &[&str], home: &Path) -> Output {
     Command::new(MR)
         .args(args)
-        .env_clear()
+        .env_clear_keep_coverage()
         .env("HOME", home)
         .env(
             "PATH",

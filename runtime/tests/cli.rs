@@ -1,5 +1,7 @@
 //! M2 CLI contract: `mr install/update/uninstall` and the deprecated shims.
 
+mod common;
+use common::ClearEnv;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -69,7 +71,7 @@ fn fixture(root: &Path, version: &str) {
 
 fn mr(home: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mr"));
-    command.env_clear().env("HOME", home);
+    command.env_clear_keep_coverage().env("HOME", home);
     if let Some(path) = std::env::var_os("PATH") {
         command.env("PATH", path);
     }

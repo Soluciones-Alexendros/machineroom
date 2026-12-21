@@ -1,4 +1,6 @@
 //! Native harness adapters: materialization, manifests, verification and uninstall.
+mod common;
+use common::ClearEnv;
 use machineroom_runtime::harness::{self, install, layout, verify};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -333,7 +335,7 @@ fn native_install_and_doctor_work_without_python3_on_path() {
     fs::create_dir_all(&repo).unwrap();
     fs::create_dir_all(&home).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_mr"))
-        .env_clear()
+        .env_clear_keep_coverage()
         .env("HOME", &home)
         .env("PATH", "/nonexistent")
         .args(["install", "--harness", "codex", "--repo"])
@@ -352,7 +354,7 @@ fn native_install_and_doctor_work_without_python3_on_path() {
     assert!(repo.join(".agents/skills/alpha/SKILL.md").is_file());
 
     let doctor = Command::new(env!("CARGO_BIN_EXE_mr"))
-        .env_clear()
+        .env_clear_keep_coverage()
         .env("HOME", &home)
         .env("PATH", "/nonexistent")
         .args(["doctor", "--harness", "codex", "--target"])
@@ -739,7 +741,7 @@ fn doctor_user_checks_user_scope_destinations() {
         .to_owned();
     let doctor = |harness_name: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_mr"))
-            .env_clear()
+            .env_clear_keep_coverage()
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", &config)
             .env("PATH", "/nonexistent")
@@ -861,7 +863,7 @@ fn doctor_all_user_requires_one_catalog_per_client() {
     };
     let doctor = || -> BTreeMap<String, String> {
         let output = Command::new(env!("CARGO_BIN_EXE_mr"))
-            .env_clear()
+            .env_clear_keep_coverage()
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", &config)
             .env("PATH", "/nonexistent")
