@@ -47,7 +47,10 @@ def load_project(repo: Path | str) -> dict[str, Any]:
     path = find_project_file(root)
     if path is None:
         raise ProjectConfigError(f"missing {_project_config_file(root)}")
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise ProjectConfigError(f"unreadable {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ProjectConfigError("project.yaml must be a mapping")
     validate_project(data)
@@ -66,6 +69,9 @@ def validate_project(data: dict[str, Any]) -> None:
     for p in phases:
         if p not in PHASES:
             raise ProjectConfigError(f"unknown phase {p!r}; allowed {PHASES}")
+    handoffs = data.get("handoffs") or {}
+    if not isinstance(handoffs, dict) or not all(v is None or isinstance(v, str) for v in handoffs.values()):
+        raise ProjectConfigError("handoffs must map names to skill names")
     skills = data.get("skills") or {}
     if not isinstance(skills, dict):
         raise ProjectConfigError("skills must be a mapping")

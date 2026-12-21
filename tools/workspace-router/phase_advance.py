@@ -150,8 +150,10 @@ def _apply_completion(
     out = dict(data)
     if _seen_completion(out, ctx.run_id, ctx.phase):
         return out, True
-    if out.get("awaiting_agent"):
-        raise ValueError("awaiting_agent must be resolved before complete")
+    # The evidence was just validated for this phase, so completing it also closes its wait.
+    awaiting_phase = str(out.get("awaiting_phase") or ctx.phase)
+    if out.get("awaiting_agent") and awaiting_phase != ctx.phase:
+        raise ValueError(f"awaiting_phase mismatch: status has {awaiting_phase}, got {ctx.phase}")
     current = str(out.get("phase") or "DEFINE")
     _assert_phase_transition(current, ctx.phase, allow_restart=ctx.allow_restart)
 
@@ -307,7 +309,8 @@ def resolve_awaiting_agent(  # noqa: PLR0913  # API pública: keyword-only
 ) -> dict[str, Any]:
     """Clear awaiting_agent after validated evidence (H14/C11).
 
-    Does not advance the phase by itself — call ``advance_status`` after resolve.
+    Does not advance the phase by itself — call ``advance_status`` for that; it also
+    closes a wait on the phase it completes, so resolving first is optional.
     Task-level closure uses ``complete_task`` (evidence + receipts); phase-level
     closure uses ``advance_status`` / CLI ``--complete``. Editing status.yaml
     manually is not required.

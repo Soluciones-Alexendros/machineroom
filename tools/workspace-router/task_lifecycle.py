@@ -60,7 +60,7 @@ def activate_plan(repo: Path | str, plan_path: Path | str) -> dict[str, Any]:
         if current:
             if current.get("path") == relative and current.get("digest") == document.digest:
                 return data
-            raise ValueError("another active plan or plan revision exists; explicit reset required")
+            raise ValueError("another active plan or plan revision exists; close it with `mr plan close`")
         out = dict(data)
         out["active_plan"] = {
             "plan_id": document.plan_id,

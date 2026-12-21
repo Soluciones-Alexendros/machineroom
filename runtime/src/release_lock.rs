@@ -14,6 +14,9 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
+#[cfg(test)]
+mod tests;
+
 const LOCK: &str = "machineroom.lock";
 const MAX_ENTRIES: usize = 10_000;
 const MAX_BYTES: u64 = 100 * 1024 * 1024;

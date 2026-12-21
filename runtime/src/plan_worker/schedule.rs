@@ -137,4 +137,84 @@ mod tests {
             ]
         );
     }
+
+    fn session(messages: &[Value]) -> (Result<()>, Vec<Value>) {
+        let bytes = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        let result = coordinate(&mut Cursor::new(bytes), &mut output);
+        let events = BufRead::lines(Cursor::new(output))
+            .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+            .collect();
+        (result, events)
+    }
+
+    #[test]
+    fn cancelled_scheduler_launches_nothing() {
+        let plan = json!({
+            "tasks": [{"id": "a", "depends_on": [], "on_failure": "stop"}], "max_parallel": 1
+        });
+        let (result, events) = session(&[
+            plan,
+            json!({"cancelled": true}),
+            json!({"states": {"a": "pending"}, "cancelled": true}),
+        ]);
+        result.unwrap();
+        assert_eq!(
+            events,
+            vec![
+                json!({"event": "snapshot"}),
+                json!({"event": "snapshot"}),
+                json!({"event": "finished", "outcome": "cancelled"}),
+            ]
+        );
+    }
+
+    #[test]
+    fn protocol_violations_end_the_scheduler() {
+        let plan = json!({
+            "tasks": [{"id": "a", "depends_on": [], "on_failure": "stop"}], "max_parallel": 1
+        });
+        let mut policy = plan.clone();
+        policy["tasks"][0]["on_failure"] = json!("retry");
+        let states = json!({"states": {"a": "pending"}, "cancelled": false});
+        let accepted = json!({"accepted": true});
+        for (messages, expected) in [
+            (vec![], "closed the scheduler stream"),
+            (vec![policy], "invalid task failure policy"),
+            (vec![plan.clone()], "closed the scheduler stream"),
+            (
+                vec![plan.clone(), states.clone(), json!({"accepted": false})],
+                "declined",
+            ),
+            (
+                vec![plan.clone(), states.clone(), accepted.clone(), json!([])],
+                "missing completed tasks",
+            ),
+            (
+                vec![
+                    plan.clone(),
+                    states.clone(),
+                    accepted.clone(),
+                    json!([{"id": "b", "outcome": "succeeded"}]),
+                ],
+                "was not running",
+            ),
+            (
+                vec![
+                    plan.clone(),
+                    states.clone(),
+                    accepted.clone(),
+                    json!([{"id": "a", "outcome": "failed"}]),
+                    json!({}),
+                ],
+                "missing final task states",
+            ),
+        ] {
+            let error = session(&messages).0.unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        }
+    }
 }

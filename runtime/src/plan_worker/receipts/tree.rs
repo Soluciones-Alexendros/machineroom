@@ -158,3 +158,69 @@ pub(crate) fn staging_digest(root: &Path) -> Result<String> {
     }
     Ok(format!("{:x}", digest.finalize()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn input_digest_follows_content_and_ignores_run_state() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        fs::write(root.join("a"), "1").unwrap();
+        fs::create_dir_all(root.join(".machineroom/runs")).unwrap();
+        fs::create_dir_all(root.join("node_modules")).unwrap();
+        let base = input_digest(&root).unwrap();
+        for ignored in [
+            ".machineroom/status.yaml",
+            ".machineroom/runs/x",
+            "node_modules/x",
+        ] {
+            fs::write(root.join(ignored), "x").unwrap();
+            assert_eq!(input_digest(&root).unwrap(), base, "{ignored}");
+        }
+        let mut seen = vec![base];
+        let mut changed = |step: &str| {
+            let digest = input_digest(&root).unwrap();
+            assert!(!seen.contains(&digest), "{step}");
+            seen.push(digest);
+        };
+        fs::write(root.join("a"), "2").unwrap();
+        changed("content");
+        fs::write(root.join(".machineroom/project.yaml"), "x").unwrap();
+        changed("project settings");
+        symlink("a", root.join("link")).unwrap();
+        changed("internal link");
+        fs::remove_file(root.join("link")).unwrap();
+        symlink("/etc/hostname", root.join("link")).unwrap();
+        changed("external link");
+        fs::remove_file(root.join("link")).unwrap();
+        symlink("missing", root.join("link")).unwrap();
+        changed("dangling link");
+        let fifo = CString::new(root.join("fifo").as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        changed("special file");
+    }
+
+    #[test]
+    fn staging_links_must_stay_in_the_worktree() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        fs::create_dir(root.join("dir")).unwrap();
+        fs::write(root.join("dir/a"), "1").unwrap();
+        fs::write(root.join(".git"), "gitdir: x").unwrap();
+        let base = staging_digest(&root).unwrap();
+        let link = root.join("link");
+        let with_link = |target: &str| {
+            let _ = fs::remove_file(&link);
+            symlink(target, &link).unwrap();
+            staging_digest(&root).map_err(|error| error.to_string())
+        };
+        assert_eq!(with_link("missing").unwrap(), base);
+        assert_eq!(with_link("dir").unwrap(), base);
+        assert_ne!(with_link("dir/a").unwrap(), base);
+        assert!(with_link("/etc/passwd").unwrap_err().contains("leaves"));
+        assert!(with_link(".git").unwrap_err().contains("Git metadata"));
+    }
+}

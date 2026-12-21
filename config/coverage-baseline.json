@@ -29,8 +29,8 @@
       "lines": 65.07
     },
     "skills/local-maintenance/scripts/risk_gate.py": {
-      "branches": 77.78,
-      "lines": 80.69
+      "branches": 100.0,
+      "lines": 97.97
     },
     "skills/local-maintenance/scripts/session_logger.py": {
       "branches": 60.0,
@@ -101,56 +101,56 @@
       "lines": 100.0
     },
     "tools/contracts/env.py": {
-      "branches": 0.0,
-      "lines": 45.45
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/contracts/loader.py": {
-      "branches": 54.05,
-      "lines": 75.61
+      "branches": 93.59,
+      "lines": 98.27
     },
     "tools/contracts/plan.py": {
-      "branches": 90.91,
-      "lines": 94.29
+      "branches": 95.45,
+      "lines": 98.63
     },
     "tools/contracts/render_execution_contract.py": {
-      "branches": 61.11,
-      "lines": 82.14
+      "branches": 94.44,
+      "lines": 100.0
     },
     "tools/contracts/result.py": {
-      "branches": 66.67,
-      "lines": 83.02
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/contracts/validate_contracts.py": {
-      "branches": 0.0,
-      "lines": 0.0
+      "branches": 95.0,
+      "lines": 98.39
     },
     "tools/execution/__init__.py": {
       "branches": 100.0,
       "lines": 100.0
     },
     "tools/execution/approval.py": {
-      "branches": 50.0,
-      "lines": 78.33
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/deny_list.py": {
-      "branches": 85.0,
-      "lines": 88.33
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/evidence.py": {
-      "branches": 65.22,
-      "lines": 73.48
+      "branches": 97.62,
+      "lines": 97.29
     },
     "tools/execution/ops.py": {
-      "branches": 63.79,
-      "lines": 77.89
+      "branches": 93.1,
+      "lines": 97.99
     },
     "tools/execution/preflight.py": {
-      "branches": 71.05,
-      "lines": 84.09
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/registry.py": {
-      "branches": 37.1,
-      "lines": 58.49
+      "branches": 98.39,
+      "lines": 99.53
     },
     "tools/harness/__init__.py": {
       "branches": 100.0,
@@ -197,8 +197,8 @@
       "lines": 100.0
     },
     "tools/plan_runtime.py": {
-      "branches": 0.0,
-      "lines": 35.14
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/readiness/__init__.py": {
       "branches": 100.0,
@@ -457,35 +457,35 @@
       "lines": 100.0
     },
     "tools/workspace-router/phase_advance.py": {
-      "branches": 65.52,
-      "lines": 84.28
+      "branches": 86.21,
+      "lines": 92.5
     },
     "tools/workspace-router/project_load.py": {
-      "branches": 65.79,
-      "lines": 85.23
+      "branches": 87.5,
+      "lines": 94.68
     },
     "tools/workspace-router/run.py": {
-      "branches": 34.62,
-      "lines": 49.31
+      "branches": 96.15,
+      "lines": 99.08
     },
     "tools/workspace-router/status_bump.py": {
       "branches": 50.0,
       "lines": 92.86
     },
     "tools/workspace-router/status_io.py": {
-      "branches": 72.22,
-      "lines": 85.15
+      "branches": 85.71,
+      "lines": 98.04
     },
     "tools/workspace-router/task_lifecycle.py": {
-      "branches": 51.79,
-      "lines": 76.5
+      "branches": 92.86,
+      "lines": 98.16
     }
   },
   "runtime": {
     "runtime/src/activation.rs": {
-      "functions": 95.65,
-      "lines": 85.71,
-      "regions": 77.16
+      "functions": 100.0,
+      "lines": 89.08,
+      "regions": 82.1
     },
     "runtime/src/bin/mr-mcp.rs": {
       "functions": 14.29,
@@ -498,14 +498,14 @@
       "regions": 84.48
     },
     "runtime/src/catalog.rs": {
-      "functions": 70.91,
-      "lines": 78.17,
-      "regions": 75.51
+      "functions": 81.82,
+      "lines": 91.78,
+      "regions": 87.27
     },
     "runtime/src/deny_list.rs": {
-      "functions": 81.48,
-      "lines": 81.28,
-      "regions": 79.56
+      "functions": 100.0,
+      "lines": 97.53,
+      "regions": 97.58
     },
     "runtime/src/doctor.rs": {
       "functions": 77.05,
@@ -568,9 +568,9 @@
       "regions": 93.67
     },
     "runtime/src/hook.rs": {
-      "functions": 90.32,
-      "lines": 82.14,
-      "regions": 81.37
+      "functions": 93.55,
+      "lines": 90.71,
+      "regions": 91.91
     },
     "runtime/src/lib.rs": {
       "functions": 100.0,
@@ -593,9 +593,9 @@
       "regions": 90.65
     },
     "runtime/src/native_adapter.rs": {
-      "functions": 88.46,
-      "lines": 88.25,
-      "regions": 85.59
+      "functions": 92.31,
+      "lines": 89.21,
+      "regions": 86.64
     },
     "runtime/src/native_audit.rs": {
       "functions": 91.18,
@@ -603,19 +603,19 @@
       "regions": 88.4
     },
     "runtime/src/native_plan.rs": {
-      "functions": 69.23,
-      "lines": 52.12,
-      "regions": 45.89
+      "functions": 100.0,
+      "lines": 92.14,
+      "regions": 88.73
     },
     "runtime/src/native_plan/exec.rs": {
-      "functions": 84.62,
-      "lines": 83.79,
-      "regions": 79.46
+      "functions": 92.59,
+      "lines": 91.86,
+      "regions": 87.05
     },
     "runtime/src/native_plan/state.rs": {
       "functions": 100.0,
-      "lines": 80.13,
-      "regions": 75.15
+      "lines": 96.89,
+      "regions": 91.55
     },
     "runtime/src/packages.rs": {
       "functions": 86.67,
@@ -623,44 +623,44 @@
       "regions": 88.7
     },
     "runtime/src/plan_run.rs": {
-      "functions": 90.0,
-      "lines": 79.59,
-      "regions": 81.52
+      "functions": 100.0,
+      "lines": 99.43,
+      "regions": 96.25
     },
     "runtime/src/plan_worker.rs": {
-      "functions": 78.95,
-      "lines": 78.21,
-      "regions": 74.06
+      "functions": 94.74,
+      "lines": 96.13,
+      "regions": 92.25
     },
     "runtime/src/plan_worker/evidence.rs": {
-      "functions": 90.0,
-      "lines": 86.46,
-      "regions": 82.8
+      "functions": 100.0,
+      "lines": 97.92,
+      "regions": 89.81
     },
     "runtime/src/plan_worker/receipts.rs": {
-      "functions": 78.38,
-      "lines": 69.22,
-      "regions": 63.64
+      "functions": 91.89,
+      "lines": 92.15,
+      "regions": 84.68
     },
     "runtime/src/plan_worker/receipts/tree.rs": {
       "functions": 100.0,
-      "lines": 75.65,
-      "regions": 67.73
+      "lines": 98.27,
+      "regions": 93.23
     },
     "runtime/src/plan_worker/schedule.rs": {
-      "functions": 88.89,
-      "lines": 88.98,
-      "regions": 83.52
+      "functions": 92.86,
+      "lines": 96.3,
+      "regions": 91.33
     },
     "runtime/src/plan_worker/transitions.rs": {
       "functions": 100.0,
-      "lines": 83.8,
-      "regions": 81.4
+      "lines": 100.0,
+      "regions": 93.54
     },
     "runtime/src/plan_worker/worktrees.rs": {
-      "functions": 90.91,
-      "lines": 80.82,
-      "regions": 73.89
+      "functions": 100.0,
+      "lines": 95.89,
+      "regions": 86.95
     },
     "runtime/src/promote.rs": {
       "functions": 96.3,
@@ -668,29 +668,29 @@
       "regions": 89.92
     },
     "runtime/src/registered.rs": {
-      "functions": 46.43,
-      "lines": 41.72,
-      "regions": 39.21
+      "functions": 89.29,
+      "lines": 66.24,
+      "regions": 62.93
     },
     "runtime/src/registered/artifacts.rs": {
-      "functions": 83.33,
-      "lines": 78.42,
-      "regions": 73.71
+      "functions": 91.67,
+      "lines": 93.53,
+      "regions": 87.25
     },
     "runtime/src/registered/operator.rs": {
       "functions": 100.0,
-      "lines": 93.11,
-      "regions": 90.89
+      "lines": 95.67,
+      "regions": 93.03
     },
     "runtime/src/registered/operator/evidence.rs": {
       "functions": 92.86,
-      "lines": 91.67,
-      "regions": 85.71
+      "lines": 93.06,
+      "regions": 87.82
     },
     "runtime/src/registered/operator/handlers.rs": {
-      "functions": 77.08,
-      "lines": 72.48,
-      "regions": 70.2
+      "functions": 93.75,
+      "lines": 93.25,
+      "regions": 88.83
     },
     "runtime/src/registered/review.rs": {
       "functions": 93.33,
@@ -698,9 +698,9 @@
       "regions": 91.17
     },
     "runtime/src/registered/toolchain.rs": {
-      "functions": 69.23,
-      "lines": 40.86,
-      "regions": 47.24
+      "functions": 94.44,
+      "lines": 73.16,
+      "regions": 73.55
     },
     "runtime/src/release.rs": {
       "functions": 98.96,
@@ -708,9 +708,9 @@
       "regions": 88.09
     },
     "runtime/src/release_lock.rs": {
-      "functions": 81.25,
-      "lines": 88.63,
-      "regions": 82.23
+      "functions": 93.75,
+      "lines": 94.12,
+      "regions": 87.19
     },
     "runtime/src/render/frontmatter.rs": {
       "functions": 100.0,
@@ -748,14 +748,14 @@
       "regions": 86.61
     },
     "runtime/src/router.rs": {
-      "functions": 92.86,
-      "lines": 94.01,
-      "regions": 92.87
+      "functions": 93.02,
+      "lines": 94.58,
+      "regions": 93.69
     },
     "runtime/src/sandbox.rs": {
-      "functions": 61.54,
-      "lines": 52.9,
-      "regions": 54.35
+      "functions": 85.71,
+      "lines": 76.44,
+      "regions": 79.71
     },
     "runtime/src/surface.rs": {
       "functions": 91.3,

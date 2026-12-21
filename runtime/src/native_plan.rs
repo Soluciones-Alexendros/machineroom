@@ -21,6 +21,7 @@ mod state;
 const TASK: &str = "preparar-cambio";
 const SKILL: &str = "plan-specification";
 const PLAN_CHANGED: &str = "el plan guardado o la revisión Git ha cambiado. Genera un plan nuevo.";
+const HARNESSES: [&str; 3] = ["grok-build", "codex", "opencode"];
 static CANCELLED: AtomicBool = AtomicBool::new(false);
 
 fn sha(bytes: &[u8]) -> String {
@@ -89,7 +90,7 @@ struct Reviewed {
 
 impl Reviewed {
     fn build(intention: &str, harness: &str, repo: &Path) -> Result<(Self, Value)> {
-        if !reviewed_intent(intention) || !matches!(harness, "grok-build" | "codex" | "opencode") {
+        if !reviewed_intent(intention) || !HARNESSES.contains(&harness) {
             return Err(PLAN_CHANGED.into());
         }
         let repo = repo.canonicalize()?;
@@ -197,6 +198,12 @@ pub(crate) fn generate(
     let harness = harness
         .or_else(|| mentioned.first().copied())
         .unwrap_or("grok-build");
+    if !HARNESSES.contains(&harness) {
+        return blocked(&format!(
+            "agente no admitido: {harness}. Usa uno de: {}",
+            HARNESSES.join(", ")
+        ));
+    }
     let (_, plan) = Reviewed::build(intention, harness, repo)?;
     let content = serde_json::to_string_pretty(&plan)?;
     if let Some(out) = out {
@@ -320,6 +327,48 @@ fn summary(outcome: &str, result: Option<Value>, code: u8) -> Result<u8> {
 fn blocked(detail: &str) -> Result<u8> {
     eprintln!("blocked: {detail}");
     Ok(3)
+}
+
+/// Close the active plan so that the project accepts another one.
+pub(crate) fn close(repo: &Path, force: bool) -> Result<u8> {
+    let repo = repo.canonicalize()?;
+    if !state::ready(&repo)? {
+        return blocked("no hay ningún plan activo en este proyecto");
+    }
+    let store = state::Store::open(&repo)?;
+    let Some(_run_lock) = store.run_lock()? else {
+        return blocked("ya hay una ejecución del plan en este proyecto");
+    };
+    let current = store.load()?;
+    if current["active_plan"]
+        .as_object()
+        .is_none_or(serde_json::Map::is_empty)
+    {
+        return blocked("no hay ningún plan activo en este proyecto");
+    }
+    // Decide under the status lock: another writer may have moved a task meanwhile.
+    let mut unfinished = Vec::new();
+    let next = store.update(|status| {
+        for (id, task) in status["tasks"].as_object().into_iter().flatten() {
+            if task["state"] != "succeeded" {
+                let state = task["state"].as_str().unwrap_or("desconocido");
+                unfinished.push(format!("{id} ({state})"));
+            }
+        }
+        if !force && !unfinished.is_empty() {
+            return Ok(status);
+        }
+        transitions::close(status, &now()?)
+    })?;
+    if !force && !unfinished.is_empty() {
+        return blocked(&format!(
+            "el plan tiene tareas sin completar: {}. Usa --force para cerrarlo igualmente.",
+            unfinished.join(", ")
+        ));
+    }
+    let closed = next["closed_plans"].as_array().and_then(|all| all.last());
+    println!("{}", json!({"outcome": "closed", "plan": closed}));
+    Ok(0)
 }
 
 pub(crate) fn execute(plan: &Value) -> Result<u8> {

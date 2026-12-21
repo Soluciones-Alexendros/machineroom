@@ -13,7 +13,7 @@ import jsonschema
 import yaml
 from schema_refs import validate as validate_schema
 
-from contracts.loader import StrictLoader
+from contracts.loader import ContractError, StrictLoader
 
 _BLOCK_RE = re.compile(r"^```yaml aw-plan[\t ]*\n(.*?)^```[\t ]*$", re.MULTILINE | re.DOTALL)
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "plan.schema.json"
@@ -78,7 +78,10 @@ def parse_plan(text: str) -> PlanDocument:
     blocks = _BLOCK_RE.findall(text)
     if len(blocks) != 1:
         raise ValueError(f"expected exactly one yaml aw-plan block, found {len(blocks)}")
-    data = yaml.load(blocks[0], Loader=StrictLoader)
+    try:
+        data = yaml.load(blocks[0], Loader=StrictLoader)
+    except (yaml.YAMLError, ContractError) as exc:
+        raise ValueError(f"invalid aw-plan YAML: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError("aw-plan root must be a mapping")
     validate_plan(data)

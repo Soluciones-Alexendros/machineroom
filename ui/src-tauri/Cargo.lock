@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "machineroom-panel"
-version = "12.9.3"
+version = "12.10.2"
 dependencies = [
  "notify",
  "serde",

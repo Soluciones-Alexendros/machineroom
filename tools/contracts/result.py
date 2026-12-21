@@ -54,7 +54,9 @@ def validate_result(doc: dict[str, Any]) -> list[str]:
         errors.append("actions must be a list")
     else:
         for a in actions:
-            if a.get("status") == "completed":
+            if not isinstance(a, dict):
+                errors.append("action must be a mapping")
+            elif a.get("status") == "completed":
                 errors.append("status 'completed' is forbidden; use succeeded/simulated/…")
     return errors
 

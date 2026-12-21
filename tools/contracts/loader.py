@@ -51,9 +51,11 @@ class ContractError(StructuredFailure):
 
 
 def _reject_duplicate_keys(loader: yaml.SafeLoader, node: yaml.nodes.MappingNode) -> dict[str, object]:
-    mapping: dict[str, object] = {}
+    mapping: dict[Any, object] = {}
     for key_node, value_node in node.value:
         key = loader.construct_object(key_node, deep=False)
+        if not isinstance(key, str | int | float | bool | None):
+            raise ContractError(f"invalid YAML: unsupported key {key!r}")
         if key in mapping:
             raise ContractError(f"duplicate YAML key: {key!r}")
         mapping[key] = loader.construct_object(value_node, deep=True)
@@ -74,7 +76,10 @@ def load_yaml(path: Path) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8")
     if len(text) > MAX_SCHEMA_BYTES:
         raise ContractError(f"{path}: contract too large")
-    data = yaml.load(text, Loader=StrictLoader)
+    try:
+        data = yaml.load(text, Loader=StrictLoader)
+    except yaml.YAMLError as exc:
+        raise ContractError(f"{path}: invalid YAML: {exc}") from exc
     if not isinstance(data, dict):
         raise ContractError(f"{path}: root must be a mapping")
     return data
@@ -144,15 +149,19 @@ def _check_critical_fields(data: dict[str, Any], errors: list[str]) -> None:
         errors.append(f"unsupported dialect: {dialect}")
 
 
+def _one_of(value: object, allowed: set[str]) -> bool:
+    return isinstance(value, str) and value in allowed
+
+
 def _check_identity(data: dict[str, Any], skill_dir: str, errors: list[str]) -> None:
     skill = data.get("skill")
     if not isinstance(skill, str) or not NAME_RE.match(skill):
         errors.append("skill id invalid")
     elif skill != skill_dir:
         errors.append(f"skill {skill!r} != directory {skill_dir!r}")
-    if data.get("execution_kind") not in KINDS:
+    if not _one_of(data.get("execution_kind"), KINDS):
         errors.append("execution_kind invalid")
-    if data.get("distribution") not in DISTRIBUTIONS:
+    if not _one_of(data.get("distribution"), DISTRIBUTIONS):
         errors.append("distribution invalid")
 
 
@@ -169,20 +178,23 @@ def _check_operations(data: dict[str, Any], errors: list[str]) -> None:
     if not isinstance(ops, list) or not ops:
         errors.append("operations must be a non-empty list")
         return
-    seen: set[object] = set()
+    seen: set[str] = set()
     for op in ops:
         if not isinstance(op, dict):
             errors.append("operation must be mapping")
             continue
         oid = op.get("id")
-        if oid in seen:
+        if not isinstance(oid, str):
+            errors.append(f"operation id must be a string: {oid!r}")
+        elif oid in seen:
             errors.append(f"duplicate operation id: {oid}")
-        seen.add(oid)
-        if op.get("effect") not in EFFECTS:
+        else:
+            seen.add(oid)
+        if not _one_of(op.get("effect"), EFFECTS):
             errors.append(f"operation {oid}: bad effect")
-        if op.get("dry_run") not in TRI:
+        if not _one_of(op.get("dry_run"), TRI):
             errors.append(f"operation {oid}: dry_run must be yes|no|unknown")
-        if op.get("idempotency") not in TRI:
+        if not _one_of(op.get("idempotency"), TRI):
             errors.append(f"operation {oid}: idempotency must be yes|no|unknown")
 
 

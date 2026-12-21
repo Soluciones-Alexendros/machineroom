@@ -194,7 +194,14 @@ pub fn check_effective_scope() -> Result<()> {
 }
 
 pub(crate) fn check_scope(limits: Limits) -> Result<()> {
-    let entries = fs::read_to_string("/proc/self/cgroup")?;
+    check_scope_at(
+        &fs::read_to_string("/proc/self/cgroup")?,
+        Path::new("/sys/fs/cgroup"),
+        limits,
+    )
+}
+
+fn check_scope_at(entries: &str, cgroup_root: &Path, limits: Limits) -> Result<()> {
     let group = entries
         .lines()
         .find_map(|line| line.strip_prefix("0::/"))
@@ -206,7 +213,7 @@ pub(crate) fn check_scope(limits: Limits) -> Result<()> {
     {
         return Err("invalid current cgroup path".into());
     }
-    let root = Path::new("/sys/fs/cgroup").join(path);
+    let root = cgroup_root.join(path);
     if fs::read_to_string(root.join("pids.max"))?
         .trim()
         .parse::<u64>()?
@@ -227,7 +234,7 @@ pub(crate) fn check_scope(limits: Limits) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::quota_matches;
+    use super::*;
 
     #[test]
     fn requires_a_finite_matching_cpu_quota() {
@@ -236,5 +243,67 @@ mod tests {
         assert!(!quota_matches("max 100000", 100));
         assert!(!quota_matches("50000 100000", 10));
         assert!(!quota_matches("0 0", 10));
+    }
+
+    fn cgroup(tasks: &str, memory: &str, cpu: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let group = dir.path().join("user.slice/run-1.scope");
+        fs::create_dir_all(&group).unwrap();
+        fs::write(group.join("pids.max"), tasks).unwrap();
+        fs::write(group.join("memory.max"), memory).unwrap();
+        fs::write(group.join("cpu.max"), cpu).unwrap();
+        dir
+    }
+
+    fn scope(dir: &Path, entries: &str) -> std::result::Result<(), String> {
+        check_scope_at(entries, dir, WORKSPACE_LIMITS).map_err(|error| error.to_string())
+    }
+
+    const ENTRY: &str = "0::/user.slice/run-1.scope\n";
+
+    fn matching() -> tempfile::TempDir {
+        let limits = WORKSPACE_LIMITS;
+        let quota = 1000 * limits.cpu_percent;
+        cgroup(
+            &format!("{}\n", limits.tasks),
+            &format!("{}\n", limits.memory_mib * 1024 * 1024),
+            &format!("{quota} 100000\n"),
+        )
+    }
+
+    #[test]
+    fn scope_accepts_the_requested_limits() {
+        let dir = matching();
+        assert_eq!(scope(dir.path(), ENTRY), Ok(()));
+    }
+
+    #[test]
+    fn scope_rejects_missing_or_unsafe_cgroup_entries() {
+        let dir = matching();
+        let missing = scope(dir.path(), "1:name=systemd:/x\n").unwrap_err();
+        assert!(missing.contains("cgroup v2 is unavailable"), "{missing}");
+        let escape = scope(dir.path(), "0::/../etc\n").unwrap_err();
+        assert!(escape.contains("invalid current cgroup path"), "{escape}");
+    }
+
+    #[test]
+    fn scope_rejects_each_mismatched_limit() {
+        let limits = WORKSPACE_LIMITS;
+        let tasks = format!("{}", limits.tasks);
+        let memory = format!("{}", limits.memory_mib * 1024 * 1024);
+        let cpu = format!("{} 100000", 1000 * limits.cpu_percent);
+        for (t, m, c) in [
+            ("max", memory.as_str(), cpu.as_str()),
+            (tasks.as_str(), "1", cpu.as_str()),
+            (tasks.as_str(), memory.as_str(), "max 100000"),
+        ] {
+            let dir = cgroup(t, m, c);
+            let error = scope(dir.path(), ENTRY).unwrap_err();
+            let bad_number = error.contains("invalid digit");
+            assert!(
+                bad_number || error.contains("did not apply the requested"),
+                "{t} {m} {c}: {error}"
+            );
+        }
     }
 }

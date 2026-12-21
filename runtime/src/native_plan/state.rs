@@ -201,3 +201,86 @@ impl Store {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    fn project() -> tempfile::TempDir {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join(".machineroom");
+        fs::create_dir(&state).unwrap();
+        fs::write(state.join("project.yaml"), "").unwrap();
+        fs::write(state.join("status.yaml"), "schema_version: 2\ntasks: {}\n").unwrap();
+        temp
+    }
+
+    #[test]
+    fn readiness_separates_missing_from_unsafe_state() {
+        let temp = project();
+        let state = temp.path().join(".machineroom");
+        assert!(ready(temp.path()).unwrap());
+        fs::remove_file(state.join("status.yaml")).unwrap();
+        assert!(!ready(temp.path()).unwrap());
+        fs::create_dir(state.join("status.yaml")).unwrap();
+        assert!(ready(temp.path()).is_err());
+        fs::remove_dir(state.join("status.yaml")).unwrap();
+        symlink("project.yaml", state.join("status.yaml")).unwrap();
+        assert!(ready(temp.path()).is_err());
+        fs::rename(&state, temp.path().join("moved")).unwrap();
+        assert!(!ready(temp.path()).unwrap());
+        symlink("moved", &state).unwrap();
+        assert!(ready(temp.path()).is_err());
+        fs::remove_file(&state).unwrap();
+        fs::create_dir(temp.path().join(".autoworkspace")).unwrap();
+        let error = ready(temp.path()).unwrap_err().to_string();
+        assert!(error.contains("migrate_state"), "{error}");
+    }
+
+    #[test]
+    fn a_replaced_state_directory_stops_every_operation() {
+        let temp = project();
+        let repo = temp.path().join("repo");
+        fs::create_dir(&repo).unwrap();
+        fs::rename(temp.path().join(".machineroom"), repo.join(".machineroom")).unwrap();
+        let store = Store::open(&repo).unwrap();
+        store.load().unwrap();
+        let changed = store
+            .update(|mut status| {
+                status["advance"] = json!(4);
+                Ok(status)
+            })
+            .unwrap();
+        assert_eq!(store.load().unwrap(), changed);
+
+        let state = repo.join(".machineroom");
+        fs::rename(&state, repo.join("old")).unwrap();
+        fs::create_dir(&state).unwrap();
+        let error = store.update(Ok).unwrap_err().to_string();
+        assert!(error.contains("state directory changed"), "{error}");
+        fs::rename(&repo, temp.path().join("other")).unwrap();
+        fs::create_dir(&repo).unwrap();
+        let error = store.load().unwrap_err().to_string();
+        assert!(error.contains("project directory changed"), "{error}");
+    }
+
+    #[test]
+    fn locks_are_regular_files_with_one_owner() {
+        let temp = project();
+        let store = Store::open(temp.path()).unwrap();
+        let held = store.run_lock().unwrap();
+        assert!(held.is_some());
+        assert!(store.run_lock().unwrap().is_none());
+        drop(held);
+        let path = temp.path().join(".machineroom/runs/.operator.lock");
+        fs::remove_file(&path).unwrap();
+        let fifo = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        assert!(store.run_lock().is_err());
+        fs::remove_file(&path).unwrap();
+        symlink("/tmp/victim", &path).unwrap();
+        assert!(store.run_lock().is_err());
+    }
+}

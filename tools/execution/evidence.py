@@ -89,17 +89,6 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _lstat_type(path: Path) -> str:
-    st = path.lstat()
-    if path.is_symlink():
-        return "symlink"
-    if path.is_dir():
-        return "dir"
-    if path.is_file():
-        return "file"
-    return f"special:{st.st_mode}"
-
-
 def _record_symlink(entries: dict[str, str], root: Path, path: Path, rel: str) -> None:
     try:
         target = os.readlink(path)
@@ -219,49 +208,6 @@ def _validate_run_id(run_id: str) -> str:
     if "/" in run_id or "\\" in run_id or ".." in run_id:
         raise ValueError("run_id path traversal rejected")
     return run_id
-
-
-def _path_confined(path: Path, root: Path) -> Path:
-    """Ensure path is under root using component-wise lstat (no follow)."""
-    root = root.resolve()
-    candidate = path if path.is_absolute() else root / path
-    # Walk components; reject any symlink ancestor outside root policy
-    parts = candidate.parts
-    # Rebuild from root when relative; for absolute, verify each component
-    acc = Path(parts[0]) if candidate.is_absolute() else root
-    1 if candidate.is_absolute() else 0
-    if not candidate.is_absolute():
-        acc = root
-        len(root.parts)
-        parts = candidate.parts
-        # relative already rooted
-        acc = root
-        for part in Path(path).parts:
-            if part in ("", "."):
-                continue
-            if part == "..":
-                raise ValueError(f"path traversal rejected: {path}")
-            nxt = acc / part
-            if nxt.is_symlink():
-                # Symlink component: resolve target and require under root
-                target = Path(os.readlink(nxt))
-                target = (acc / target).resolve() if not target.is_absolute() else target.resolve()
-                try:
-                    target.relative_to(root)
-                except ValueError as exc:
-                    raise ValueError(f"symlink ancestor escapes root: {nxt}") from exc
-                acc = target
-            else:
-                acc = nxt
-        return acc
-
-    # Absolute path: resolve fully then check confinement
-    resolved = candidate.resolve()
-    try:
-        resolved.relative_to(root)
-    except ValueError as exc:
-        raise ValueError(f"artifact outside repo root: {path}") from exc
-    return resolved
 
 
 def _artifact_spec(art: str | dict[str, Any]) -> tuple[str, Any]:
