@@ -119,6 +119,7 @@ Instala el panel con el paquete de [panel.md](panel.md#instalar-en-arch) (o usa 
 | C6  | Rojo: añade una línea al final de un `SKILL.md` instalado en `~/.claude/skills/` y pulsa `Ctrl+R`                              | Claude Code en rojo; el detalle nombra la skill y el digest. Borra la línea y `Ctrl+R`: verde         |
 | C7  | Sin runtime: `MACHINEROOM_RUNTIME=/tmp/nada machineroom-panel`                                                                 | Runtime en rojo con «No hay runtime en /tmp/nada: instala MachineRoom»                                |
 | C8  | Vigilante: mueve una skill fuera (`mv ~/.claude/skills/role-front /tmp/`) sin tocar el panel y espera ≤ 30 s; luego devuélvela | Claude Code pasa a rojo sin `Ctrl+R` y vuelve a verde al restaurarla                                  |
+| C9  | Con algo en ámbar o rojo, mira «Qué hacer ahora» en Estado                                                                     | Hasta tres consejos; cada uno abre su acción, ficha o comando y ninguno ejecuta nada solo             |
 
 ### D. Panel: escritorio Omarchy
 
@@ -144,7 +145,7 @@ Instala el panel con el paquete de [panel.md](panel.md#instalar-en-arch) (o usa 
 | E2  | `gsettings set org.gnome.desktop.interface color-scheme prefer-light`                               | Pasa a claro                                                                                              |
 | E3  | Cambia el tema de Omarchy desde su menú (uno claro y uno oscuro)                                    | Con «Sistema» el panel sigue al tema; con «Claro»/«Oscuro» se queda fijo                                  |
 | E4  | Cierra y abre el panel                                                                              | Recuerda la elección de tema                                                                              |
-| E5  | Teclado: `Ctrl+K`, `Ctrl+R`, `1`…`4`, `←` `→` en las pestañas, `Esc` en un diálogo                  | Cada atajo hace lo que dice [panel.md](panel.md#teclado); el foco siempre se ve                           |
+| E5  | Teclado: `Ctrl+K`, `Ctrl+R`, `1`…`5`, `←` `→` en las pestañas, `Esc` en un diálogo                  | Cada atajo hace lo que dice [panel.md](panel.md#teclado); el foco siempre se ve                           |
 | E6  | Los cuatro colores en claro y en oscuro                                                             | Se distinguen también por texto («Correcto, en reposo», «En funcionamiento», «Hay avisos», «Hay errores») |
 
 ### F. Diagnóstico y autorreparación
@@ -166,17 +167,18 @@ la completa). Hasta entonces G1–G3 son `not_applicable` con ese motivo.
 
 | Id  | Paso                                                  | Resultado esperado                                     |
 | --- | ----------------------------------------------------- | ------------------------------------------------------ |
-| G1  | Abre la pestaña «Documentación» (`4`)                 | Índice de `docs/` y del catálogo de skills del runtime |
+| G1  | Abre la pestaña «Documentación» (`5`)                 | Índice de `docs/` y del catálogo de skills del runtime |
 | G2  | Busca «rollback»                                      | Encuentra [install.md](install.md) y la sección exacta |
 | G3  | Desde una ficha de Diagnóstico, sigue «documentación» | Abre `#/docs/<ruta>#<ancla>` en la sección correcta    |
 
 ### H. Coste de tokens
 
-| Id  | Paso                                                            | Resultado esperado                                                                           |
-| --- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| H1  | Etapa `static` de la batería                                    | `pass`: incluye el presupuesto de descripciones de skills                                    |
-| H2  | Claude Code en un proyecto vacío: `/context`                    | Las skills de MachineRoom ocupan poco (solo nombre y descripción hasta que se usan); anótalo |
-| H3  | Pide una tarea que active una skill y vuelve a mirar `/context` | Solo esa skill carga su cuerpo                                                               |
+| Id  | Paso                                                              | Resultado esperado                                                                           |
+| --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| H1  | Etapa `static` de la batería                                      | `pass`: incluye el presupuesto de descripciones de skills                                    |
+| H2  | Claude Code en un proyecto vacío: `/context`                      | Las skills de MachineRoom ocupan poco (solo nombre y descripción hasta que se usan); anótalo |
+| H3  | Pide una tarea que active una skill y vuelve a mirar `/context`   | Solo esa skill carga su cuerpo                                                               |
+| H4  | Pestaña «Aprender» (`4`): escribe «audita la seguridad de mi web» | Muestra la skill elegida y su puntuación, la misma que `mr route`                            |
 
 ### I. Actualización y vuelta atrás reales
 

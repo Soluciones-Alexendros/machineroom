@@ -6,6 +6,19 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.9.1] - 2026-12-21
+
+### Added
+
+- `scripts/test-omarchy.sh`: lanza todas las pruebas automáticas en una máquina Omarchy/Arch (dependencias de pacman, validación, pytest, runtime, panel, instalación única, matriz e2e, agentes reales, panel de escritorio y `mr doctor` de la instalación real en solo lectura) con `pass`/`fail`/`not_run` por etapa y evidencia en `~/.local/state/machineroom/omarchy-tests/`.
+- Tests: `test_panel_desktop.sh` (binario real del panel: CLI, ventana, clase en `hyprctl`, instancia única y paso a rojo), `test_claude_native.sh` (descubrimiento real de Claude Code, estricto) y `build_local_payloads.sh` (payloads A/B desde HEAD).
+- [docs/pruebas-omarchy.md](docs/pruebas-omarchy.md): preparación y pruebas manuales en Omarchy con resultado esperado y hoja de registro.
+
+### Fixed
+
+- `mr doctor`: un directorio de skills ajeno ya no cuenta como instalación, y los duplicados ajenos sin superficies instaladas son aviso, no error.
+- Prueba nativa de OpenCode y diagnóstico de dependencias en Omarchy.
+
 ## [12.9.0] - 2026-12-20
 
 ### Added
