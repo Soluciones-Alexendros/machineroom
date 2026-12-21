@@ -135,6 +135,8 @@ def test_existing_tag_is_reported_without_traceback(
     skills: GitRepo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     skills.git("tag", "v1.0.1")
+    # git traduce sus mensajes: el texto en inglés solo es estable con LC_ALL=C.
+    monkeypatch.setenv("LC_ALL", "C")
     monkeypatch.setattr(bump, "latest_repo_tag", lambda _root: "1.0.0")
     assert run(skills, "-t", "patch", "--skills", "alpha", "--tag", "--no-changelog") == 1
     assert "already exists" in capsys.readouterr().err

@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "machineroom": {
-      "command": "${MACHINEROOM_RUNTIME:-$HOME/.local/share/machineroom/current}/bin/mr-mcp",
+      "command": "${HOME}/.local/share/machineroom/current/bin/mr-mcp",
       "args": ["--repo", "."]
     }
   }

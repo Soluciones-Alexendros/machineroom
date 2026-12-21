@@ -252,6 +252,51 @@ fn claude_native_discovery_reads_the_client_project_skill_count() {
 }
 
 #[test]
+fn claude_native_discovery_accepts_user_skills_when_started_from_home() {
+    let fixture = Fixture::new();
+    let bin = fixture.root.join("stub-bin");
+    fs::create_dir_all(&bin).unwrap();
+    let stub = bin.join("claude");
+    let skills = fixture.project.join(".claude/skills");
+    let count = fs::read_dir(&skills).unwrap().count();
+    fs::write(
+        &stub,
+        format!(
+            "#!/bin/sh\nlog=\"\"\nwhile [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --debug-file ]; then log=\"$2\"; shift 2; continue; fi\n  shift\ndone\nprintf '%s\\n' 'Loading skills from: managed=/etc/claude-code/.claude/skills, user={}, project=[]' 'Loaded {count} unique skills ({count} unconditional, managed: 0, user: {count}, project: 0)' > \"$log\"\n",
+            skills.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_mr"))
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .env("HOME", &fixture.home)
+        .env("XDG_CONFIG_HOME", fixture.home.join(".config"))
+        .args([
+            "doctor",
+            "--harness",
+            "claude-code",
+            "--native",
+            "--json",
+            "--target",
+        ])
+        .arg(&fixture.project)
+        .arg("--source")
+        .arg(&fixture.source)
+        .arg("--home")
+        .arg(&fixture.home)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        by_id(&report, "claude-code-native-discovery")["outcome"],
+        "pass",
+        "{report}"
+    );
+}
+
+#[test]
 fn claude_install_keeps_mr_run_and_mcp_blocked_contract() {
     let fixture = Fixture::new();
     let cli = Command::new(env!("CARGO_BIN_EXE_mr"))
