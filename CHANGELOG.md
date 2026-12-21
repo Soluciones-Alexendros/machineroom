@@ -6,6 +6,22 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.9.3] - 2026-12-21
+
+### Added
+
+- Tests unitarios de F1 (seguridad y ejecución, [plan](tasks/plan-tests-unitarios.md)): `tools/execution` (registro, evidencia, operaciones, aprobación y deny list), `risk_gate.py` de `local-maintenance` y, en el runtime, `deny_list`, `hook`, `release_lock`, `sandbox`, `activation` y los manejadores de operador (limpieza temporal, higiene de ramas).
+- `runtime/tests/deny_list_parity.rs`: la misma tabla de comandos pasa por el gate de Rust y por `tools/execution/deny_list.py` y exige el mismo veredicto y mensajes.
+
+### Changed
+
+- `local-maintenance` 9.0.5 -> 9.0.6 (patch): tests nuevos de `risk_gate.py`.
+- `sandbox::check_scope` separa la lectura de `/proc` y `/sys` de la comprobación, para probar cada límite sin cgroup real.
+
+### Removed
+
+- `tools/execution/evidence.py`: funciones privadas `_lstat_type` y `_path_confined`, sin uso.
+
 ## [12.9.2] - 2026-12-21
 
 ### Added

@@ -7,7 +7,7 @@ description:
 license: MIT
 metadata:
   author: Soluciones-Alexendros
-  version: "9.0.5"
+  version: "9.0.6"
   domain: local
   type: atomic
   language: en

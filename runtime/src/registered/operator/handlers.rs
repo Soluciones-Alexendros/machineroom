@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+mod tests;
+
 const MAX_FILES: u64 = 10_000;
 const MAX_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_METADATA: u64 = 1024 * 1024;

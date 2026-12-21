@@ -1,7 +1,7 @@
 schema_version: 1
 skills:
   - name: local-maintenance
-    version: 9.0.5
+    version: 9.0.6
     description: 'Linux host maintenance: hygiene, updates, package/cache/log cleanup, orphans, boot and resource tuning, health KPIs on Arch-family, Debian or RHEL. Use when auditing or servicing the local OS. Not for hardening or forensics (→ local-security).'
     domain: local
     type: atomic
@@ -17,7 +17,7 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 693cd2b7eae74df1d06f65620cf2fbe9bbd7cfd7cab18b381cdf490780a1d12f
+        sha256: f23a29cdc4880b06357c59bb57d4afd64b40d240bc422f2616675bc9a2e75bbf
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
@@ -108,6 +108,9 @@ skills:
         mode: '100644'
       - path: scripts/tests/test_risk_gate.py
         sha256: edd2b9247ea7bbac4814969833bdaecab71649e0ba40a3ea8e0c4aa0d465cde6
+        mode: '100644'
+      - path: scripts/tests/test_risk_gate_paths.py
+        sha256: 29c7be7136eb2ac4f98ac3474136a067577cf12415b8b86c09e77febaba9ee0e
         mode: '100644'
       - path: scripts/tests/test_session_logger.py
         sha256: aa755e41804c4469419fdb34bb4d2163b9180627b4bec4977f2ebc8de842f6b1

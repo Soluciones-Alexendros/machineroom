@@ -28,6 +28,9 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(test)]
+mod tests;
+
 const RETAIN: usize = 2;
 pub(crate) const PATHS: &[&str] = &[
     "skills",

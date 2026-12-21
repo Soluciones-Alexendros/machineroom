@@ -11,6 +11,9 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+mod tests;
+
 const DENY_LIST: &str = "extensions/machineroom/deny-list.json";
 const RM_RF_RULE: &str = "rm-rf";
 const SHELL_COMPOSITION: &str = r"[;&|`\n\r<>$()*?\[\]{}~\\]";
