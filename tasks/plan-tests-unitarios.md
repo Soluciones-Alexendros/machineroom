@@ -284,7 +284,7 @@ enumera el CHANGELOG de la 12.9.3, el más grave en `mr uninstall`. `mr.rs` (89,
 plan y sandbox, que son de otros grupos. `cut_tag.py` se prueba contra
 un remoto local en `tmp_path`, no con un doble de `git`.
 
-### F3. Grupo C: plan y orquestación — hecho (v12.9.4)
+### F3. Grupo C: plan y orquestación — hecho (v12.10.0)
 
 - `tools/workspace-router/run.py`: cada `_cmd_*` (`init`, `list`, `status`, `migrate_state`…)
   y `_parse_args` con éxito y con estado corrupto; `--bump` rechazado.
@@ -300,9 +300,9 @@ un remoto local en `tmp_path`, no con un doble de `git`.
   existente, plan con ciclo.
 
 Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
-`native_adapter.rs` (89,2%). El CHANGELOG de la 12.9.4 enumera los fallos corregidos.
-Queda una decisión de producto: `status.yaml` admite un solo plan activo y ninguna orden lo
-cierra, así que un segundo plan en el mismo proyecto se rechaza con «explicit reset required».
+`native_adapter.rs` (89,2%). El CHANGELOG de la 12.10.0 enumera los fallos corregidos.
+`status.yaml` admite un solo plan activo y ninguna orden lo cerraba; el operador decidió añadir
+`mr plan close`, que entra en esta misma fase.
 
 ### F4. Grupo D: diagnóstico y panel
 

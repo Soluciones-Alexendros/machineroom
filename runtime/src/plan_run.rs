@@ -54,7 +54,32 @@ pub fn execute(path: &Path) -> Result<u8> {
     }
 }
 
+fn close(args: &[OsString]) -> Result<u8> {
+    const USAGE: &str = "mr plan close [--repo DIR] [--force]";
+    let mut args = args.iter();
+    let mut repo = None;
+    let mut force = false;
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--repo") if repo.is_none() => {
+                repo = Some(PathBuf::from(args.next().ok_or(USAGE)?));
+            }
+            Some("--force") if !force => force = true,
+            Some("--help" | "-h") => {
+                println!("{USAGE}");
+                return Ok(0);
+            }
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let repo = repo.map_or_else(std::env::current_dir, Ok)?;
+    crate::native_plan::close(&repo, force)
+}
+
 pub fn generate(args: &[OsString]) -> Result<u8> {
+    if args.first().is_some_and(|first| first == "close") {
+        return close(&args[1..]);
+    }
     const USAGE: &str =
         "mr plan INTENTION [--out PLAN] [--harness grok-build|codex|opencode] [--repo DIR]";
     let mut args = args.iter();

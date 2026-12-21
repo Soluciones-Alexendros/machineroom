@@ -329,6 +329,48 @@ fn blocked(detail: &str) -> Result<u8> {
     Ok(3)
 }
 
+/// Close the active plan so that the project accepts another one.
+pub(crate) fn close(repo: &Path, force: bool) -> Result<u8> {
+    let repo = repo.canonicalize()?;
+    if !state::ready(&repo)? {
+        return blocked("no hay ningún plan activo en este proyecto");
+    }
+    let store = state::Store::open(&repo)?;
+    let Some(_run_lock) = store.run_lock()? else {
+        return blocked("ya hay una ejecución del plan en este proyecto");
+    };
+    let current = store.load()?;
+    if current["active_plan"]
+        .as_object()
+        .is_none_or(serde_json::Map::is_empty)
+    {
+        return blocked("no hay ningún plan activo en este proyecto");
+    }
+    // Decide under the status lock: another writer may have moved a task meanwhile.
+    let mut unfinished = Vec::new();
+    let next = store.update(|status| {
+        for (id, task) in status["tasks"].as_object().into_iter().flatten() {
+            if task["state"] != "succeeded" {
+                let state = task["state"].as_str().unwrap_or("desconocido");
+                unfinished.push(format!("{id} ({state})"));
+            }
+        }
+        if !force && !unfinished.is_empty() {
+            return Ok(status);
+        }
+        transitions::close(status, &now()?)
+    })?;
+    if !force && !unfinished.is_empty() {
+        return blocked(&format!(
+            "el plan tiene tareas sin completar: {}. Usa --force para cerrarlo igualmente.",
+            unfinished.join(", ")
+        ));
+    }
+    let closed = next["closed_plans"].as_array().and_then(|all| all.last());
+    println!("{}", json!({"outcome": "closed", "plan": closed}));
+    Ok(0)
+}
+
 pub(crate) fn execute(plan: &Value) -> Result<u8> {
     let reviewed = Reviewed::load(plan)?;
     let harness = plan["harness"].as_str().ok_or(PLAN_CHANGED)?;

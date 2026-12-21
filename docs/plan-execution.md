@@ -72,6 +72,20 @@ determinista (`max_parallel = 1`). Las tareas `succeeded` de una ejecución prev
 re-verifican contra su recibo y su evidencia y se reproducen en `staging` sin volver a
 invocar al adaptador.
 
+## Cerrar el plan
+
+Un proyecto tiene un solo plan activo y sigue activo al terminar, para poder revisarlo. Hasta que se cierra, `mr run` rechaza cualquier otro plan con salida 2.
+
+`mr plan close [--repo DIR] [--force]` lo cierra:
+
+- Si alguna tarea no está `succeeded`, sale con 3 y las enumera; `--force` lo cierra igualmente.
+- Con una ejecución en curso sale con 3, también con `--force`. Sin plan activo, también 3.
+- Conserva `evidence/`, `runs/`, `plans/` y los recibos. `closed_plans` guarda la identidad del
+  plan, la fecha y el estado final de cada tarea (los 50 últimos).
+- Después `mr review` ya no puede comprobar sus tareas, porque las busca en el plan activo:
+  revísalo antes. `mr promote` sigue funcionando mientras HEAD sea la revisión base.
+- Un plan explícito nuevo necesita otro `plan_id`: el archivo del anterior no se sobrescribe.
+
 ## Códigos de salida
 
 | Situación                                                               | Salida |

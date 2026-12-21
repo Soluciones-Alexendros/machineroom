@@ -420,6 +420,7 @@ fn write_integrated(
         &plan.repo,
         workspace_run,
         &json!({
+            "schema_version": 1,
             "run_id": workspace_run, "base_revision": plan.base, "order": order,
             "files": files, "sha256": sha256, "staging_digest": receipts::staging_digest(staging)?
         }),

@@ -960,3 +960,174 @@ fn plan_command_explains_why_it_cannot_generate_a_plan() {
     assert_eq!(taken.status.code(), Some(2), "{taken:?}");
     assert_eq!(fs::read_to_string(&out).unwrap(), "mine");
 }
+
+fn close(project: &Project, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mr"))
+        .args(["plan", "close", "--repo"])
+        .arg(&project.repo)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn closing_a_finished_plan_lets_the_project_run_another() {
+    let project = Project::new(true);
+    project.grok(proposal_script());
+    let status_path = project.repo.join(".machineroom/status.yaml");
+    let before = fs::read(&status_path).unwrap();
+    let none = close(&project, &[]);
+    assert_eq!(none.status.code(), Some(3), "{none:?}");
+    assert!(stderr(&none).contains("ningún plan activo"));
+    assert_eq!(fs::read(&status_path).unwrap(), before);
+
+    let tasks = json!([specify("tarea-a", json!([]), "propuesta-a.md")]);
+    assert_eq!(
+        project
+            .run(&project.plan("x", tasks, json!({})))
+            .status
+            .code(),
+        Some(0)
+    );
+    let second = reviewed(&project);
+    let refused = project.run(&second);
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+    assert!(stderr(&refused).contains("mr plan close"), "{refused:?}");
+
+    let closed = close(&project, &[]);
+    assert_eq!(closed.status.code(), Some(0), "{closed:?}");
+    assert_eq!(summary(&closed)["plan"]["plan_id"], "cambio-fixture");
+    let status = project.status();
+    assert!(status["active_plan"].is_null());
+    assert_eq!(status["tasks"], json!({}));
+    assert_eq!(
+        status["closed_plans"][0]["tasks"],
+        json!({"tarea-a": "succeeded"})
+    );
+    // Closing discards no proof of the finished work.
+    assert_eq!(status["task_receipts"].as_object().unwrap().len(), 1);
+    assert_eq!(project.evidence().len(), 1);
+    let dry = promote(&project, &[]);
+    assert_eq!(dry.status.code(), Some(0), "{dry:?}");
+
+    let run = project.run(&second);
+    assert_eq!(run.status.code(), Some(0), "{run:?}");
+    assert_eq!(project.evidence().len(), 2);
+    assert_eq!(close(&project, &[]).status.code(), Some(0));
+    assert_eq!(
+        project.status()["closed_plans"].as_array().unwrap().len(),
+        2
+    );
+}
+
+#[test]
+fn closing_an_unfinished_plan_needs_force_and_no_live_run() {
+    let project = Project::new(true);
+    project.grok("#!/bin/sh\nexec /usr/bin/sleep 30\n");
+    let plan = reviewed(&project);
+    let mut child = project
+        .command(&plan)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while project.status()["tasks"]["preparar-cambio"]["state"] != "running" {
+        assert!(Instant::now() < deadline, "the task never started");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let live = close(&project, &["--force"]);
+    assert_eq!(live.status.code(), Some(3), "{live:?}");
+    assert!(stderr(&live).contains("ya hay una ejecución"));
+    let signal = unsafe { libc::kill(i32::try_from(child.id()).unwrap(), libc::SIGTERM) };
+    assert_eq!(signal, 0);
+    child.wait().unwrap();
+
+    let before = project.status();
+    let unfinished = close(&project, &[]);
+    assert_eq!(unfinished.status.code(), Some(3), "{unfinished:?}");
+    assert!(stderr(&unfinished).contains("preparar-cambio (cancelled)"));
+    assert_eq!(project.status(), before);
+    assert_eq!(close(&project, &["--force"]).status.code(), Some(0));
+
+    // The same plan can start over once closed.
+    project.grok(proposal_script());
+    let again = project.run(&plan);
+    assert_eq!(again.status.code(), Some(0), "{again:?}");
+    for args in [
+        &["--repo", "."][..],
+        &["--force", "--force"],
+        &["--otra"],
+        &["--repo"],
+    ] {
+        assert_eq!(close(&project, args).status.code(), Some(2), "{args:?}");
+    }
+    assert_eq!(close(&project, &["--help"]).status.code(), Some(0));
+}
+
+#[test]
+fn closing_never_creates_project_state() {
+    let project = Project::new(false);
+    assert_eq!(close(&project, &[]).status.code(), Some(3));
+    assert!(!project.repo.join(".machineroom").exists());
+}
+
+fn promote(project: &Project, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mr"))
+        .args(["promote", "--repo"])
+        .arg(&project.repo)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn every_kind_of_finished_run_can_be_promoted() {
+    let explicit = Project::new(true);
+    explicit.grok(proposal_script());
+    let plan = explicit.plan(
+        "x",
+        json!([
+            specify("tarea-a", json!([]), "propuesta-a.md"),
+            specify("tarea-b", json!(["tarea-a"]), "propuesta-b.md"),
+        ]),
+        json!({}),
+    );
+    let prepared = Project::new(true);
+    prepared.grok(proposal_script());
+    let saved = reviewed(&prepared);
+    for (project, plan, files) in [
+        (&explicit, &plan, &["propuesta-a.md", "propuesta-b.md"][..]),
+        (&prepared, &saved, &["propuesta-de-cambio.md"][..]),
+    ] {
+        let run = project.run(plan);
+        assert_eq!(run.status.code(), Some(0), "{run:?}");
+        assert_eq!(integrated(project)[0]["schema_version"], 1);
+        let dry = promote(project, &[]);
+        assert_eq!(dry.status.code(), Some(0), "{dry:?}");
+        assert!(files.iter().all(|file| !project.repo.join(file).exists()));
+        let applied = promote(project, &["--apply"]);
+        assert_eq!(applied.status.code(), Some(0), "{applied:?}");
+        assert!(files.iter().all(|file| project.repo.join(file).is_file()));
+    }
+}
+
+#[test]
+fn promote_reads_runs_saved_without_a_schema_version_but_no_other_version() {
+    let project = Project::new(true);
+    project.grok(proposal_script());
+    assert_eq!(project.run(&reviewed(&project)).status.code(), Some(0));
+    let path = fs::read_dir(project.repo.join(".machineroom/runs"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path().join("integrated.manifest.json"))
+        .find(|path| path.is_file())
+        .unwrap();
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    manifest["schema_version"] = json!(2);
+    fs::write(&path, manifest.to_string()).unwrap();
+    assert!(stderr(&promote(&project, &[])).contains("unsupported integrated manifest schema"));
+    manifest.as_object_mut().unwrap().remove("schema_version");
+    fs::write(&path, manifest.to_string()).unwrap();
+    let dry = promote(&project, &[]);
+    assert_eq!(dry.status.code(), Some(0), "{dry:?}");
+}

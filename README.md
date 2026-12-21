@@ -8,7 +8,7 @@
 
 **Machineroom** coordina el trabajo de agentes de Soluciones-Alexendros (MIT) desde la especificación hasta la integración, con esquemas, pruebas y estado versionado. También es el **host público del canon de flota** (antes `repo-standard`).
 
-Versión **12.9.4**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
+Versión **12.10.0**. 18 skills en 5 dominios (`plan`, `local`, `project`, `web`, `role`). Nombres y contenido de skills en inglés; conversaciones en español.
 
 **Deps:** version-updates vía [Renovate](.github/renovate.json) (Dependabot Alerts de seguridad pueden quedar ON). App Renovate en la org es prerrequisito humano.
 
@@ -58,7 +58,8 @@ revísalo y ejecútalo con `mr run PLAN`. La ejecución requiere Git y Grok Buil
 Python ni `uv`. Si el proyecto todavía no tiene estado, `mr` lo
 inicializa con el sandbox de Linux. La propuesta se verifica en un árbol Git temporal y queda
 en un parche con evidencia y un manifiesto de integración. El árbol de trabajo original conserva
-sus archivos. Las rutinas `auditar` y `diagnosticar` también tienen generador y ejecutor nativos (`mr plan "audita el repositorio"`); ninguna necesita un agente ni Python. Las operaciones de host bloqueadas a propósito se explican más abajo y en [docs/host-operations.md](docs/host-operations.md).
+sus archivos. Cuando hayas revisado el resultado, `mr plan close` cierra el plan y
+el proyecto admite otro. Las rutinas `auditar` y `diagnosticar` también tienen generador y ejecutor nativos (`mr plan "audita el repositorio"`); ninguna necesita un agente ni Python. Las operaciones de host bloqueadas a propósito se explican más abajo y en [docs/host-operations.md](docs/host-operations.md).
 
 El primer perfil mutador ejecuta `mr run init --repo DIR` con bubblewrap, Landlock y
 límites efectivos de cgroup. Para habilitar esa misma operación por MCP, el operador inicia

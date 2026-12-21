@@ -6,10 +6,15 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.9.4] - 2026-12-21
+## [12.10.0] - 2026-12-21
+
+### Added
+
+- `mr plan close [--repo DIR] [--force]`: cierra el plan activo para que el proyecto admita otro. Si quedan tareas sin completar exige `--force`; con una ejecución en curso no cierra. Conserva evidencia, recibos y parches, y anota el plan en `closed_plans` de `status.yaml` (los 50 últimos). Antes un segundo plan en el mismo proyecto se rechazaba sin ninguna orden que lo desbloqueara.
 
 ### Fixed
 
+- `mr promote` admite por fin lo que genera `mr run`: el manifiesto de integración se guardaba sin `schema_version` y la promoción lo rechazaba siempre. También acepta las ejecuciones ya guardadas.
 - `mr run` con `on_failure: continue-independent`: si una tarea falla, las que dependen de ella salen como `blocked` y las independientes siguen. Antes el plan entero se cortaba con un error.
 - `mr run`: una tarea que no se puede registrar como completada ya no aparece en `integrated.manifest.json` ni pasa su parche a las siguientes, y un error al reanudar no deja un worktree de Git registrado en el proyecto.
 - `mr plan --harness` con un agente no admitido lo dice y enumera los válidos, en vez de avisar de que «el plan guardado ha cambiado».
