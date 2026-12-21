@@ -550,6 +550,25 @@ mod tests {
     }
 
     #[test]
+    fn each_phase_boosts_its_skill() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join(".machineroom");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::write(state.join("project.yaml"), "name: demo\n").unwrap();
+        for (phase, skill, boost) in [
+            ("DEFINE", "plan-specification", 3.0),
+            ("VALIDATE", "plan-testing", 3.0),
+            ("INTEGRATE", "project-status", 4.0),
+            ("IMPLEMENT", "project-status", 1.0),
+        ] {
+            std::fs::write(state.join("status.yaml"), format!("phase: {phase}\n")).unwrap();
+            let (boosts, signals) = context_boosts(temp.path());
+            assert_eq!(boosts.get(skill), Some(&boost), "{phase}");
+            assert!(signals.contains(&format!("phase:{phase}")));
+        }
+    }
+
+    #[test]
     fn changed_files_boost_their_skill_even_with_unusual_names() {
         let temp = tempfile::tempdir().unwrap();
         let git = |args: &[&str]| {
