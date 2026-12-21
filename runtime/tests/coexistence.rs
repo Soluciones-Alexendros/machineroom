@@ -100,6 +100,21 @@ fn three_surfaces_coexist_and_uninstall_is_surgical() {
 }
 
 #[test]
+fn foreign_duplicates_without_surfaces_are_advisory() {
+    let dir = tempdir().unwrap();
+    fs::create_dir(dir.path().join("home")).unwrap();
+    for name in ["tool", "tool.bak"] {
+        let skill = dir.path().join(".grok/skills").join(name);
+        fs::create_dir_all(&skill).unwrap();
+        fs::write(skill.join("SKILL.md"), "---\nname: tool\n---\n").unwrap();
+    }
+    let (_code, report) = doctor(dir.path());
+    let item = check(&report, "surface-duplicates");
+    assert_eq!(item["outcome"], "fail", "{item}");
+    assert_eq!(item["required"], false, "{item}");
+}
+
+#[test]
 fn doctor_fails_on_seeded_duplicate_and_foreign_settings_drift() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("home")).unwrap();
