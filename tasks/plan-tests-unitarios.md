@@ -234,7 +234,7 @@ Base real tras F0 (sustituye a las cifras de la sección 2 como punto de partida
 | Runtime Rust |  78,3% |   75,6% regiones | 83,7% (1.333 de 1.593)           |
 | Panel Tauri  |  70,5% |   69,4% regiones | 62,6% (129 de 206)               |
 
-### F1. Grupo A: seguridad y ejecución
+### F1. Grupo A: seguridad y ejecución — hecho (v12.9.4)
 
 Python, `tools/execution/`:
 
@@ -256,6 +256,21 @@ exija el mismo veredicto.
 
 `skills/local-maintenance/scripts/risk_gate.py`: cada nivel de riesgo y cada combinación de
 banderas.
+
+Resultado: `tools/execution` queda entre 97% y 100% de líneas y entre 93% y 100% de ramas, y
+`risk_gate.py` en 98% y 100%. En Rust, `deny_list.rs` llega a 98% de líneas, `operator.rs` a 96%,
+`release_lock.rs`, `review.rs`, `handlers.rs` y `artifacts.rs` a 93–94%, `hook.rs` a 91% y
+`activation.rs` a 89%. La paridad de la deny list se prueba con 43 comandos en
+`runtime/tests/deny_list_parity.rs`. Los tests sacaron a la luz los fallos que enumera el
+CHANGELOG de la 12.9.4, el más grave en `risk_gate.py`.
+
+Pendiente, para F5: `registered.rs` (66%), `registered/toolchain.rs` (73%) y `sandbox.rs` (76%) no
+llegan al objetivo. Lo que falta corre dentro de bubblewrap con un scope de systemd, y hoy solo lo
+ejecuta `scripts/tests/test_toolchain_scope.sh`, que necesita el binario estático.
+
+`risk_gate.py` sigue sin separar órdenes encadenadas (`true; mkfs.ext4 /dev/sda` da R0) y su regla
+R1 para `rm` en `/tmp/` nunca se aplica a `rm -rf /tmp/x`, que es R3. Son decisiones de política
+del operador y no se han cambiado.
 
 ### F2. Grupo B: instalación, actualización y ciclo de vida — hecho (v12.9.3)
 

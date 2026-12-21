@@ -68,7 +68,7 @@ skills:
         sha256: 46cdf408c0769743983e372cb7f9d73ab3e5cf4f25cdeb3d933cb5d6fe545bd9
         mode: '100755'
       - path: scripts/risk_gate.py
-        sha256: 57c965abd650633905bb3309ae7d5def2fe0d81fab0a348ee32c16c3b5c0b30f
+        sha256: ce11e6ff146eb039684d7040f27d653f36574b00016dd69eecc6d038bd8b8ee5
         mode: '100755'
       - path: scripts/session_logger.py
         sha256: a0651288abfac64d00c6d2afe769042115fb823c61ecc4ea188669f4f0558e23
@@ -110,7 +110,7 @@ skills:
         sha256: edd2b9247ea7bbac4814969833bdaecab71649e0ba40a3ea8e0c4aa0d465cde6
         mode: '100644'
       - path: scripts/tests/test_risk_gate_paths.py
-        sha256: 29c7be7136eb2ac4f98ac3474136a067577cf12415b8b86c09e77febaba9ee0e
+        sha256: f818b470965e4bfdd675d06bf272e1119fc073d477e2e2f544706c307e16dd5e
         mode: '100644'
       - path: scripts/tests/test_session_logger.py
         sha256: aa755e41804c4469419fdb34bb4d2163b9180627b4bec4977f2ebc8de842f6b1

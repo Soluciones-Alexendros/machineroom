@@ -18,6 +18,9 @@ mod operator;
 mod review;
 mod toolchain;
 
+#[cfg(test)]
+mod tests;
+
 const TOOLCHAIN_LIMITS: sandbox::Limits = sandbox::Limits {
     tasks: 64,
     memory_mib: 512,

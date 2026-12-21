@@ -8,14 +8,22 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [12.9.4] - 2026-12-21
 
+### Security
+
+- `risk_gate.py` (`local-maintenance` 9.0.6): daba R0 (permitir) a comandos peligrosos escritos de otra forma. Ahora reconoce `env` y las opciones de `sudo`/`doas` (`env X=1 rm -rf /`, `sudo -n pacman -Syu`), cualquier forma de `rm` recursivo (`-fr`, `-r -f`, `--recursive`, `--`) y las redirecciones o `tee` a una ruta protegida desde un comando de solo lectura (`cat x > /etc/fstab`).
+
+### Fixed
+
+- Shell gate de Rust: divide las palabras y normaliza `//` igual que la implementación de Python; tres formas raras de `rm -rf` recibían un veredicto distinto en cada una.
+- `create_snapshot`: una lista de orígenes inválida ya no deja un directorio vacío que impedía reutilizar ese `snapshot_id`.
+
 ### Added
 
-- Tests unitarios de F1 (seguridad y ejecución, [plan](tasks/plan-tests-unitarios.md)): `tools/execution` (registro, evidencia, operaciones, aprobación y deny list), `risk_gate.py` de `local-maintenance` y, en el runtime, `deny_list`, `hook`, `release_lock`, `sandbox`, `activation` y los manejadores de operador (limpieza temporal, higiene de ramas).
+- Tests de F1 (seguridad y ejecución, [plan](tasks/plan-tests-unitarios.md)): `tools/execution`, `risk_gate.py` y, en el runtime, `deny_list`, `hook`, `release_lock`, `sandbox`, `activation`, `registered`, `toolchain` y los manejadores de operador.
 - `runtime/tests/deny_list_parity.rs`: la misma tabla de comandos pasa por el gate de Rust y por `tools/execution/deny_list.py` y exige el mismo veredicto y mensajes.
 
 ### Changed
 
-- `local-maintenance` 9.0.5 -> 9.0.6 (patch): tests nuevos de `risk_gate.py`.
 - `sandbox::check_scope` separa la lectura de `/proc` y `/sys` de la comprobación, para probar cada límite sin cgroup real.
 
 ### Removed

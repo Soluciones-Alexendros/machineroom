@@ -150,9 +150,12 @@ fn truncate(command: &str, max: usize) -> String {
     command.chars().take(max).collect()
 }
 
+/// Split like Python's `shlex.split`: only ASCII blanks separate words, and an
+/// empty quoted word is still a word.
 fn posix_split(command: &str) -> Option<Vec<String>> {
     let mut tokens = Vec::new();
     let mut current = String::new();
+    let mut in_word = false;
     let mut chars = command.chars().peekable();
     let mut quote: Option<char> = None;
     while let Some(ch) = chars.next() {
@@ -174,22 +177,27 @@ fn posix_split(command: &str) -> Option<Vec<String>> {
                 }
             }
             Some(_) => return None,
-            None => match ch {
-                '\'' | '"' => quote = Some(ch),
-                '\\' => current.push(chars.next()?),
-                c if c.is_whitespace() => {
-                    if !current.is_empty() {
+            None => {
+                if matches!(ch, ' ' | '\t' | '\r' | '\n') {
+                    if in_word {
                         tokens.push(std::mem::take(&mut current));
                     }
+                    in_word = false;
+                    continue;
                 }
-                _ => current.push(ch),
-            },
+                in_word = true;
+                match ch {
+                    '\'' | '"' => quote = Some(ch),
+                    '\\' => current.push(chars.next()?),
+                    _ => current.push(ch),
+                }
+            }
         }
     }
     if quote.is_some() {
         return None;
     }
-    if !current.is_empty() {
+    if in_word {
         tokens.push(current);
     }
     Some(tokens)
@@ -214,7 +222,13 @@ fn normalize_posix(path: &str) -> String {
     }
     let joined = parts.join("/");
     if absolute {
-        format!("/{joined}")
+        // POSIX and Python's `normpath` keep exactly two leading slashes.
+        let root = if path.starts_with("//") && !path.starts_with("///") {
+            "//"
+        } else {
+            "/"
+        };
+        format!("{root}{joined}")
     } else if joined.is_empty() {
         ".".into()
     } else {

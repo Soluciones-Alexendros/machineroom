@@ -29,8 +29,8 @@
       "lines": 65.07
     },
     "skills/local-maintenance/scripts/risk_gate.py": {
-      "branches": 77.78,
-      "lines": 80.69
+      "branches": 100.0,
+      "lines": 97.97
     },
     "skills/local-maintenance/scripts/session_logger.py": {
       "branches": 60.0,
@@ -129,28 +129,28 @@
       "lines": 100.0
     },
     "tools/execution/approval.py": {
-      "branches": 50.0,
-      "lines": 78.33
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/deny_list.py": {
-      "branches": 85.0,
-      "lines": 88.33
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/evidence.py": {
-      "branches": 65.22,
-      "lines": 73.48
+      "branches": 97.62,
+      "lines": 97.29
     },
     "tools/execution/ops.py": {
-      "branches": 63.79,
-      "lines": 77.89
+      "branches": 93.1,
+      "lines": 97.99
     },
     "tools/execution/preflight.py": {
-      "branches": 71.05,
-      "lines": 84.09
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/execution/registry.py": {
-      "branches": 37.1,
-      "lines": 58.49
+      "branches": 98.39,
+      "lines": 99.53
     },
     "tools/harness/__init__.py": {
       "branches": 100.0,
@@ -483,9 +483,9 @@
   },
   "runtime": {
     "runtime/src/activation.rs": {
-      "functions": 95.65,
-      "lines": 85.71,
-      "regions": 77.16
+      "functions": 100.0,
+      "lines": 89.08,
+      "regions": 82.1
     },
     "runtime/src/bin/mr-mcp.rs": {
       "functions": 14.29,
@@ -503,9 +503,9 @@
       "regions": 75.51
     },
     "runtime/src/deny_list.rs": {
-      "functions": 81.48,
-      "lines": 81.28,
-      "regions": 79.56
+      "functions": 100.0,
+      "lines": 97.53,
+      "regions": 97.58
     },
     "runtime/src/doctor.rs": {
       "functions": 77.05,
@@ -568,9 +568,9 @@
       "regions": 93.67
     },
     "runtime/src/hook.rs": {
-      "functions": 90.32,
-      "lines": 82.14,
-      "regions": 81.37
+      "functions": 93.55,
+      "lines": 90.71,
+      "regions": 91.91
     },
     "runtime/src/lib.rs": {
       "functions": 100.0,
@@ -668,29 +668,29 @@
       "regions": 89.92
     },
     "runtime/src/registered.rs": {
-      "functions": 46.43,
-      "lines": 41.72,
-      "regions": 39.21
+      "functions": 89.29,
+      "lines": 66.24,
+      "regions": 62.93
     },
     "runtime/src/registered/artifacts.rs": {
-      "functions": 83.33,
-      "lines": 78.42,
-      "regions": 73.71
+      "functions": 91.67,
+      "lines": 93.53,
+      "regions": 87.25
     },
     "runtime/src/registered/operator.rs": {
       "functions": 100.0,
-      "lines": 93.11,
-      "regions": 90.89
+      "lines": 95.67,
+      "regions": 93.03
     },
     "runtime/src/registered/operator/evidence.rs": {
       "functions": 92.86,
-      "lines": 91.67,
-      "regions": 85.71
+      "lines": 93.06,
+      "regions": 87.82
     },
     "runtime/src/registered/operator/handlers.rs": {
-      "functions": 77.08,
-      "lines": 72.48,
-      "regions": 70.2
+      "functions": 93.75,
+      "lines": 93.25,
+      "regions": 88.83
     },
     "runtime/src/registered/review.rs": {
       "functions": 93.33,
@@ -698,9 +698,9 @@
       "regions": 91.17
     },
     "runtime/src/registered/toolchain.rs": {
-      "functions": 69.23,
-      "lines": 40.86,
-      "regions": 47.24
+      "functions": 94.44,
+      "lines": 73.16,
+      "regions": 73.55
     },
     "runtime/src/release.rs": {
       "functions": 98.96,
@@ -708,9 +708,9 @@
       "regions": 88.09
     },
     "runtime/src/release_lock.rs": {
-      "functions": 81.25,
-      "lines": 88.63,
-      "regions": 82.23
+      "functions": 93.75,
+      "lines": 94.12,
+      "regions": 87.19
     },
     "runtime/src/render/frontmatter.rs": {
       "functions": 100.0,
@@ -753,9 +753,9 @@
       "regions": 92.87
     },
     "runtime/src/sandbox.rs": {
-      "functions": 61.54,
-      "lines": 52.9,
-      "regions": 54.35
+      "functions": 85.71,
+      "lines": 76.44,
+      "regions": 79.71
     },
     "runtime/src/surface.rs": {
       "functions": 91.3,

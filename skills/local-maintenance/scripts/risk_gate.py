@@ -52,6 +52,8 @@ PROTECTED_PATHS = (
 )
 
 R3_PATTERNS = (
+    # Recursive rm in any flag spelling: -fr, -r -f, -rfv, --recursive, "--".
+    r"^rm\s+(?:-\S*\s+)*(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\s+(?:-\S*\s+)*[/*~]",
     r"^rm\s+(-rf?\s+)?/",
     r"^rm\s+(-rf?\s+)?\*",
     r"^rm\s+(-rf?\s+)?~",
@@ -144,8 +146,11 @@ def matches_pattern(cmd: str, patterns: tuple[str, ...]) -> bool:
 
 _SUBSHELL_RE = re.compile(r"\$\((.*?)\)")
 _BACKTICK_RE = re.compile(r"`(.*?)`")
-_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+")
-_SUDO_PREFIX_RE = re.compile(r"^(sudo|doas|run0|command|builtin)\s+")
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]*\s+")
+# Wrapper plus its own flags; the listed short flags of sudo/doas/env take a value.
+_SUDO_PREFIX_RE = re.compile(r"^(?:(?:sudo|doas|run0|env)(?:\s+(?:-[ugCDhpRrTtUS]\s+\S+|-\S+))*|command|builtin)\s+")
+# Files a redirection (>, >>, >|, &>) or tee writes to.
+_WRITE_TARGET_RE = re.compile(r"(?:>[>|]?|\btee\s+(?:-\S+\s+)*)\s*[\"']?([^\s\"'|;&<>]+)")
 
 
 def _strip_wrappers(cmd: str) -> str:
@@ -175,8 +180,12 @@ def touches_protected_path(cmd: str) -> bool:
 
     Solo considera escrita la línea de comandos si contiene redirecciones
     de salida (>, >>, | tee), o si es explícitamente un editor/escritor.
-    Comandos de solo lectura como cat, grep, head, ls no se clasifican.
+    Comandos de solo lectura como cat, grep, head, ls no se clasifican, salvo
+    que redirijan su salida a una ruta protegida.
     """
+    if any(target.startswith(PROTECTED_PATHS) for target in _WRITE_TARGET_RE.findall(cmd)):
+        return True
+
     # Whitelist de comandos de solo lectura que no deberían clasificar como R2
     read_only_cmds = (
         "cat",

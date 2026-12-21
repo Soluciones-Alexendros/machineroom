@@ -35,6 +35,47 @@ def test_classification_sees_through_wrappers(command: str, level: str) -> None:
     assert risk_gate.classify_command(command) == level
 
 
+@pytest.mark.parametrize(
+    ("command", "level"),
+    [
+        ("env FOO=1 rm -rf /", "R3"),
+        ("env -i FOO= pacman -Syu", "R2"),
+        ("sudo env A=b pacman -Syu", "R2"),
+        ("sudo -n pacman -Syu", "R2"),
+        ("sudo -u root rm -rf /", "R3"),
+        ("rm -fr /", "R3"),
+        ("rm -r -f /", "R3"),
+        ("rm -rfv /etc", "R3"),
+        ("rm -rf -- /", "R3"),
+        ("rm --recursive --force ~", "R3"),
+        # Near misses keep their level.
+        ("env", "R0"),
+        ("environment -r", "R0"),
+        ("rm -rf build", "R0"),
+        ("rm -i notes.txt", "R0"),
+        ("rm -f /tmp/x", "R1"),
+    ],
+)
+def test_wrappers_and_flag_order_do_not_hide_the_command(command: str, level: str) -> None:
+    assert risk_gate.classify_command(command) == level
+
+
+@pytest.mark.parametrize(
+    ("command", "level"),
+    [
+        ("cat x > /etc/fstab", "R2"),
+        ("ls >> /etc/passwd", "R2"),
+        ("echo x>/etc/passwd", "R2"),
+        ('echo x > "/etc/shadow"', "R2"),
+        ("tee -a /etc/fstab", "R2"),
+        ("cat /etc/fstab > /tmp/copy", "R0"),
+        ("cat /etc/fstab 2>/dev/null", "R0"),
+    ],
+)
+def test_redirection_to_a_protected_path_is_a_write(command: str, level: str) -> None:
+    assert risk_gate.classify_command(command) == level
+
+
 def test_touches_protected_path_needs_a_write() -> None:
     assert risk_gate.touches_protected_path("echo x | tee /etc/fstab") is True
     assert risk_gate.touches_protected_path("grep x /etc/fstab > /tmp/out") is False

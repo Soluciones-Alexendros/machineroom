@@ -1,6 +1,6 @@
 {
   "name": "machineroom",
-  "version": "12.9.3",
+  "version": "12.9.4",
   "description": "Machineroom Cursor harness: skills, execution contract rule, shell gate hooks, and mr-verifier.",
   "license": "MIT",
   "skills": "skills",
