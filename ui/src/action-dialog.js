@@ -38,16 +38,24 @@ export function resultText(result) {
   return (RESULT[result] ?? [result, "warn"])[0];
 }
 
-/** Abre el diálogo de `action` (`{ id, … }`). Resuelve con el último resultado o null. */
+/**
+ * Abre el diálogo de `action` (`{ id, … }`). Resuelve con el último resultado o
+ * null. Si ya hay uno abierto, se queda el que está: puede tener una acción en marcha.
+ */
 export async function open(action) {
   if (!dialog) build();
+  if (dialog.open) return null;
   let plan;
   try {
     plan = await api.actionPlan(action);
   } catch (error) {
-    alertInDialog(`No se puede preparar la acción: ${error?.message ?? error}`);
+    if (!dialog.open)
+      alertInDialog(
+        `No se puede preparar la acción: ${error?.message ?? error}`
+      );
     return null;
   }
+  if (dialog.open) return null;
   return new Promise((resolve) => {
     let last = null;
     output = el("pre", {

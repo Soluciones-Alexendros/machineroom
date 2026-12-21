@@ -91,8 +91,8 @@ pub fn text(snapshot: Option<&Snapshot>, now: u64) -> String {
 
 pub fn autostart_path() -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
         });
@@ -101,7 +101,8 @@ pub fn autostart_path() -> PathBuf {
 
 /// Entrada XDG que arranca `exe --hidden` con la sesión.
 pub fn autostart_entry(exe: &Path) -> String {
-    let exe = exe.display().to_string();
+    // `%` abre un código de campo: uno literal se escribe `%%`.
+    let exe = exe.display().to_string().replace('%', "%%");
     // Exec: comillas solo si hace falta (la especificación reserva espacios y comillas).
     let exec = if exe.contains([' ', '"', '\\', '`', '$']) {
         format!(

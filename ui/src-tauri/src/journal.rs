@@ -17,8 +17,8 @@ pub struct Entry {
 
 pub fn journal_path() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME")
-        .filter(|value| !value.is_empty())
         .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")
         });

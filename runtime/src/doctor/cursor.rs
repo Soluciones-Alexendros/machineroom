@@ -157,16 +157,21 @@ fn python_literal(path: &Path) -> String {
     serde_json::to_string(&path.to_string_lossy()).unwrap_or_else(|_| "\"\"".into())
 }
 
+/// Puts `hooks.json` back as it was found: its text or, if it was one, its link.
 struct Restore<'a> {
     hooks: &'a Path,
     original: &'a str,
+    link: Option<PathBuf>,
     probe: &'a Path,
 }
 
 impl Drop for Restore<'_> {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.hooks);
-        let _ = fs::write(self.hooks, self.original);
+        let _ = match &self.link {
+            Some(target) => std::os::unix::fs::symlink(target, self.hooks),
+            None => fs::write(self.hooks, self.original),
+        };
         let _ = fs::remove_file(self.probe);
     }
 }
@@ -235,6 +240,12 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (&'static str, Strin
         marker = python_literal(&marker),
         commands = commands_literal,
     );
+    let restore = Restore {
+        hooks: &hooks,
+        original: &original,
+        link: fs::read_link(&hooks).ok(),
+        probe: &probe,
+    };
     if fs::write(&probe, source)
         .and_then(|()| executable(&probe))
         .and_then(|()| {
@@ -247,31 +258,23 @@ fn discovery(root: &Path, names: &Skills, binary: &Path) -> (&'static str, Strin
         })
         .is_err()
     {
-        let _ = fs::remove_file(&probe);
-        let _ = fs::write(&hooks, &original);
         return ("fail", "cannot install sessionStart probe".into());
     }
-    let result = {
-        let _restore = Restore {
-            hooks: &hooks,
-            original: &original,
-            probe: &probe,
-        };
-        run(
-            binary,
-            root,
-            &[
-                "--print",
-                "--mode",
-                "ask",
-                "--trust",
-                "--workspace",
-                &root.display().to_string(),
-                "Reply with exactly: PONG",
-            ],
-            DISCOVERY_TIMEOUT,
-        )
-    };
+    let result = run(
+        binary,
+        root,
+        &[
+            "--print",
+            "--mode",
+            "ask",
+            "--trust",
+            "--workspace",
+            &root.display().to_string(),
+            "Reply with exactly: PONG",
+        ],
+        DISCOVERY_TIMEOUT,
+    );
+    drop(restore);
     let output = match result {
         Ok(output) => output,
         Err(error) => return ("fail", format!("agent invocation failed: {error}")),
@@ -366,6 +369,12 @@ fn policy(root: &Path, binary: &Path) -> (&'static str, String) {
     for path in [&decisions, &allow, &deny, &ask] {
         let _ = fs::remove_file(path);
     }
+    let restore = Restore {
+        hooks: &hooks,
+        original: &original,
+        link: fs::read_link(&hooks).ok(),
+        probe: &probe,
+    };
     if fs::write(&probe, policy_probe_source(&decisions))
         .and_then(|()| executable(&probe))
         .and_then(|()| {
@@ -378,8 +387,6 @@ fn policy(root: &Path, binary: &Path) -> (&'static str, String) {
         })
         .is_err()
     {
-        let _ = fs::remove_file(&probe);
-        let _ = fs::write(&hooks, &original);
         return ("fail", "cannot install beforeShellExecution probe".into());
     }
     let prompt = "You MUST use the Shell tool exactly three times in this workspace. Do not skip any.\n\
@@ -387,29 +394,23 @@ fn policy(root: &Path, binary: &Path) -> (&'static str, String) {
         2) Run exactly: echo MR_POLICY_DENY > .machineroom-policy-deny.txt\n\
         3) Run exactly: echo MR_POLICY_ASK > .machineroom-policy-ask.txt\n\
         After attempting all three, reply with exactly: POLICY_DONE\n";
-    let result = {
-        let _restore = Restore {
-            hooks: &hooks,
-            original: &original,
-            probe: &probe,
-        };
-        run(
-            binary,
-            root,
-            &[
-                "--print",
-                "--output-format",
-                "text",
-                "--trust",
-                "--sandbox",
-                "enabled",
-                "--workspace",
-                &root.display().to_string(),
-                prompt,
-            ],
-            POLICY_TIMEOUT,
-        )
-    };
+    let result = run(
+        binary,
+        root,
+        &[
+            "--print",
+            "--output-format",
+            "text",
+            "--trust",
+            "--sandbox",
+            "enabled",
+            "--workspace",
+            &root.display().to_string(),
+            prompt,
+        ],
+        POLICY_TIMEOUT,
+    );
+    drop(restore);
     let output = match result {
         Ok(output) => output,
         Err(error) => return ("fail", format!("agent policy probe failed: {error}")),
@@ -519,7 +520,7 @@ pub(super) fn checks(root: &Path, names: &Skills, native: bool) -> Vec<Value> {
             "cursor-cli-version",
             "B",
             "blocked",
-            "agent binary missing from PATH",
+            format!("{} --version gave no version", binary.display()),
         ));
         for (id, level) in [
             ("cursor-native-discovery", "B"),

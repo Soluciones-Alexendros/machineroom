@@ -271,4 +271,39 @@ mod tests {
         assert!(report["changed"][0].as_str().unwrap().contains("modified"));
         fs::remove_dir_all(home).unwrap();
     }
+
+    #[test]
+    fn added_and_removed_files_count_as_changes() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path();
+        let config_home = home.join(".config");
+        fs::create_dir(home.join(".codex")).unwrap();
+        fs::write(home.join(".codex/config.toml"), "").unwrap();
+        let before = snapshot(home, &config_home);
+        fs::remove_file(home.join(".codex/config.toml")).unwrap();
+        fs::write(home.join(".codex/mcp.json"), "{}").unwrap();
+        let (report, check) = user_config(home, &config_home, &before);
+        assert_eq!(check["outcome"], "fail");
+        let changed = report["changed"].to_string();
+        assert!(
+            changed.contains("added: ") && changed.contains("removed: "),
+            "{changed}"
+        );
+    }
+
+    #[test]
+    fn jsonc_drops_comments_and_trailing_commas_only_outside_strings() {
+        let text = r#"{
+            // line "quoted
+            "url": "http://x/*no*/,}", /* block
+            */ "esc": "a\\\"//,]",
+            "list": [1, 2, ],
+        }"#;
+        let data = jsonc(text).unwrap();
+        assert_eq!(
+            data,
+            json!({"url": "http://x/*no*/,}", "esc": "a\\\"//,]", "list": [1, 2]})
+        );
+        assert!(jsonc("{\"a\": 1 /* open").is_err());
+    }
 }

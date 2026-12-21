@@ -24,6 +24,7 @@ function button(label, run, primary = false) {
 
 function item(advice) {
   const buttons = [];
+  const body = el("span", {}, advice.body);
   if (advice.action)
     buttons.push(
       button(
@@ -44,8 +45,9 @@ function item(advice) {
         async () => {
           try {
             await api.setAutostart(true);
-          } finally {
             load(true);
+          } catch (error) {
+            body.textContent = `No se pudo activar: ${error?.message ?? error}`;
           }
         },
         true
@@ -60,12 +62,7 @@ function item(advice) {
   return el(
     "li",
     { class: `advice ${advice.level}`, data: { advice: advice.id } },
-    el(
-      "div",
-      { class: "text" },
-      el("strong", {}, advice.title),
-      el("span", {}, advice.body)
-    ),
+    el("div", { class: "text" }, el("strong", {}, advice.title), body),
     el("div", { class: "buttons" }, ...buttons)
   );
 }
