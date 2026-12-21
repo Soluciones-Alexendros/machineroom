@@ -38,24 +38,12 @@ PAYLOAD_FILES = (
     "tools/execution/deny_list.py",
     "tools/structured_failure.py",
 )
-# Payload members present from v9.0.2 onward (doctor uses this when versions diverge).
-STABLE_PAYLOAD_DIRS = PAYLOAD_DIRS + PAYLOAD_CURSOR
-STABLE_PAYLOAD_FILES = (
-    "package.json",
-    ".cursor/hooks.json",
-    "tools/execution/__init__.py",
-    "tools/execution/deny_list.py",
-)
 _SEMVER = re.compile(r"\d+\.\d+\.\d+(?:[.-][0-9A-Za-z.-]+)?")
 _RELEASE_ORIGIN = re.compile(rf"^release:({_SEMVER.pattern})$")
 
 
 class InstallFailure(StructuredFailure):  # noqa: N818  # plan contract name (component/function/detail)
     """Structured install/update failure: component + function + detail."""
-
-
-def format_failure(component: str, function: str, detail: str) -> str:
-    return f"FAIL {component} {function}: {detail}"
 
 
 def runtime_root(home: Path | None = None) -> Path:
@@ -237,21 +225,6 @@ def _verify_payload_tree(root: Path, *, function: str, origin: str = "sync") -> 
     require_payload_present(root, function=function, origin=origin)
 
 
-def payload_tree_digest(root: Path) -> str:
-    """SHA-256 of a payload tree (relative paths + file bytes)."""
-    return _digest_tree(root)
-
-
-def read_runtime_manifest(runtime: Path) -> dict[str, Any] | None:
-    """Return the runtime manifest object, or ``None`` when absent/unreadable."""
-    path = runtime / MANIFEST_NAME
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def _is_home_runtime(destination: Path) -> bool:
     """True when ``destination`` is the operator home runtime, even if it does not exist yet."""
     home_runtime = Path.home() / RUNTIME_DIRNAME
@@ -366,7 +339,7 @@ def sync_payload(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
             shutil.copy2(source / relative, dest)
 
         if stable_source is not None:
-            write_user_hooks_config(staging)
+            write_user_hooks_config(staging, installed=destination)
         _verify_payload_tree(staging, function="sync_payload", origin=origin)
 
         version = json.loads((staging / "package.json").read_text(encoding="utf-8"))["version"]
@@ -407,8 +380,12 @@ def sync_payload(  # noqa: C901, PLR0912, PLR0915  # staging/backup/verify branc
     return manifest
 
 
-def write_user_hooks_config(runtime: Path) -> Path:
-    """Rewrite runtime hooks.json for user-scope Cursor (cwd is ~/.cursor)."""
+def write_user_hooks_config(runtime: Path, *, installed: Path | None = None) -> Path:
+    """Rewrite runtime hooks.json for user-scope Cursor (cwd is ~/.cursor).
+
+    ``installed`` is where the tree will live when ``runtime`` is still a staging copy:
+    the commands must name the final path, because the staging one is renamed away.
+    """
     path = runtime / ".cursor" / "hooks.json"
     try:
         raw = path.read_text(encoding="utf-8")
@@ -417,7 +394,7 @@ def write_user_hooks_config(runtime: Path) -> Path:
         raise InstallFailure("hooks.json", "write_user_hooks_config", f"unreadable hooks.json: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise InstallFailure("hooks.json", "write_user_hooks_config", f"invalid hooks.json: {exc}") from exc
-    mr_bin = shlex.quote(str((runtime / "bin" / "mr").resolve()))
+    mr_bin = shlex.quote(str(((installed or runtime) / "bin" / "mr").resolve()))
     for entries in data.get("hooks", {}).values():
         for entry in entries:
             command = str(entry.get("command", ""))

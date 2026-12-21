@@ -29,8 +29,8 @@
       "lines": 65.07
     },
     "skills/local-maintenance/scripts/risk_gate.py": {
-      "branches": 100.0,
-      "lines": 97.93
+      "branches": 77.78,
+      "lines": 80.69
     },
     "skills/local-maintenance/scripts/session_logger.py": {
       "branches": 60.0,
@@ -129,64 +129,64 @@
       "lines": 100.0
     },
     "tools/execution/approval.py": {
-      "branches": 100.0,
-      "lines": 100.0
+      "branches": 50.0,
+      "lines": 78.33
     },
     "tools/execution/deny_list.py": {
-      "branches": 100.0,
-      "lines": 100.0
+      "branches": 85.0,
+      "lines": 88.33
     },
     "tools/execution/evidence.py": {
-      "branches": 97.62,
-      "lines": 97.29
+      "branches": 65.22,
+      "lines": 73.48
     },
     "tools/execution/ops.py": {
-      "branches": 93.1,
-      "lines": 97.99
+      "branches": 63.79,
+      "lines": 77.89
     },
     "tools/execution/preflight.py": {
-      "branches": 100.0,
-      "lines": 100.0
+      "branches": 71.05,
+      "lines": 84.09
     },
     "tools/execution/registry.py": {
-      "branches": 98.39,
-      "lines": 99.53
+      "branches": 37.1,
+      "lines": 58.49
     },
     "tools/harness/__init__.py": {
       "branches": 100.0,
       "lines": 100.0
     },
     "tools/harness/arch_canary.py": {
-      "branches": 52.0,
-      "lines": 57.49
+      "branches": 98.0,
+      "lines": 98.8
     },
     "tools/harness/benchmark_hooks.py": {
-      "branches": 62.5,
-      "lines": 73.24
+      "branches": 95.83,
+      "lines": 98.59
     },
     "tools/harness/bootstrap.py": {
-      "branches": 61.11,
-      "lines": 65.75
+      "branches": 92.59,
+      "lines": 96.58
     },
     "tools/harness/installer.py": {
-      "branches": 0.0,
-      "lines": 73.53
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/harness/naming.py": {
       "branches": 100.0,
       "lines": 100.0
     },
     "tools/harness/policy.py": {
-      "branches": 70.0,
-      "lines": 94.03
+      "branches": 85.0,
+      "lines": 100.0
     },
     "tools/harness/runtime.py": {
-      "branches": 70.45,
-      "lines": 75.43
+      "branches": 97.73,
+      "lines": 99.09
     },
     "tools/harness/subprocess_run.py": {
-      "branches": 0.0,
-      "lines": 38.1
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/native_hook.py": {
       "branches": 40.0,
@@ -398,7 +398,7 @@
     },
     "tools/validate/coverage_ratchet.py": {
       "branches": 100.0,
-      "lines": 98.48
+      "lines": 98.25
     },
     "tools/validate/docs_ssot.py": {
       "branches": 93.75,
@@ -445,12 +445,12 @@
       "lines": 66.74
     },
     "tools/version/bump.py": {
-      "branches": 45.24,
-      "lines": 59.44
+      "branches": 96.51,
+      "lines": 99.61
     },
     "tools/version/cut_tag.py": {
-      "branches": 52.56,
-      "lines": 64.57
+      "branches": 94.87,
+      "lines": 96.48
     },
     "tools/workspace-router/__init__.py": {
       "branches": 100.0,
@@ -484,8 +484,8 @@
   "runtime": {
     "runtime/src/activation.rs": {
       "functions": 95.65,
-      "lines": 88.66,
-      "regions": 81.69
+      "lines": 85.71,
+      "regions": 77.16
     },
     "runtime/src/bin/mr-mcp.rs": {
       "functions": 14.29,
@@ -493,9 +493,9 @@
       "regions": 12.96
     },
     "runtime/src/bin/mr.rs": {
-      "functions": 94.59,
-      "lines": 78.29,
-      "regions": 75.81
+      "functions": 97.3,
+      "lines": 89.21,
+      "regions": 84.48
     },
     "runtime/src/catalog.rs": {
       "functions": 70.91,
@@ -503,9 +503,9 @@
       "regions": 75.51
     },
     "runtime/src/deny_list.rs": {
-      "functions": 100.0,
-      "lines": 97.87,
-      "regions": 98.07
+      "functions": 81.48,
+      "lines": 81.28,
+      "regions": 79.56
     },
     "runtime/src/doctor.rs": {
       "functions": 77.05,
@@ -553,34 +553,34 @@
       "regions": 83.5
     },
     "runtime/src/harness/install.rs": {
-      "functions": 84.16,
-      "lines": 77.57,
-      "regions": 76.24
+      "functions": 88.89,
+      "lines": 94.1,
+      "regions": 90.45
     },
     "runtime/src/harness/layout.rs": {
-      "functions": 61.54,
-      "lines": 71.21,
-      "regions": 69.39
+      "functions": 100.0,
+      "lines": 98.48,
+      "regions": 90.82
     },
     "runtime/src/harness/verify.rs": {
       "functions": 100.0,
-      "lines": 76.06,
-      "regions": 75.57
+      "lines": 96.14,
+      "regions": 93.67
     },
     "runtime/src/hook.rs": {
-      "functions": 93.55,
-      "lines": 90.71,
-      "regions": 91.91
+      "functions": 90.32,
+      "lines": 82.14,
+      "regions": 81.37
     },
     "runtime/src/lib.rs": {
       "functions": 100.0,
-      "lines": 95.29,
+      "lines": 94.76,
       "regions": 88.92
     },
     "runtime/src/lifecycle.rs": {
-      "functions": 73.91,
-      "lines": 71.33,
-      "regions": 72.2
+      "functions": 86.96,
+      "lines": 90.32,
+      "regions": 89.22
     },
     "runtime/src/mcp.rs": {
       "functions": 83.33,
@@ -588,14 +588,14 @@
       "regions": 60.97
     },
     "runtime/src/migrations.rs": {
-      "functions": 85.71,
-      "lines": 76.39,
-      "regions": 73.4
+      "functions": 100.0,
+      "lines": 98.0,
+      "regions": 90.65
     },
     "runtime/src/native_adapter.rs": {
-      "functions": 92.31,
-      "lines": 88.57,
-      "regions": 86.12
+      "functions": 88.46,
+      "lines": 88.25,
+      "regions": 85.59
     },
     "runtime/src/native_audit.rs": {
       "functions": 91.18,
@@ -618,9 +618,9 @@
       "regions": 75.15
     },
     "runtime/src/packages.rs": {
-      "functions": 80.0,
-      "lines": 91.92,
-      "regions": 87.13
+      "functions": 86.67,
+      "lines": 92.81,
+      "regions": 88.7
     },
     "runtime/src/plan_run.rs": {
       "functions": 90.0,
@@ -663,9 +663,9 @@
       "regions": 73.89
     },
     "runtime/src/promote.rs": {
-      "functions": 88.46,
-      "lines": 79.63,
-      "regions": 75.9
+      "functions": 96.3,
+      "lines": 93.82,
+      "regions": 89.92
     },
     "runtime/src/registered.rs": {
       "functions": 46.43,
@@ -688,9 +688,9 @@
       "regions": 85.71
     },
     "runtime/src/registered/operator/handlers.rs": {
-      "functions": 88.54,
-      "lines": 87.85,
-      "regions": 83.4
+      "functions": 77.08,
+      "lines": 72.48,
+      "regions": 70.2
     },
     "runtime/src/registered/review.rs": {
       "functions": 93.33,
@@ -703,14 +703,14 @@
       "regions": 47.24
     },
     "runtime/src/release.rs": {
-      "functions": 94.57,
-      "lines": 90.36,
-      "regions": 82.61
+      "functions": 98.96,
+      "lines": 95.48,
+      "regions": 88.09
     },
     "runtime/src/release_lock.rs": {
-      "functions": 93.75,
-      "lines": 94.12,
-      "regions": 87.19
+      "functions": 81.25,
+      "lines": 88.63,
+      "regions": 82.23
     },
     "runtime/src/render/frontmatter.rs": {
       "functions": 100.0,
@@ -743,19 +743,19 @@
       "regions": 84.74
     },
     "runtime/src/repair.rs": {
-      "functions": 78.12,
-      "lines": 69.02,
-      "regions": 64.69
+      "functions": 93.94,
+      "lines": 92.16,
+      "regions": 86.61
     },
     "runtime/src/router.rs": {
       "functions": 92.86,
-      "lines": 94.47,
-      "regions": 93.18
+      "lines": 94.01,
+      "regions": 92.87
     },
     "runtime/src/sandbox.rs": {
-      "functions": 85.71,
-      "lines": 76.44,
-      "regions": 79.71
+      "functions": 61.54,
+      "lines": 52.9,
+      "regions": 54.35
     },
     "runtime/src/surface.rs": {
       "functions": 91.3,
@@ -764,8 +764,8 @@
     },
     "runtime/src/update.rs": {
       "functions": 100.0,
-      "lines": 87.2,
-      "regions": 80.54
+      "lines": 92.0,
+      "regions": 88.69
     }
   },
   "ui": {

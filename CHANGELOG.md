@@ -6,7 +6,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
-## [12.9.3] - 2026-12-21
+## [12.9.4] - 2026-12-21
 
 ### Added
 
@@ -21,6 +21,33 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 ### Removed
 
 - `tools/execution/evidence.py`: funciones privadas `_lstat_type` y `_path_confined`, sin uso.
+
+## [12.9.3] - 2026-12-21
+
+### Security
+
+- `mr uninstall` solo borra skills cuyo nombre es una ruta segura y cuyo digest coincide con el del manifiesto. Antes, un manifiesto alterado en un repositorio podía hacer que borrara cualquier directorio (rutas absolutas, `../`, nombre vacío o sin digest).
+- `mr uninstall` de proyecto ya no edita ficheros de configuración fuera del repositorio.
+- La copia `.bak` de las migraciones ya no se escribe a través de un enlace simbólico plantado.
+
+### Fixed
+
+- Instalación de arnés: el diario se guarda antes de mover nada, y un fallo al fusionar hooks o MCP deshace también `.mcp.json`, el manifiesto y las copias.
+- `--dry-run` no escribe en disco: con una instalación interrumpida pendiente avisa en lugar de recuperarla.
+- `mr uninstall` de una instalación antigua sin `kind` ya no aborta con un panic.
+- `mr promote --apply` acepta parches que dependen unos de otros y deshace los ya aplicados si uno falla.
+- `mr repair` repara un binario en ejecución (antes «Text file busy»), deja el inventario para el final y, como `mr diagnose`, informa `not_run` si una skill del runtime no se puede leer en vez de abortar.
+- Migración de `project.yaml`: un fichero que empieza por `---` ya no queda partido en dos documentos.
+- `tools/harness/runtime.py`: los hooks de Cursor apuntan a la ruta definitiva y no al directorio temporal de instalación.
+- `bump.py --check` y `cut_tag.py --check-repo` fallan si no pueden comparar con la base (antes daban por bueno el cambio); `bump.py --root` se respeta también para el CHANGELOG.
+
+### Changed
+
+- Tests del grupo B del [plan](tasks/plan-tests-unitarios.md) (F2): instalación, actualización, reparación, promoción, migraciones, CLI `mr`, `tools/harness` y `tools/version`.
+
+### Removed
+
+- Funciones sin uso en `tools/harness/{installer,runtime,subprocess_run}.py`.
 
 ## [12.9.2] - 2026-12-21
 

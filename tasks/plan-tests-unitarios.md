@@ -257,7 +257,7 @@ exija el mismo veredicto.
 `skills/local-maintenance/scripts/risk_gate.py`: cada nivel de riesgo y cada combinación de
 banderas.
 
-### F2. Grupo B: instalación, actualización y ciclo de vida
+### F2. Grupo B: instalación, actualización y ciclo de vida — hecho (v12.9.3)
 
 - CLI `mr` (`runtime/src/bin/mr.rs`): matriz de la sección 6. Para cada subcomando, un test de
   análisis de argumentos que cubra cada bandera, cada bandera repetida o incompatible
@@ -276,6 +276,13 @@ banderas.
   `tools/version/{bump,cut_tag}.py` con un repositorio git temporal (`git init` en `tmp_path`):
   sin cambios, cambios que exigen bump, changelog ausente, tag existente. `cut_tag` nunca hace
   push en el test (doble de `git`).
+
+Resultado: los módulos del grupo B quedan entre 89% y 98% de líneas en Rust y entre 95% y 100%
+en Python (`tools/harness`, `tools/version`). Los tests sacaron a la luz los fallos que
+enumera el CHANGELOG de la 12.9.3, el más grave en `mr uninstall`. `mr.rs` (89,2%) roza el
+90%: le faltan sobre todo ramas de `catalog`, `route`, `doctor` y de los trabajadores internos de
+plan y sandbox, que son de otros grupos. `cut_tag.py` se prueba contra
+un remoto local en `tmp_path`, no con un doble de `git`.
 
 ### F3. Grupo C: plan y orquestación
 
