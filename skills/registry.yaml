@@ -125,7 +125,7 @@ skills:
         sha256: 979f69d99e9461b6360989d9ef50f9ad38f6f47405de2d726de11e3302d10614
         mode: '100644'
   - name: local-security
-    version: 8.0.4
+    version: 8.0.5
     description: 'Defensive Linux host security: posture, auth logs, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd, fail2ban. Use when asked to audit or harden the host. Not for code vulnerabilities (→ web-owasp) or cleanup (→ local-maintenance).'
     domain: local
     type: atomic
@@ -141,7 +141,7 @@ skills:
     entry: skills/local-security/SKILL.md
     files:
       - path: SKILL.md
-        sha256: d425953005fd2688f158aed5b2d3e63550aa419ba8f3ca4275e36fcafd22943d
+        sha256: c4e838b144ede596dac3cec10a7214937619fdcf2926d41cd2a8a1d9626a9bcb
         mode: '100644'
       - path: references/apparmor-playbook.md
         sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
@@ -180,7 +180,7 @@ skills:
         sha256: 4dc12b3c80c07dd6ebce6c67e3aea5296b6044ad0dc48387dccf15d34cf09a85
         mode: '100644'
       - path: scripts/postura_seguridad.sh
-        sha256: 22e144eaf80fd7f0a1db21370f6b34447653c745c93147640514c82b978b46c1
+        sha256: 4b751d2d979fd9df5f48c922a521e447af00d7489feba2a49daba64a06a117c6
         mode: '100755'
       - path: scripts/scan_orchestrator.py
         sha256: 5157a53ad21dc9402f9afa2b0b9832d699e751a6187e6f971c4ff995b47a83b4
@@ -367,7 +367,7 @@ skills:
         sha256: ac7051cee56d38d717362cf68ef80a8bba923d97f2aee13b6829b45ea22e2cd8
         mode: '100644'
   - name: project-definition-of-done
-    version: 1.0.2
+    version: 1.0.3
     description: Probe a repository against Definition of Done criteria and produce a scored readiness report with prioritized next plans. Use when assessing readiness, DoD gaps or next steps. Not for writing specs (→ plan-specification) or the autonomous loop (→ plan-agentic-loop).
     domain: project
     type: audit
@@ -382,7 +382,7 @@ skills:
     entry: skills/project-definition-of-done/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 194f427488aacc4fc51309bdb3ce981d3fc071ca3072898947a601d7334024ff
+        sha256: 536256e72c7f2d8506877bce06919c8522d37ea7b04329dc50d8a5293caaf88b
         mode: '100644'
       - path: evals/evals.json
         sha256: ed5d36e7a2d0801a9adee6eb6c37c8a21b8e985f76678bf52ea3c622cd7f262c
@@ -403,10 +403,10 @@ skills:
         sha256: 8fe59931e81648c78f5a11107dd204dbac37164fb22d41075376b4748db31a15
         mode: '100644'
       - path: scripts/complexity-and-dup.sh
-        sha256: 25417280c462d5b70d5e7ee599191197d27b23cdab518a8595bd509cda07e993
+        sha256: 667644481c4fe5758e5fe6ce7e5b1582d7870845d5ed6446df725fc857935404
         mode: '100755'
       - path: scripts/dep-health.sh
-        sha256: 6ce1d4cd7884fb1824c851fe7c7a733544b90eb87a3d8a66201d1befe4076800
+        sha256: 69941052938ef51731a69bbcdbe7ddf60ab9ac70108f5e243634cafc00c5b8f2
         mode: '100755'
       - path: scripts/estimate-tdr.py
         sha256: 2bf163b2da5ced1c1d2db2d745c3fa70871e27ba84de52f29a8e361663f4f423
@@ -452,7 +452,7 @@ skills:
         sha256: 5db17c07f03ac8f336278783092248453e51c478a92fe2d7fd0e747463673ec3
         mode: '100644'
   - name: project-status
-    version: 10.0.4
+    version: 10.0.5
     description: 'Product status and close-out: branch, plans, uncommitted work and CI; health report, branch hygiene, then local gates, versioning, packaging and release. Use when asking where work stands or closing an increment. Not for specs (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).'
     domain: project
     type: orchestrator
@@ -467,7 +467,7 @@ skills:
     entry: skills/project-status/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 297216415a7fabacce1b6ea0a27de1c76a0c1d3f4bf1b870bc9504cbf9525a96
+        sha256: 42fa200eff2fa82ceec00b9ed27db3656dbf6019871561e7a8f498dd36c7ae96
         mode: '100644'
       - path: actions/actionlint/action.yml
         sha256: b10e886217968e3f5d23d29a1ccb87e91f2e36e0935135c0675e43e32af726c4
@@ -539,7 +539,7 @@ skills:
         sha256: a1236ef014a513716f7d136dd0f388bce2e0b18247e70995bb7b4de5ee778f00
         mode: '100755'
       - path: scripts/gate-husky.sh
-        sha256: ab803bd18f570df951fb3c46c42aab8a769930ba9ee3b4b9a858ea681223e5c1
+        sha256: fa51fb1b816d4add11c381f1723c8f6454675f30ccc140a0c73ff50259689fad
         mode: '100755'
       - path: scripts/inicio_plan.py
         sha256: e28cd460f4fbbdb5a8dd05a549cb22d6020ef634aaa20e85459d3b9e20d8ff86

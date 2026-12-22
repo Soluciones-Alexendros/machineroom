@@ -4,8 +4,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) const REGISTRY: &str = include_str!("../../tools/execution/registry.yaml");
@@ -241,6 +241,20 @@ fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -
         .map(|mut input| input.write_all(&payload))
         .transpose();
     let output = child.wait_with_output()?;
+    if output.status.success() {
+        written?;
+    }
+    scope_result(operation, &repo, output_path, &output)
+}
+
+/// Translate the finished scope into the operation result. A failed scope is `blocked`; a
+/// successful export must describe its artifact or the whole operation is an error.
+fn scope_result(
+    operation: &str,
+    repo: &Path,
+    artifact: Option<PathBuf>,
+    output: &Output,
+) -> Result<Value> {
     if !output.status.success() {
         return Ok(json!({
             "outcome": "blocked", "operation_id": operation,
@@ -248,12 +262,11 @@ fn run_profile(profile: Profile, operation: &str, repo: &Path, params: &Value) -
             "returncode": output.status.code(),
         }));
     }
-    written?;
     let mut result = json!({"outcome": "succeeded", "operation_id": operation, "repo": repo});
-    if let Some(path) = output_path {
+    if let Some(path) = artifact {
         result["artifact"] = json!(path);
     }
-    if is_toolchain && matches!(operation, "sbom_generate" | "package") {
+    if matches!(operation, "sbom_generate" | "package") {
         let export: Value = serde_json::from_slice(&output.stdout)?;
         for field in ["artifact", "sha256", "bytes"] {
             result[field] = export

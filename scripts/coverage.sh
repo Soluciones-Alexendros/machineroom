@@ -27,24 +27,25 @@ esac
 mkdir -p "$REPORTS/python"
 failed=0
 
+# Lanes run under `||`, where errexit is off: every step must propagate its failure.
 lane_python() {
   rm -f "$REPORTS/python.json" "$REPORTS"/python/.coverage*
   COVERAGE_RCFILE="$ROOT/config/coverage.toml" \
     uv run --project tools --frozen pytest -q -p no:cacheprovider \
-    --cov --cov-config=config/coverage.toml --cov-report=
+    --cov --cov-config=config/coverage.toml --cov-report= || return 1
   uv run --project tools --frozen coverage json --rcfile=config/coverage.toml \
     -q -o "$REPORTS/python.json"
 }
 
 lane_llvm() {
   local lane="$1" manifest="$2"
-  rm -f "$REPORTS/$lane.json"
+  rm -f "$REPORTS/$lane.json" "$REPORTS/$lane.json.tmp"
   if ! cargo llvm-cov --version >/dev/null 2>&1; then
     echo "coverage: $lane: cargo-llvm-cov missing" >&2
     return 1
   fi
   cargo llvm-cov --locked --manifest-path "$manifest" --summary-only --json \
-    --output-path "$REPORTS/$lane.json.tmp"
+    --output-path "$REPORTS/$lane.json.tmp" || return 1
   mv "$REPORTS/$lane.json.tmp" "$REPORTS/$lane.json"
 }
 

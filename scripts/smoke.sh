@@ -21,7 +21,11 @@ smoke_check_runtime() {
     return 1
   fi
   local version
-  version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest")
+  # Called from `if !`, where errexit is off: check the read explicitly.
+  if ! version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$manifest" 2>/dev/null); then
+    echo "runtime manifest unreadable: $manifest" >&2
+    return 1
+  fi
   for relative in \
     skills \
     extensions/machineroom \

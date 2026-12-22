@@ -26,7 +26,7 @@ make diagrams
 El objetivo clona `tt-a1i/archify` en `.cache/archify` al SHA del catálogo (si
 no está o no coincide), ejecuta `validate` y `deliver` por cada entrada y
 falla si una fuente no está en el catálogo o una entrada no tiene fichero.
-`ARCHIFY_DIR` permite reutilizar un clon ya existente.
+`ARCHIFY_DIR` permite reutilizar un clon ya existente, que debe estar en el commit fijado: el script no lo borra ni lo cambia.
 
 ## Editar un diagrama
 

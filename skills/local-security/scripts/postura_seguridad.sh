@@ -75,6 +75,9 @@ priv() {
   fi
 }
 
+# Raíz de securityfs; solo la cambian los tests.
+SECURITYFS="${MR_SECURITYFS:-/sys/kernel/security}"
+
 OUT_LINES="$(mktemp)"
 cleanup_out_lines() {
   local ec=$?
@@ -88,14 +91,30 @@ trap cleanup_out_lines EXIT
 
 say() { echo "$1: $2" >>"$OUT_LINES"; }
 
-# is-active imprime el estado por stdout AUNQUE falle (exit != 0),
-# lo que generaría líneas sueltas sin "CLAVE: ". Capturar estado o fallback.
+# Estado real de la unidad (active, inactive, failed…). El fallback queda para
+# cuando la unidad no existe o systemd no responde: una unidad parada no es "?".
 svc() { # [--user] unit fallback
-  local args=()
+  local args=() load="" active="" key value
   if [[ "${1:-}" == "--user" ]]; then args+=(--user); shift; fi
-  local st
-  if st=$(systemctl "${args[@]}" is-active "$1" 2>/dev/null); then printf '%s' "$st"; else printf '%s' "$2"; fi
+  while IFS='=' read -r key value; do
+    case "$key" in
+      LoadState) load="$value" ;;
+      ActiveState) active="$value" ;;
+    esac
+  done < <(systemctl "${args[@]}" show -p LoadState -p ActiveState "$1" 2>/dev/null || true)
+  if [[ -z "$active" || "$load" == "not-found" ]]; then printf '%s' "$2"; else printf '%s' "$active"; fi
 }
+
+# La unidad de OpenSSH es ssh en Debian/Ubuntu y sshd en Arch/RHEL.
+sshd_state() {
+  local st
+  st="$(svc sshd '')"
+  [[ -n "$st" ]] || st="$(svc ssh '')"
+  printf '%s' "${st:-no-instalado}"
+}
+
+# Reglas de auditd cargadas; "No rules" es cero reglas, no una.
+audit_rules() { priv auditctl -l 2>/dev/null | grep -v '^No rules' || true; }
 
 say "apparmor_kernel" "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null || echo '?')"
 say "apparmor_userns_restrict" "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo '?')"
@@ -123,7 +142,7 @@ else
   say "auditd" "?"
 fi
 if command -v auditctl >/dev/null 2>&1; then
-  say "audit_reglas" "$(priv auditctl -l 2>/dev/null | wc -l) (0 si falla sudo -n)"
+  say "audit_reglas" "$(audit_rules | wc -l) (0 si falla sudo -n)"
 else
   say "audit_reglas" "0 (0 si falla sudo -n)"
 fi
@@ -160,12 +179,12 @@ if command -v ufw >/dev/null 2>&1; then
     say "ufw" "$(priv ufw status 2>/dev/null || echo 'sin sudo')"
   fi
 else
-  say "ufw" "sin sudo"
+  say "ufw" "no-instalado"
 fi
 if command -v systemctl >/dev/null 2>&1; then
-  say "sshd" "$(svc ssh inactivo)"
+  say "sshd" "$(sshd_state)"
 else
-  say "sshd" "inactivo"
+  say "sshd" "?"
 fi
 if command -v systemctl >/dev/null 2>&1; then
   say "apparmor_notify_user" "$(svc --user apparmor-notify no)"
@@ -184,7 +203,13 @@ else
 fi
 
 # --- Endurecimiento de kernel / arranque (solo lectura) ---
-say "lockdown" "$(cat /sys/kernel/security/lockdown 2>/dev/null | tr -d '[]' || echo '?')"
+# El kernel lista todos los modos y marca el activo entre corchetes: "none [integrity] confidentiality".
+LOCKDOWN="$(cat "$SECURITYFS/lockdown" 2>/dev/null || true)"
+if [[ "$LOCKDOWN" =~ \[([a-z]+)\] ]]; then
+  say "lockdown" "${BASH_REMATCH[1]}"
+else
+  say "lockdown" "?"
+fi
 if [[ -f /sys/kernel/security/ima/ascii_runtime_measurements ]]; then
   if command -v wc >/dev/null 2>&1; then
     say "ima" "$({ wc -l < /sys/kernel/security/ima/ascii_runtime_measurements; } 2>/dev/null || echo '?') mediciones en runtime"
@@ -197,7 +222,10 @@ else
   say "ima" "no disponible"
 fi
 KREL="$(uname -r 2>/dev/null || echo unknown)"
-if [[ -r "/boot/config-${KREL}" ]]; then
+LSM="$(cat "$SECURITYFS/lsm" 2>/dev/null || true)"
+if [[ ",$LSM," == *,landlock,* ]]; then
+  say "landlock" "activo ($SECURITYFS/lsm)"
+elif [[ -r "/boot/config-${KREL}" ]]; then
   if grep -q "^CONFIG_SECURITY_LANDLOCK=y" "/boot/config-${KREL}" 2>/dev/null; then
     say "landlock" "compilado en kernel (CONFIG_SECURITY_LANDLOCK=y)"
   else
@@ -235,7 +263,7 @@ else
 fi
 if command -v auditctl >/dev/null 2>&1; then
   if command -v grep >/dev/null 2>&1; then
-    say "terminal_canon_audit" "$(priv auditctl -l 2>/dev/null | grep -c "$CANON_KEY" || true) (regla cargada en kernel)"
+    say "terminal_canon_audit" "$(priv auditctl -l 2>/dev/null | grep -cF -- "$CANON_KEY" || true) (regla cargada en kernel)"
   else
     say "terminal_canon_audit" "? (regla cargada en kernel)"
   fi
@@ -245,7 +273,17 @@ fi
 
 if [[ "$JSON_MODE" -eq 1 ]]; then
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import json,sys; print(json.dumps({k.strip(): v.strip() for l in sys.stdin if ": " in l for k, v in [l.split(": ", 1)]}, indent=2, ensure_ascii=False))' <"$OUT_LINES"
+    python3 -c '
+import json, sys
+data = {}
+for line in sys.stdin:
+    if ": " not in line:
+        continue
+    key, value = (part.strip() for part in line.split(": ", 1))
+    # aa_status ocupa varias líneas: se conservan todas.
+    data[key] = f"{data[key]}; {value}" if key in data else value
+print(json.dumps(data, indent=2, ensure_ascii=False))
+' <"$OUT_LINES"
   else
     cat "$OUT_LINES"
   fi

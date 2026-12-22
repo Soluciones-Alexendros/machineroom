@@ -8,7 +8,8 @@ cd "$ROOT"
 
 CATALOG="docs/architecture/diagrams/catalog.json"
 DIAGRAMS_DIR="docs/architecture/diagrams"
-ARCHIFY_DIR="${ARCHIFY_DIR:-.cache/archify}"
+DEFAULT_ARCHIFY_DIR=".cache/archify"
+ARCHIFY_DIR="${ARCHIFY_DIR:-$DEFAULT_ARCHIFY_DIR}"
 
 export ARCHIFY_UPDATE_CHECK_DISABLED=1
 
@@ -17,7 +18,7 @@ if [ ! -f "$CATALOG" ]; then
   exit 1
 fi
 
-read -r REPO SHA <<<"$(python3 -c '
+RENDERER="$(python3 -c '
 import json
 import sys
 
@@ -25,8 +26,14 @@ with open(sys.argv[1], encoding="utf-8") as fh:
     renderer = json.load(fh)["renderer"]
 print(renderer["repo"], renderer["sha"])
 ' "$CATALOG")"
+read -r REPO SHA <<<"$RENDERER"
 
 if [ ! -d "$ARCHIFY_DIR/.git" ] || [ "$(git -C "$ARCHIFY_DIR" rev-parse HEAD)" != "$SHA" ]; then
+  # Solo se borra la caché propia: ARCHIFY_DIR puede ser un clon con trabajo sin subir.
+  if [ "$ARCHIFY_DIR" != "$DEFAULT_ARCHIFY_DIR" ] && [ -e "$ARCHIFY_DIR" ]; then
+    echo "diagrams: $ARCHIFY_DIR no está en $SHA; cámbialo tú o quita ARCHIFY_DIR" >&2
+    exit 1
+  fi
   rm -rf "$ARCHIFY_DIR"
   git clone --quiet "https://github.com/${REPO}.git" "$ARCHIFY_DIR"
   git -C "$ARCHIFY_DIR" checkout --quiet "$SHA"
@@ -58,8 +65,8 @@ while read -r ID TYPE SOURCE; do
     echo "diagrams: la entrada $ID apunta a $SOURCE, que no existe" >&2
     exit 1
   fi
-  node "$CLI" validate "$TYPE" "$SOURCE" --json >/dev/null
-  node "$CLI" deliver "$TYPE" "$SOURCE" "$DIAGRAMS_DIR/rendered/${ID}.html" --json >/dev/null
+  node "$CLI" validate "$TYPE" "$SOURCE" --json >/dev/null </dev/null
+  node "$CLI" deliver "$TYPE" "$SOURCE" "$DIAGRAMS_DIR/rendered/${ID}.html" --json >/dev/null </dev/null
   echo "diagrams: $ID ok"
 done < "$ENTRIES"
 

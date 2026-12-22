@@ -224,3 +224,62 @@ fn artifact_requests_reject_malformed_input_and_symlinked_state() {
     symlink("/tmp", temp.path().join("linked")).unwrap();
     assert!(artifacts::directory(&root, c"linked").is_err());
 }
+
+fn finished(code: i32, stdout: &str, stderr: &str) -> Output {
+    use std::os::unix::process::ExitStatusExt;
+    Output {
+        status: std::process::ExitStatus::from_raw(code << 8),
+        stdout: stdout.into(),
+        stderr: stderr.into(),
+    }
+}
+
+#[test]
+fn a_failed_scope_is_blocked_with_its_exit_code() {
+    let result = scope_result(
+        "init",
+        Path::new("/project"),
+        None,
+        &finished(124, "", " timed out\n"),
+    )
+    .unwrap();
+    assert_eq!(
+        result,
+        json!({
+            "outcome": "blocked", "operation_id": "init",
+            "detail": "timed out", "returncode": 124,
+        })
+    );
+}
+
+#[test]
+fn successful_scopes_report_their_artifact() {
+    let repo = Path::new("/project");
+    let plain = scope_result("local_gates", repo, None, &finished(0, "ignored", "")).unwrap();
+    assert_eq!(
+        plain,
+        json!({"outcome": "succeeded", "operation_id": "local_gates", "repo": "/project"})
+    );
+    let path = PathBuf::from(".machineroom/plans/a.md");
+    let written = scope_result("plan", repo, Some(path), &finished(0, "", "")).unwrap();
+    assert_eq!(written["artifact"], ".machineroom/plans/a.md");
+    let export = json!({"artifact": "x.json", "sha256": "ab", "bytes": 3, "extra": true});
+    let exported = scope_result(
+        "sbom_generate",
+        repo,
+        None,
+        &finished(0, &export.to_string(), ""),
+    )
+    .unwrap();
+    assert_eq!(exported["sha256"], "ab");
+    assert_eq!(exported["bytes"], 3);
+    assert!(exported.get("extra").is_none());
+}
+
+#[test]
+fn exports_without_a_complete_description_are_errors() {
+    let repo = Path::new("/project");
+    for stdout in ["", "not json", r#"{"artifact": "x", "sha256": "ab"}"#] {
+        assert!(scope_result("package", repo, None, &finished(0, stdout, "")).is_err());
+    }
+}

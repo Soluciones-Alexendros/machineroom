@@ -1,4 +1,4 @@
-.PHONY: quality validate lint test coverage smoke diagrams help new-product new-harness validate-harnesses e2e-orchestration readiness
+.PHONY: quality validate lint test test-shell coverage smoke diagrams help new-product new-harness validate-harnesses e2e-orchestration readiness
 
 # Carga .env local si existe (sin commitear; ver .env.example / docs/USAGE.md).
 ifneq (,$(wildcard .env))
@@ -12,6 +12,7 @@ help:
 	@echo "  make quality   — hygiene.py"
 	@echo "  make lint      — hygiene (quality local)"
 	@echo "  make test      — pytest (same suite as CI: tools/ + skills/)"
+	@echo "  make test-shell — bats over the product shell scripts (needs npm ci)"
 	@echo "  make coverage  — scripts/coverage.sh (Python, runtime, panel + ratchet)"
 	@echo "  make smoke     — scripts/smoke.sh (canon contract)"
 	@echo "  make validate-harnesses — Codex, Grok Build and OpenCode native discovery (exit 3 = blocked/not_run)"
@@ -31,6 +32,11 @@ lint: quality
 # Same collection as CI (`pytest` from the root): tools/ and every skills/ test.
 test:
 	uv run --project tools pytest -q
+
+# Exit 3 = not_run, as in the other lanes: a missing tool is never a pass.
+test-shell:
+	@test -x node_modules/.bin/bats || { echo "test-shell: not_run (bats missing: npm ci)" >&2; exit 3; }
+	node_modules/.bin/bats scripts/tests/shell
 
 coverage:
 	bash scripts/coverage.sh
