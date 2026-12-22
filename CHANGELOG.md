@@ -10,7 +10,7 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ### Changed
 
-- CI: el job `gates` instala `bats` con `npm ci`, y `run-validation.sh` lanza ahí los tests de los scripts de shell, que antes salían `not_run`.
+- CI: el job `gates` instala `bats` con `npm ci`, y `run-validation.sh` lanza ahí los tests de los scripts de shell, que antes salían `not_run`. Los tests ya no dependen de las variables de entorno de quien los lanza.
 
 ## [12.10.6] - 2026-12-22
 
