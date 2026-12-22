@@ -349,8 +349,8 @@ de shell de producto, en `scripts/tests/shell/`, y los tests de `registered.rs`,
 `sandbox.rs`. El código que corre dentro de bubblewrap lo prueba `runtime/tests/registered_guest.rs`,
 pero `llvm-cov` no lo cuenta porque el invitado no puede escribir su perfil fuera del sandbox: por
 eso `registered.rs` (72%) y `toolchain.rs` (78%) siguen por debajo del objetivo. Fuera:
-`scripts/rename-skills.sh`, una migración ya hecha que cita un script que no existe. La CI no lanza
-`bats` hasta que se aplique el punto 5 de la sección 9.
+`scripts/rename-skills.sh`, una migración ya hecha que cita un script que no existe. `bats` corre en la CI,
+en el job `gates`, desde la v12.10.7.
 
 - `tools/validate/*`: un fixture mínimo de repo por validador con un caso que pase y uno por
   cada regla que falle (`hygiene`, `skill_spec`, `release_coherence`, `contract_parity`,
@@ -440,8 +440,7 @@ No se tocan `.github/workflows/**` en este plan. Cambios propuestos para ese hil
 3. `cargo llvm-cov` en el job del runtime (hoy solo `cargo test` en musl), con el informe
    comparado por el mismo ratchet.
 4. Job semanal (no bloqueante) de pruebas de mutación del grupo A (F6).
-5. `bats` en el job de gates junto a `shellcheck` (dependencia aprobada): `npm ci` y
-   `make test-shell`.
+5. `bats` en el job de gates junto a `shellcheck`: hecho en la v12.10.7, con visto bueno del operador.
 
 Ninguno de estos jobs puede marcar PASS si su herramienta falta: sale `not_run` con código 3,
 como el resto de carriles del repo.
