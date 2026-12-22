@@ -150,6 +150,19 @@ def _extract_prev_findings(history: list[Any] | None, prev_data: dict[str, Any] 
     return None
 
 
+def _score(value: float | None) -> str:
+    """Puntuación legible: sin controles puntuables no hay nota, y no es un 0."""
+    return "sin datos" if value is None else f"{value}/100"
+
+
+def _run_overall(run: Any) -> float | None:
+    """Nota global de una ejecución del historial (objeto o número); None si no consta."""
+    score = run.get("health_score") if isinstance(run, dict) else None
+    if isinstance(score, dict):
+        score = score.get("overall")
+    return score if isinstance(score, int | float) else None
+
+
 def _md_header(meta: dict[str, Any]) -> list[str]:
     return [
         "# Informe de Auditoría - mantenimiento-linux",
@@ -165,32 +178,32 @@ def _md_header(meta: dict[str, Any]) -> list[str]:
 
 
 def _md_health(hs: dict[str, Any]) -> list[str]:
-    overall = hs.get("overall", 0)
-    bar = "█" * (overall // 5) + "░" * (20 - overall // 5)
+    overall = hs.get("overall")
+    filled = (overall or 0) // 5
+    bar = "█" * filled + "░" * (20 - filled)
     return [
         "## Health Score",
         "",
-        f"**Overall: {overall}/100**",
+        f"**Overall: {_score(overall)}**",
         f"`{bar}`",
         "",
         "| Componente | Puntuación | Peso |",
         "|------------|-----------|------|",
-        f"| Seguridad | {hs.get('security', 0)}/100 | 35% |",
-        f"| Actualización | {hs.get('updates', 0)}/100 | 25% |",
-        f"| Higiene | {hs.get('hygiene', 0)}/100 | 20% |",
-        f"| Recursos | {hs.get('resources', 0)}/100 | 10% |",
-        f"| Estabilidad | {hs.get('stability', 0)}/100 | 10% |",
+        f"| Seguridad | {_score(hs.get('security'))} | 35% |",
+        f"| Actualización | {_score(hs.get('updates'))} | 25% |",
+        f"| Higiene | {_score(hs.get('hygiene'))} | 20% |",
+        f"| Recursos | {_score(hs.get('resources'))} | 10% |",
+        f"| Estabilidad | {_score(hs.get('stability'))} | 10% |",
         "",
     ]
 
 
-def _md_trend(history: list[Any] | None, overall: float) -> list[str]:
+def _md_trend(history: list[Any] | None, overall: float | None) -> list[str]:
     if not history or len(history) < MIN_HISTORY:
         return []
-    prev = history[-2]
-    prev_score = (
-        prev.get("health_score", {}).get("overall", 0) if isinstance(prev, dict) else prev.get("health_score", 0)
-    )
+    prev_score = _run_overall(history[-2])
+    if overall is None or prev_score is None:
+        return []
     trend = calculate_trend(overall, prev_score)
     trend_labels = {
         "improving": "📈 Mejorando",
@@ -248,7 +261,7 @@ def _md_diff(history: list[Any] | None, prev_data: dict[str, Any] | None, findin
 
 def _md_finding(f: dict[str, Any]) -> list[str]:
     out = [
-        f"**{f.get('title', 'Sin título')}**",
+        f"**{_html.escape(str(f.get('title', 'Sin título')))}**",
         f"- ID: `{f.get('id', 'N/A')}`",
         f"- Categoría: {f.get('category', 'N/A')}",
         f"- Estado: {f.get('status', 'N/A')}",
@@ -260,7 +273,7 @@ def _md_finding(f: dict[str, Any]) -> list[str]:
     ):
         value = f.get(field)
         if value:
-            out.append(f"- {label}: {_html.escape(value)}")
+            out.append(f"- {label}: {_html.escape(str(value))}")
     out.append("")
     return out
 
@@ -293,7 +306,7 @@ def render_markdown(
 
     lines = _md_header(meta)
     lines.extend(_md_health(hs))
-    lines.extend(_md_trend(history, hs.get("overall", 0)))
+    lines.extend(_md_trend(history, hs.get("overall")))
     lines.extend(_md_summary(summary))
     lines.extend(_md_diff(history, prev_data, findings))
     lines.extend(_md_findings(findings))
@@ -310,12 +323,12 @@ def _html_severity_badges(summary: dict[str, Any]) -> str:
 
 def _html_finding(f: dict[str, Any], sev: str) -> str:
     status = f.get("status", "N/A")
-    title_text = _html.escape(f.get("title", "Sin título"))
+    title_text = _html.escape(str(f.get("title", "Sin título")))
     out = f"""            <div class="finding {sev}">
                 <h4><span class="badge {sev}">{sev}</span>
                 <span class="badge {status}">{status}</span> {title_text}</h4>
-                <div class="detail"><strong>ID:</strong> {_html.escape(f.get("id", "N/A"))} ·
-                <strong>Categoría:</strong> {_html.escape(f.get("category", "N/A"))}</div>
+                <div class="detail"><strong>ID:</strong> {_html.escape(str(f.get("id", "N/A")))} ·
+                <strong>Categoría:</strong> {_html.escape(str(f.get("category", "N/A")))}</div>
 """
     if f.get("description"):
         out += f'                <div class="detail">{_html.escape(str(f.get("description", "")))}</div>\n'
@@ -365,6 +378,11 @@ def _html_diff(history: list[Any] | None, prev_data: dict[str, Any] | None, find
     return out + "        </div>\n"
 
 
+def _cell(value: Any) -> str:
+    """Valor escapado para una celda HTML; un hueco se ve como "n/d"."""
+    return "n/d" if value is None else _html.escape(str(value))
+
+
 def render_html(
     data: dict[str, Any],
     history: list[Any] | None = None,
@@ -375,16 +393,19 @@ def render_html(
     hs = data.get("health_score", {})
     findings = data.get("findings", [])
     summary = data.get("summary", {})
-    overall = hs.get("overall", 0)
+    overall = hs.get("overall")
 
-    score_color = "#28a745" if overall >= SCORE_GOOD else "#ffc107" if overall >= SCORE_WARN else "#dc3545"
+    if overall is None:
+        score_color = "#6c757d"
+    else:
+        score_color = "#28a745" if overall >= SCORE_GOOD else "#ffc107" if overall >= SCORE_WARN else "#dc3545"
 
     html = f"""<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Informe mantenimiento-linux - {meta.get("hostname", "N/A")}</title>
+    <title>Informe mantenimiento-linux - {_cell(meta.get("hostname", "N/A"))}</title>
     <style>
         * {{ margin: 0; padding: 0; box-sizing: border-box; }}
         body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -399,7 +420,7 @@ def render_html(
         .score-circle {{ width: 120px; height: 120px; border-radius: 50%;
         background: {score_color}; color: #fff; display: inline-flex;
         align-items: center; justify-content: center; font-size: 36px; font-weight: bold; }}
-        .score-breakdown {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }}
+        .score-breakdown {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 16px; }}
         .score-item {{ background: #f8f9fa; padding: 12px; border-radius: 6px; text-align: center; }}
         .score-item .label {{ font-size: 12px; color: #666; text-transform: uppercase; }}
         .score-item .value {{ font-size: 24px; font-weight: bold; }}
@@ -438,34 +459,38 @@ def render_html(
         <div class="header">
             <h1>Informe de Mantenimiento Linux</h1>
             <div class="meta">
-                <strong>Host:</strong> {meta.get("hostname", "N/A")} ·
-                <strong>Modo:</strong> {meta.get("mode", "N/A")} ·
-                <strong>Distro:</strong> {meta.get("distro", "N/A")} ·
-                <strong>Kernel:</strong> {meta.get("kernel", "N/A")} ·
-                <strong>Fecha:</strong> {meta.get("timestamp", "N/A")} ·
-                <strong>Duración:</strong> {meta.get("duration_seconds", "N/A")}s
+                <strong>Host:</strong> {_cell(meta.get("hostname", "N/A"))} ·
+                <strong>Modo:</strong> {_cell(meta.get("mode", "N/A"))} ·
+                <strong>Distro:</strong> {_cell(meta.get("distro", "N/A"))} ·
+                <strong>Kernel:</strong> {_cell(meta.get("kernel", "N/A"))} ·
+                <strong>Fecha:</strong> {_cell(meta.get("timestamp", "N/A"))} ·
+                <strong>Duración:</strong> {_cell(meta.get("duration_seconds", "N/A"))}s
             </div>
         </div>
 
         <div class="score-card">
-            <div class="score-circle">{overall}</div>
+            <div class="score-circle">{_cell(overall)}</div>
             <p style="margin-top: 8px; color: #666;">Health Score</p>
             <div class="score-breakdown">
                 <div class="score-item">
                     <div class="label">Seguridad</div>
-                    <div class="value">{hs.get("security", 0)}</div>
+                    <div class="value">{_cell(hs.get("security"))}</div>
                 </div>
                 <div class="score-item">
                     <div class="label">Actualización</div>
-                    <div class="value">{hs.get("updates", 0)}</div>
+                    <div class="value">{_cell(hs.get("updates"))}</div>
                 </div>
                 <div class="score-item">
                     <div class="label">Higiene</div>
-                    <div class="value">{hs.get("hygiene", 0)}</div>
+                    <div class="value">{_cell(hs.get("hygiene"))}</div>
                 </div>
                 <div class="score-item">
                     <div class="label">Recursos</div>
-                    <div class="value">{hs.get("resources", 0)}</div>
+                    <div class="value">{_cell(hs.get("resources"))}</div>
+                </div>
+                <div class="score-item">
+                    <div class="label">Estabilidad</div>
+                    <div class="value">{_cell(hs.get("stability"))}</div>
                 </div>
             </div>
         </div>
@@ -509,7 +534,7 @@ def render_html(
     html += _html_diff(history, prev_data, findings)
 
     html += f"""        <footer>
-            Generado por mantenimiento-linux v{SKILL_VERSION} · {meta.get("timestamp", "")}
+            Generado por mantenimiento-linux v{SKILL_VERSION} · {_cell(meta.get("timestamp", ""))}
         </footer>
     </div>
 </body>
@@ -585,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
     # Asegurar extensión correcta
     out_path = args.output
     if not out_path.endswith(ext):
-        out_path = out_path.rsplit(".", 1)[0] + ext
+        out_path = os.path.splitext(out_path)[0] + ext
 
     try:
         with open(out_path, "w", encoding="utf-8") as f:

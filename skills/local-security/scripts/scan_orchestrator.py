@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,12 @@ def _setup_logging(verbose: bool = False) -> None:
         logging.getLogger().setLevel(level)
 
 
+RC_NOT_RUN = 127
+# 2 = hay cambios; 3 = además algún paquete no es comprobable.
+RC_DEBSUMS_CHANGED = (2, 3)
+# AIDE suma 1 (nuevos), 2 (borrados) y 4 (cambiados); de 14 en adelante es un error.
+AIDE_MAX_DIFF = 7
+
 SCANNERS = ("clamav", "rkhunter", "aide", "debsums", "lynis")
 
 
@@ -48,12 +55,14 @@ def run_cmd(cmd: str, timeout: int = 300) -> tuple[int, str]:
             stderr=subprocess.DEVNULL,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env={**os.environ, "LC_ALL": "C.UTF-8"},
         )
         return proc.returncode, proc.stdout
     except (subprocess.TimeoutExpired, OSError) as exc:
         logger.warning("comando fallo %r: %s", cmd, exc)
-        return 1, ""
+        return RC_NOT_RUN, ""
 
 
 def check_availability() -> dict[str, dict[str, Any]]:
@@ -70,10 +79,17 @@ def check_availability() -> dict[str, dict[str, Any]]:
     return avail
 
 
+def _failed(tool: str, rc: int) -> dict[str, Any]:
+    """Un escaner que no termino no aporta «sin cambios»."""
+    return {"status": "error", "reason": f"{tool} no completo el escaneo (rc={rc}); suele requerir root"}
+
+
 def scan_clamav() -> dict[str, Any]:
     if which("clamscan") is None and which("clamdscan") is None:
         return {"status": "skip", "reason": "clamscan no instalado"}
-    _, sig = run_cmd("freshclam --stdout 2>/dev/null | tail -1", timeout=60)
+    # Solo lectura: `freshclam` descargaría firmas; la versión instalada basta.
+    engine = "clamscan" if which("clamscan") else "clamdscan"
+    _, sig = run_cmd(f"{engine} --version 2>/dev/null", timeout=60)
     return {
         "status": "ok",
         "signatures": sig.strip() or "desconocido",
@@ -86,6 +102,8 @@ def scan_rkhunter() -> dict[str, Any]:
         return {"status": "skip", "reason": "rkhunter no instalado"}
     rc, out = run_cmd("rkhunter --check --sk --rwo 2>/dev/null", timeout=600)
     warnings = [ln for ln in out.splitlines() if ln.strip()]
+    if rc != 0 and not warnings:
+        return _failed("rkhunter", rc)
     return {
         "status": "ok" if rc == 0 else "warnings",
         "warnings": len(warnings),
@@ -94,16 +112,22 @@ def scan_rkhunter() -> dict[str, Any]:
     }
 
 
+def _aide_config() -> str:
+    """Debian usa /etc/aide/aide.conf; Arch y Fedora, /etc/aide.conf."""
+    return "/etc/aide/aide.conf" if os.path.isfile("/etc/aide/aide.conf") else "/etc/aide.conf"
+
+
 def scan_aide() -> dict[str, Any]:
     if which("aide") is None:
         return {"status": "skip", "reason": "aide no instalado"}
     _, timers = run_cmd("systemctl list-timers --all --no-pager 2>/dev/null | grep -i aide", timeout=15)
-    _rc, out = run_cmd("aide --check --config=/etc/aide/aide.conf 2>/dev/null | tail -30", timeout=600)
-    changed = "Changed entries" in out
+    rc, out = run_cmd(f"aide --check --config={_aide_config()} 2>/dev/null", timeout=600)
+    if rc > AIDE_MAX_DIFF:
+        return {**_failed("aide", rc), "timer": bool(timers.strip())}
     return {
         "status": "ok",
         "timer": bool(timers.strip()),
-        "changed_entries": changed,
+        "changed_entries": rc != 0,
         "tail": out.strip().splitlines()[-10:] if out.strip() else [],
     }
 
@@ -111,7 +135,10 @@ def scan_aide() -> dict[str, Any]:
 def scan_debsums() -> dict[str, Any]:
     if which("debsums") is None:
         return {"status": "skip", "reason": "debsums no instalado (Debian/Ubuntu)"}
-    _, out = run_cmd("debsums -s 2>/dev/null", timeout=600)
+    # -c lista en stdout los ficheros cambiados; con -s salen por stderr y se perdian.
+    rc, out = run_cmd("debsums -c 2>/dev/null", timeout=600)
+    if rc != 0 and rc not in RC_DEBSUMS_CHANGED:
+        return _failed("debsums", rc)
     mismatches = [ln for ln in out.splitlines() if ln.strip()]
     return {"status": "ok", "mismatches": len(mismatches), "sample": mismatches[:10]}
 
@@ -119,7 +146,9 @@ def scan_debsums() -> dict[str, Any]:
 def scan_lynis() -> dict[str, Any]:
     if which("lynis") is None:
         return {"status": "skip", "reason": "lynis no instalado"}
-    _, out = run_cmd("lynis audit system --quick --no-log 2>/dev/null | tail -20", timeout=600)
+    rc, out = run_cmd("lynis audit system --quick --no-log 2>/dev/null", timeout=600)
+    if not out.strip():
+        return _failed("lynis", rc)
     return {
         "status": "ok",
         "tail": out.strip().splitlines()[-20:] if out.strip() else [],
@@ -146,6 +175,12 @@ def cross_validate(results: dict[str, Any]) -> dict[str, Any]:
         undetermined.append(f"debsums: {ds['mismatches']} discrepancias (distinguir edicion propia)")
     if aide.get("changed_entries"):
         undetermined.append("aide: Changed entries (todo cambio necesita explicacion)")
+    integrity = {name: results.get(name, {}).get("status") for name in ("rkhunter", "aide", "debsums")}
+    for name, status in integrity.items():
+        if status == "error":
+            undetermined.append(f"{name}: no completo el escaneo")
+    if not undetermined and not any(status in ("ok", "warnings") for status in integrity.values()):
+        undetermined.append("ningun escaner de integridad se ejecuto: no hay conclusion")
     if not undetermined:
         discarded.append("sin candidatos entre los escaneres ejecutados")
     return {

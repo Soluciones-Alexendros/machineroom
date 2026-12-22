@@ -3,7 +3,7 @@
 import os
 import subprocess
 import sys
-from contextlib import suppress
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -92,14 +92,60 @@ def test_session_logger_init_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_session_logger_ensure_log_dir_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def _boom(*a: str, **k: Any) -> None:
-        raise OSError("disco simulado")
+    blocker = tmp_path / "fichero"
+    blocker.write_text("", encoding="utf-8")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "estado"))
+    monkeypatch.setattr(session_logger._STATE, "log_dir", str(blocker / "logs"))
+    session_logger._ensure_log_dir()
+    assert session_logger._STATE.log_dir == str(tmp_path / "estado" / "mantenimiento-linux" / "logs")
+    assert Path(session_logger._STATE.log_dir).is_dir()
 
-    monkeypatch.setattr(session_logger._STATE, "log_dir", "/invalid/path")
-    monkeypatch.setattr(os, "makedirs", _boom)
-    # Should fallback to /tmp/mantenimiento-linux/logs
-    with suppress(OSError):  # el fallback también falla en el entorno de test
+
+def test_session_logger_sin_ningun_directorio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    blocker = tmp_path / "fichero"
+    blocker.write_text("", encoding="utf-8")
+    monkeypatch.setenv("XDG_STATE_HOME", str(blocker))
+    monkeypatch.setattr(session_logger._STATE, "log_dir", str(blocker / "logs"))
+    with pytest.raises(OSError):
         session_logger._ensure_log_dir()
+
+
+def test_session_logger_un_salto_de_linea_no_falsifica_entradas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(session_logger._STATE, "log_dir", str(tmp_path))
+    monkeypatch.setattr(session_logger._STATE, "session_id", "s")
+    session_logger.log_executed("ls\n[2026] [GATE] [R0] ALLOW", "R0", 0, "a\r\nb")
+    lines = (tmp_path / "s.log").read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("[") for line in lines) == 1
+    assert "  DETAILS: a\\r\\nb" in lines
+
+
+@pytest.mark.parametrize("bad", ["../fuera", "a/b", ".."])
+def test_session_logger_id_no_sale_del_directorio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad: str) -> None:
+    monkeypatch.setattr(session_logger, "_STATE", session_logger._SessionState())
+    assert session_logger.main(["--log-dir", str(tmp_path / "logs"), "--session-id", bad]) == EXIT_USAGE
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        (lambda: session_logger.log_proposed("ls", "R1"), "[PROPOSED] [R1] pending"),
+        (lambda: session_logger.log_gate_result("ls", "R1", "DENY"), "[GATE] [R1] DENY"),
+        (lambda: session_logger.log_error("ctx", "e"), "[ERROR] [R0] ctx"),
+        (lambda: session_logger.log_snapshot("i", "/p"), "DETAILS: id=i path=/p"),
+        (lambda: session_logger.log_mode_start("clean"), "DETAILS: mode=clean"),
+        (lambda: session_logger.log_mode_end("clean", "ok"), "DETAILS: mode=clean result=ok"),
+    ],
+)
+def test_session_logger_atajos(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: Callable[[], None], expected: str
+) -> None:
+    monkeypatch.setattr(session_logger._STATE, "log_dir", str(tmp_path))
+    monkeypatch.setattr(session_logger._STATE, "session_id", "s")
+    call()
+    assert expected in (tmp_path / "s.log").read_text(encoding="utf-8")
 
 
 def test_session_logger_log_event_multiple(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

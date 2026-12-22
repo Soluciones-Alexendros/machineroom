@@ -30,6 +30,7 @@ MIN_SHELL_ARGV = 2
 MIN_SSHD_FIELDS = 2
 MIN_DF_FIELDS = 3
 MIN_DF_INODE_FIELDS = 6
+DNF_UPDATE_FIELDS = 3
 PCT_CRITICAL = 90
 PCT_WARNING = 80
 MAX_JOURNAL_ERRORS = 50
@@ -236,6 +237,11 @@ def run_result(
         return RunResult(returncode=127, stdout="", error=str(exc), argv=list(argv))
 
 
+def _parse_env() -> dict[str, str]:
+    """Entorno con mensajes en inglés: los controles leen texto que cada orden traduce."""
+    return {**os.environ, "LC_ALL": "C.UTF-8"}
+
+
 def run(cmd: str, timeout: int = 10) -> str:
     """Legacy shell runner. Prefer run_result/run_capture for new code.
 
@@ -248,7 +254,9 @@ def run(cmd: str, timeout: int = 10) -> str:
             capture_output=True,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env=_parse_env(),
         )
         if proc.returncode != 0:
             logger.debug(
@@ -274,7 +282,9 @@ def run_capture(cmd: str, timeout: int = 10) -> tuple[int, str]:
             capture_output=True,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env=_parse_env(),
         )
         return proc.returncode, proc.stdout or ""
     except subprocess.TimeoutExpired:
@@ -402,6 +412,16 @@ def detect_pkg_mgr() -> tuple[str, str]:
     return distro["family"], distro["package_manager"]
 
 
+def pick_pkg_mgr(find: Callable[[str], str | None], supported: tuple[str, ...] = ("pacman", "apt", "dnf")) -> str:
+    """Gestor que administra la distro; '' si no hay ninguno soportado.
+
+    Manda /etc/os-release: tener `apt` instalado en Arch no lo convierte en su gestor.
+    """
+    native = _family_from_id(read_os_release().get("ID", "unknown"))[1]
+    order = (native, *supported) if native in supported else supported
+    return next((name for name in order if find(name)), "")
+
+
 def load_profile_family(profile_file: str) -> tuple[str, str, str, str, str]:
     """Carga family, package_manager, distro_id, version_id, version_codename de un system-profile.json si existe."""
     if os.path.isfile(profile_file):
@@ -415,8 +435,8 @@ def load_profile_family(profile_file: str) -> tuple[str, str, str, str, str]:
             version_codename = profile.get("distro", {}).get("version_codename", "")
             if family and pkg_mgr:
                 return family, pkg_mgr, distro_id, version_id, version_codename
-        except (OSError, json.JSONDecodeError):
-            pass
+        except (OSError, ValueError, AttributeError) as exc:
+            logger.warning("perfil ilegible %r: %s", profile_file, exc)
     distro = detect_distro()
     return (
         distro["family"],
@@ -662,51 +682,73 @@ def _run_with(runner: Callable[..., Any] | None, cmd: str, timeout: int = 10) ->
         return fn(cmd)
 
 
-def _pkg01_security_news(runner: Callable[..., Any] | None) -> set[str]:
-    """Titulares de seguridad de Arch News (vacío si la descarga falla)."""
-    try:
-        news_out = _run_with(runner, "curl -s https://news.archlinux.org/index.xml 2>/dev/null", 30)
-    except (OSError, ValueError, re.error) as exc:
-        logger.warning("fallo verificando updates pacman (se asume 0): %s", exc)
-        return set()
-    names: set[str] = set()
-    if "<title>" in news_out and "</title>" in news_out:
-        for m in re.finditer(r"<title>(.*?)</title>", news_out):
-            title = m.group(1).lower()
-            if any(w in title for w in ["security", "security update"]):
-                names.add(m.group(1))
-    return names
+_RC_MARK = "__mr_rc="
+RC_DNF_UPDATES = 100
+RC_FWUPD_NOTHING = 2
 
 
-def _pkg01_pacman(runner: Callable[..., Any] | None) -> int:
-    sec_pkg_names = _pkg01_security_news(runner)
-    try:
-        pkg_updates = _run_with(runner, "checkupdates 2>/dev/null", 60)
-    except (OSError, ValueError, re.error) as exc:
-        logger.warning("fallo verificando updates pacman (se asume 0): %s", exc)
-        return 0
-    sec_updates = 0
-    for pkg_line in pkg_updates.splitlines():
-        pkg_name = pkg_line.split()[0] if pkg_line.split() else ""
-        if pkg_name in sec_pkg_names or any(
-            sn.lower().split(":")[-1].strip().lower() == pkg_name.lower() for sn in sec_pkg_names
-        ):
-            sec_updates += 1
-    return sec_updates
+@dataclass(frozen=True)
+class _Probe:
+    """Salida y código de una orden de solo lectura.
+
+    `rc` es None si la orden no llegó a informar de su código (tiempo agotado).
+    """
+
+    rc: int | None
+    out: str
+
+    def ran(self, *accepted: int) -> bool:
+        """True si hay resultado que leer; vacío y sin código no demuestra nada."""
+        if self.rc is None:
+            return bool(self.out.strip())
+        return self.rc in (accepted or (0,))
 
 
-def _pkg01_apt(runner: Callable[..., Any] | None) -> int:
-    out = _run_with(
-        runner,
-        "apt list --upgradable 2>/dev/null | grep -vE '^(Listing|Listando)' ",
-        60,
+def _probe(runner: Callable[..., Any] | None, cmd: str, timeout: int = 10) -> _Probe:
+    """Ejecuta `cmd` conservando el código de salida aunque el runner solo devuelva texto."""
+    text = str(_run_with(runner, f'{cmd}; echo "{_RC_MARK}$?"', timeout) or "")
+    head, mark, code = text.rpartition(_RC_MARK)
+    if mark and code.strip().isdigit():
+        return _Probe(int(code), head)
+    return _Probe(None, text)
+
+
+def _add_skip(collector: FindingCollector, control: str, category: str, severity: str, reason: str) -> None:
+    """Registra que un control no se pudo comprobar: nunca cuenta como sano."""
+    collector.add(
+        control,
+        category,
+        severity,
+        f"{control} sin verificar",
+        "No se pudo verificar",
+        control,
+        "SKIP",
+        reason,
+        "",
+        "R0",
     )
-    return count_nonempty(out)
 
 
-def _pkg01_dnf(runner: Callable[..., Any] | None) -> int:
-    out = _run_with(runner, "dnf check-update --security 2>/dev/null | grep -v '^$' | wc -l", 60)
-    return to_int(out)
+def _pkg01_pacman(runner: Callable[..., Any] | None) -> int | None:
+    """Actualizaciones pendientes; None si `checkupdates` falta o falla (2 = ninguna)."""
+    result = _probe(runner, "checkupdates 2>/dev/null", 60)
+    return count_nonempty(result.out) if result.ran(0, 2) else None
+
+
+def _pkg01_apt(runner: Callable[..., Any] | None) -> int | None:
+    result = _probe(runner, "apt list --upgradable 2>/dev/null", 60)
+    if not result.ran():
+        return None
+    # Cada paquete es "nombre/origen versión …"; la cabecera no lleva barra.
+    return sum(1 for line in result.out.splitlines() if "/" in line.split(" ", 1)[0])
+
+
+def _pkg01_dnf(runner: Callable[..., Any] | None) -> int | None:
+    result = _probe(runner, "dnf -q check-update --security 2>/dev/null", 60)
+    if not result.ran(0, RC_DNF_UPDATES):
+        return None
+    pending = result.out.split("Obsoleting", 1)[0]
+    return sum(1 for line in pending.splitlines() if len(line.split()) == DNF_UPDATE_FIELDS)
 
 
 @dataclass(frozen=True)
@@ -719,14 +761,17 @@ class _Pkg01Texts:
     pass_desc: str
     pass_evidence: str
     security: bool = True
+    pending_status: str = "FAIL"
 
 
 _PKG01_PACMAN = _Pkg01Texts(
-    prefix="News check",
-    fail_desc="Paquetes con actualizaciones de seguridad disponibles",
-    fail_action="Ejecutar pacman -Syu tras leer noticias Arch",
-    pass_desc="Sistema actualizado en seguridad",
-    pass_evidence="0 actualizaciones de seguridad",
+    prefix="checkupdates",
+    fail_desc="Actualizaciones disponibles (Arch no separa las de seguridad)",
+    fail_action="Ejecutar pacman -Syu tras leer https://archlinux.org/news/",
+    pass_desc="Sistema actualizado",
+    pass_evidence="0 actualizaciones",
+    security=False,
+    pending_status="WARN",
 )
 _PKG01_APT = _Pkg01Texts(
     prefix="apt list --upgradable",
@@ -745,7 +790,10 @@ _PKG01_DNF = _Pkg01Texts(
 )
 
 
-def _emit_pkg01(collector: FindingCollector, count: int, texts: _Pkg01Texts) -> None:
+def _emit_pkg01(collector: FindingCollector, count: int | None, texts: _Pkg01Texts) -> None:
+    if count is None:
+        _add_skip(collector, "PKG-01", "updates", "P1", f"{texts.prefix}: no disponible o con error")
+        return
     label = "de seguridad " if texts.security else ""
     if count > 0:
         collector.add(
@@ -755,7 +803,7 @@ def _emit_pkg01(collector: FindingCollector, count: int, texts: _Pkg01Texts) -> 
             f"{count} actualizaciones {label}pendientes",
             texts.fail_desc,
             "PKG-01",
-            "FAIL",
+            texts.pending_status,
             f"{texts.prefix} -> {count}",
             texts.fail_action,
             "R2",
@@ -824,8 +872,6 @@ def check_pkg_03(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
                 if kv:
                     installed_kernel = kv
                     break
-        if not installed_kernel:
-            installed_kernel = "unknown"
         # Compara por tokens (separadores '.' y '-'): el pkgver de Arch usa
         # '.' donde uname usa '-' ("6.12.1.arch1-1" vs "6.12.1-arch1-1") y
         # los sabores añaden sufijo ("7.2.15-1" vs "7.2.15-1-omarchy").
@@ -841,7 +887,9 @@ def check_pkg_03(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
         ).strip()
         mismatch = bool(installed_kernel) and running_kernel != installed_kernel
     elif pkg_mgr == "dnf":
-        installed_kernel = _run_with(runner, "rpm -q kernel 2>/dev/null | tail -1 | sed 's/kernel-//'").strip()
+        installed_kernel = _run_with(
+            runner, "rpm -q kernel 2>/dev/null | grep '^kernel-' | tail -1 | sed 's/kernel-//'"
+        ).strip()
         mismatch = bool(installed_kernel) and running_kernel != installed_kernel
     else:
         collector.add(
@@ -855,6 +903,15 @@ def check_pkg_03(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             f"pkg_mgr={pkg_mgr}",
             "",
             "R0",
+        )
+        return running_kernel
+    if not running_kernel or not installed_kernel:
+        _add_skip(
+            collector,
+            "PKG-03",
+            "updates",
+            "P1",
+            f"running: {running_kernel or '?'}, installed: {installed_kernel or '?'}",
         )
         return running_kernel
     if mismatch:
@@ -889,22 +946,25 @@ def check_pkg_03(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
 def check_pkg_05(collector: FindingCollector, pkg_mgr: str, runner: Callable[..., Any] | None = None) -> None:
     """PKG-05: paquetes huerfanos."""
     if pkg_mgr == "pacman":
-        orphans = _run_with(runner, "pacman -Qtdq 2>/dev/null", 60)
-        orphan_count = count_nonempty(orphans)
+        orphans = _probe(runner, "pacman -Qtdq 2>/dev/null", 60)
+        verified = orphans.ran(0, 1)  # 1 = sin huerfanos
+        orphan_count = count_nonempty(orphans.out)
         detail, fix = (
             f"pacman -Qtdq -> {orphan_count} paquetes",
             "Revisar y eliminar con pacman -Rns $(pacman -Qtdq)",
         )
     elif pkg_mgr == "apt":
-        orphans = _run_with(runner, "apt autoremove --dry-run 2>/dev/null | grep '^Remv'", 120)
-        orphan_count = count_nonempty(orphans)
+        orphans = _probe(runner, "apt-get autoremove --dry-run 2>/dev/null", 120)
+        verified = orphans.ran()
+        orphan_count = sum(1 for line in orphans.out.splitlines() if line.startswith("Remv"))
         detail, fix = (
             f"apt autoremove --dry-run -> {orphan_count}",
             "Ejecutar apt autoremove --purge",
         )
     elif pkg_mgr == "dnf":
-        orphans = _run_with(runner, "dnf repoquery --unneeded 2>/dev/null", 60)
-        orphan_count = count_nonempty(orphans)
+        orphans = _probe(runner, "dnf -q repoquery --unneeded 2>/dev/null", 60)
+        verified = orphans.ran()
+        orphan_count = count_nonempty(orphans.out)
         detail, fix = (
             f"dnf repoquery --unneeded -> {orphan_count}",
             "Ejecutar dnf autoremove",
@@ -922,6 +982,9 @@ def check_pkg_05(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             "",
             "R0",
         )
+        return
+    if not verified:
+        _add_skip(collector, "PKG-05", "hygiene", "P3", f"{pkg_mgr}: consulta de huerfanos con error")
         return
     if orphan_count > 0:
         collector.add(
@@ -1009,38 +1072,48 @@ def check_pkg_07(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
         )
 
 
+def apt_foreign_packages(runner: Callable[..., Any] | None = None) -> list[str] | None:
+    """Paquetes instalados que no estan en ningun repo de apt; None si no se pudo leer.
+
+    "manual-installed" NO equivale a "fuera de repos": cuenta también los
+    paquetes marcados a mano que sí existen en los repos (falso positivo
+    masivo verificado: 343 contados vs 8 reales). Se comparan los nombres
+    instalados contra los disponibles en el archive de apt.
+    """
+    avail = _run_with(
+        runner,
+        "apt-cache dumpavail 2>/dev/null | awk '/^Package: /{print $2}' | sort -u",
+        120,
+    )
+    avail_names = {line.strip() for line in avail.splitlines() if line.strip()}
+    installed = _run_with(runner, "dpkg-query -W -f='${binary:Package}\\n' 2>/dev/null", 60)
+    names = [line.strip() for line in installed.splitlines() if line.strip()]
+    if not avail_names or not names:
+        return None
+    return [base for name in names if (base := name.split(":", 1)[0]) not in avail_names and name not in avail_names]
+
+
 def check_pkg_06(collector: FindingCollector, pkg_mgr: str, runner: Callable[..., Any] | None = None) -> None:
     """PKG-06: paquetes foraneos (AUR/manuales). Solo audit_full."""
     if pkg_mgr == "pacman":
-        foreign_count = count_nonempty(_run_with(runner, "pacman -Qmq 2>/dev/null", 60))
+        listing = _probe(runner, "pacman -Qmq 2>/dev/null", 60)
+        verified = listing.ran(0, 1)  # 1 = sin paquetes foraneos
+        foreign_count = count_nonempty(listing.out)
         detail = f"pacman -Qmq -> {foreign_count}"
     elif pkg_mgr == "apt":
-        # "manual-installed" NO equivale a "fuera de repos": cuenta también los
-        # paquetes marcados a mano que sí existen en los repos (falso positivo
-        # masivo verificado: 343 contados vs 8 reales). Se comparan los nombres
-        # instalados contra los disponibles en el archive de apt.
-        avail = _run_with(
-            runner,
-            "apt-cache dumpavail 2>/dev/null | awk '/^Package: /{print $2}' | sort -u",
-            120,
-        )
-        avail_names = {line.strip() for line in avail.splitlines() if line.strip()}
-        installed = _run_with(runner, "dpkg-query -W -f='${binary:Package}\\n' 2>/dev/null", 60)
-        foreign = []
-        for line in installed.splitlines():
-            name = line.strip()
-            if not name:
-                continue
-            base = name.split(":", 1)[0]
-            if base not in avail_names and name not in avail_names:
-                foreign.append(base)
+        foreign_names = apt_foreign_packages(runner)
+        verified = foreign_names is not None
+        foreign = foreign_names or []
         foreign_count = len(foreign)
         detail = f"dpkg-query vs apt-cache dumpavail -> {foreign_count}"
         if foreign:
             detail += ": " + ", ".join(sorted(set(foreign))[:10])
     elif pkg_mgr == "dnf":
-        foreign_count = count_nonempty(_run_with(runner, "dnf list extras 2>/dev/null | tail -n +2", 60))
-        detail = f"dnf list extras -> {foreign_count}"
+        listing = _probe(runner, "dnf -q list --extras 2>&1", 60)
+        nothing = "No matching" in listing.out
+        verified = nothing or listing.ran()
+        foreign_count = 0 if nothing else count_nonempty(listing.out.partition("\n")[2])
+        detail = f"dnf list --extras -> {foreign_count}"
     else:
         collector.add(
             "PKG-06",
@@ -1054,6 +1127,9 @@ def check_pkg_06(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             "",
             "R0",
         )
+        return
+    if not verified:
+        _add_skip(collector, "PKG-06", "hygiene", "P3", f"{pkg_mgr}: no se pudo listar los paquetes")
         return
     threshold = 20 if pkg_mgr == "pacman" else 50
     if foreign_count > threshold:
@@ -1087,13 +1163,13 @@ def check_pkg_06(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
 def check_pkg_09(collector: FindingCollector, pkg_mgr: str, runner: Callable[..., Any] | None = None) -> None:
     """PKG-09: tamano de cache de paquetes. Solo audit_full."""
     if pkg_mgr == "pacman":
-        cache_size = to_int(_run_with(runner, "du -sm /var/cache/pacman/pkg 2>/dev/null | cut -f1", 30))
+        cache_size = to_int(_run_with(runner, "du -sm /var/cache/pacman/pkg 2>/dev/null | cut -f1", 30), default=-1)
         limit, fix = 2000, "Limpiar cache: paccache -r -k 3"
     elif pkg_mgr == "apt":
-        cache_size = to_int(_run_with(runner, "du -sm /var/cache/apt/archives 2>/dev/null | cut -f1", 30))
+        cache_size = to_int(_run_with(runner, "du -sm /var/cache/apt/archives 2>/dev/null | cut -f1", 30), default=-1)
         limit, fix = 1000, "Limpiar cache: apt autoclean"
     elif pkg_mgr == "dnf":
-        cache_size = to_int(_run_with(runner, "du -sm /var/cache/dnf 2>/dev/null | cut -f1", 30))
+        cache_size = to_int(_run_with(runner, "du -sm /var/cache/dnf 2>/dev/null | cut -f1", 30), default=-1)
         limit, fix = 1000, "Limpiar cache: dnf clean packages"
     else:
         collector.add(
@@ -1108,6 +1184,9 @@ def check_pkg_09(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             "",
             "R0",
         )
+        return
+    if cache_size < 0:
+        _add_skip(collector, "PKG-09", "hygiene", "P4", f"{pkg_mgr}: cache no legible")
         return
     if cache_size > limit:
         collector.add(
@@ -1137,6 +1216,23 @@ def check_pkg_09(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
         )
 
 
+def firmware_device_count(action: str, runner: Callable[..., Any] | None = None) -> int | None:
+    """Dispositivos que devuelve `fwupdmgr <action> --json`; None si no se pudo leer.
+
+    fwupdmgr sale con 2 cuando no hay nada que hacer.
+    """
+    result = _probe(runner, f"fwupdmgr {action} --json 2>/dev/null", 60)
+    if result.rc == RC_FWUPD_NOTHING:
+        return 0
+    if not result.ran():
+        return None
+    try:
+        devices = json.loads(result.out).get("Devices", [])
+        return len(devices)
+    except (json.JSONDecodeError, AttributeError, TypeError):
+        return None
+
+
 def check_pkg_04(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """PKG-04: firmware actualizable (fwupd). Solo audit_full."""
     if which("fwupdmgr") is None:
@@ -1153,7 +1249,10 @@ def check_pkg_04(collector: FindingCollector, runner: Callable[..., Any] | None 
             "R0",
         )
         return
-    fw_updates = to_int(_run_with(runner, "fwupdmgr get-updates 2>/dev/null | grep -c 'Device:'", 60))
+    fw_updates = firmware_device_count("get-updates", runner)
+    if fw_updates is None:
+        _add_skip(collector, "PKG-04", "updates", "P2", "fwupdmgr get-updates: con error o ilegible")
+        return
     if fw_updates > 0:
         collector.add(
             "PKG-04",
@@ -1198,8 +1297,18 @@ def check_arc_07(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             "R0",
         )
         return
-    partial = _run_with(runner, "grep 'pacman -Sy$' /var/log/pacman.log 2>/dev/null | tail -5", 30)
-    partial_count = count_nonempty(partial)
+    log = _probe(
+        runner,
+        "grep -E \"starting full system upgrade|Running 'pacman -Sy+[ ']\" /var/log/pacman.log 2>/dev/null",
+        30,
+    )
+    if not log.ran(0, 1):  # 1 = sin coincidencias
+        _add_skip(collector, "ARC-07", "updates", "P1", "/var/log/pacman.log no legible")
+        return
+    # Una actualizacion completa posterior corrige la parcial.
+    partial_count = 0
+    for line in log.out.splitlines():
+        partial_count = 0 if "starting full system upgrade" in line else partial_count + 1
     if partial_count > 0:
         collector.add(
             "ARC-07",
@@ -1209,7 +1318,7 @@ def check_arc_07(collector: FindingCollector, pkg_mgr: str, runner: Callable[...
             "Se detecto 'pacman -Sy' sin '-u' (actualizacion parcial peligrosa)",
             "ARC-07",
             "WARN",
-            f"grep 'pacman -Sy$' /var/log/pacman.log -> {partial_count}",
+            f"/var/log/pacman.log -> {partial_count} desde la ultima actualizacion completa",
             "Usar siempre 'pacman -Syu' para actualizaciones completas",
             "R2",
         )
@@ -1308,8 +1417,8 @@ def check_fs_10_disk(collector: FindingCollector, runner: Callable[..., Any] | N
         if source in seen:
             continue
         seen.add(source)
-        mountpoint = parts[1]
-        use_pcent = parts[2].rstrip("%")
+        mountpoint = " ".join(parts[1:-1])
+        use_pcent = parts[-1].rstrip("%")
         if not use_pcent.isdigit():
             continue
         use_pcent_i = int(use_pcent)
@@ -1357,11 +1466,16 @@ def check_fs_10_disk(collector: FindingCollector, runner: Callable[..., Any] | N
 def check_fs_11_inodes(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """FS-11: uso de inodos. Solo audit_full."""
     inode_out = _run_with(runner, "df -i / /boot /var /home 2>/dev/null | tail -n +2", 15)
+    seen: set[str] = set()
     for line in inode_out.splitlines():
         parts = line.split()
         if len(parts) < MIN_DF_INODE_FIELDS:
             continue
         mountpoint = parts[5]
+        # df repite la fila por cada ruta que vive en el mismo sistema de ficheros.
+        if mountpoint in seen:
+            continue
+        seen.add(mountpoint)
         inode_pcent = parts[4].rstrip("%")
         if not inode_pcent.isdigit():
             continue
@@ -1409,35 +1523,12 @@ def check_fs_11_inodes(collector: FindingCollector, runner: Callable[..., Any] |
 
 def check_log_06(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """LOG-06: errores en journal ultimas 24h."""
-    emerg = to_int(
-        _run_with(
-            runner,
-            "journalctl -p emerg --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
-            60,
-        )
-    )
-    alert = to_int(
-        _run_with(
-            runner,
-            "journalctl -p alert --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
-            60,
-        )
-    )
-    crit = to_int(
-        _run_with(
-            runner,
-            "journalctl -p crit --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
-            60,
-        )
-    )
-    err = to_int(
-        _run_with(
-            runner,
-            "journalctl -p err --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
-            60,
-        )
-    )
-    journal_errors = emerg + alert + crit + err
+    # `-p err` ya incluye crit, alert y emerg; `-q` quita "-- No entries --".
+    journal = _probe(runner, "journalctl -q -p err --since '24 hours ago' --no-pager 2>/dev/null", 60)
+    if not journal.ran():
+        _add_skip(collector, "LOG-06", "stability", "P2", "journalctl no disponible o con error")
+        return
+    journal_errors = count_nonempty(journal.out)
     if journal_errors > MAX_JOURNAL_ERRORS:
         collector.add(
             "LOG-06",
@@ -1481,11 +1572,11 @@ def check_log_06(collector: FindingCollector, runner: Callable[..., Any] | None 
 
 def check_log_08(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """LOG-08: fallos de arranque. Solo audit_full."""
-    emerg = to_int(_run_with(runner, "journalctl -b -p emerg --no-pager 2>/dev/null | grep -c .", 60))
-    alert = to_int(_run_with(runner, "journalctl -b -p alert --no-pager 2>/dev/null | grep -c .", 60))
-    crit = to_int(_run_with(runner, "journalctl -b -p crit --no-pager 2>/dev/null | grep -c .", 60))
-    err = to_int(_run_with(runner, "journalctl -b -p err --no-pager 2>/dev/null | grep -c .", 60))
-    boot_failures = emerg + alert + crit + err
+    journal = _probe(runner, "journalctl -q -b -p err --no-pager 2>/dev/null", 60)
+    if not journal.ran():
+        _add_skip(collector, "LOG-08", "stability", "P2", "journalctl no disponible o con error")
+        return
+    boot_failures = count_nonempty(journal.out)
     if boot_failures > MAX_BOOT_FAILURES:
         collector.add(
             "LOG-08",
@@ -1529,8 +1620,11 @@ def check_log_08(collector: FindingCollector, runner: Callable[..., Any] | None 
 
 def check_srv_02(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """SRV-02: servicios systemd fallidos."""
-    failed_svcs = _run_with(runner, "systemctl --failed --no-legend --no-pager 2>/dev/null", 15)
-    failed_count = count_nonempty(failed_svcs)
+    failed_svcs = _probe(runner, "systemctl --failed --no-legend --no-pager 2>/dev/null", 15)
+    if not failed_svcs.ran():
+        _add_skip(collector, "SRV-02", "resources", "P1", "systemctl no disponible o con error")
+        return
+    failed_count = count_nonempty(failed_svcs.out)
     if failed_count > 0:
         collector.add(
             "SRV-02",
@@ -1561,9 +1655,16 @@ def check_srv_02(collector: FindingCollector, runner: Callable[..., Any] | None 
 
 def check_net_04(collector: FindingCollector, runner: Callable[..., Any] | None = None) -> None:
     """NET-04: SSH expuesto a Internet."""
-    ssh_listening = _run_with(runner, "ss -tuln 2>/dev/null | grep ':22 '", 10)
-    if ssh_listening.strip():
-        if "0.0.0.0:22" in ssh_listening or ":::22" in ssh_listening:
+    sockets = _probe(runner, "ss -tln 2>/dev/null", 10)
+    if not sockets.ran():
+        _add_skip(collector, "NET-04", "security", "P0", "ss no disponible o con error")
+        return
+    # ss escribe las escuchas globales como 0.0.0.0:22, [::]:22 o *:22.
+    listening = [tok for line in sockets.out.splitlines() for tok in line.split() if tok.endswith(":22")]
+    if listening:
+        hosts = {tok[: -len(":22")].strip("[]") for tok in listening}
+        ssh_listening = ", ".join(listening)
+        if hosts & {"0.0.0.0", "*", "::", ""}:
             collector.add(
                 "NET-04",
                 "security",
@@ -1572,7 +1673,7 @@ def check_net_04(collector: FindingCollector, runner: Callable[..., Any] | None 
                 "SSH expuesto a Internet potencialmente",
                 "NET-04",
                 "WARN",
-                f"ss -tuln | grep :22 -> {ssh_listening.strip()}",
+                f"ss -tln :22 -> {ssh_listening}",
                 "Restringir SSH a interfaces internas o usar firewall",
                 "R2",
             )
@@ -1585,7 +1686,7 @@ def check_net_04(collector: FindingCollector, runner: Callable[..., Any] | None 
                 "No expuesto a todas las interfaces",
                 "NET-04",
                 "PASS",
-                f"ss -tuln | grep :22 -> {ssh_listening.strip()}",
+                f"ss -tln :22 -> {ssh_listening}",
                 "",
                 "R0",
             )
@@ -1598,7 +1699,7 @@ def check_net_04(collector: FindingCollector, runner: Callable[..., Any] | None 
             "Puerto SSH no estandar o servicio detenido",
             "NET-04",
             "PASS",
-            "ss -tuln | grep :22 -> (none)",
+            "ss -tln :22 -> (none)",
             "",
             "R0",
         )

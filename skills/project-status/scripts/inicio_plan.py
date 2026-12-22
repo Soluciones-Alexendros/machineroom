@@ -315,7 +315,12 @@ def _fallos_github(gh: dict[str, Any]) -> list[dict[str, Any]]:
     fallos: list[dict[str, Any]] = []
     if gh.get("archivado"):
         fallos.append(_fallo("P0", "github", "repositorio archivado"))
+    # Vienen del más reciente al más antiguo: un rojo ya corregido no cuenta.
+    vistos: set[Any] = set()
     for run in gh.get("runs_recientes") or []:
+        if run.get("status") not in (None, "completed") or run.get("name") in vistos:
+            continue
+        vistos.add(run.get("name"))
         if run.get("conclusion") == "failure":
             fallos.append(_fallo("P1", "ci", f"último job en rojo: {run.get('name')}"))
             break
@@ -329,6 +334,9 @@ def fallos_desde(
     fallos.extend(_fallos_git(git))
     for ln in est.get("faltantes") or []:
         fallos.append(_fallo("P2", "estructura", ln))
+    if est.get("ok") is False and not est.get("faltantes"):
+        motivo = (est.get("lineas") or ["sin detalle"])[-1]
+        fallos.append(_fallo("P2", "estructura", f"no se pudo comprobar: {motivo}"))
     fallos.extend(_fallos_github(gh))
     for dep in (scan.get("salud_dependencias") or [])[:8]:
         fallos.append(_fallo("P3", "dependencias", dep))

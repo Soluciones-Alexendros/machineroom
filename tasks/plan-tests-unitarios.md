@@ -341,7 +341,11 @@ Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
 ### F5. Grupos E, F y G: validadores, scripts de skill y shell — en curso
 
 Primera parte hecha (v12.10.4): `tools/validate`, `skill-index`, `skill-router`, `readiness` y
-`native_hook.py`. Quedan los scripts de las skills, el shell y lo que F1 dejó pendiente de bubblewrap.
+`native_hook.py`.
+
+Segunda parte hecha (v12.10.5): los scripts Python de `local-maintenance`, `local-security`,
+`project-status` y `web-compliance`. Quedan el shell (`bats-core` pide visto bueno del operador) y lo
+que F1 dejó pendiente de bubblewrap.
 
 - `tools/validate/*`: un fixture mínimo de repo por validador con un caso que pase y uno por
   cada regla que falle (`hygiene`, `skill_spec`, `release_coherence`, `contract_parity`,

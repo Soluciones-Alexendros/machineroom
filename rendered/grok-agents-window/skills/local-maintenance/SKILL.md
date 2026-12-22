@@ -21,7 +21,7 @@ metadata:
     - optimization
   language: "en"
   type: "atomic"
-  version: "9.0.6"
+  version: "9.0.7"
 ---
 
 # Local Maintenance

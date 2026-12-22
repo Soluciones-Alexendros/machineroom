@@ -17,8 +17,10 @@ from typing import Any
 
 from common import (
     SKILL_VERSION,
+    apt_foreign_packages,
     default_system_profile_path,
     detect_distro,
+    firmware_device_count,
     hostname,
     log_info,
     run,
@@ -206,12 +208,7 @@ def get_package_info(pkg_mgr: str) -> dict[str, Any]:
                 timeout=60,
             ).strip()
         )
-        foreign_count = to_int(
-            run(
-                "apt list --manual-installed 2>/dev/null | tail -n +2 | wc -l",
-                timeout=60,
-            ).strip()
-        )
+        foreign_count = len(apt_foreign_packages() or [])
         pacnew_count = to_int(
             run(
                 "find /etc -name '*.dpkg-*' -o -name '*.ucf-*' 2>/dev/null | wc -l",
@@ -250,12 +247,12 @@ def get_journal_info() -> dict[str, Any]:
 
     errors_24h = to_int(
         run(
-            "journalctl -p 0..3 --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
+            "journalctl -q -p err --since '24 hours ago' --no-pager 2>/dev/null | grep -c .",
             timeout=30,
         ).strip()
     )
 
-    coredumps = to_int(run("coredumpctl list 2>/dev/null | tail -1 | awk '{print $1}'", timeout=15).strip())
+    coredumps = to_int(run("coredumpctl list -q --no-legend 2>/dev/null | grep -c .", timeout=15).strip())
 
     return {"disk_usage": disk_usage, "errors_24h": errors_24h, "coredumps": coredumps}
 
@@ -265,8 +262,8 @@ def get_firmware_info() -> dict[str, Any]:
     updates_available = 0
     devices = 0
     if fwupd_available:
-        updates_available = to_int(run("fwupdmgr get-updates 2>/dev/null | grep -c '^Device:'", timeout=30).strip())
-        devices = to_int(run("fwupdmgr get-devices 2>/dev/null | grep -c '^Device:'", timeout=30).strip())
+        updates_available = firmware_device_count("get-updates") or 0
+        devices = firmware_device_count("get-devices") or 0
     return {
         "fwupd_available": fwupd_available,
         "updates_available": updates_available,

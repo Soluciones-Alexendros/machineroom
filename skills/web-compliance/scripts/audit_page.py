@@ -57,7 +57,7 @@ HTTP_OK = 200
 
 HEADING_TAGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 RESOURCE_RELS = ("stylesheet", "icon", "preload", "manifest")
-SKIP_INPUT_TYPES = ("hidden", "submit", "button")
+SKIP_INPUT_TYPES = ("hidden", "submit", "button", "reset")
 
 
 class PageParser(HTMLParser):
@@ -66,6 +66,11 @@ class PageParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.title = ""
+        self._title_done = False
+        self._svg_depth = 0
+        self._label_depth = 0
+        self._code_depth = 0  # dentro de <script> o <style>: no es texto de la página
+        self.code_chunks: list[str] = []
         self._in_title = False
         self.meta: dict[str, list[str]] = {}  # name/property -> content (lista)
         self.html_attrs: dict[str, str] = {}
@@ -96,7 +101,8 @@ class PageParser(HTMLParser):
         self.html_attrs = a
 
     def _start_title(self, a: dict[str, str]) -> None:
-        self._in_title = True
+        # Un <title> dentro de un <svg> nombra el icono, no la página.
+        self._in_title = not self._title_done and self._svg_depth == 0
 
     def _start_meta(self, a: dict[str, str]) -> None:
         key = a.get("name") or a.get("property") or a.get("http-equiv") or ""
@@ -134,6 +140,7 @@ class PageParser(HTMLParser):
         self._link_text = []
 
     def _start_script(self, a: dict[str, str]) -> None:
+        self._code_depth += 1
         if a.get("src"):
             self.resources.append(a["src"])
         if a.get("type", "").strip().lower() == "application/ld+json":
@@ -149,10 +156,18 @@ class PageParser(HTMLParser):
                 "type": a.get("type", "text"),
                 "aria_label": a.get("aria-label"),
                 "aria_labelledby": a.get("aria-labelledby"),
+                "wrapped": self._label_depth > 0,
             }
         )
 
+    def _start_svg(self, a: dict[str, str]) -> None:
+        self._svg_depth += 1
+
+    def _start_style(self, a: dict[str, str]) -> None:
+        self._code_depth += 1
+
     def _start_label(self, a: dict[str, str]) -> None:
+        self._label_depth += 1
         if a.get("for"):
             self.labels_for.append(a["for"])
 
@@ -168,6 +183,7 @@ class PageParser(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
+            self._title_done = self._title_done or self._in_title
             self._in_title = False
         elif tag in ("h1", "h2", "h3", "h4", "h5", "h6") and self._heading_level:
             self.headings.append((self._heading_level, " ".join(self._heading_text).strip()))
@@ -180,9 +196,15 @@ class PageParser(HTMLParser):
                 }
             )
             self._link_href = None
-        elif tag == "script" and self._in_ldjson:
-            self.ldjson_raw.append("".join(self._ldjson_buf))
-            self._in_ldjson = False
+        elif tag == "svg":
+            self._svg_depth = max(0, self._svg_depth - 1)
+        elif tag == "label":
+            self._label_depth = max(0, self._label_depth - 1)
+        elif tag in ("script", "style"):
+            self._code_depth = max(0, self._code_depth - 1)
+            if self._in_ldjson:
+                self.ldjson_raw.append("".join(self._ldjson_buf))
+                self._in_ldjson = False
 
     def handle_data(self, data: str) -> None:
         if self._in_title:
@@ -194,7 +216,7 @@ class PageParser(HTMLParser):
         if self._in_ldjson:
             self._ldjson_buf.append(data)
         if data.strip():
-            self.text_chunks.append(data.strip())
+            (self.code_chunks if self._code_depth else self.text_chunks).append(data.strip())
 
 
 # ----------------------------------------------------------------------
@@ -215,6 +237,8 @@ _START_HANDLERS: dict[str, Callable[[PageParser, dict[str, str]], None]] = {
     "select": PageParser._start_input,
     "textarea": PageParser._start_input,
     "label": PageParser._start_label,
+    "svg": PageParser._start_svg,
+    "style": PageParser._start_style,
 }
 
 
@@ -297,7 +321,7 @@ def check_canonical(p: PageParser, final_url: str, local: bool) -> dict[str, Any
             f"{len(p.canonical)} canonicals",
             "Debe existir un único canonical",
         )
-    href = p.canonical[0]
+    href = p.canonical[0] if local else urljoin(final_url, p.canonical[0])
     if local:
         return _res("canonical", "PASS", f"canonical={href}")
     same = href.rstrip("/") == final_url.rstrip("/")
@@ -312,7 +336,7 @@ def check_canonical(p: PageParser, final_url: str, local: bool) -> dict[str, Any
 
 def check_robots_meta(p: PageParser) -> dict[str, Any]:
     vals = ",".join(p.meta.get("robots", [])).lower()
-    if "noindex" in vals:
+    if re.search(r"\b(noindex|none)\b", vals):
         return _res(
             "robots_meta",
             "WARN",
@@ -435,7 +459,7 @@ def check_form_labels(p: PageParser) -> dict[str, Any]:
         return _res("form_labels", "NA", "Sin campos de formulario")
     labeled = 0
     for i in p.inputs:
-        if (i["id"] and i["id"] in p.labels_for) or i["aria_label"] or i["aria_labelledby"]:
+        if (i["id"] and i["id"] in p.labels_for) or i["aria_label"] or i["aria_labelledby"] or i["wrapped"]:
             labeled += 1
     total = len(p.inputs)
     cov = labeled / total
@@ -446,6 +470,12 @@ def check_form_labels(p: PageParser) -> dict[str, Any]:
         f"{labeled}/{total} campos con nombre accesible",
         "" if st == "PASS" else "Asociar <label for> o aria-label (WCAG 1.3.1/3.3.2)",
     )
+
+
+def _ldjson_nodes(item: Any) -> list[Any]:
+    """El propio nodo y los que cuelgan de su `@graph` (formato habitual de los CMS)."""
+    graph = item.get("@graph") if isinstance(item, dict) else None
+    return [item, *graph] if isinstance(graph, list) else [item]
 
 
 def check_jsonld(p: PageParser) -> dict[str, Any]:
@@ -461,10 +491,11 @@ def check_jsonld(p: PageParser) -> dict[str, Any]:
         try:
             data = json.loads(raw)
             items = data if isinstance(data, list) else [data]
+            items = [node for it in items for node in _ldjson_nodes(it)]
             for it in items:
                 t = it.get("@type") if isinstance(it, dict) else None
                 if t:
-                    types.append(t if isinstance(t, str) else ",".join(t))
+                    types.append(t if isinstance(t, str) else ",".join(map(str, t)))
         except json.JSONDecodeError:
             errors += 1
     if errors:
@@ -502,7 +533,8 @@ def check_content_parity(p: PageParser) -> dict[str, Any]:
 
 
 def check_charset(p: PageParser) -> dict[str, Any]:
-    c = (p.charset or "").lower()
+    declared = p.charset or " ".join(p.meta.get("content-type", []))
+    c = declared.lower()
     if "utf-8" in c:
         return _res("charset", "PASS", f"charset={c}")
     return _res("charset", "WARN", f"charset='{c or 'no declarado'}'", "Declarar UTF-8")
@@ -514,6 +546,8 @@ def check_charset(p: PageParser) -> dict[str, Any]:
 
 
 def fetch(url: str, timeout: int = TIMEOUT) -> tuple[str, int, dict[str, str], bytes, float]:
+    if urlparse(url).scheme not in ("http", "https"):
+        raise ValueError(f"solo se admiten URL http(s): {url}")
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     t0 = time.monotonic()
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -521,6 +555,25 @@ def fetch(url: str, timeout: int = TIMEOUT) -> tuple[str, int, dict[str, str], b
         elapsed = (time.monotonic() - t0) * 1000
         headers = {k.lower(): v for k, v in r.headers.items()}
         return r.geturl(), r.status, headers, body, elapsed
+
+
+def _blocks_every_crawler(text: str) -> bool:
+    """True si el grupo `User-agent: *` veta la raíz; vetar a un bot concreto no cuenta."""
+    agents: set[str] = set()
+    in_rules = False
+    vetoed = allowed = False
+    for raw in text.splitlines():
+        field, _, value = raw.split("#", 1)[0].partition(":")
+        field, value = field.strip().lower(), value.strip()
+        if field == "user-agent":
+            agents = {value} if in_rules else agents | {value}
+            in_rules = False
+        elif field in ("allow", "disallow"):
+            in_rules = True
+            if "*" in agents and value in ("/", "/*"):
+                vetoed = vetoed or field == "disallow"
+                allowed = allowed or field == "allow"
+    return vetoed and not allowed
 
 
 def check_robots_txt(base: str, local: bool) -> dict[str, Any]:
@@ -532,7 +585,7 @@ def check_robots_txt(base: str, local: bool) -> dict[str, Any]:
             return _res("robots_txt", "WARN", f"robots.txt HTTP {status}")
         text = body.decode("utf-8", "replace")
         has_sitemap = bool(re.search(r"(?im)^\s*sitemap:\s*\S+", text))
-        blocks_all = bool(re.search(r"(?im)^\s*disallow:\s*/\s*$", text))
+        blocks_all = _blocks_every_crawler(text)
         if blocks_all:
             return _res(
                 "robots_txt",
@@ -599,7 +652,7 @@ def check_og_tags(p: PageParser) -> dict[str, Any]:
 
 
 def check_cookie_banner(p: PageParser) -> dict[str, Any]:
-    text = " ".join(p.text_chunks).lower()
+    text = " ".join([*p.text_chunks, *p.code_chunks, *p.resources]).lower()
     htmlish = text + " ".join(link["text"].lower() for link in p.links)
     hits = [k for k in ("cookie", "consent", "consentimiento", "privacidad") if k in htmlish]
     if hits:

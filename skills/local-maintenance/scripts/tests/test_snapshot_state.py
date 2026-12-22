@@ -199,3 +199,76 @@ def test_snapshot_rollback_execute_program_staging(tmp_path: Path) -> None:
     # Program-owned staging (no --restore-root)
     rc = snapshot_state.main(["--rollback", "snap-test", "--snapshot-dir", str(snap_dir), "--execute"])
     assert rc == 0
+
+
+# --- copia de seguridad y comparación con órdenes simuladas ---
+
+
+def test_el_backup_solo_nombra_rutas_que_existen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    present = tmp_path / "con espacio.conf"
+    present.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(snapshot_state, "_TAR_ETC_BASE", [str(present), str(tmp_path / "falta")])
+    monkeypatch.setattr(snapshot_state, "which", lambda cmd: None)
+    target = tmp_path / "it's"
+    target.mkdir()
+    result = snapshot_state._run_backend(str(target), "s", "otro")
+    assert result == ("tar-config", "ok", "ok", "partial", "tar-config-partial")
+    with tarfile.open(target / "etc-backup.tar.gz") as archive:
+        assert archive.getnames() == [str(present).lstrip("/")]
+
+
+def test_sin_configuracion_que_guardar_el_backend_falla(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(snapshot_state, "_TAR_ETC_BASE", [])
+    monkeypatch.setattr(snapshot_state, "which", lambda cmd: None)
+    assert snapshot_state._run_backend(str(tmp_path), "s", "otro")[1] == "failed"
+
+
+@pytest.mark.parametrize("tool", ["timeshift", "snapper"])
+@pytest.mark.parametrize(("rc", "status"), [(0, "ok"), (1, "failed")])
+def test_backends_de_snapshot_citan_el_identificador(
+    monkeypatch: pytest.MonkeyPatch, tool: str, rc: int, status: str
+) -> None:
+    seen: list[str] = []
+
+    def capture(cmd: str, timeout: int = 10) -> tuple[int, str]:
+        seen.append(cmd)
+        return rc, ""
+
+    monkeypatch.setattr(snapshot_state, "which", lambda cmd: cmd if cmd == tool else None)
+    monkeypatch.setattr(snapshot_state, "run_capture", capture)
+    assert snapshot_state._run_backend("/x", "s'; reboot; '", "apt")[:2] == (tool, status)
+    assert "'mantenimiento-linux: s'\"'\"'; reboot; '\"'\"''" in seen[0]
+
+
+def test_un_snapshot_existente_no_se_sobrescribe(tmp_path: Path) -> None:
+    previous = tmp_path / "s1"
+    previous.mkdir()
+    (previous / "metadata.json").write_text("{}", encoding="utf-8")
+    assert snapshot_state.create_snapshot_backend("s1", str(tmp_path)) == 1
+    assert (previous / "metadata.json").read_text(encoding="utf-8") == "{}"
+
+
+def test_diff_admite_rutas_con_espacios(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s" / "etc-checksums.txt").write_text(
+        "d1  /etc/a b\nd2  /etc/c\nd3  /etc/d\nd4  /usr/x\nmal\n", encoding="utf-8"
+    )
+    current = {"/etc/a b": "d1", "/etc/c": "otro"}
+    monkeypatch.setattr(snapshot_state, "md5_file", lambda path: current.get(path, ""))
+    assert snapshot_state.diff_snapshot(str(tmp_path), "s") == (["/etc/c"], ["/etc/d"], 3)
+
+
+@pytest.mark.parametrize(
+    ("mgr", "files"),
+    [
+        ("pacman", {"installed", "explicit", "orphans", "foreign"}),
+        ("apt", {"installed", "explicit"}),
+        ("dnf", {"installed", "explicit"}),
+    ],
+)
+def test_inventario_de_paquetes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mgr: str, files: set[str]) -> None:
+    monkeypatch.setattr(snapshot_state, "run", lambda cmd, timeout=10: "p\n")
+    snapshot_state.capture_packages(mgr, str(tmp_path))
+    snapshot_state.capture_config_pending(mgr, str(tmp_path))
+    names = {p.name for p in tmp_path.iterdir()}
+    assert names == {f"packages-{name}.txt" for name in files} | {"config-pending.txt"}

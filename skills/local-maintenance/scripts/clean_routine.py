@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import os
+import shlex
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ from common import (
     default_report_json_path,
     hostname,
     log_warn,
+    pick_pkg_mgr,
     run,
     run_capture,
     utcnow_iso,
@@ -76,6 +78,9 @@ ACTION_RESULTS: list[dict[str, object]] = []
 
 logger = logging.getLogger("mantenimiento.clean")
 
+RC_FWUPD_NOTHING = 2
+RC_BLOCKED = 3
+
 CLEAN_OPS = (
     "clean_package_cache",
     "clean_journal",
@@ -110,14 +115,14 @@ def log_error(msg: str) -> None:
 
 def detect_pkg_mgr() -> str:
     """Detecta gestor; devuelve '' si no hay ninguno (main decide exit 1)."""
-    mgr = ""
-    if which("pacman"):
-        mgr = "pacman"
-    if which("apt"):
-        mgr = "apt"
-    if which("dnf"):
-        mgr = "dnf"
-    return mgr
+    return pick_pkg_mgr(which)
+
+
+def _versions_to_keep(value: str) -> int:
+    count = int(value)
+    if count < 0:
+        raise argparse.ArgumentTypeError("debe ser 0 o mayor")
+    return count
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -145,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", default="", help="Fichero de salida (reservado)")
     parser.add_argument(
         "--keep-versions",
-        type=int,
+        type=_versions_to_keep,
         default=3,
         help="Versiones a conservar en caché (defecto 3)",
     )
@@ -230,7 +235,8 @@ def _missing_meta_field(meta: dict[str, Any]) -> str | None:
 def _content_digest(path: str) -> str:
     # Recompute content hash over inventory files (exclude metadata.json itself)
     h = hashlib.sha256()
-    for dirpath, _, filenames in os.walk(path):
+    for dirpath, dirnames, filenames in os.walk(path):
+        dirnames.sort()
         for name in sorted(filenames):
             if name == "metadata.json":
                 continue
@@ -412,7 +418,8 @@ def clean_journal() -> int:
     journal_size = run("journalctl --disk-usage 2>/dev/null", timeout=15).strip()
     log_info(f"Tamaño actual: {journal_size}")
     rc, _ = run_capture(
-        f"journalctl --vacuum-time={_STATE.journal_vacuum_time} --vacuum-size={_STATE.journal_vacuum_size} 2>/dev/null",
+        f"journalctl --vacuum-time={shlex.quote(_STATE.journal_vacuum_time)} "
+        f"--vacuum-size={shlex.quote(_STATE.journal_vacuum_size)} 2>/dev/null",
         timeout=600,
     )
     if rc != 0:
@@ -430,11 +437,13 @@ def clean_orphans() -> int:
             log_info("Sin paquetes huérfanos")
             return 0
         log_info(f"Huérfanos detectados: {len(orphan_list)}")
-        for pkg in orphan_list:
-            log_info(f"Eliminando: {pkg}")
-            rc, _ = run_capture(f"pacman -Rns {pkg} --noconfirm 2>/dev/null", timeout=600)
-            if rc != 0:
-                log_warn(f"No se pudo eliminar {pkg}")
+        # Todos en una orden: de uno en uno, -Rns ya se lleva dependencias que
+        # siguen en la lista y el siguiente intento fallaria sin motivo.
+        names = " ".join(shlex.quote(p.strip()) for p in orphan_list)
+        rc, _ = run_capture(f"pacman -Rns --noconfirm {names} 2>/dev/null", timeout=600)
+        if rc != 0:
+            log_warn("pacman -Rns falló")
+            raise RuntimeError("pacman orphan removal failed")
     elif _STATE.pkg_mgr == "apt":
         rc, _ = run_capture("apt autoremove --purge -y 2>/dev/null", timeout=600)
         if rc != 0:
@@ -448,11 +457,21 @@ def clean_orphans() -> int:
     return 0
 
 
+def _delete_old_files(path: str, criteria: str) -> bool:
+    """Borra ficheros antiguos bajo `path`; False si alguno no se pudo borrar."""
+    rc, _ = run_capture(f"find {shlex.quote(path)} -type f {criteria} -delete 2>/dev/null", timeout=300)
+    if rc not in (0, 1):  # 1 = no pudo con todos; lo demás es que no se ejecutó
+        raise RuntimeError(f"find failed on {path} (rc={rc})")
+    return rc == 0
+
+
 def clean_temp() -> int:
     log_info("=== Limpieza de archivos temporales ===")
-    run("find /tmp -type f -atime +7 -delete 2>/dev/null", timeout=300)
-    run("find /var/tmp -type f -atime +7 -delete 2>/dev/null", timeout=300)
-    log_success("Temporales limpiados")
+    partial = [path for path in ("/tmp", "/var/tmp") if not _delete_old_files(path, "-atime +7")]
+    if partial:
+        log_warn(f"Limpieza parcial (ficheros sin permiso): {', '.join(partial)}")
+    else:
+        log_success("Temporales limpiados")
     return 0
 
 
@@ -477,6 +496,9 @@ def update_firmware() -> int:
         log_info("Omitido: requiere --firmware explicito (R2)")
         return 0
     rc, _ = run_capture("fwupdmgr update 2>/dev/null", timeout=900)
+    if rc == RC_FWUPD_NOTHING:
+        log_info("Sin firmware que actualizar")
+        return 0
     if rc != 0:
         log_warn("fwupdmgr update fallo")
         raise RuntimeError("fwupdmgr failed")
@@ -487,24 +509,25 @@ def clean_userspace_caches() -> int:
     log_info("=== Caches userspace ===")
     home = os.path.expanduser("~")
     cache_dir = os.path.join(home, ".cache")
-    size = run(f"du -sh {cache_dir} 2>/dev/null | cut -f1", timeout=60).strip()
+    size = run(f"du -sh {shlex.quote(cache_dir)} 2>/dev/null | cut -f1", timeout=60).strip()
     log_info(f"Tamano ~/.cache: {size or '?'}")
     thumb = os.path.join(cache_dir, "thumbnails")
-    run(f"rm -rf {thumb}/* 2>/dev/null", timeout=120)
-    run(
-        f"find {cache_dir} -type f -atime +30 ! -path '*mozilla*' ! -path '*chromium*' "
-        "! -path '*Chromium*' ! -path '*Proton*' -delete 2>/dev/null",
-        timeout=300,
-    )
+    run(f"rm -rf {shlex.quote(thumb)}/* 2>/dev/null", timeout=120)
+    keep = " ".join(f"! -path '*{name}*'" for name in ("mozilla", "chromium", "Chromium", "Proton"))
+    if os.path.isdir(cache_dir) and not _delete_old_files(cache_dir, f"-atime +30 {keep}"):
+        log_warn("Limpieza parcial de ~/.cache (ficheros sin permiso)")
+        return 0
     log_success("Caches userspace limpiadas")
     return 0
 
 
 def verify_clean() -> None:
     log_info("=== Verificación post-limpieza ===")
-    failed = run("systemctl --failed --no-legend --no-pager 2>/dev/null", timeout=15)
+    rc, failed = run_capture("systemctl --failed --no-legend --no-pager 2>/dev/null", timeout=15)
     failed_count = sum(1 for line in failed.splitlines() if line.strip())
-    if failed_count > 0:
+    if rc != 0:
+        log_warn("No se pudo comprobar el estado de los servicios")
+    elif failed_count > 0:
         log_warn(f"{failed_count} servicios fallidos detectados")
     else:
         log_success("Sin servicios fallidos")
@@ -653,11 +676,11 @@ def _emit_summary(failed: int) -> None:
 def _final_rc(failed: int) -> int:
     if not _STATE.execute:
         return 0
-    if failed:
+    if not failed:
+        return 0
+    if any(a.get("status") == "failed" for a in ACTION_RESULTS):
         return 1
-    if any(a.get("status") == "blocked" for a in ACTION_RESULTS):
-        return 3
-    return 0
+    return RC_BLOCKED
 
 
 def main(argv: list[str] | None = None) -> int:

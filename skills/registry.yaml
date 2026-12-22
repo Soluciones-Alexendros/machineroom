@@ -1,7 +1,7 @@
 schema_version: 1
 skills:
   - name: local-maintenance
-    version: 9.0.6
+    version: 9.0.7
     description: 'Linux host maintenance: hygiene, updates, package/cache/log cleanup, orphans, boot and resource tuning, health KPIs on Arch-family, Debian or RHEL. Use when auditing or servicing the local OS. Not for hardening or forensics (→ local-security).'
     domain: local
     type: atomic
@@ -17,13 +17,13 @@ skills:
     entry: skills/local-maintenance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: f23a29cdc4880b06357c59bb57d4afd64b40d240bc422f2616675bc9a2e75bbf
+        sha256: 73081785a0a53888df3bb62ca46482f4eb15ca02e533bc1ba44f1048fccd2a19
         mode: '100644'
       - path: references/arch-maintenance.md
         sha256: 8ad828b40f4cab225dd78c67fd11698b53e7887463af8cc344681ba418f96b93
         mode: '100644'
       - path: references/audit-checklist.md
-        sha256: 06a0eceee52280eaf0010eb5a0a204f415e702fc5b65108e9a34ad042c62ea1f
+        sha256: c7fcdeae2f3a10d8936c637c23e2128f607e4b5d55e78f99756fc28509454337
         mode: '100644'
       - path: references/cribado-source.md
         sha256: 2931c3fa0710a4d13236cd11dfa107afa96d203b890164179388fd8fd181e1ab
@@ -56,25 +56,25 @@ skills:
         sha256: 3edb77ef0d215579dd501b0bc40f37e81b4595d2a5599fc738b5173b94e543a7
         mode: '100755'
       - path: scripts/clean_routine.py
-        sha256: 108b99834e61191cd6a2f8855fc2edddaf1eedeb07b0ff354918565cd6413b25
+        sha256: c5cadabbee97a21a719fd1f60f304bb13dade133d4664a23d14f950f9d081aaf
         mode: '100755'
       - path: scripts/common.py
-        sha256: d64aa989ddb6d696e57d56789a491458f3aafe9b3e7e78b64d8f3d8ba7827c36
+        sha256: 8fc333feae9370a377bca0f956237b7472bcf99152530c47ee0b8b189b6277e2
         mode: '100755'
       - path: scripts/probe_system.py
-        sha256: 42c020d735f6363ceb61647324b0b4124f6d2cfa2ea3a1aaeaa99e4a2b284cca
+        sha256: ae6b8b167e0caaeece2016c7f61e60a168a6a3014cf406ab2eacc37e84357b1a
         mode: '100755'
       - path: scripts/report_render.py
-        sha256: 46cdf408c0769743983e372cb7f9d73ab3e5cf4f25cdeb3d933cb5d6fe545bd9
+        sha256: 6ac73d5087b4aad4ffccced4ba8f5cef1194cfbfa822c4c6d166d859bd6fa59b
         mode: '100755'
       - path: scripts/risk_gate.py
         sha256: c5525190c2d8bcba61b7a2627a76806a29fc3d586c5f635f54c84afae0a4bf82
         mode: '100755'
       - path: scripts/session_logger.py
-        sha256: a0651288abfac64d00c6d2afe769042115fb823c61ecc4ea188669f4f0558e23
+        sha256: a3edc7413e3a711e8e1dd8d767ea3a085c30bbdb2d19f2065b9616fc818cce4c
         mode: '100755'
       - path: scripts/snapshot_state.py
-        sha256: 63a02ecda64503e67d4e28b5b7093d1cd1172432209bac93fc661b14fd3ab46f
+        sha256: abb4270f1f9fc7c46cea6a3700ca1be74fdd876bc9ab6e27a14ebbf628339793
         mode: '100755'
       - path: scripts/tests/conftest.py
         sha256: 47576bac4d3ace5dfe7c8900ec1135e5e3d28ed81218761628c7eb61d5a691da
@@ -91,6 +91,12 @@ skills:
       - path: scripts/tests/test_check_deps.py
         sha256: a26d69a64c7a8c12fed27992b37d6248e245c0992ce80ec66b8ba43cd770d655
         mode: '100644'
+      - path: scripts/tests/test_checks.py
+        sha256: ffad983e57f6b5c5c5161c37e71d51a553e6cbd3e32d8bc26be2187c09cd89d9
+        mode: '100644'
+      - path: scripts/tests/test_clean_actions.py
+        sha256: e41c9418d986f2736c6445e5e14992ae44654454197625c0d0d427c4f2d9c023
+        mode: '100644'
       - path: scripts/tests/test_clean_routine.py
         sha256: 17e78dc2355a78178b02fd7f7d6657507593af99e3106eea6d59a0df2ec5dd92
         mode: '100644'
@@ -101,10 +107,10 @@ skills:
         sha256: 2e979f1567744c9af6ec5af437596b410d4b38fc5cc775c57bfa470bc319bef1
         mode: '100644'
       - path: scripts/tests/test_probe_system.py
-        sha256: dd1ec83f4d7db33f057d00f3edb3a52ff66ad16830793c2e182a344ec5b02a32
+        sha256: 46ebc3d3e01da2fa5eb3e7a5d846f7adefd830adbad28cc7541d66d5427bb4ad
         mode: '100644'
       - path: scripts/tests/test_report_render.py
-        sha256: eaab90471d7640359c7c2ab0b7e06fd2d36f70d56a55b550c5824d209f183d9f
+        sha256: c16b37acc22a007a9160d4fd60c1a11592447bb264ab6def558445343b29c0cd
         mode: '100644'
       - path: scripts/tests/test_risk_gate.py
         sha256: edd2b9247ea7bbac4814969833bdaecab71649e0ba40a3ea8e0c4aa0d465cde6
@@ -113,13 +119,13 @@ skills:
         sha256: 0bcc9ac76cac238ab8580160567fd242f22ed0f7e047cd4c4112000c4212de10
         mode: '100644'
       - path: scripts/tests/test_session_logger.py
-        sha256: aa755e41804c4469419fdb34bb4d2163b9180627b4bec4977f2ebc8de842f6b1
+        sha256: c818eb693cdd620f9b7340735f382e1f9459c1c7fecd7d334cfcfa838fab4f61
         mode: '100644'
       - path: scripts/tests/test_snapshot_state.py
-        sha256: 68750210c12f3525fbccbdc94de0c3e62a0f609dd8083b73d90a0994cd3181c0
+        sha256: 979f69d99e9461b6360989d9ef50f9ad38f6f47405de2d726de11e3302d10614
         mode: '100644'
   - name: local-security
-    version: 8.0.3
+    version: 8.0.4
     description: 'Defensive Linux host security: posture, auth logs, CVEs, sysctl/SSH hardening, AppArmor/SELinux, auditd, fail2ban. Use when asked to audit or harden the host. Not for code vulnerabilities (→ web-owasp) or cleanup (→ local-maintenance).'
     domain: local
     type: atomic
@@ -135,7 +141,7 @@ skills:
     entry: skills/local-security/SKILL.md
     files:
       - path: SKILL.md
-        sha256: daaae8e165beb1bf26942242fbd98a860844879aae9392deef039e92cbdf6604
+        sha256: d425953005fd2688f158aed5b2d3e63550aa419ba8f3ca4275e36fcafd22943d
         mode: '100644'
       - path: references/apparmor-playbook.md
         sha256: 7bc5b8da498ce27fe20245a68fb4fcceeebfa375e936534818a701ed07fee1c2
@@ -165,19 +171,19 @@ skills:
         sha256: 90af1969a76871cc6eeab4ebf72bc8ea7ee6f215c7dcb2291cfb7e61e4e82d30
         mode: '100644'
       - path: scripts/apparmor_lifecycle.py
-        sha256: 1fdf0ee0e4a3e238d4ee00d21e58001bcaec8a3e74cdc333e79d477dfe32e6a3
+        sha256: 2d93499512f0081edb694ece258d8a7c6c528cbfe4fdc9c8535d8ae43f6e5023
         mode: '100644'
       - path: scripts/forense_collector.py
-        sha256: 2e14aa1a483973620e5f1fe7cd470018836d82995b15d0eb2575e50fac08efbc
+        sha256: d10eb38777ff903e49db689a7f57f706afc88c91a6935c4680fce97a48560116
         mode: '100644'
       - path: scripts/harden_plan.py
-        sha256: fc174e2d0a37b310d0340c5fe0d22d73ca357a6957760117cf277ee737cabded
+        sha256: 4dc12b3c80c07dd6ebce6c67e3aea5296b6044ad0dc48387dccf15d34cf09a85
         mode: '100644'
       - path: scripts/postura_seguridad.sh
         sha256: 22e144eaf80fd7f0a1db21370f6b34447653c745c93147640514c82b978b46c1
         mode: '100755'
       - path: scripts/scan_orchestrator.py
-        sha256: 588a758a54901c052359c2c18cef848083973596e045655a022d1dd8ea5d91e5
+        sha256: 5157a53ad21dc9402f9afa2b0b9832d699e751a6187e6f971c4ff995b47a83b4
         mode: '100644'
       - path: scripts/test_postura.py
         sha256: c3593969de0599af8e13a47e5c9745bd7ee7292247855192907186ba1e9bb337
@@ -186,10 +192,13 @@ skills:
         sha256: 481ea96cad79eeae4a8bfa1c4d8eb58c9efce31f40c6419c8f16872238472f38
         mode: '100755'
       - path: scripts/tests/test_nuevos_scripts.py
-        sha256: 43c809c4723954397e4659b993af2f777ead0a69bb67454537b2c0c463342585
+        sha256: 09c675e9a2d95fcb0477b4f59187e94fbf129fdc78be87a4fc33ade9da98f9f0
+        mode: '100644'
+      - path: scripts/tests/test_recolectores.py
+        sha256: d1c2d410cbc5df888d9da0aeb375b6eab697c4d37dff0bf4fb57a6c950e1b43b
         mode: '100644'
       - path: scripts/vulns_check.py
-        sha256: 55be0885b27142307fad1ed5b0446617e54096066911008af04088af1821e736
+        sha256: fa60b8076c796ae035dfc4f6880086af623aed2172dc43fd515f061b50e07e2c
         mode: '100644'
   - name: plan-agentic-loop
     version: 1.0.2
@@ -443,7 +452,7 @@ skills:
         sha256: 5db17c07f03ac8f336278783092248453e51c478a92fe2d7fd0e747463673ec3
         mode: '100644'
   - name: project-status
-    version: 10.0.3
+    version: 10.0.4
     description: 'Product status and close-out: branch, plans, uncommitted work and CI; health report, branch hygiene, then local gates, versioning, packaging and release. Use when asking where work stands or closing an increment. Not for specs (→ plan-specification), test plans (→ plan-testing) or machineroom self-audit (→ project-machineroom).'
     domain: project
     type: orchestrator
@@ -458,7 +467,7 @@ skills:
     entry: skills/project-status/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 5130b04c59ba71af3ce83eb9fe4d1341ce3ad4d5a88b075896e53adffaf48c9e
+        sha256: 297216415a7fabacce1b6ea0a27de1c76a0c1d3f4bf1b870bc9504cbf9525a96
         mode: '100644'
       - path: actions/actionlint/action.yml
         sha256: b10e886217968e3f5d23d29a1ccb87e91f2e36e0935135c0675e43e32af726c4
@@ -533,13 +542,13 @@ skills:
         sha256: ab803bd18f570df951fb3c46c42aab8a769930ba9ee3b4b9a858ea681223e5c1
         mode: '100755'
       - path: scripts/inicio_plan.py
-        sha256: 6fe0b5a0aba5500812bda9a8475659e944278fb66815a26ff43aea043c29c6f3
+        sha256: e28cd460f4fbbdb5a8dd05a549cb22d6020ef634aaa20e85459d3b9e20d8ff86
         mode: '100644'
       - path: scripts/review-vs-plan.py
         sha256: 8af11a65f20e2e64c18271206c235ac7bf68976dc9aa6ed653a90f8695b9ae20
         mode: '100755'
       - path: scripts/scan_repo.py
-        sha256: 9118f99746c0aaa6ac484697ba8a65543044507bc4ef9c15b9b8e418b19296bc
+        sha256: 671d64c2f587ad34cadadcb499813fdf45ce627305233f541513df0590e9addf
         mode: '100644'
       - path: scripts/test_inicio_plan.py
         sha256: 84cd10b45ee77d9c725e4384f13827a0081a0ef2a56cb428f88e33c08b3f5e79
@@ -553,6 +562,9 @@ skills:
       - path: scripts/tests/smoke_sh.sh
         sha256: aa2a587179cd1ff34bcbf383be10cc33703964a2ff08f4e56b21a34d96e0a4b2
         mode: '100755'
+      - path: scripts/tests/test_tablero.py
+        sha256: 984f6c6cfdb24ce435f242e1d6d87f6182e6a095b208d74aa25586f58c4bd676
+        mode: '100644'
   - name: role-back
     version: 8.0.2
     description: 'Backend role: APIs, persistence, jobs, deployments, robustness and app security, with cache, queue, rate-limit, storage and search patterns. Use when implementing server-side work. Not for host hardening (→ local-security), OWASP audits (→ web-owasp) or dependency SCA (→ role-linux).'
@@ -702,7 +714,7 @@ skills:
         sha256: 99be0ba7c4cfbe8b2f8194488a2905304eeafc69f79696d6e12109c4ec96b15b
         mode: '100644'
   - name: web-compliance
-    version: 8.1.2
+    version: 8.1.3
     description: 'Web compliance audit: accessibility (WCAG 2.2 AA), GDPR/consent/cookies and SEO, with a scored PASS/FAIL matrix, verdict and RICE remediation plan. Use when auditing a site for a11y, legal or SEO. Not for performance (→ web-performance) or dependency scans (→ role-linux).'
     domain: web
     type: audit
@@ -718,7 +730,7 @@ skills:
     entry: skills/web-compliance/SKILL.md
     files:
       - path: SKILL.md
-        sha256: c137d7fa04a40f5c5a53f380b11aec50103b82b7441dbbda5f594591da6307ae
+        sha256: 6b6843b3ee6f3591e572fd03ead4109b6d9b964e42ab6188a11d4c84165379f5
         mode: '100644'
       - path: configs/checks.json
         sha256: 46d7fdaddd16daeb476d4f3b15d08acad208992f77d526830a8f412ebeb65f1e
@@ -757,7 +769,7 @@ skills:
         sha256: 42e6c17fa42c9a543e907b0a7202ea6e202c7df7787f3d91d44cce73f76410cc
         mode: '100644'
       - path: scripts/audit_page.py
-        sha256: 20866bd75ba5c71a3a5b33a1e231b10315b236126ed4c0096f34657f3fa6f9bf
+        sha256: 904525fe4b1ad8fd36982ca049711421054f6b98f43f5b04ba2a0231f421f82c
         mode: '100644'
       - path: scripts/contrast.py
         sha256: 49b31d628a2311c123886bff20d49a2e21e3e7ad54161212073d11c772f3f2d9
@@ -788,6 +800,9 @@ skills:
         mode: '100644'
       - path: tests/fixtures/page_pass.html
         sha256: b867f53a85ac0139d739c7a392cf583a43e2b31eb4e1779b1afabd3887eff62a
+        mode: '100644'
+      - path: tests/test_audit_checks.py
+        sha256: 6142517aadf65f85a2674dd2c9d5eeec4aa2f5fad820cf34463704c3ea30e2f6
         mode: '100644'
       - path: tests/test_cli.py
         sha256: 2499d9cedb69c603ecf60c3957c65e0522fe6b5163f4caad59ae73fe2a2451d3

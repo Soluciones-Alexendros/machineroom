@@ -14,6 +14,7 @@ import hashlib
 import json
 import logging
 import os
+import shlex
 import sys
 import tarfile
 import tempfile
@@ -24,13 +25,13 @@ from common import (
     hostname,
     log_info,
     log_warn,
+    pick_pkg_mgr,
     run,
     run_capture,
     utcnow_iso,
     which,
 )
 
-MIN_FIELDS = 2
 MAX_TAR_MEMBERS = 10_000
 MAX_TAR_BYTES = 512 * 1024 * 1024
 
@@ -67,13 +68,7 @@ def md5_file(path: str) -> str:
 
 
 def detect_pkg_mgr() -> str:
-    if which("pacman"):
-        return "pacman"
-    if which("apt"):
-        return "apt"
-    if which("dnf"):
-        return "dnf"
-    return ""
+    return pick_pkg_mgr(which)
 
 
 def write_text(path: str, content: str) -> None:
@@ -184,10 +179,7 @@ def diff_snapshot(base_dir: str, snapshot_id: str) -> tuple[list[str], list[str]
         logger.error("no se pudo leer %r: %s", snap_file, exc)
         return [], [], 0
     for line in lines:
-        parts = line.split()
-        if len(parts) < MIN_FIELDS:
-            continue
-        digest, path = parts[0], parts[-1]
+        digest, _, path = line.partition("  ")
         if not path.startswith("/etc/"):
             continue
         total += 1
@@ -452,7 +444,8 @@ def main(argv: list[str] | None = None) -> int:
 def _content_hash_of_snapshot(snapshot_path: str) -> str:
     """SHA-256 over inventory files excluding metadata.json (written last)."""
     h = hashlib.sha256()
-    for root, _dirs, files in os.walk(snapshot_path):
+    for root, dirs, files in os.walk(snapshot_path):
+        dirs.sort()
         for name in sorted(files):
             if name == "metadata.json":
                 continue
@@ -475,6 +468,9 @@ _TAR_ETC_EXTRA: dict[str, list[str]] = {
 
 
 def _prepare_snapshot_dir(snapshot_path: str) -> bool:
+    if os.path.exists(os.path.join(snapshot_path, "metadata.json")):
+        logger.error("el snapshot %r ya existe; no se sobrescribe", snapshot_path)
+        return False
     try:
         os.makedirs(snapshot_path, mode=0o700, exist_ok=True)
         os.chmod(snapshot_path, 0o700)
@@ -588,28 +584,36 @@ def _backend_result(name: str, rc: int, coverage_prefix: str) -> tuple[str, str,
 def _tar_etc_files(family: str) -> list[str]:
     etc_files = list(_TAR_ETC_BASE)
     etc_files.extend(_TAR_ETC_EXTRA.get(family, []))
-    return etc_files
+    # tar falla entero si se le nombra una ruta que no existe (equipo sin sshd,
+    # apt sin preferences): se guardan las que hay.
+    return [path for path in etc_files if os.path.exists(path)]
 
 
 def _run_backend(snapshot_path: str, snapshot_id: str, pkg_mgr: str) -> tuple[str, str, str, str, str]:
+    comment = shlex.quote(f"mantenimiento-linux: {snapshot_id}")
     if which("timeshift"):
         log_info("Creando snapshot timeshift...")
         rc, _ = run_capture(
-            f"timeshift --create --comments 'mantenimiento-linux: {snapshot_id}' --tags D 2>/dev/null",
+            f"timeshift --create --comments {comment} --tags D 2>/dev/null",
             timeout=300,
         )
         return _backend_result("timeshift", rc, "timeshift")
     if which("snapper"):
         log_info("Creando snapshot snapper...")
         rc, _ = run_capture(
-            f"snapper create --description 'mantenimiento-linux: {snapshot_id}' --cleanup-algorithm number 2>/dev/null",
+            f"snapper create --description {comment} --cleanup-algorithm number 2>/dev/null",
             timeout=300,
         )
         return _backend_result("snapper", rc, "snapper")
     log_warn("No hay timeshift/snapper. Backup tar de configs públicas (sin claves privadas)...")
-    etc_str = " ".join(_tar_etc_files(pkg_mgr))
+    etc_files = _tar_etc_files(pkg_mgr)
+    if not etc_files:
+        log_warn("Ninguna configuración conocida que guardar")
+        return _backend_result("tar-config", 1, "tar-config")
+    tarball = shlex.quote(os.path.join(snapshot_path, "etc-backup.tar.gz"))
+    # El anillo de pacman guarda su clave privada y solo root puede leerlo.
     rc, _ = run_capture(
-        f"tar -czf '{snapshot_path}/etc-backup.tar.gz' {etc_str} 2>/dev/null",
+        f"tar --exclude=/etc/pacman.d/gnupg -czf {tarball} {shlex.join(etc_files)} 2>/dev/null",
         timeout=120,
     )
     if rc != 0:

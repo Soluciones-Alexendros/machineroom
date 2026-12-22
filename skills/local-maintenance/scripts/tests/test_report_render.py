@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 import report_render
 
 EXIT_USAGE = 2
@@ -125,3 +126,63 @@ def test_render_html_file_golden(tmp_path: Path) -> None:
     out = tmp_path / "rep.html"
     assert report_render.main(["--input", str(inp), "--output", str(out), "--format", "html"]) == 0
     assert "<html" in out.read_text(encoding="utf-8")
+
+
+# --- informes sin nota, con datos hostiles y rutas de salida ---
+
+
+def _sin_nota() -> dict[str, Any]:
+    return {
+        "metadata": {"hostname": "<script>x</script>"},
+        "health_score": {"overall": None, "security": None, "updates": 50},
+        "findings": [
+            {"id": 1, "title": "<b>t</b>", "severity": "P1", "status": "FAIL", "evidence": 3, "category": "x"}
+        ],
+        "summary": {},
+    }
+
+
+def test_sin_nota_se_dice_y_no_se_pinta_un_cero() -> None:
+    md = report_render.render_markdown(_sin_nota(), history=[{"health_score": 90}, {}])
+    assert "**Overall: sin datos**" in md
+    assert "| Seguridad | sin datos |" in md
+    assert "| Actualización | 50/100 |" in md
+    assert "Tendencia" not in md
+    html = report_render.render_html(_sin_nota())
+    assert '<div class="score-circle">n/d</div>' in html
+    assert "Estabilidad" in html
+
+
+def test_los_datos_del_equipo_se_escapan() -> None:
+    html = report_render.render_html(_sin_nota())
+    assert "<script>" not in html
+    assert "<b>t</b>" not in html + report_render.render_markdown(_sin_nota())
+
+
+@pytest.mark.parametrize(
+    ("previous", "label"),
+    [({"health_score": {"overall": 50}}, "Mejorando"), ({"health_score": 95}, "Degradando")],
+)
+def test_tendencia_admite_los_dos_formatos_de_historial(previous: dict[str, Any], label: str) -> None:
+    data = {"health_score": {"overall": 80}}
+    assert label in report_render.render_markdown(data, history=[previous, {}])
+
+
+@pytest.mark.parametrize(("name", "written"), [("./informe", "informe.md"), ("./v1.2/informe.txt", "v1.2/informe.md")])
+def test_la_extension_no_se_come_la_ruta(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, written: str
+) -> None:
+    source = tmp_path / "in.json"
+    source.write_text(json.dumps(_sin_nota()), encoding="utf-8")
+    (tmp_path / "v1.2").mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert report_render.main(["-i", str(source), "-o", name]) == 0
+    assert (tmp_path / written).is_file()
+
+
+def test_modo_optimize_agrupa_por_severidad(tmp_path: Path) -> None:
+    source = tmp_path / "in.json"
+    source.write_text(json.dumps(_sin_nota()), encoding="utf-8")
+    out = tmp_path / "plan.md"
+    assert report_render.main(["-i", str(source), "-o", str(out), "--mode", "optimize"]) == 0
+    assert "## P1 - 1 acciones" in out.read_text(encoding="utf-8")
