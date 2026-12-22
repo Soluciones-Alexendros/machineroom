@@ -20,10 +20,10 @@ Checklist de auditoría mapeado a controles CIS Benchmarks / Lynis / DISA STIGs.
 
 | ID | Control | Criticidad | Verificación | Modo |
 |----|---------|------------|--------------|------|
-| PKG-01 | Paquetes con actualizaciones de seguridad pendientes | P1 | `checkupdates` / `apt list --upgradable` / `dnf check-update` | quick, full |
+| PKG-01 | Actualizaciones pendientes (de seguridad solo donde el gestor las separa: dnf) | P1 | `checkupdates` / `apt list --upgradable` / `dnf check-update --security` | quick, full |
 | PKG-02 | Noticias de la distro leídas antes de actualizar (Arch) | P2 | Verificar `~/.config/pacman/news-read` o equivalente | full |
 | PKG-03 | Kernel running != kernel installed (reboot pendiente) | P1 | `uname -r` vs `pacman -Q linux` / `dpkg -l linux-image-*` | quick, full |
-| PKG-04 | Firmware actualizable (fwupd) | P2 | `fwupdmgr get-updates` | full |
+| PKG-04 | Firmware actualizable (fwupd) | P2 | `fwupdmgr get-updates --json` | full |
 | PKG-05 | Paquetes huérfanos (sin dependientes) | P3 | `pacman -Qtdq` / `apt autoremove --dry-run` / `dnf repoquery --unneeded` | quick, full |
 | PKG-06 | Paquetes foráneos (AUR, manuales, third-party) | P3 | `pacman -Qmq` / `apt list --manual-installed` / `dnf list installed` | full |
 | PKG-07 | Archivos .pacnew/.pacsave/.rpmnew pendientes | P2 | `find /etc -name "*.pacnew" -o -name "*.pacsave" -o -name "*.rpmnew"` | quick, full |
@@ -60,7 +60,7 @@ Checklist de auditoría mapeado a controles CIS Benchmarks / Lynis / DISA STIGs.
 | NET-01 | Firewall activo (ufw/nftables/iptables/firewalld) | P0 | `systemctl is-active ufw/nftables/iptables/firewalld` | quick, full |
 | NET-02 | Política por defecto: deny incoming, allow outgoing | P1 | `nft list ruleset` / `iptables-save` / `ufw status verbose` | full |
 | NET-03 | Puertos abiertos solo los necesarios (lista blanca) | P1 | `ss -tuln` vs lista permitida en perfil | quick, full |
-| NET-04 | SSH expuesto a Internet (interfaz pública) | P0 | `ss -tuln | grep :22` + comprobación IP pública | quick, full |
+| NET-04 | SSH expuesto a Internet (interfaz pública) | P0 | `ss -tln` (puerto 22) + comprobación IP pública | quick, full |
 | NET-05 | Servicios escuchando en 0.0.0.0 innecesarios | P2 | `ss -tuln | grep 0.0.0.0` + análisis | full |
 | NET-06 | IPv6 deshabilitado si no se usa | P3 | `sysctl net.ipv6.conf.all.disable_ipv6` | full |
 | NET-07 | ICMP rate limiting / hardening | P3 | `sysctl net.ipv4.icmp_*` | full |
@@ -95,7 +95,7 @@ Checklist de auditoría mapeado a controles CIS Benchmarks / Lynis / DISA STIGs.
 | LOG-03 | auditd activo y configurado (CIS 4.1.x) | P1 | `systemctl is-active auditd` + `auditctl -l` | full |
 | LOG-04 | Reglas auditd: cambios de identidad, sudo, acceso a archivos críticos | P2 | `auditctl -l | grep -E 'identity|sudo|passwd|shadow|ssh|sudoers'` | full |
 | LOG-05 | Logrotate configurado para logs críticos | P3 | `ls /etc/logrotate.d/` + verificación contenido | full |
-| LOG-06 | Journal: errores de prioridad 0-3 en últimas 24h | P2 | `journalctl -p 0..3 --since "24 hours ago" --no-pager` | quick, full |
+| LOG-06 | Journal: errores de prioridad 0-3 en últimas 24h | P2 | `journalctl -q -p err --since "24 hours ago" --no-pager` | quick, full |
 | LOG-07 | Coredumps: systemd-coredump configurado / deshabilitado | P2 | `sysctl kernel.core_pattern` + `coredumpctl list` | full |
 | LOG-08 | Fallos de arranque (systemd) | P2 | `systemctl --failed` | quick, full |
 
@@ -149,7 +149,7 @@ Checklist de auditoría mapeado a controles CIS Benchmarks / Lynis / DISA STIGs.
 | ARC-04 | Mirrorlist: reflectores actualizados, HTTPS, sin mirrors rotos | P3 | `reflector --latest 20 --protocol https --sort rate --dry-run` | full |
 | ARC-05 | `mkinitcpio`: hooks correctos, preset actualizado | P2 | `mkinitcpio -P` (dry-run) | full |
 | ARC-06 | Bootloader: systemd-boot / GRUB configurado, entries válidas | P1 | `bootctl list` / `grub-editenv list` | full |
-| ARC-07 | `pacman -Sy` sin `-u` (actualización parcial) detectada | P1 | Verificar log de pacman: `grep "pacman -Sy$" /var/log/pacman.log` | full |
+| ARC-07 | `pacman -Sy` sin `-u` (actualización parcial) detectada | P1 | `Running 'pacman -Sy …'` en `/var/log/pacman.log` sin un `starting full system upgrade` posterior | full |
 
 ---
 

@@ -17,7 +17,7 @@ metadata:
     - remediation
   language: "en"
   type: "audit"
-  version: "8.1.2"
+  version: "8.1.3"
 ---
 
 # Web Compliance

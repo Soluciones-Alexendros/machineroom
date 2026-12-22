@@ -1,6 +1,6 @@
 [package]
 name = "machineroom-runtime"
-version = "12.10.4"
+version = "12.10.5"
 edition = "2024"
 license = "MIT"
 

@@ -13,64 +13,64 @@
       "lines": 91.38
     },
     "skills/local-maintenance/scripts/clean_routine.py": {
-      "branches": 37.36,
-      "lines": 59.07
+      "branches": 89.33,
+      "lines": 96.15
     },
     "skills/local-maintenance/scripts/common.py": {
-      "branches": 45.54,
-      "lines": 68.06
+      "branches": 85.71,
+      "lines": 89.88
     },
     "skills/local-maintenance/scripts/probe_system.py": {
-      "branches": 54.17,
-      "lines": 87.17
+      "branches": 89.58,
+      "lines": 97.86
     },
     "skills/local-maintenance/scripts/report_render.py": {
-      "branches": 44.44,
-      "lines": 65.07
+      "branches": 65.62,
+      "lines": 75.79
     },
     "skills/local-maintenance/scripts/risk_gate.py": {
       "branches": 100.0,
-      "lines": 97.97
+      "lines": 98.32
     },
     "skills/local-maintenance/scripts/session_logger.py": {
-      "branches": 60.0,
-      "lines": 83.04
+      "branches": 83.33,
+      "lines": 89.74
     },
     "skills/local-maintenance/scripts/snapshot_state.py": {
-      "branches": 69.29,
-      "lines": 78.54
+      "branches": 77.21,
+      "lines": 81.64
     },
     "skills/local-security/scripts/apparmor_lifecycle.py": {
-      "branches": 59.09,
-      "lines": 84.62
+      "branches": 92.86,
+      "lines": 96.12
     },
     "skills/local-security/scripts/forense_collector.py": {
-      "branches": 46.0,
-      "lines": 75.65
+      "branches": 100.0,
+      "lines": 100.0
     },
     "skills/local-security/scripts/harden_plan.py": {
-      "branches": 73.33,
-      "lines": 82.91
+      "branches": 96.88,
+      "lines": 100.0
     },
     "skills/local-security/scripts/scan_orchestrator.py": {
-      "branches": 80.77,
-      "lines": 84.26
+      "branches": 100.0,
+      "lines": 97.69
     },
     "skills/local-security/scripts/vulns_check.py": {
-      "branches": 91.67,
-      "lines": 95.83
+      "branches": 95.0,
+      "lines": 96.34
     },
     "skills/project-status/scripts/inicio_plan.py": {
-      "branches": 48.25,
-      "lines": 71.08
+      "branches": 90.68,
+      "lines": 94.99
     },
     "skills/project-status/scripts/scan_repo.py": {
-      "branches": 77.6,
-      "lines": 82.65
+      "branches": 84.18,
+      "lines": 86.69
     },
     "skills/web-compliance/scripts/audit_page.py": {
-      "branches": 71.54,
-      "lines": 77.8
+      "branches": 96.58,
+      "lines": 96.01
     },
     "skills/web-compliance/scripts/contrast.py": {
       "branches": 83.33,

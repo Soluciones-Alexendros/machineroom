@@ -6,6 +6,33 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.10.5] - 2026-12-22
+
+### Security
+
+- `clean_routine.py`: las rutas y los parámetros van citados. Con un espacio en la ruta de `HOME`, la limpieza de `~/.cache` podía borrar fuera de ella.
+- `snapshot_state.py` y `forense_collector.py`: el identificador, `--since`, `--key` y `--pid` ya no pueden colar una orden en el shell. `apparmor_lifecycle.py` valida el nombre del perfil.
+- `session_logger.py`: un salto de línea ya no puede falsificar una entrada, `--session-id` no sale de su directorio y el respaldo deja de ser una ruta fija en `/tmp`.
+- `audit_page.py`: solo descarga por `http(s)`; antes aceptaba `file://`.
+- `scan_orchestrator.py`: ya no llama a `freshclam`, que descargaba firmas en una orden de solo lectura.
+
+### Fixed
+
+- Auditorías de `local-maintenance`: si la orden falta o falla, el control sale `SKIP` y no `PASS` (actualizaciones, huérfanos, caché, kernel, journal, servicios, SSH). Las órdenes se ejecutan en inglés, porque varios controles leían texto traducido.
+- `PKG-01` en Arch cuenta las actualizaciones pendientes como `WARN`. Antes las comparaba con los titulares de Arch News y siempre daba `PASS`.
+- `NET-04` reconoce `[::]:22` y `*:22` como SSH abierto a todas las interfaces. `ARC-07` y `PKG-04` buscaban un texto que `pacman` y `fwupdmgr` no escriben. `LOG-06` y `LOG-08` contaban varias veces el mismo error.
+- `clean_routine.py`: si no se pueden quitar los huérfanos, la acción falla en vez de darse por buena. Que no haya firmware que actualizar deja de ser un fallo, y un bloqueo por falta de aprobación sale con 3. En Arch con `apt` instalado se usa `pacman`.
+- `snapshot_state.py`: la copia de `/etc` ya no falla si no existe alguno de los ficheros previstos o el anillo de `pacman` no es legible, y un snapshot existente no se sobrescribe.
+- `report_render.py`: el informe ya no se rompe cuando no hay nota, incluye Estabilidad, escapa los datos y respeta `-o ./informe`.
+- `scan_orchestrator.py` y `vulns_check.py`: un escáner que falla sale como `error` y, sin escáneres, no se concluye «sin candidatos». `debsums` ya informa de los ficheros cambiados.
+- `forense_collector.py` recoge los intentos de acceso de OpenSSH 9.8 y posteriores, con fecha ISO y avisando si recorta. `harden_plan.py` incluye la falta de firewall.
+- `project-status`: un `.env` ignorado por git ya no pone el semáforo en rojo, solo cuenta la última ejecución de cada workflow, y los `*.pyc`, `*.so` y similares versionados se detectan. Una tubería o un manifiesto que no es UTF-8 ya no detienen el escaneo.
+- `web-compliance`: `Disallow: /` para un bot concreto no cuenta como bloqueo total; un `<label>` que envuelve su campo vale; el texto de `<script>` y `<style>` no cuenta como contenido; se lee `@graph` en JSON-LD.
+
+### Changed
+
+- Tests de F5, segunda parte ([plan](tasks/plan-tests-unitarios.md)): scripts de `local-maintenance`, `local-security`, `project-status` y `web-compliance`.
+
 ## [12.10.4] - 2026-12-22
 
 ### Security

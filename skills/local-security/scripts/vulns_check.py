@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -41,7 +42,9 @@ def run_cmd(cmd: str, timeout: int = 120) -> tuple[int, str]:
             stderr=subprocess.DEVNULL,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env={**os.environ, "LC_ALL": "C.UTF-8"},
         )
         return proc.returncode, proc.stdout
     except (subprocess.TimeoutExpired, OSError) as exc:
@@ -57,12 +60,12 @@ def has_network() -> bool:
 def check_apt() -> dict[str, Any]:
     if which("apt") is None:
         return {"status": "skip", "reason": "apt no disponible"}
-    _, out = run_cmd(
-        "apt list --upgradable 2>/dev/null | grep -vE '^(Listing|Listando)'",
-        timeout=120,
-    )
-    lines = [ln for ln in out.splitlines() if ln.strip()]
-    sec = [ln for ln in lines if "-security" in ln or "security" in ln.lower()]
+    rc, out = run_cmd("apt list --upgradable 2>/dev/null", timeout=120)
+    if rc != 0:
+        return {"status": "error", "reason": f"apt list fallo (rc={rc})"}
+    # "paquete/origen,origen versión …": la cabecera no lleva barra.
+    lines = [ln for ln in out.splitlines() if "/" in ln.split(" ", 1)[0]]
+    sec = [ln for ln in lines if "security" in ln.split(" ", 1)[0].partition("/")[2].lower()]
     return {
         "status": "ok",
         "upgradable": len(lines),
@@ -74,7 +77,9 @@ def check_apt() -> dict[str, Any]:
 def check_snap() -> dict[str, Any]:
     if which("snap") is None:
         return {"status": "skip", "reason": "snap no instalado"}
-    _, out = run_cmd("snap refresh --list 2>/dev/null", timeout=120)
+    rc, out = run_cmd("snap refresh --list 2>/dev/null", timeout=120)
+    if rc != 0:
+        return {"status": "error", "reason": f"snap refresh --list fallo (rc={rc})"}
     lines = [ln for ln in out.splitlines() if ln.strip()]
     return {
         "status": "ok",
@@ -86,7 +91,9 @@ def check_snap() -> dict[str, Any]:
 def check_flatpak() -> dict[str, Any]:
     if which("flatpak") is None:
         return {"status": "skip", "reason": "flatpak no instalado"}
-    _, out = run_cmd("flatpak remote-ls --updates 2>/dev/null", timeout=120)
+    rc, out = run_cmd("flatpak remote-ls --updates 2>/dev/null", timeout=120)
+    if rc != 0:
+        return {"status": "error", "reason": f"flatpak remote-ls fallo (rc={rc})"}
     lines = [ln for ln in out.splitlines() if ln.strip()]
     return {"status": "ok", "pending": len(lines), "sample": lines[:10]}
 
@@ -110,8 +117,11 @@ def main(argv: list[str] | None = None) -> int:
     total = sum(
         int(v.get("security", v.get("pending", 0)) or 0) for v in result["sources"].values() if isinstance(v, dict)
     )
-    result["summary"] = {"pending_security_signals": total, "degraded": not online}
+    checked = [name for name, source in result["sources"].items() if source["status"] == "ok"]
+    result["summary"] = {"pending_security_signals": total, "degraded": not online, "checked": checked}
     print(f"vulns: {total} senales pendientes (degradado={not online})")
+    if not checked:
+        print("AVISO: ninguna fuente comprobada — 0 senales no significa sistema al dia")
 
     if args.json:
         try:

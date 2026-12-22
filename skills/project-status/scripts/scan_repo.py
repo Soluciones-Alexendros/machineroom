@@ -333,8 +333,8 @@ MAX_HASH_BYTES = 10 * 1024 * 1024
 LARGE_FILE_BYTES = 1 * 1024 * 1024
 
 TRACKED_ARTIFACT_RE = re.compile(
-    r"(^|/)(node_modules/|__pycache__/|\.venv/|venv/|\.env$|\.env\.|"
-    r"\.pyc$|\.pyo$|\.class$|\.o$|\.so$|\.dylib$)",
+    r"(^|/)(node_modules/|__pycache__/|\.venv/|venv/|\.env$|\.env\.)|"
+    r"\.(pyc|pyo|class|o|so|dylib)$",
     re.IGNORECASE,
 )
 
@@ -375,7 +375,10 @@ def iter_files(root: str) -> Iterator[str]:
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if not should_ignore_dirname(d))
         for fname in sorted(filenames):
-            yield os.path.join(dirpath, fname)
+            path = os.path.join(dirpath, fname)
+            # Abrir una tubería o un socket dejaría el escaneo esperando.
+            if os.path.isfile(path) or os.path.islink(path):
+                yield path
 
 
 def rel(root: str, path: str) -> str:
@@ -664,6 +667,10 @@ def _collect_duplicates(ctx: _ScanCtx) -> None:
 
 def _build_summary(ctx: _ScanCtx, root: str) -> None:
     report = ctx.report
+    # Un .env local ignorado por git es lo correcto: solo alarma el versionado.
+    tracked = tracked_files(root)
+    if tracked is not None:
+        report["env_versionados"] = [env for env in report["env_versionados"] if env in set(tracked)]
     report["tests"]["directorios_test"] = sorted(ctx.test_dirs)
     report["lenguajes"] = {
         lang: {"ficheros": ctx.lang_files[lang], "bytes": ctx.lang_bytes[lang]}
@@ -729,7 +736,7 @@ def _package_json_findings(root: str) -> list[str]:
                 for dep, ver in (data.get(section) or {}).items():
                     if version_is_unpinned(str(ver)):
                         findings.append(f"{rel_pkg}: dependencia sin fijar '{dep}': '{ver}' ({section})")
-        except (json.JSONDecodeError, OSError) as exc:
+        except (ValueError, AttributeError, OSError) as exc:
             findings.append(f"{rel_pkg}: no se pudo parsear ({exc})")
     return findings
 
@@ -748,7 +755,7 @@ def _requirements_findings(root: str) -> list[str]:
         return []
     findings: list[str] = []
     try:
-        with open(req, encoding="utf-8") as fh:
+        with open(req, encoding="utf-8", errors="replace") as fh:
             for i, line in enumerate(fh, 1):
                 if pip_line_unpinned(line):
                     findings.append(f"requirements.txt:{i}: dependencia sin versión: '{line.strip()}'")
@@ -763,7 +770,7 @@ def _pyproject_findings(root: str) -> list[str]:
         return []
     findings: list[str] = []
     try:
-        with open(pyproject, encoding="utf-8") as fh:
+        with open(pyproject, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         # Detección ligera sin tomllib (compat Python <3.11): * o latest en deps
         for m in re.finditer(
@@ -782,7 +789,7 @@ def _cargo_findings(root: str) -> list[str]:
         return []
     findings: list[str] = []
     try:
-        with open(cargo, encoding="utf-8") as fh:
+        with open(cargo, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         for m in re.finditer(
             r"""^\s*([A-Za-z0-9_\-]+)\s*=\s*["'](\*|latest)["']""",
@@ -801,7 +808,7 @@ def _gomod_findings(root: str) -> list[str]:
         return []
     findings: list[str] = []
     try:
-        with open(gomod, encoding="utf-8") as fh:
+        with open(gomod, encoding="utf-8", errors="replace") as fh:
             for i, raw in enumerate(fh, 1):
                 line = raw.strip()
                 if line.startswith("require") or line.startswith("//") or not line:
@@ -833,25 +840,29 @@ def check_dependency_health(root: str) -> list[str]:
     return findings
 
 
-def check_tracked_artifacts(root: str) -> list[str]:
-    """Si hay .git, listar artefactos típicamente no versionables ya trackeados."""
-    git_dir = os.path.join(root, ".git")
-    if not os.path.isdir(git_dir):
-        return []
+def tracked_files(root: str) -> list[str] | None:
+    """Ficheros que git versiona bajo `root`; None si no es un repositorio git."""
+    # En un worktree o submódulo `.git` es un fichero, no un directorio.
+    if not os.path.exists(os.path.join(root, ".git")):
+        return None
     try:
         out = subprocess.run(
-            ["git", "-C", root, "ls-files"],
+            ["git", "-C", root, "ls-files", "-z"],
             capture_output=True,
-            text=True,
             timeout=30,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return []
+        return None
     if out.returncode != 0:
-        return []
+        return None
+    return [path for path in out.stdout.decode("utf-8", "surrogateescape").split("\0") if path]
+
+
+def check_tracked_artifacts(root: str) -> list[str]:
+    """Si hay .git, listar artefactos típicamente no versionables ya trackeados."""
     findings: list[str] = []
-    for path in out.stdout.splitlines():
+    for path in tracked_files(root) or []:
         if TRACKED_ARTIFACT_RE.search(path):
             # .env.example no es artefacto peligroso
             base = os.path.basename(path)

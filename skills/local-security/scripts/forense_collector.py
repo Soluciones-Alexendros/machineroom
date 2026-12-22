@@ -15,6 +15,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -22,6 +25,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 logger = logging.getLogger("seguridad.forense")
+
+# Ventanas que entiende `ausearch -ts`: una palabra clave o fecha (y hora).
+AUSEARCH_WINDOW = re.compile(
+    r"now|recent|this-hour|boot|today|yesterday|this-week|week-ago|this-month|this-year|checkpoint"
+    r"|\d{1,2}/\d{1,2}/\d{2}( \d{2}:\d{2}(:\d{2})?)?|\d{2}:\d{2}(:\d{2})?"
+)
 
 RECIPES = ("auth", "sudo", "apparmor", "watch-key", "pid", "timeline")
 
@@ -46,7 +55,9 @@ def run_cmd(cmd: str, timeout: int = 120) -> str:
             stderr=subprocess.DEVNULL,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env={**os.environ, "LC_ALL": "C.UTF-8"},
         )
         return proc.stdout
     except (subprocess.TimeoutExpired, OSError):
@@ -57,90 +68,63 @@ def utcnow() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def collect_auth(since: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    out = run_cmd(
-        f"journalctl _COMM=sshd --since \"{since}\" --no-pager 2>/dev/null | grep -iE 'failed|accepted' | head -50"
-    )
-    for line in out.splitlines():
-        if line.strip():
-            events.append(
-                {
-                    "ts": line[:15],
-                    "source": "journalctl:sshd",
-                    "summary": line.strip()[:300],
-                }
-            )
-    out = run_cmd("last -f /var/log/wtmp 2>/dev/null | head -20")
-    for line in out.splitlines():
-        if line.strip():
-            events.append({"ts": "", "source": "last:wtmp", "summary": line.strip()[:300]})
+def _events(output: str, source: str, limit: int, dated: bool = False) -> list[dict[str, Any]]:
+    """Una entrada por línea; si hay más de `limit`, conserva las últimas y lo dice."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    events = [
+        {"ts": line.split()[0] if dated else "", "source": source, "summary": line[:300]} for line in lines[-limit:]
+    ]
+    if len(lines) > limit:
+        events.append({"ts": "", "source": source, "summary": f"recortado: {len(lines) - limit} lineas anteriores"})
     return events
+
+
+def _journal(match: str, since: str) -> str:
+    """Journal con fecha ISO: se ordena bien y no depende del idioma."""
+    if which("journalctl") is None:
+        return ""
+    return run_cmd(f"journalctl -q -o short-iso {match} --since {shlex.quote(since)} --no-pager 2>/dev/null")
+
+
+def _matching(output: str, pattern: str) -> str:
+    return "\n".join(line for line in output.splitlines() if re.search(pattern, line, re.IGNORECASE))
+
+
+def _ausearch(query: str, since: str) -> tuple[str, list[dict[str, Any]]]:
+    """Salida de ausearch, o el motivo por el que no se pudo consultar."""
+    if which("ausearch") is None:
+        return "", [{"ts": "", "source": "ausearch", "summary": "ausearch no disponible"}]
+    if not AUSEARCH_WINDOW.fullmatch(since):
+        summary = f"ausearch no admite la ventana {since!r}: usar today, recent o MM/DD/AA"
+        return "", [{"ts": "", "source": "ausearch", "summary": summary}]
+    return run_cmd(f"ausearch {query} -ts {since} 2>/dev/null"), []
+
+
+def collect_auth(since: str) -> list[dict[str, Any]]:
+    # Desde OpenSSH 9.8 los intentos los registra sshd-session, no sshd.
+    out = _journal("_COMM=sshd _COMM=sshd-session _COMM=sshd-auth", since)
+    events = _events(_matching(out, "failed|accepted|invalid user"), "journalctl:sshd", 50, dated=True)
+    return events + _events(run_cmd("last -n 20 -f /var/log/wtmp 2>/dev/null"), "last:wtmp", 20)
 
 
 def collect_sudo(since: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    out = run_cmd(
-        f"journalctl _COMM=sudo --since \"{since}\" --no-pager 2>/dev/null | grep -E 'COMMAND|user' | head -50"
-    )
-    for line in out.splitlines():
-        if line.strip():
-            events.append(
-                {
-                    "ts": line[:15],
-                    "source": "journalctl:sudo",
-                    "summary": line.strip()[:300],
-                }
-            )
-    return events
+    return _events(_matching(_journal("_COMM=sudo", since), "COMMAND|user"), "journalctl:sudo", 50, dated=True)
 
 
 def collect_apparmor(since: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    if which("ausearch") is None:
-        return [{"ts": "", "source": "ausearch", "summary": "ausearch no disponible"}]
-    out = run_cmd(f"ausearch -m avc -ts {since} 2>/dev/null | grep 'apparmor=\"DENIED\"' | head -30")
-    for line in out.splitlines():
-        if line.strip():
-            events.append({"ts": "", "source": "ausearch:avc", "summary": line.strip()[:300]})
-    return events
+    out, problem = _ausearch("-m avc", since)
+    return problem or _events(_matching(out, 'apparmor="DENIED"'), "ausearch:avc", 30)
 
 
 def collect_watch_key(key: str, since: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    if which("ausearch") is None:
-        return [{"ts": "", "source": "ausearch", "summary": "ausearch no disponible"}]
-    out = run_cmd(f"ausearch -k {key} -ts {since} 2>/dev/null | head -30")
-    for line in out.splitlines():
-        if line.strip():
-            events.append({"ts": "", "source": f"ausearch:{key}", "summary": line.strip()[:300]})
-    return events
+    out, problem = _ausearch(f"-k {shlex.quote(key)}", since)
+    return problem or _events(out, f"ausearch:{key}", 30)
 
 
 def collect_pid(pid: str, since: str) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    if which("ausearch") is not None:
-        out = run_cmd(f"ausearch -p {pid} -ts {since} 2>/dev/null | head -20")
-        for line in out.splitlines():
-            if line.strip():
-                events.append(
-                    {
-                        "ts": "",
-                        "source": f"ausearch:pid:{pid}",
-                        "summary": line.strip()[:300],
-                    }
-                )
-    out = run_cmd(f'journalctl _PID={pid} --since "{since}" --no-pager 2>/dev/null | head -20')
-    for line in out.splitlines():
-        if line.strip():
-            events.append(
-                {
-                    "ts": line[:15],
-                    "source": f"journalctl:pid:{pid}",
-                    "summary": line.strip()[:300],
-                }
-            )
-    return events
+    out, problem = _ausearch(f"-p {shlex.quote(pid)}", since)
+    events = problem or _events(out, f"ausearch:pid:{pid}", 20)
+    return events + _events(_journal(shlex.quote(f"_PID={pid}"), since), f"journalctl:pid:{pid}", 20, dated=True)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -170,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.recipe == "watch-key":
         events += collect_watch_key(args.key, args.since)
     if args.recipe == "pid":
-        if not args.pid:
+        if not re.fullmatch(r"[1-9][0-9]*", args.pid):
             print("receta pid requiere --pid N", file=sys.stderr)
             return 2
         events += collect_pid(args.pid, "today" if args.since == "today" else args.since)

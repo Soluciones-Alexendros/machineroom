@@ -15,7 +15,7 @@ import socket
 import sys
 from dataclasses import dataclass, field
 
-from common import SKILL_VERSION, run, utcnow_iso
+from common import SKILL_VERSION, mantenimiento_state_root, run, utcnow_iso
 
 logger = logging.getLogger("mantenimiento.session_logger")
 
@@ -53,11 +53,12 @@ def _ensure_log_dir() -> None:
         os.makedirs(_STATE.log_dir, exist_ok=True)
     except OSError as exc:
         logger.warning(
-            "no se pudo crear LOG_DIR=%r (%s); usando fallback /tmp",
+            "no se pudo crear LOG_DIR=%r (%s); se usa el directorio de estado del usuario",
             _STATE.log_dir,
             exc,
         )
-        _STATE.log_dir = "/tmp/mantenimiento-linux/logs"
+        # Nunca /tmp: con una ruta fija, otro usuario podría dejar ahí un enlace.
+        _STATE.log_dir = str(mantenimiento_state_root() / "logs")
         try:
             os.makedirs(_STATE.log_dir, exist_ok=True)
         except OSError as exc2:
@@ -105,6 +106,11 @@ def init_log() -> None:
         raise
 
 
+def _one_line(text: str) -> str:
+    """Un salto de línea no puede abrir otra entrada en el registro."""
+    return text.replace("\r", "\\r").replace("\n", "\\n")
+
+
 def log_event(
     type_: str = "INFO",
     risk_level: str = "R0",
@@ -114,11 +120,11 @@ def log_event(
 ) -> None:
     _ensure_log_dir()
     timestamp = utcnow_iso()
-    lines = [f"[{timestamp}] [{type_}] [{risk_level}] {status}"]
+    lines = [f"[{timestamp}] [{type_}] [{risk_level}] {_one_line(status)}"]
     if command:
-        lines.append(f"  COMMAND: {command}")
+        lines.append(f"  COMMAND: {_one_line(command)}")
     if details:
-        lines.append(f"  DETAILS: {details}")
+        lines.append(f"  DETAILS: {_one_line(details)}")
     lines.append("")
     try:
         with open(_STATE.log_file, "a", encoding="utf-8") as fh:
@@ -181,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
         _STATE.log_dir = args.log_dir
     if args.session_id:
         _STATE.session_id = args.session_id
+    if os.path.basename(_STATE.session_id) != _STATE.session_id or _STATE.session_id in (".", ".."):
+        logger.error("session-id inválido: %r", _STATE.session_id)
+        return 2
     try:
         init_log()
     except OSError:

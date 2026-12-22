@@ -24,6 +24,8 @@ MIN_FIELDS = 2
 MAX_AUTHTRIES = 4
 MIN_MANUAL_LEVEL = 2
 
+FIREWALLS = ("ufw", "nftables", "iptables", "firewalld")
+
 logger = logging.getLogger("seguridad.harden_plan")
 
 DEFAULT_BASELINE = os.path.join(
@@ -50,7 +52,9 @@ def run_cmd(cmd: str, timeout: int = 10) -> str:
             stderr=subprocess.DEVNULL,
             timeout=timeout,
             text=True,
+            errors="replace",
             check=False,
+            env={**os.environ, "LC_ALL": "C.UTF-8"},
         )
         return proc.stdout
     except (subprocess.TimeoutExpired, OSError):
@@ -65,14 +69,22 @@ def parse_control_ids(baseline_path: str) -> list[str]:
     except OSError as exc:
         logger.error("no se pudo leer baseline %r: %s", baseline_path, exc)
         return []
-    ids = re.findall(r"\b(SSH|FW|FS|AU|KR|UA|SD|CR)-\d{2}\b", text)
-    # re.findall con grupos devuelve solo el grupo; rehacer sin grupos:
     ids = re.findall(r"\b(?:SSH|FW|FS|AU|KR|UA|SD|CR)-\d{2}\b", text)
     seen: list[str] = []
     for cid in ids:
         if cid not in seen:
             seen.append(cid)
     return seen
+
+
+def parse_control_names(baseline_path: str) -> list[str]:
+    """Claves sysctl que el baseline nombra: ahi cada una cuelga de un ID KR-NN."""
+    try:
+        with open(baseline_path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return []
+    return [name for name in DESIRED if "." in name and f"`{name}`" in text]
 
 
 def probe_current() -> dict[str, Any]:
@@ -97,7 +109,7 @@ def probe_current() -> dict[str, Any]:
         "fs.protected_symlinks",
     ):
         state[key] = run_cmd(f"sysctl -n {key} 2>/dev/null", timeout=5).strip() or "?"
-    for unit in ("ufw", "nftables", "firewalld", "auditd"):
+    for unit in (*FIREWALLS, "auditd"):
         rc = run_cmd(f"systemctl is-active {unit} 2>/dev/null", timeout=10).strip()
         state[f"svc:{unit}"] = rc or "unknown"
     state["journald_storage"] = (
@@ -149,10 +161,24 @@ def build_plan(level: int, baseline_ids: list[str], current: dict[str, Any]) -> 
                 "severity": prio,
                 "current": got,
                 "desired": want,
-                "diff": f"{got} -> {want}",
+                "diff": f"{'sin verificar' if got == '?' else got} -> {want}",
                 "risk": RISK.get(ctrl, "R1"),
                 "rollback": ROLLBACK.get(family, ROLLBACK["sysctl"]),
                 "in_baseline": ctrl in baseline_ids,
+            }
+        )
+    firewall = {unit: current.get(f"svc:{unit}", "unknown") for unit in FIREWALLS}
+    if "active" not in firewall.values():
+        plan.append(
+            {
+                "control": "FW-01",
+                "severity": "P0",
+                "current": ", ".join(f"{unit}={state}" for unit, state in firewall.items()),
+                "desired": "un firewall activo",
+                "diff": "ninguno activo -> uno activo",
+                "risk": "R2",
+                "rollback": ROLLBACK["firewall"],
+                "in_baseline": "FW-01" in baseline_ids,
             }
         )
     # Controles de nivel 2/3 no probados aqui: se listan como pendientes de revision manual
@@ -210,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("baseline sin IDs o ilegible: %r", args.baseline)
         return 1
     current = probe_current()
-    plan = build_plan(args.level, ids, current)
+    plan = build_plan(args.level, ids + parse_control_names(args.baseline), current)
     print(f"harden_plan: nivel {args.level}, {len(ids)} controles en baseline, {len(plan)} gaps")
 
     if args.json:

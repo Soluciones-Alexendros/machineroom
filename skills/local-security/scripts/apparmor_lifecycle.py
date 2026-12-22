@@ -23,6 +23,8 @@ import argparse
 import json
 import logging
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -31,6 +33,8 @@ from typing import Any
 
 logger = logging.getLogger("seguridad.apparmor")
 
+# Fichero directo de /etc/apparmor.d: sin separadores ni sintaxis de shell.
+PROFILE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*")
 STAGES = ("genprof", "complain", "soak", "logprof", "enforce")
 DEFAULT_STATE = os.path.expanduser("~/.local/share/system-security/apparmor-lifecycle.json")
 
@@ -78,13 +82,18 @@ def validate_logprof_parseable(profile: str) -> bool:
         return False
     try:
         proc = subprocess.run(
-            ["sh", "-c", "echo F | aa-logprof -f /etc/apparmor.d/" + profile],
+            ["aa-logprof"],
+            input="F\n",
             capture_output=True,
             timeout=30,
             text=True,
             check=False,
         )
-        return "skipping unparseable" not in (proc.stdout + proc.stderr).lower()
+        # Un perfil ilegible se anuncia por su ruta; los demás no son asunto suyo.
+        return not any(
+            "skipping unparseable" in line.lower() and re.search(rf"/{re.escape(profile)}(?![\w.+-])", line)
+            for line in (proc.stdout + proc.stderr).splitlines()
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
 
@@ -97,6 +106,12 @@ def cmd_status(state: dict[str, Any]) -> int:
     for name, info in profiles.items():
         print(f"{name}: etapa={info.get('stage', '?')} soak_desde={info.get('soak_since', '-')}")
     return 0
+
+
+def _genprof_command(profile: str, binary: str) -> str:
+    # aa-genprof recibe el programa, no el nombre del perfil.
+    target = shlex.quote(binary) if binary else f"<ruta del binario de {profile}>"
+    return f"aa-genprof {target}  # o aa-autodep; ruta resuelta con readlink -f (playbook §5)"
 
 
 def advance(state_path: str, profile: str, stage: str, days: int = 0, execute: bool = False) -> int:
@@ -129,11 +144,11 @@ def advance(state_path: str, profile: str, stage: str, days: int = 0, execute: b
         info["stage"] = stage
     else:
         cmds = {
-            "genprof": f"aa-genprof {profile}  # o aa-autodep; ruta resuelta con readlink -f (playbook §5)",
             "complain": f"aa-complain /etc/apparmor.d/{profile}",
-            "logprof": f"aa-logprof -f /etc/apparmor.d/{profile}",
+            "logprof": "aa-logprof",
         }
-        print(cmds.get(stage, stage))
+        if stage in cmds:
+            print(cmds[stage])
         info["stage"] = stage
     info["updated"] = utcnow()
     if not save_state(state_path, state):
@@ -173,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
     _setup_logging(args.verbose)
     if args.command == "status":
         return cmd_status(load_state(args.state))
+    if not PROFILE_NAME.fullmatch(args.profile):
+        print(f"nombre de perfil no valido: {args.profile!r}", file=sys.stderr)
+        return 2
+    if args.command == "genprof":
+        print(_genprof_command(args.profile, args.binary))
     days = getattr(args, "days", 0) or 0
     execute = getattr(args, "execute", False)
     return advance(args.state, args.profile, args.command, days=days, execute=execute)

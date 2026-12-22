@@ -79,7 +79,7 @@ def test_cross_validate_golden() -> None:
     }
     cv = scan_orchestrator.cross_validate(res)
     assert len(cv["indeterminados"]) == EXPECTED_INDETERMINADOS and cv["validados"] == []
-    cv2 = scan_orchestrator.cross_validate({"rkhunter": {}, "debsums": {}, "aide": {}})
+    cv2 = scan_orchestrator.cross_validate({"rkhunter": {"status": "ok"}, "debsums": {"status": "ok"}})
     assert cv2["descartados"] != []
 
 
@@ -196,7 +196,7 @@ def test_vulns_check_apt_skip() -> None:
 def test_vulns_check_apt_ok() -> None:
     with (
         patch("vulns_check.which", return_value="/usr/bin/apt"),
-        patch("vulns_check.run_cmd", return_value=(0, "pkg1/security\npkg2\n")),
+        patch("vulns_check.run_cmd", return_value=(0, "Listing...\npkg1/noble-security 1\npkg2/noble 2\n")),
     ):
         result = vulns_check.check_apt()
         assert result["status"] == "ok"
@@ -292,14 +292,14 @@ def test_scan_run_cmd_timeout() -> None:
         side_effect=subprocess.TimeoutExpired("cmd", 10),
     ):
         rc, out = scan_orchestrator.run_cmd("sleep 100", timeout=1)
-        assert rc == 1
+        assert rc == scan_orchestrator.RC_NOT_RUN
         assert out == ""
 
 
 def test_scan_run_cmd_oserror() -> None:
     with patch("scan_orchestrator.subprocess.run", side_effect=OSError("fail")):
         rc, out = scan_orchestrator.run_cmd("badcmd", timeout=1)
-        assert rc == 1
+        assert rc == scan_orchestrator.RC_NOT_RUN
         assert out == ""
 
 
@@ -356,9 +356,12 @@ def test_scan_lynis_skip() -> None:
         assert result["status"] == "skip"
 
 
-def test_scan_cross_validate_no_undetermined() -> None:
-    cv = scan_orchestrator.cross_validate({})
-    assert cv["descartados"] != []
+def test_scan_cross_validate_sin_escaneres_no_concluye() -> None:
+    skipped = {name: {"status": "skip"} for name in ("rkhunter", "aide", "debsums")}
+    for results in ({}, skipped):
+        cv = scan_orchestrator.cross_validate(results)
+        assert cv["descartados"] == []
+        assert "no hay conclusion" in cv["indeterminados"][0]
 
 
 def test_scan_cross_validate_rkhunter_warnings() -> None:
