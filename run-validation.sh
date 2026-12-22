@@ -168,10 +168,26 @@ if [ "$FULL" = 1 ]; then
     echo "[8f] not_run: cargo not found (preflight should have caught this)"
   fi
 
+  echo "[8g] Registered sandbox guest (bubblewrap + Landlock)"
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "[8g] not_run: cargo not found (preflight should have caught this)"
+  elif ! bwrap --unshare-user --unshare-net --disable-userns --ro-bind / / true 2>/dev/null; then
+    echo "[8g] not_run: bubblewrap cannot create user namespaces here"
+  else
+    cargo test --locked --quiet --manifest-path runtime/Cargo.toml --test registered_guest -- --ignored
+  fi
+
   echo "[9] Bash syntax (scripts/ + run-validation.sh)"
   while IFS= read -r -d '' f; do
     bash -n "$f"
   done < <(find scripts skills tools -name '*.sh' -print0 2>/dev/null; printf '%s\0' run-validation.sh)
+
+  echo "[9b] Shell scripts (bats)"
+  if [ -x node_modules/.bin/bats ]; then
+    node_modules/.bin/bats scripts/tests/shell
+  else
+    echo "[9b] not_run: bats not installed (npm ci)"
+  fi
 fi
 
 echo "=== All checks passed ==="

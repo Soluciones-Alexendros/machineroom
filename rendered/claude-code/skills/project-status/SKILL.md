@@ -19,7 +19,7 @@ metadata:
     - branch-cleanup
   language: "en"
   type: "orchestrator"
-  version: "10.0.4"
+  version: "10.0.5"
 ---
 
 # Project Status

@@ -929,4 +929,27 @@ mod tests {
         .unwrap();
         assert!(std::net::UdpSocket::bind("127.0.0.1:0").is_ok());
     }
+
+    // Landlock domains also bind to the calling thread.
+    #[test]
+    fn file_filter_leaves_only_the_workspace_and_system_tools() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret"), b"synthetic").unwrap();
+        let (inside, secret) = (workspace.path().to_owned(), outside.path().join("secret"));
+        std::thread::spawn(move || {
+            restrict_files(&File::open(&inside).unwrap()).unwrap();
+            fs::write(inside.join("result"), b"ok").unwrap();
+            assert!(Command::new("/usr/bin/true").status().unwrap().success());
+            for denied in [fs::read(&secret).map(drop), fs::write(&secret, b"changed")] {
+                assert_eq!(denied.unwrap_err().raw_os_error(), Some(libc::EACCES));
+            }
+        })
+        .join()
+        .unwrap();
+        assert_eq!(
+            fs::read(outside.path().join("secret")).unwrap(),
+            b"synthetic"
+        );
+    }
 }

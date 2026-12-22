@@ -20,7 +20,7 @@ metadata:
     - cve
   language: "en"
   type: "atomic"
-  version: "8.0.4"
+  version: "8.0.5"
 ---
 
 # Local Security

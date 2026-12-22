@@ -17,7 +17,7 @@ metadata:
     - tech-debt
   language: "en"
   type: "audit"
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # Project Definition of Done

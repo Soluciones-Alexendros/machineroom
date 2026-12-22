@@ -6,6 +6,22 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.10.6] - 2026-12-22
+
+### Fixed
+
+- `postura_seguridad.sh`: `lockdown` daba todos los modos del kernel y no el activo; `sshd` salía `inactivo` siempre en Arch, donde la unidad no se llama `ssh`; una unidad parada o fallida salía como `?`; «No rules» de auditd contaba como una regla; `ufw` sin instalar salía `sin sudo`, y `--json` perdía líneas de `aa-status`. Landlock se lee ahora de la lista de módulos activos.
+- `gate-husky.sh`: el `pre-commit` que instala solo llama a los scripts que declara `package.json`; antes llamaba siempre a `typecheck` y `test`, y sin ellos fallaban todos los commits. Reconoce `bun.lock`.
+- `dep-health.sh` y `complexity-and-dup.sh`: si falta la herramienta o `npm audit` devuelve un error, sale `not_run`; antes, sección vacía o «High/Critical: 0». Ya no se descarga ESLint si el proyecto no lo tiene.
+- `scripts/coverage.sh`: si los tests de Python fallan, ya no queda informe de cobertura y el carril sale `not_run`.
+- `scripts/smoke.sh`: un manifiesto ilegible o sin versión ya no da `OK`.
+- `scripts/diagrams.sh`: no borra el clon que se indique en `ARCHIFY_DIR` si está en otro commit; para con un error. Un catálogo ilegible también para antes de clonar.
+- `scripts/package-standalone-skill.sh`: una opción sin valor da un error claro y se copian los documentos citados con comillas en el nombre.
+
+### Changed
+
+- Tests de F5, tercera parte ([plan](tasks/plan-tests-unitarios.md)): 50 tests de los scripts de shell con `bats` (`make test-shell`, dependencia de desarrollo nueva) y 6 del invitado del sandbox con bubblewrap real. `run-validation.sh` lanza ambos y dice `not_run` si falta la herramienta.
+
 ## [12.10.5] - 2026-12-22
 
 ### Security

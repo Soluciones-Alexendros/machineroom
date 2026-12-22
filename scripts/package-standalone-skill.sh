@@ -11,8 +11,14 @@ DRY_RUN=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --skill) SKILL="${2:-}"; shift 2 ;;
-    --dest) DEST_ROOT="${2:-}"; shift 2 ;;
+    --skill|--dest)
+      if [ -z "${2:-}" ]; then
+        echo "ERROR: $1 needs a value" >&2
+        exit 2
+      fi
+      if [ "$1" = --skill ]; then SKILL="$2"; else DEST_ROOT="$2"; fi
+      shift 2
+      ;;
     --dry-run) DRY_RUN=1; shift ;;
     --help|-h)
       echo "Usage: bash scripts/package-standalone-skill.sh --skill NAME [--dest DIR] [--dry-run]"
@@ -99,7 +105,7 @@ while IFS= read -r -d '' md; do
       http://*|https://*|mailto:*|\#*) continue ;;
     esac
     target="${target%%\#*}"
-    resolved=$(python3 -c "from pathlib import Path; print((Path('$SKILL_SRC')/'$dir_md'/'$target').resolve())" 2>/dev/null || true)
+    resolved=$(python3 -c 'import sys; from pathlib import Path; print(Path(*sys.argv[1:]).resolve())' "$SKILL_SRC" "$dir_md" "$target" 2>/dev/null || true)
     [ -z "$resolved" ] && continue
     case "$resolved" in
       "$ROOT"/docs/*|"$ROOT"/templates/product/*) ;;

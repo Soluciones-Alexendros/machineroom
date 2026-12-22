@@ -264,9 +264,7 @@ Resultado: `tools/execution` queda entre 97% y 100% de líneas y entre 93% y 100
 `runtime/tests/deny_list_parity.rs`. Los tests sacaron a la luz los fallos que enumera el
 CHANGELOG de la 12.10.1, el más grave en `risk_gate.py`.
 
-Pendiente, para F5: `registered.rs` (66%), `registered/toolchain.rs` (73%) y `sandbox.rs` (76%) no
-llegan al objetivo. Lo que falta corre dentro de bubblewrap con un scope de systemd, y hoy solo lo
-ejecuta `scripts/tests/test_toolchain_scope.sh`, que necesita el binario estático.
+`registered.rs`, `registered/toolchain.rs` y `sandbox.rs` se completan en F5.
 
 `risk_gate.py` clasifica cada orden encadenada por separado, por decisión del operador
 (2026-12-21). Su regla R1 para `rm` en `/tmp/` nunca se aplica a `rm -rf /tmp/x`, que es R3: es una
@@ -338,14 +336,21 @@ Resultado: los módulos del grupo C quedan entre 91% y 100% de líneas, salvo
   dependencia nueva. Quedan sin cubrir el pegamento de ventana (`lib.rs`, `main.rs` y la
   construcción de la bandeja en `tray.rs`).
 
-### F5. Grupos E, F y G: validadores, scripts de skill y shell — en curso
+### F5. Grupos E, F y G: validadores, scripts de skill y shell — hecho (v12.10.6)
 
 Primera parte hecha (v12.10.4): `tools/validate`, `skill-index`, `skill-router`, `readiness` y
 `native_hook.py`.
 
 Segunda parte hecha (v12.10.5): los scripts Python de `local-maintenance`, `local-security`,
-`project-status` y `web-compliance`. Quedan el shell (`bats-core` pide visto bueno del operador) y lo
-que F1 dejó pendiente de bubblewrap.
+`project-status` y `web-compliance`.
+
+Tercera parte hecha (v12.10.6): `bats-core` (aprobado por el operador, 2026-12-22) sobre los scripts
+de shell de producto, en `scripts/tests/shell/`, y los tests de `registered.rs`, `toolchain.rs` y
+`sandbox.rs`. El código que corre dentro de bubblewrap lo prueba `runtime/tests/registered_guest.rs`,
+pero `llvm-cov` no lo cuenta porque el invitado no puede escribir su perfil fuera del sandbox: por
+eso `registered.rs` (72%) y `toolchain.rs` (78%) siguen por debajo del objetivo. Fuera:
+`scripts/rename-skills.sh`, una migración ya hecha que cita un script que no existe. La CI no lanza
+`bats` hasta que se aplique el punto 5 de la sección 9.
 
 - `tools/validate/*`: un fixture mínimo de repo por validador con un caso que pase y uno por
   cada regla que falle (`hygiene`, `skill_spec`, `release_coherence`, `contract_parity`,
@@ -435,7 +440,8 @@ No se tocan `.github/workflows/**` en este plan. Cambios propuestos para ese hil
 3. `cargo llvm-cov` en el job del runtime (hoy solo `cargo test` en musl), con el informe
    comparado por el mismo ratchet.
 4. Job semanal (no bloqueante) de pruebas de mutación del grupo A (F6).
-5. `bats` en el job de gates junto a `shellcheck`, si el operador aprueba la dependencia.
+5. `bats` en el job de gates junto a `shellcheck` (dependencia aprobada): `npm ci` y
+   `make test-shell`.
 
 Ninguno de estos jobs puede marcar PASS si su herramienta falta: sale `not_run` con código 3,
 como el resto de carriles del repo.

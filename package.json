@@ -1,6 +1,6 @@
 {
   "name": "machineroom",
-  "version": "12.10.5",
+  "version": "12.10.6",
   "description": "Machineroom — agentic pipeline: spec → schemas/tests → code → validate → integrate → declarative status",
   "private": true,
   "keywords": [
@@ -17,6 +17,7 @@
     "format:check": "prettier --config config/prettierrc.json --check ."
   },
   "devDependencies": {
+    "bats": "^1.13.0",
     "prettier": "^3.3.3"
   }
 }

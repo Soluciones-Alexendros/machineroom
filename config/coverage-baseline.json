@@ -668,9 +668,9 @@
       "regions": 89.92
     },
     "runtime/src/registered.rs": {
-      "functions": 89.29,
-      "lines": 66.24,
-      "regions": 62.93
+      "functions": 89.65,
+      "lines": 71.6,
+      "regions": 68.5
     },
     "runtime/src/registered/artifacts.rs": {
       "functions": 91.67,
@@ -698,9 +698,9 @@
       "regions": 91.17
     },
     "runtime/src/registered/toolchain.rs": {
-      "functions": 94.44,
-      "lines": 73.16,
-      "regions": 73.55
+      "functions": 96.42,
+      "lines": 78.05,
+      "regions": 76.75
     },
     "runtime/src/release.rs": {
       "functions": 98.96,
@@ -753,9 +753,9 @@
       "regions": 93.69
     },
     "runtime/src/sandbox.rs": {
-      "functions": 85.71,
-      "lines": 76.44,
-      "regions": 79.71
+      "functions": 93.1,
+      "lines": 93.7,
+      "regions": 91.94
     },
     "runtime/src/surface.rs": {
       "functions": 91.3,

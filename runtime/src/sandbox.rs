@@ -306,4 +306,67 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn limits_become_scope_properties() {
+        assert_eq!(
+            WORKSPACE_LIMITS.properties(),
+            [
+                "--property=TasksMax=32",
+                "--property=MemoryMax=64M",
+                "--property=CPUQuota=10%"
+            ]
+        );
+    }
+
+    #[test]
+    fn probes_report_the_exit_code_and_the_reason() {
+        assert_eq!(probe("/usr/bin/true", []), json!({"outcome": "pass"}));
+        assert_eq!(
+            probe("/bin/sh", ["-c", "echo denied >&2; exit 3"]),
+            json!({"outcome": "blocked", "exit_code": 3, "detail": "denied"})
+        );
+        // timeout(1) uses 127 for a command that does not exist.
+        assert_eq!(probe("/nonexistent/tool", [])["exit_code"], 127);
+    }
+
+    #[test]
+    fn preflight_passes_only_when_every_check_passes() {
+        let report = preflight().unwrap();
+        let checks = report["checks"].as_object().unwrap();
+        assert_eq!(checks.len(), 3);
+        for name in ["landlock", "namespaces", "cgroup"] {
+            assert!(checks[name]["outcome"].is_string(), "{report}");
+        }
+        let all = checks.values().all(|check| check["outcome"] == "pass");
+        assert_eq!(report["outcome"] == "pass", all, "{report}");
+    }
+
+    // Landlock domains bind to the calling thread, so the rest of the suite is unaffected.
+    #[test]
+    fn a_restricted_workspace_cannot_reach_outside_or_execute() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let (inside, other) = (workspace.path().to_owned(), outside.path().to_owned());
+        std::thread::spawn(move || {
+            restrict_workspace(&inside).unwrap();
+            fs::create_dir(inside.join("plans")).unwrap();
+            fs::write(inside.join("plans/a.md"), b"ok").unwrap();
+            assert_eq!(fs::read(inside.join("plans/a.md")).unwrap(), b"ok");
+            let denied = |error: io::Error| assert_eq!(error.raw_os_error(), Some(libc::EACCES));
+            denied(fs::write(other.join("escape"), b"x").unwrap_err());
+            denied(fs::read("/etc/passwd").unwrap_err());
+            denied(std::os::unix::fs::symlink("/etc", inside.join("link")).unwrap_err());
+            denied(Command::new("/usr/bin/true").status().unwrap_err());
+        })
+        .join()
+        .unwrap();
+        assert!(fs::read("/etc/passwd").is_ok());
+        assert_eq!(outside.path().read_dir().unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_missing_workspace_is_an_error() {
+        assert!(restrict_workspace(Path::new("/nonexistent/workspace")).is_err());
+    }
 }
