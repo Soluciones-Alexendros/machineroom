@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_SSOT = Path(__file__).resolve().parents[1] / "schema_ssot.py"
 COMMON = ROOT / "tools" / "contracts" / "schemas" / "common.schema.json"
@@ -123,3 +125,44 @@ def test_role_set_lives_in_the_plan_schema(tmp_path: Path) -> None:
     )
     assert mod.run(tmp_path) == 1
     assert any("repite role" in error for error in mod.ERRORS)
+
+
+def test_unusable_schemas_are_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = load()
+    assert mod.main(["--root", str(tmp_path)]) == 1
+    assert "no hay *.schema.json" in capsys.readouterr().err
+    draft = "https://json-schema.org/draft/2020-12/schema"
+    _schema(tmp_path, "a.schema.json", {"$schema": "http://json-schema.org/draft-07/schema#", "$id": "urn:a"})
+    _schema(tmp_path, "b.schema.json", {"$schema": draft, "$id": "urn:b"})
+    folder = tmp_path / "tools" / "contracts" / "schemas"
+    (folder / "c.schema.json").write_text("{", encoding="utf-8")
+    (folder / "d.schema.json").write_text("[]", encoding="utf-8")
+    assert mod.main(["--root", str(tmp_path)]) == 1
+    text = capsys.readouterr().err
+    for expected in (
+        "a.schema.json: $schema distinto de draft 2020-12",
+        "c.schema.json: JSONDecodeError",
+        "ERROR esquema sin objeto raíz",
+        "falta tools/contracts/schemas/common.schema.json",
+        "falta la fuente tools/contracts/schemas/plan.schema.json (role)",
+    ):
+        assert expected in text
+
+
+def test_shared_definitions_must_exist_and_be_used(tmp_path: Path) -> None:
+    mod = load()
+    draft = "https://json-schema.org/draft/2020-12/schema"
+    _schema(tmp_path, "common.schema.json", {"$schema": draft, "$id": COMMON_ID})
+    mod.run(tmp_path)
+    assert any("common.schema.json sin $defs" in error for error in mod.ERRORS)
+    _schema(
+        tmp_path,
+        "common.schema.json",
+        {"$schema": draft, "$id": COMMON_ID, "$defs": {"a": {"$ref": "#/$defs/b"}, "b": {}}},
+    )
+    _schema(tmp_path, "x.schema.json", {"$schema": draft, "$id": "urn:x", "allOf": [{"$ref": f"{COMMON_ID}#/$defs/z"}]})
+    mod.run(tmp_path)
+    assert any("x.schema.json referencia $defs inexistente: z" in error for error in mod.ERRORS)
+    assert [error for error in mod.ERRORS if "sin uso" in error] == [
+        "FAIL schema_ssot defs: definición compartida sin uso: a"
+    ]

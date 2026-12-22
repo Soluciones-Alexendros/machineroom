@@ -25,7 +25,7 @@ def load_exceptions(root: Path, *, now: datetime | None = None) -> dict[str, lis
         return {}
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError:
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return {}
     if not isinstance(data, dict):
         return {}

@@ -189,8 +189,8 @@
       "lines": 100.0
     },
     "tools/native_hook.py": {
-      "branches": 40.0,
-      "lines": 64.81
+      "branches": 95.0,
+      "lines": 98.15
     },
     "tools/operator_routines.py": {
       "branches": 100.0,
@@ -217,8 +217,8 @@
       "lines": 100.0
     },
     "tools/readiness/adapters/ci_gate.py": {
-      "branches": 71.88,
-      "lines": 84.04
+      "branches": 93.75,
+      "lines": 97.87
     },
     "tools/readiness/adapters/cyclonedx.py": {
       "branches": 90.0,
@@ -249,8 +249,8 @@
       "lines": 89.91
     },
     "tools/readiness/cli.py": {
-      "branches": 51.56,
-      "lines": 70.5
+      "branches": 95.59,
+      "lines": 98.0
     },
     "tools/readiness/discovery.py": {
       "branches": 96.43,
@@ -261,8 +261,8 @@
       "lines": 100.0
     },
     "tools/readiness/evaluation/engine.py": {
-      "branches": 76.47,
-      "lines": 85.86
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/readiness/evidence/__init__.py": {
       "branches": 100.0,
@@ -273,8 +273,8 @@
       "lines": 88.57
     },
     "tools/readiness/exceptions_loader.py": {
-      "branches": 64.29,
-      "lines": 75.81
+      "branches": 96.43,
+      "lines": 98.39
     },
     "tools/readiness/findings/__init__.py": {
       "branches": 100.0,
@@ -301,28 +301,28 @@
       "lines": 98.36
     },
     "tools/readiness/release_gate.py": {
-      "branches": 66.67,
-      "lines": 81.4
+      "branches": 96.15,
+      "lines": 98.09
     },
     "tools/readiness/reporting/__init__.py": {
       "branches": 100.0,
       "lines": 100.0
     },
     "tools/readiness/reporting/consumers.py": {
-      "branches": 65.38,
-      "lines": 84.38
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/readiness/reporting/cycle.py": {
       "branches": 100.0,
       "lines": 100.0
     },
     "tools/readiness/reporting/extract.py": {
-      "branches": 32.14,
-      "lines": 57.45
+      "branches": 92.86,
+      "lines": 95.74
     },
     "tools/readiness/reporting/generate_reference.py": {
-      "branches": 33.33,
-      "lines": 55.1
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/readiness/reporting/proposals.py": {
       "branches": 70.0,
@@ -349,24 +349,24 @@
       "lines": 100.0
     },
     "tools/readiness/staging/offline.py": {
-      "branches": 0.0,
-      "lines": 0.0
+      "branches": 87.5,
+      "lines": 97.87
     },
     "tools/schema_refs.py": {
       "branches": 58.33,
       "lines": 93.22
     },
     "tools/skill-index/generate.py": {
-      "branches": 68.6,
-      "lines": 82.55
+      "branches": 83.72,
+      "lines": 94.14
     },
     "tools/skill-index/load.py": {
-      "branches": 60.42,
-      "lines": 80.0
+      "branches": 93.75,
+      "lines": 97.39
     },
     "tools/skill-router/route.py": {
-      "branches": 50.0,
-      "lines": 64.81
+      "branches": 95.24,
+      "lines": 99.1
     },
     "tools/skill_index_load.py": {
       "branches": 50.0,
@@ -385,64 +385,64 @@
       "lines": 84.62
     },
     "tools/validate/agents.py": {
-      "branches": 66.3,
-      "lines": 71.9
+      "branches": 97.83,
+      "lines": 99.35
     },
     "tools/validate/ci_gate.py": {
       "branches": 95.83,
       "lines": 98.95
     },
     "tools/validate/contract_parity.py": {
-      "branches": 55.0,
-      "lines": 73.33
+      "branches": 100.0,
+      "lines": 98.1
     },
     "tools/validate/coverage_ratchet.py": {
       "branches": 100.0,
-      "lines": 98.25
+      "lines": 98.48
     },
     "tools/validate/docs_ssot.py": {
       "branches": 93.75,
       "lines": 92.5
     },
     "tools/validate/g1_run_expressions.py": {
-      "branches": 70.83,
-      "lines": 81.03
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/validate/hygiene.py": {
-      "branches": 92.11,
-      "lines": 88.33
+      "branches": 97.37,
+      "lines": 97.04
     },
     "tools/validate/license_gate.py": {
-      "branches": 72.06,
-      "lines": 82.07
+      "branches": 95.59,
+      "lines": 99.31
     },
     "tools/validate/naming_gate.py": {
-      "branches": 86.67,
-      "lines": 80.28
+      "branches": 96.67,
+      "lines": 98.59
     },
     "tools/validate/private_denylist.py": {
-      "branches": 78.57,
-      "lines": 90.0
+      "branches": 94.44,
+      "lines": 98.08
     },
     "tools/validate/project_stack.py": {
-      "branches": 73.08,
-      "lines": 80.0
+      "branches": 94.23,
+      "lines": 97.94
     },
     "tools/validate/release_coherence.py": {
-      "branches": 61.79,
-      "lines": 71.12
+      "branches": 88.58,
+      "lines": 92.23
     },
     "tools/validate/schema_ssot.py": {
-      "branches": 88.33,
-      "lines": 88.32
+      "branches": 100.0,
+      "lines": 100.0
     },
     "tools/validate/skill_links.py": {
       "branches": 81.15,
       "lines": 84.98
     },
     "tools/validate/skill_spec.py": {
-      "branches": 49.16,
-      "lines": 66.74
+      "branches": 96.15,
+      "lines": 97.9
     },
     "tools/version/bump.py": {
       "branches": 96.51,

@@ -23,7 +23,7 @@ STABLE_RE = re.compile(r"^\d+\.\d+\.\d+$")
 PEP440_PRE_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$")
 README_VERSION_RE = re.compile(r"Versión \*\*(\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\*\*")
 CHANGELOG_H2 = re.compile(r"^## \[([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)\] - (\d{4}-\d{2}-\d{2})(.*)$")
-USES_RE = re.compile(r"^\s+uses:\s+(\S+)", re.M)
+USES_RE = re.compile(r"^\s*(?:-\s+)?uses:\s+(\S+)", re.M)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 ERRORS: list[str] = []
 
@@ -49,12 +49,26 @@ def versions_equal(left: str, right: str) -> bool:
     return a is not None and a == b
 
 
+def _json_object(path: Path, name: str) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        err(f"{name} no es JSON válido: {exc}")
+        return None
+    if not isinstance(data, dict):
+        err(f"{name} no es un objeto JSON")
+        return None
+    return data
+
+
 def package_version(root: Path) -> str | None:
     path = root / "package.json"
     if not path.is_file():
         err("falta package.json")
         return None
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _json_object(path, "package.json")
+    if data is None:
+        return None
     ver = str(data.get("version", ""))
     if not SEMVER_RE.match(ver):
         err(f"package.json version no semver: {ver!r}")
@@ -182,7 +196,9 @@ def check_package_lock_version(root: Path, version: str | None) -> None:
         return
     if version is None:
         return
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _json_object(path, "package-lock.json")
+    if data is None:
+        return
     top = str(data.get("version", ""))
     pkg = data.get("packages", {}).get("", {})
     nested = str(pkg.get("version", "")) if isinstance(pkg, dict) else ""
@@ -557,10 +573,8 @@ def check_template_sync(root: Path) -> None:
     manifest = template / ".template-sync.json"
     if not template.is_dir() or not manifest.is_file():
         return
-    try:
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        err(f"templates/product/.template-sync.json inválido: {exc}")
+    data = _json_object(manifest, "templates/product/.template-sync.json")
+    if data is None:
         return
     literal = {str(p) for p in data.get("literal", [])}
     divergent = {str(p) for p in data.get("divergent", [])}

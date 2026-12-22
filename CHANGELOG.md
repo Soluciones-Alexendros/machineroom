@@ -6,6 +6,28 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.10.4] - 2026-12-22
+
+### Security
+
+- `release_coherence.py`: la regla de acciones fijadas por SHA no miraba los pasos escritos como `- uses: …`, la forma habitual. Ahora `- uses: actions/checkout@v4` falla.
+- `private_denylist.py`: una variable vacía (`MACHINEROOM_PRIVATE_PATTERNS=""`) tapaba a `HYGIENE_DENYLIST` y el control salía como `not_run`. La coma de un cuantificador (`x{2,4}`) ya no parte el patrón en dos que nunca coinciden.
+- `skill_spec.py`: el error de patrón privado ya no imprime el patrón; un patrón inválido es un error y no una traza.
+- `readiness audit`: si detecta un token de GitHub sin tachar, ya no lo deja escrito en `evidence.json`.
+
+### Fixed
+
+- `hygiene.py`, `naming_gate.py` y `skill_spec.py` daban OK sin revisar nada si el repo estaba dentro de una carpeta excluida (`venv`, `plans`, `.worktrees`…).
+- `hygiene.py`: detecta los ficheros dentro de `.pytest_cache/` y `.archivado*/`. Los enlaces con título, `<…>` o `%20` ya no salen como rotos, y `/ruta` se busca en el repo y no en la raíz del sistema.
+- `readiness verify-release`: reconoce el bundle que escribe cosign v3 y comprueba su digest (antes rechazaba los de este repo); lee `SHA256SUMS` en modo binario y nombres con espacios; sin artefacto da `FAIL` y no una traza.
+- `skill-index`: un `---` dentro de la descripción ya no corta el frontmatter, y un fallo de `mr validate` se muestra como error.
+- `agents.py` y `project_stack.py` salían con 1 sin decir el motivo si faltaba el registro o `project.yaml`.
+- `skill-router --interactive` dice que se abstiene en vez de callar. YAML o JSON mal formados en `release_coherence.py`, `skill_spec.py` y `readiness` dan un error claro.
+
+### Changed
+
+- Tests de F5, primera parte ([plan](tasks/plan-tests-unitarios.md)): validadores, `skill-index`, `skill-router`, `readiness` y `native_hook.py`.
+
 ## [12.10.3] - 2026-12-22
 
 ### Fixed

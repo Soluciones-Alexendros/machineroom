@@ -8,6 +8,8 @@ UNKNOWN / skip / missing evidence never map to PASS.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
 import shutil
@@ -69,7 +71,7 @@ def _parse_iso(ts: str) -> datetime | None:
 def _load_json(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
 
@@ -108,8 +110,28 @@ def _sigstore_bundle_has_signature_material(bundle: dict[str, Any]) -> bool:
         return True
     if bundle.get("mediaType") and bundle.get("signature"):
         return True
-    message = bundle.get("message")
-    return bool(isinstance(message, dict) and message.get("signature"))
+    # `message` es la forma antigua; cosign v3 escribe `messageSignature` (bundle v0.3).
+    for key in ("messageSignature", "message"):
+        message = bundle.get(key)
+        if isinstance(message, dict) and message.get("signature"):
+            return True
+    return False
+
+
+def _sigstore_bundle_digest(bundle: dict[str, Any]) -> str | None:
+    """SHA-256 (hex) que el bundle dice haber firmado, si lo declara."""
+    claimed = bundle.get("digest") or bundle.get("artifact_digest")
+    if isinstance(claimed, str):
+        return claimed.lower().removeprefix("sha256:")
+    message = bundle.get("messageSignature")
+    signed = message.get("messageDigest") if isinstance(message, dict) else None
+    encoded = signed.get("digest") if isinstance(signed, dict) else None
+    if not isinstance(encoded, str):
+        return None
+    try:
+        return base64.b64decode(encoded, validate=True).hex()
+    except binascii.Error:
+        return encoded
 
 
 def verify_sigstore_bundle(
@@ -126,6 +148,8 @@ def verify_sigstore_bundle(
                 "repo release workflow signs artifacts; --sigstore-bundle or sidecar .sigstore.json required",
             )
         return CheckResult("signature", "not_applicable", "no sigstore bundle path (optional)")
+    if not artifact.is_file():
+        return CheckResult("signature", "FAIL", f"artifact missing: {artifact}")
     if not bundle_path.is_file():
         return CheckResult("signature", "FAIL", f"sigstore bundle missing: {bundle_path}")
     data = _load_json(bundle_path)
@@ -138,15 +162,13 @@ def verify_sigstore_bundle(
             "sigstore bundle JSON lacks cosign signature material (not PASS)",
         )
     digest = sha256_file(artifact)
-    claimed = data.get("digest") or data.get("artifact_digest")
-    if isinstance(claimed, str):
-        norm = claimed.lower().removeprefix("sha256:")
-        if norm != digest.lower():
-            return CheckResult(
-                "signature",
-                "FAIL",
-                f"bundle digest claim mismatch: bundle={claimed} artifact={digest}",
-            )
+    claimed = _sigstore_bundle_digest(data)
+    if claimed is not None and claimed != digest:
+        return CheckResult(
+            "signature",
+            "FAIL",
+            f"bundle digest claim mismatch: bundle={claimed} artifact={digest}",
+        )
     return CheckResult("signature", "PASS", f"sigstore bundle present for sha256={digest}")
 
 
@@ -154,10 +176,11 @@ def _parse_sha256sums_line(line: str) -> tuple[str, str] | None:
     stripped = line.strip()
     if not stripped or stripped.startswith("#"):
         return None
-    parts = stripped.split()
-    if len(parts) < 2:
+    digest, _, name = stripped.partition(" ")
+    # `sha256sum -b` marca el nombre con un asterisco; el nombre puede llevar espacios.
+    name = name.strip().removeprefix("*")
+    if not name:
         return None
-    digest, name = parts[0], parts[-1]
     if len(digest) != 64 or not all(c in "0123456789abcdefABCDEF" for c in digest):
         return None
     return digest.lower(), name
@@ -173,6 +196,8 @@ def verify_sha256sums_sidecar(
         if required:
             return CheckResult("provenance_checksums", "FAIL", "SHA256SUMS sidecar required for this repo pattern")
         return CheckResult("provenance_checksums", "not_applicable", "no SHA256SUMS path provided")
+    if not artifact.is_file():
+        return CheckResult("provenance_checksums", "FAIL", f"artifact missing: {artifact}")
     if not sums_path.is_file():
         return CheckResult("provenance_checksums", "FAIL", f"SHA256SUMS missing: {sums_path}")
     digest = sha256_file(artifact)

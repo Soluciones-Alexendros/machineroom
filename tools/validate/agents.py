@@ -44,6 +44,7 @@ REQUIRED_FIELDS = (
 )
 GENERATION_FIELDS = ("intro", "instructions")
 LIST_FIELDS = ("read_scope", "write_scope", "allowed_skills", "handoffs", "forbidden")
+MAY_BE_EMPTY = ("write_scope", "handoffs")
 READ_ONLY_ROLES = ("orchestrator", "reviewer", "planner", "verifier")
 IMPLEMENTER_ROLES = ("programmer", "worker")
 RESTRICTED_CAPABILITIES = ("publish", "merge")
@@ -67,13 +68,14 @@ def catalog_ids(root: Path) -> frozenset[str]:
     return frozenset(path.name for path in skills.iterdir() if path.is_dir() and (path / "SKILL.md").is_file())
 
 
-def _check_list(profile: dict[str, Any], field: str, source: str, *, allow_empty: bool) -> None:
+def _check_list(profile: dict[str, Any], field: str, source: str, *, allow_empty: bool) -> bool:
     value = profile.get(field)
     if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
         ERRORS.append(f"{source}: {field} debe ser una lista de cadenas no vacías")
-        return
+        return False
     if not value and not allow_empty:
         ERRORS.append(f"{source}: {field} no puede estar vacío")
+    return True
 
 
 def _validate_profile(profile: dict[str, Any], source: str, root: Path) -> None:
@@ -97,12 +99,8 @@ def _validate_profile(profile: dict[str, Any], source: str, root: Path) -> None:
         ERRORS.append(f"{source}: description supera {MAX_DESCRIPTION_CHARS} caracteres")
     if profile.get("model") not in (None, "inherit"):
         ERRORS.append(f"{source}: model debe ser 'inherit'")
-    _check_list(profile, "read_scope", source, allow_empty=False)
-    _check_list(profile, "write_scope", source, allow_empty=True)
-    _check_list(profile, "allowed_skills", source, allow_empty=False)
-    _check_list(profile, "handoffs", source, allow_empty=True)
-    _check_list(profile, "forbidden", source, allow_empty=False)
-    if not all(isinstance(profile.get(field), list) for field in LIST_FIELDS):
+    lists = [_check_list(profile, field, source, allow_empty=field in MAY_BE_EMPTY) for field in LIST_FIELDS]
+    if not all(lists):
         return
     if not isinstance(profile["instructions"], list) or not profile["instructions"]:
         ERRORS.append(f"{source}: instructions no puede estar vacío")
@@ -161,14 +159,21 @@ def _check_generated(root: Path, profiles: list[dict[str, Any]], generator: Any)
 def run(root: Path) -> int:
     """Valida registro y salida generada. Devuelve 0 o 1."""
     ERRORS.clear()
+    _check_registry(root)
+    for error in ERRORS:
+        print(f"ERROR: {error}", file=sys.stderr)
+    return 1 if ERRORS else 0
+
+
+def _check_registry(root: Path) -> None:
     registry = root / REGISTRY_DIRNAME
     if not registry.is_dir():
         ERRORS.append(f"falta el registro de perfiles {REGISTRY_DIRNAME}/")
-        return 1
+        return
     paths = sorted(registry.glob("*.yaml"))
     if not paths:
         ERRORS.append(f"{REGISTRY_DIRNAME}/ no contiene perfiles *.yaml")
-        return 1
+        return
     profiles: list[dict[str, Any]] = []
     for path in paths:
         try:
@@ -186,9 +191,6 @@ def run(root: Path) -> int:
         ERRORS.append(f"perfiles incompletos o duplicados: {found_roles}; esperado {sorted(ROLES)}")
     if profiles and not ERRORS:
         _check_generated(root, profiles, _generator(root))
-    for error in ERRORS:
-        print(f"ERROR: {error}", file=sys.stderr)
-    return 1 if ERRORS else 0
 
 
 def main(argv: list[str] | None = None) -> int:

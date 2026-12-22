@@ -2,8 +2,13 @@
 
 import importlib.util
 import json
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import pytest
+import yaml
 
 SPEC = Path(__file__).resolve().parents[1] / "skill_spec.py"
 
@@ -220,3 +225,250 @@ def test_role_outside_schema_enum_is_rejected(tmp_path: Path) -> None:
     mod.ERRORS.clear()
     mod.check_role_list_coherence(tmp_path, {"role-back", "role-linux"})
     assert any("role-front" in e and "fuera del enum" in e for e in mod.ERRORS)
+
+
+BODY = "\n# web-demo\n\n## Overview\n\nX.\n\n## When to Use\n\nY.\n"
+Edit = Callable[[dict[str, Any]], object]
+
+
+def frontmatter() -> dict[str, Any]:
+    return {
+        "name": "web-demo",
+        "description": "Revisa algo. Use when toca. Not for lo demás (→ web-demo).",
+        "license": "MIT",
+        "compatibility": "grok-build, claude-code, codex, opencode",
+        "allowed-tools": "Read, Grep",
+        "metadata": {
+            "author": "A",
+            "version": "1.0.0",
+            "domain": "web",
+            "type": "audit",
+            "language": "en",
+            "keywords": ["web-demo", "web"],
+        },
+    }
+
+
+def repo(root: Path, fm: dict[str, Any], body: str = BODY) -> Path:
+    skill = root / "skills" / "web-demo"
+    skill.mkdir(parents=True)
+    text = yaml.safe_dump(fm, allow_unicode=True, sort_keys=False)
+    (skill / "SKILL.md").write_text(f"---\n{text}---\n{body}", encoding="utf-8")
+    seed_catalog(root, ["web-demo"])
+    schema = root / "tools" / "contracts" / "schemas" / "plan.schema.json"
+    schema.parent.mkdir(parents=True)
+    schema.write_text('{"$defs": {"role": {"enum": ["role-uno"]}}}', encoding="utf-8")
+    (root / "skills" / "role-uno").mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    return skill
+
+
+def errors(root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Los errores de `web-demo` y del repo; `role-uno` solo existe para el enum."""
+    module = load()
+    monkeypatch.setattr(module, "ROOT", root)
+    monkeypatch.setattr(module, "SKILLS", root / "skills")
+    module.main()
+    return "\n".join(line for line in module.ERRORS if not line.startswith("[role-uno]"))
+
+
+def meta(**values: object) -> Edit:
+    return lambda fm: fm["metadata"].update(values)
+
+
+def test_a_valid_skill_has_no_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo(tmp_path, frontmatter())
+    assert errors(tmp_path, monkeypatch) == ""
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (lambda fm: fm.update(name="Web_Demo"), "name inválido: 'Web_Demo'"),
+        (lambda fm: fm.update(description=["x"]), "description debe ser string"),
+        (lambda fm: fm.update(description="Use when x. Not for y. " + "z" * 400), "> budget 400"),
+        (lambda fm: fm.update(description="Use when x. Not for y. " + "z" * 1024), "(1-1024)"),
+        (lambda fm: fm.update(description="Hace algo. Not for x."), "description without 'Use when'"),
+        (lambda fm: fm.update(description="Hace algo. Not for x."), "no sigue plantilla"),
+        (lambda fm: fm.update(license="GPL"), "license != MIT"),
+        (lambda fm: fm.update(compatibility="codex"), "compatibility debe ser"),
+        (lambda fm: fm.update(metadata="x"), "metadata debe ser un dict"),
+        (lambda fm: fm["metadata"].pop("author"), "metadata sin 'author'"),
+        (meta(language="es"), "metadata.language='es' expected 'en'"),
+        (meta(version="1.0"), "version no semver"),
+        (meta(domain="otro"), "unknown domain: otro"),
+        (meta(domain=["web"]), "unknown domain: ['web']"),
+        (meta(type="magia"), "unknown type: magia"),
+        (meta(type=["audit"]), "unknown type: ['audit']"),
+        (meta(execution="web-nada"), "metadata.execution='web-nada' no existe en registry"),
+        (meta(execution="web-nada"), "metadata.execution apunta a skill inexistente: web-nada"),
+        (meta(execution=["web-demo"]), "metadata.execution inválido"),
+        (lambda fm: fm["metadata"].pop("keywords"), "metadata.keywords ausente"),
+        (meta(keywords="web"), "debe ser array, no string"),
+        (meta(keywords=3), "debe ser lista: int"),
+        (meta(keywords=["web"]), "debe tener al menos 2 elementos"),
+        (meta(keywords=["a", "b"]), "debe incluir el nombre del skill"),
+        (lambda fm: fm.pop("allowed-tools"), "allowed-tools ausente o inválido"),
+        (lambda fm: fm.update({"allowed-tools": 3}), "allowed-tools ausente o inválido"),
+        (lambda fm: fm.update({"allowed-tools": " "}), "allowed-tools vacío"),
+        (lambda fm: fm.update({"allowed-tools": ["Read", "Bash"]}), "audit no puede incluir Write/Bash; got ['Bash']"),
+        (lambda fm: fm.update({"allowed-tools": "Read Task"}), "excede máximo para type=audit: ['Task']"),
+    ],
+)
+def test_frontmatter_rules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: Edit, expected: str) -> None:
+    fm = frontmatter()
+    change(fm)
+    repo(tmp_path, fm)
+    assert expected in errors(tmp_path, monkeypatch)
+
+
+def test_execution_link_follows_the_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    module = load()
+    monkeypatch.setitem(module._REGISTRY_CACHE, "ids", frozenset({"web-demo"}))
+    module._check_execution_link("web-demo", {"type": "atomic"}, tmp_path)
+    module._check_execution_link("web-demo", {"type": "audit", "execution": "web-demo"}, tmp_path)
+    module._check_execution_link("web-demo", {"type": "atomic", "execution": "web-demo"}, tmp_path)
+    assert module.ERRORS == [
+        "[web-demo] skill en registry requiere metadata.execution",
+        "[web-demo] type audit no puede declarar metadata.execution",
+    ]
+
+
+@pytest.mark.parametrize("broken", [None, "raises"])
+def test_unreadable_registry_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, broken: str | None) -> None:
+    def raises() -> frozenset[str]:
+        raise ValueError("roto")
+
+    module = load()
+    monkeypatch.setattr(module, "_known_tool_ids_fn", raises if broken else None)
+    assert module._registry_tool_ids(tmp_path) == frozenset()
+    assert "[registry] cannot load tool ids" in module.ERRORS[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("sin nada", "SKILL.md no empieza con '---'"),
+        ("---\nname: x\n", "frontmatter sin cierre '---'"),
+        ("---\n- x\n---\n", "frontmatter no es un dict YAML válido"),
+        ("---\na: [\n---\n", "frontmatter YAML inválido"),
+        (None, "falta SKILL.md"),
+    ],
+)
+def test_unusable_skill_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str | None, expected: str) -> None:
+    path = repo(tmp_path, frontmatter()) / "SKILL.md"
+    if text is None:
+        path.unlink()
+    else:
+        path.write_text(text, encoding="utf-8")
+    assert f"[web-demo] {expected}" in errors(tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("\n## Overview\n", "falta H2 'When to Use'"),
+        (BODY + "\n## Usage\n", "H2 prohibido: Usage"),
+        (BODY + "\nedita /etc/sudoers.d/x\n", "no puede documentar sudoers.d"),
+        (BODY + "x\n" * 600, "líneas (> 500)"),
+        (BODY + "x" * 24_000, "tokens (> 5000)"),
+    ],
+)
+def test_body_rules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str, expected: str) -> None:
+    repo(tmp_path, frontmatter(), body)
+    assert errors(tmp_path, monkeypatch).count(expected) == 1
+
+
+def test_private_patterns_match_without_being_shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo(tmp_path, frontmatter(), BODY + "\nmaquina-aaa\n")
+    monkeypatch.setenv("MACHINEROOM_PRIVATE_PATTERNS", "MAQUINA-A{2,4},(mal\n\n")
+    text = errors(tmp_path, monkeypatch)
+    assert "coincide con un patrón privado configurado" in text
+    assert "patrón privado configurado inválido" in text
+    assert "MAQUINA" not in text
+    assert "(mal" not in text
+
+
+def test_layout_and_residue_rules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    skill = repo(tmp_path, frontmatter())
+    for rel in (
+        "agents/x",
+        "references/sub/x",
+        "modes/uno/references/sub/x",
+        "modes/dos/x",
+        "modes/suelto",
+        ".archivado-1",
+        "LICENSE",
+        "execution.yaml",
+        "scripts/__pycache__/a.pyc",
+        ".pytest_cache/x",
+        "scripts/tests/smoke_sh.sh",
+        "scripts/conftest.py",
+    ):
+        (skill / rel).parent.mkdir(parents=True, exist_ok=True)
+        (skill / rel).write_text("", encoding="utf-8")
+    subprocess.run(["git", "add", "-f", "."], cwd=tmp_path, check=True)
+    text = errors(tmp_path, monkeypatch)
+    for expected in (
+        "directorio prohibido: agents/",
+        "references/ contiene subdirectorio: sub/",
+        "modes/uno/references/ contiene subdirectorio: sub/",
+        "contiene .archivado*",
+        "fichero LICENSE por skill",
+        "execution.yaml bajo skills/ está prohibido",
+        "residuo rastreado: skills/web-demo/scripts/__pycache__/a.pyc",
+        "residuo rastreado: skills/web-demo/.pytest_cache/x",
+        "smoke presente sin ejecutables fuera de tests/",
+    ):
+        assert expected in text
+    (skill / "scripts" / "run.sh").write_text("", encoding="utf-8")
+    text = errors(tmp_path, monkeypatch)
+    assert "smoke presente" not in text
+    assert "missing H2 'Tools'" in text
+
+
+def test_a_stray_skill_is_found_even_inside_a_worktree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / ".worktrees" / "rama"
+    repo(root, frontmatter())
+    for rel in ("otra/SKILL.md", "node_modules/x/SKILL.md"):
+        (root / rel).parent.mkdir(parents=True)
+        (root / rel).write_text("", encoding="utf-8")
+    assert errors(root, monkeypatch) == "[catalog] SKILL.md fuera de skills/: otra/SKILL.md"
+
+
+def test_catalog_documents(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo(tmp_path, frontmatter())
+    readme = tmp_path / "README.md"
+    readme.write_text("sin marcas\n", encoding="utf-8")
+    (tmp_path / "docs" / "TAXONOMY.md").unlink()
+    text = errors(tmp_path, monkeypatch)
+    assert "[catalog] README.md sin " in text
+    assert "[catalog] falta docs/TAXONOMY.md" in text
+    (tmp_path / "skill-index.json").write_text("{", encoding="utf-8")
+    assert "[catalog] indice no disponible" in errors(tmp_path, monkeypatch)
+
+
+def test_role_schema(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo(tmp_path, frontmatter())
+    schema = tmp_path / "tools" / "contracts" / "schemas" / "plan.schema.json"
+    schema.write_text(json.dumps({"x": [{"enum": ["role-dos"]}]}), encoding="utf-8")
+    assert "declara 'role-dos' sin skill" in errors(tmp_path, monkeypatch)
+    schema.write_text("{", encoding="utf-8")
+    text = errors(tmp_path, monkeypatch)
+    assert "[roles] no se puede leer" in text
+    assert "sin enum de roles" in text
+    schema.unlink()
+    assert "sin enum de roles" in errors(tmp_path, monkeypatch)
+
+
+def test_catalog_budget_and_missing_skills_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo(tmp_path, frontmatter())
+    module = load()
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "SKILLS", tmp_path / "skills")
+    monkeypatch.setattr(module, "MAX_CATALOG_DESCRIPTION_BUDGET", 5)
+    assert module.main() == 1
+    assert "chars > budget 5" in module.ERRORS[-1]
+    monkeypatch.setattr(module, "SKILLS", tmp_path / "nada")
+    assert module.main() == 1
+    assert module.skill_dirs(tmp_path / "nada") == []

@@ -178,7 +178,10 @@ def _run_interactive(top: int) -> None:
                 continue
             if p in ("exit", "quit"):
                 break
-            for sc, sk in route(p, top):
+            results = route(p, top)
+            if not results:
+                _emit_abstain(False)
+            for sc, sk in results:
                 print(f"{sc:.2f} {sk['name']} -> {sk['entry']}")
         except (EOFError, KeyboardInterrupt):
             break

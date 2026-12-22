@@ -84,3 +84,88 @@ def test_hook_payload_is_valid_json_contract() -> None:
     payload = json.loads(proc.stdout)
     assert set(payload) == {"additional_context"}
     assert "rule_sha256=" in payload["additional_context"]
+
+
+@pytest.mark.parametrize(
+    ("target", "text", "expected"),
+    [
+        ("check_source:SOURCE", None, "missing"),
+        ("check_source:SOURCE", "---\nx: 1\n---\n", "must not carry client frontmatter"),
+        ("check_source:SOURCE", "texto\n", "no longer states run_registered"),
+        ("check_rule:RULE", None, "missing"),
+        ("check_rule:RULE", "texto\n", "no YAML frontmatter block"),
+        ("check_rule:RULE", "---\ndescription: x\n---\n", "must set alwaysApply: true"),
+        ("check_rule:RULE", "---\nalwaysApply: true\n---\n", "must declare a description"),
+        ("check_rule:RULE", "---\ndescription: x\nalwaysApply: true\n---\n", "does not contain the neutral source"),
+        ("check_user_rule_script:USER_RULE_SCRIPT", None, "missing"),
+        ("check_user_rule_script:USER_RULE_SCRIPT", "echo\n", "does not reference"),
+    ],
+)
+def test_each_artifact_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str, text: str | None, expected: str
+) -> None:
+    parity = _parity()
+    check, attribute = target.split(":")
+    path = tmp_path / "fichero"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(parity, attribute, path)
+    with pytest.raises(parity.ParityError, match=expected):
+        getattr(parity, check)()
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (OSError("roto"), "cannot run"),
+        (subprocess.CompletedProcess([], 4, "", "mal"), "hook exited 4: mal"),
+        (subprocess.CompletedProcess([], 0, "no", ""), "not JSON"),
+        (subprocess.CompletedProcess([], 0, "[]", ""), "lacks additional_context"),
+    ],
+)
+def test_each_unusable_hook_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: object, expected: str
+) -> None:
+    parity = _parity()
+
+    def run(*_args: object, **_kwargs: object) -> object:
+        if isinstance(answer, OSError):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(parity, "run_hook", run)
+    with pytest.raises(parity.ParityError, match=expected):
+        parity.hook_payload(tmp_path / "mr")
+
+
+def test_a_hook_that_copies_the_rule_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    parity = _parity()
+    contexts = [
+        ("sin digest", parity.check_hook_digest, "summary lacks"),
+        ("x" * 701, parity.check_hook_is_a_pointer, "701 chars"),
+        (
+            max(parity.RULE.read_text(encoding="utf-8").splitlines(), key=len).strip()[:700],
+            parity.check_hook_is_a_pointer,
+            "copies 1 rule line",
+        ),
+    ]
+    for context, check, expected in contexts:
+        monkeypatch.setattr(parity, "hook_payload", lambda context=context: {"additional_context": context})
+        with pytest.raises(parity.ParityError, match=expected):
+            check()
+
+
+def test_main_separates_failure_from_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parity = _parity()
+    assert parity.main() == 0
+    script = parity.USER_RULE_SCRIPT
+    monkeypatch.setattr(parity, "USER_RULE_SCRIPT", tmp_path / "no")
+    assert parity.main() == 1
+    assert "CONTRACT: FAIL (1)" in capsys.readouterr().err
+    monkeypatch.setattr(parity, "USER_RULE_SCRIPT", script)
+    for attribute in ("RULE", "SOURCE"):
+        monkeypatch.setattr(parity, attribute, tmp_path / "no")
+        assert parity.main() == 3
+        assert "not_run" in capsys.readouterr().err

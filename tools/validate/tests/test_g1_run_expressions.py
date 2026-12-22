@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 G1 = Path(__file__).resolve().parents[1] / "g1_run_expressions.py"
 
 
@@ -117,3 +119,22 @@ jobs:
 """,
     )
     assert mod.run_g1(tmp_path) != 0
+
+
+def test_g06_unusable_workflows_are_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load()
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    assert mod.main() == 1
+    assert mod.ERRORS == ["falta .github/workflows"]
+    for name, body in {
+        "a.yml": "- x\n",
+        "b.yml": "jobs: [x]\n",
+        "c.yml": "jobs: {x: 1, y: {steps: 3}, z: {steps: [1, {uses: x}]}}\n",
+        "d.yaml": "jobs: {x: {steps: [{run: 'echo ${{ github.ref }}'}]}}\n",
+    }.items():
+        _wf(tmp_path, name, body)
+    assert mod.main() == 1
+    assert [error.split(": ", 1)[1].split(" ")[0] for error in mod.ERRORS] == ["workflow", "jobs", "job"]
+    monkeypatch.setattr(mod, "yaml", None)
+    assert mod.main() == 1
+    assert set(mod.ERRORS) == {"PyYAML requerido para G1"}

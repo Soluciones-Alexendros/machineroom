@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -12,6 +14,7 @@ from validate.naming_gate import (
     ADR_FILENAME,
     ALLOWED_FILES,
     candidate_files,
+    main,
     scan,
 )
 
@@ -50,3 +53,20 @@ def test_adr_filename_is_allowed_everywhere(tmp_path: Path) -> None:
     docs.mkdir()
     (docs / "note.md").write_text(f"See [{ADR_FILENAME}](decisions/{ADR_FILENAME}).\n", encoding="utf-8")
     assert scan(tmp_path, allowed=set()) == []
+
+
+def test_a_checkout_inside_an_excluded_directory_is_still_scanned(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "plans" / "repo"
+    (root / "docs" / "plans").mkdir(parents=True)
+    (root / "docs" / "plans" / "viejo.md").write_text("autoworkspace\n", encoding="utf-8")
+    (root / "docs" / "a.png").write_bytes(b"autoworkspace")
+    (root / "docs" / "binario").write_bytes(b"\xff autoworkspace")
+    assert main(["--root", str(root)]) == 0
+    assert "naming gate OK (1 live files)" in capsys.readouterr().out
+    (root / "docs" / "a.md").write_text("x\nautoworkspace\n", encoding="utf-8")
+    assert main(["--root", str(root)]) == 1
+    captured = capsys.readouterr().err
+    assert "docs/a.md:2: autoworkspace" in captured
+    assert "1 line(s) outside the allowlist" in captured

@@ -355,3 +355,118 @@ def test_changelog_section_newer_than_manifests_fails(tmp_path: Path) -> None:
     _changelog(root, "Unreleased", "12.0.0", "11.3.1")
     errors = run_coherence(coh, root)
     assert any("posterior a la versión de los manifiestos 11.3.1" in e for e in errors), errors
+
+
+PIN = "a" * 40
+WORKFLOW = """name: x
+permissions:
+  contents: read
+jobs:
+  uno:
+    timeout-minutes: 5
+    steps:
+      - uses: %s
+"""
+
+
+def run(root: Path) -> str:
+    coh = load(COH, "release_coherence_rules")
+    code = coh.run_coherence(root)
+    assert code == (1 if coh.ERRORS else 0)
+    return "\n".join(coh.ERRORS)
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    fixture_root(tmp_path, "7.0.0", "7.0.0")
+    (tmp_path / "runtime").mkdir()
+    (tmp_path / "runtime" / "Cargo.toml").write_text(
+        '[workspace]\nversion = "1"\n[package]\nname = "x"\nversion = "7.0.0"\n', encoding="utf-8"
+    )
+    (tmp_path / "runtime" / "Cargo.lock").write_text(
+        '[[package]]\nname = "otro"\nversion = "1.0.0"\n[[package]]\nname = "machineroom-runtime"\nversion = "7.0.0"\n',
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+def test_the_fixture_is_coherent(root: Path) -> None:
+    assert run(root) == ""
+
+
+@pytest.mark.parametrize(
+    ("rel", "text", "expected"),
+    [
+        ("package.json", None, "falta package.json"),
+        ("package.json", "{", "package.json no es JSON válido"),
+        ("package.json", "[]", "package.json no es un objeto JSON"),
+        ("package.json", '{"version": "7"}', "package.json version no semver: '7'"),
+        ("README.md", None, "falta README.md"),
+        ("README.md", "x\n", "README.md sin línea 'Versión **X.Y.Z**'"),
+        ("pyproject.toml", None, "falta tools/pyproject.toml"),
+        ("pyproject.toml", "[project]\nversion = 7\n", "pyproject.toml version no semver"),
+        ("pyproject.toml", '[tool.x]\nversion = "7.0.0"\n', "pyproject.toml sin version en [project]"),
+        ("pyproject.toml", '[project]\nversion = "7.0.1"\n', "pyproject.toml version 7.0.1 != "),
+        ("runtime/Cargo.toml", '[package]\nversion = "7"\n', "runtime/Cargo.toml version no semver"),
+        ("runtime/Cargo.toml", '[dependencies]\nversion = "7.0.0"\n', "sin version en [package]"),
+        ("runtime/Cargo.toml", '[package]\nversion = "7.0.1"\n', "runtime/Cargo.toml version 7.0.1 != "),
+        ("runtime/Cargo.lock", 'name = "machineroom-runtime"\nversion = 7\n', "machineroom-runtime ilegible"),
+        ("runtime/Cargo.lock", 'name = "otro"\nversion = "7.0.0"\n', "sin paquete machineroom-runtime"),
+        ("runtime/Cargo.lock", 'name = "machineroom-runtime"\nversion = "7.0.1"\n', "machineroom-runtime 7.0.1 != "),
+        ("package-lock.json", None, "falta package-lock.json"),
+        ("package-lock.json", "{", "package-lock.json no es JSON válido"),
+        ("package-lock.json", '{"version": "7.0.0"}', "packages[''].version  != "),
+        ("package-lock.json", '{"version": "7.0.1"}', "package-lock.json version 7.0.1 != "),
+        ("uv.lock", None, "falta tools/uv.lock"),
+        ("uv.lock", 'name = "machineroom"', "uv.lock: machineroom sin version"),
+        ("uv.lock", 'name = "machineroom"\nx = 1\n', "uv.lock: version de machineroom ilegible"),
+        ("uv.lock", "", "uv.lock sin paquete machineroom"),
+        ("CHANGELOG.md", None, "falta CHANGELOG.md"),
+        ("CHANGELOG.md", "# x\n", "CHANGELOG.md sin [Unreleased] ni sección"),
+        ("CHANGELOG.md", "## [7.0.0] - 2026-01-01 [YANKED]\n\n- x\n", "7.0.0 está YANKED"),
+        ("CHANGELOG.md", "## [7.0.0] - 2026-01-01\n", "notas vacías para 7.0.0"),
+        ("CHANGELOG.md", "## [7.0.0] - ayer\n", "encabezado de changelog inválido"),
+        (".github/workflows/ci.yml", "a: [\n", "YAML inválido"),
+        (".github/workflows/ci.yml", "- a\n", "workflow no es un mapping"),
+        (".github/workflows/ci.yml", "jobs: {}\n", "falta permissions de workflow"),
+        (".github/workflows/ci.yml", "permissions: {}\njobs: [a]\n", "jobs inválidos"),
+        (
+            ".github/workflows/ci.yml",
+            "permissions: {}\njobs: {a: {steps: []}, b: {uses: ./x.yml}, c: 1}\n",
+            "job 'a' sin timeout-minutes",
+        ),
+        (".github/workflows/ci.yml", WORKFLOW % "actions/checkout@v4", "uses sin SHA de 40 hex: actions/checkout@v4"),
+        (".github/workflows/ci.yml", WORKFLOW % "actions/checkout", "uses sin ref: actions/checkout"),
+    ],
+)
+def test_each_rule_is_reported(root: Path, rel: str, text: str | None, expected: str) -> None:
+    path = root / rel
+    if text is None:
+        path.unlink()
+    else:
+        path.write_text(text, encoding="utf-8")
+    assert expected in run(root)
+
+
+@pytest.mark.parametrize("action", [f"actions/checkout@{PIN}", "./.github/actions/x", "docker://alpine"])
+def test_accepted_actions(root: Path, action: str) -> None:
+    (root / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW % action, encoding="utf-8")
+    assert run(root) == ""
+
+
+def test_missing_workflows_directory(root: Path) -> None:
+    (root / ".github" / "workflows" / "ci.yml").unlink()
+    (root / ".github" / "workflows").rmdir()
+    assert run(root) == "falta .github/workflows"
+
+
+def test_template_manifest_problems(root: Path) -> None:
+    template = root / "templates" / "product"
+    template.mkdir(parents=True)
+    manifest = template / ".template-sync.json"
+    manifest.write_text("{", encoding="utf-8")
+    assert ".template-sync.json no es JSON válido" in run(root)
+    manifest.write_text(json.dumps({"literal": ["a"], "divergent": ["a"]}), encoding="utf-8")
+    text = run(root)
+    assert "ficheros en literal y divergent a la vez: ['a']" in text
+    assert "declarado pero no compartido (revisa el manifiesto): a" in text

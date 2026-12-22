@@ -6,6 +6,8 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 STACK = Path(__file__).resolve().parents[1] / "project_stack.py"
 
 
@@ -88,3 +90,55 @@ def test_undeclared_package_manager_fails(tmp_path: Path) -> None:
     _project(tmp_path, ["python"], ["pip"])
     assert mod.run(tmp_path) == 1
     assert any("npm" in e for e in mod.ERRORS)
+
+
+def test_every_marker_is_detected(tmp_path: Path) -> None:
+    mod = load()
+    for name in ("a.rs", "a.py", "a.md", "a.tsx", "a.go", "A.java", "target/b.kt"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("", encoding="utf-8")
+    for name in (
+        "package.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "requirements.txt",
+        "Cargo.toml",
+        "go.mod",
+        "composer.json",
+        "Gemfile",
+    ):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    languages = ["rust", "python", "markdown", "typescript", "go", "java"]
+    managers = ["npm", "pnpm", "yarn", "pip", "cargo", "go", "composer", "bundler"]
+    _project(tmp_path, languages, managers)
+    assert mod.run(tmp_path) == 0
+    _project(tmp_path, [*languages, "cobol"], [*managers[1:], "apt"])
+    assert mod.run(tmp_path) == 1
+    assert mod.ERRORS == [
+        "lenguaje declarado sin artefactos en el repo: cobol",
+        "gestor de paquetes detectado sin declarar en stack.package_managers: npm",
+        "gestor declarado sin manifiesto en el repo: apt",
+    ]
+
+
+def test_unusable_project_file_says_why(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = load()
+    assert mod.run(tmp_path) == 1
+    assert "FAIL falta .machineroom/project.yaml" in capsys.readouterr().out
+    path = tmp_path / ".machineroom" / "project.yaml"
+    path.parent.mkdir()
+    for content, expected in (("a: [", "YAML inválido"), ("- a", "falta el bloque stack"), ("", "falta el bloque")):
+        path.write_text(content, encoding="utf-8")
+        assert mod.run(tmp_path) == 1
+        out = capsys.readouterr().out
+        assert expected in out
+        assert "PROJECT-STACK: CON-FALLOS" in out
+
+
+def test_the_canon_reads_its_own_project_file(tmp_path: Path) -> None:
+    mod = load()
+    for marker in mod._CANON_MARKERS:
+        (tmp_path / marker).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / marker).write_text("", encoding="utf-8")
+    assert mod.project_file(tmp_path) == tmp_path / "config" / "project.yaml"
+    assert mod.main() == 0
