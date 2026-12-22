@@ -139,14 +139,15 @@ def cmd_audit(args: argparse.Namespace) -> int:
         maturity=args.maturity,
         offline=True,
     )
+    documents = {"inventory.json": plan, "evidence.json": evidence_doc, "readiness.json": readiness_doc}
+    # Antes de escribir: un secreto detectado no debe quedar en el disco.
+    for name, document in documents.items():
+        if "ghp_" in json.dumps(document):
+            print(f"readiness: secret leaked into {name}", file=sys.stderr)
+            return 3
     out.mkdir(parents=True, exist_ok=True)
-    _write_json(out / "inventory.json", plan)
-    _write_json(out / "evidence.json", evidence_doc)
-    _write_json(out / "readiness.json", readiness_doc)
-    blob = json.dumps(evidence_doc)
-    if "ghp_" in blob:
-        print("readiness: secret leaked into evidence.json", file=sys.stderr)
-        return 3
+    for name, document in documents.items():
+        _write_json(out / name, document)
     if not evaluation.valid:
         return 3
     if evaluation.blocking_failures > 0:
@@ -166,7 +167,7 @@ def cmd_readiness(args: argparse.Namespace) -> int:
         return 3
     try:
         evidence_doc = json.loads(evidence_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"readiness: cannot verify evidence: {exc}", file=sys.stderr)
         return 3
     if "ghp_" in json.dumps(evidence_doc):
@@ -227,7 +228,7 @@ def cmd_roadmap(args: argparse.Namespace) -> int:
     if findings_path is not None:
         try:
             loaded = json.loads(Path(findings_path).read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             print(f"readiness: cannot read findings: {exc}", file=sys.stderr)
             return 3
         if isinstance(loaded, list):
@@ -317,7 +318,7 @@ def _load_json_optional(path: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
 

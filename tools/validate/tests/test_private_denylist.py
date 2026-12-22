@@ -212,3 +212,63 @@ def test_d14_no_leak_on_traceback_paths(tmp_path: Path) -> None:
     assert SYNTH_PATTERN not in blob
     assert SYNTH_MATCH_VALUE not in blob
     assert "hit.txt" not in blob
+
+
+def _module() -> Any:
+    spec = importlib.util.spec_from_file_location("private_denylist_rules", CLI)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_an_empty_variable_does_not_hide_the_other(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init(tmp_path)
+    _add_file(tmp_path, "a.txt", SYNTH_MATCH_VALUE)
+    monkeypatch.setenv(ENV_KEY, "")
+    monkeypatch.setenv("HYGIENE_DENYLIST", SYNTH_PATTERN)
+    assert _module().main_with_root(tmp_path) == 1
+    assert capsys.readouterr().out == "private_denylist: DENYLIST_MATCH\n"
+
+
+@pytest.mark.parametrize(
+    ("raw", "code"),
+    [
+        ("AB{2,4}C", "DENYLIST_MATCH"),
+        ("AB{2,}C", "DENYLIST_MATCH"),
+        ("nada,ABB", "DENYLIST_MATCH"),
+        ("nada, otro\nmas", "CLEAR"),
+        (",", "NOT_RUN"),
+        ("(", "REGEX_INVALID"),
+        ("x" * 513, "REGEX_INVALID"),
+    ],
+)
+def test_pattern_list_syntax(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], raw: str, code: str
+) -> None:
+    _init(tmp_path)
+    _add_file(tmp_path, "a.txt", "ABBC")
+    monkeypatch.setenv(ENV_KEY, raw)
+    module = _module()
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    assert module.main() == (0 if code in {"CLEAR", "NOT_RUN"} else 1)
+    assert capsys.readouterr().out.splitlines()[0] == f"private_denylist: {code}"
+
+
+def test_files_the_scan_cannot_vouch_for(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _module()
+    patterns = [re.compile("x")]
+    (tmp_path / "binario").write_bytes(b"\xffx")
+    (tmp_path / "enlace").symlink_to(tmp_path / "binario")
+    assert module._scan_files(tmp_path, ["binario", "enlace", "borrado"], patterns) == "CLEAR"
+    monkeypatch.setattr(module, "FILE_READ_MAX", 1)
+    assert module._scan_files(tmp_path, ["binario"], patterns) == "READ_ERROR"
+    monkeypatch.setattr(module, "SCAN_TIMEOUT_SEC", -1)
+    assert module._scan_files(tmp_path, ["binario"], patterns) == "TIMEOUT"
+
+
+def test_a_tree_without_git_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_KEY, "x")
+    assert _module().main_with_root(tmp_path) == 1

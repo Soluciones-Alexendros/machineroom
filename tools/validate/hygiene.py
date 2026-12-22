@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, NamedTuple
+from urllib.parse import unquote
 
 ROOT = Path(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else Path(__file__).resolve().parents[2]
 RESIDUE_NAMES = {"__pycache__", ".pytest_cache"}
@@ -182,10 +183,11 @@ def check_tracked(tracked: list[str]) -> Outcome:
             ERRORS.append(f"residuo de instalación o hook local versionado: {rel}")
             worst = "match"
             continue
-        if path.name in RESIDUE_NAMES or path.suffix in RESIDUE_SUFFIXES:
+        # git lista ficheros, no carpetas: el residuo puede ser cualquier tramo de la ruta.
+        if RESIDUE_NAMES.intersection(path.parts) or path.suffix in RESIDUE_SUFFIXES:
             ERRORS.append(f"residuo rastreado: {rel}")
             worst = "match"
-        if path.name.startswith(".archivado"):
+        if any(part.startswith(".archivado") for part in path.parts):
             ERRORS.append(f"residuo rastreado: {rel}")
             worst = "match"
         # *.example (p. ej. .env.example) es plantilla versionada, no secreto.
@@ -203,7 +205,8 @@ def iter_text_files(root: Path) -> Iterator[Path]:
             continue
         if not path.is_file():
             continue
-        if any(part in SKIP_DIRS for part in path.parts):
+        # Relativa: un repo clonado dentro de una carpeta `venv` también se revisa.
+        if any(part in SKIP_DIRS for part in path.relative_to(root).parts):
             continue
         if path.suffix in TEXT_SUFFIXES or path.name in {"run-validation.sh"}:
             yield path
@@ -273,7 +276,7 @@ def check_duplicate_schemas(root: Path, tracked: list[str]) -> Outcome:
         if len(distinct_ids) > 1 or len(distinct_digests) > 1:
             ERRORS.append(
                 "esquema duplicado con contrato distinto: "
-                + ", ".join(f"{rel} ($id={ids[rel] or '?'})" for rel in rels)
+                + ", ".join(f"{rel} ($id={ids.get(rel) or '?'})" for rel in rels)
             )
             worst = "match"
     return worst
@@ -312,7 +315,7 @@ def check_duplicate_references(root: Path, tracked: list[str]) -> Outcome:
                 continue
             digests[rel] = hashlib.sha256(raw).hexdigest()
             canonical[rel] = bool(CANONICAL_MARKER.search(text))
-        if len(set(digests.values())) == 1:
+        if len(set(digests.values())) <= 1:
             continue
         if any(canonical.values()):
             continue
@@ -326,6 +329,7 @@ def check_duplicate_references(root: Path, tracked: list[str]) -> Outcome:
 
 
 MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+LINK_TITLE = re.compile(r"""\s+(?:"[^"]*"|'[^']*')$""")
 RELATIVE_SCHEMES = ("http://", "https://", "mailto:", "tel:", "data:")
 
 
@@ -348,13 +352,16 @@ def check_relative_links(root: Path, tracked: list[str]) -> Outcome:
             worst = "error"
             continue
         for match in MARKDOWN_LINK.finditer(text):
-            target = match.group(1).strip()
+            target = LINK_TITLE.sub("", match.group(1).strip()).removeprefix("<").removesuffix(">")
             if not target or target.startswith("#") or target.startswith(RELATIVE_SCHEMES):
                 continue
             clean = target.split("#", 1)[0].split("?", 1)[0]
             if not clean:
                 continue
-            resolved = (path.parent / clean).resolve()
+            clean = unquote(clean)
+            # GitHub resuelve `/docs/x.md` desde la raíz del repo, no del sistema.
+            base = root if clean.startswith("/") else path.parent
+            resolved = (base / clean.lstrip("/")).resolve()
             if not resolved.exists():
                 line = text[: match.start()].count("\n") + 1
                 ERRORS.append(f"enlace relativo roto {rel}:{line}: {target}")

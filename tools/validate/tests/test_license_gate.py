@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 GATE = ROOT / "tools" / "validate" / "license_gate.py"
 ALLOWLIST = ROOT / "tools" / "validate" / "license_allowlist.txt"
@@ -141,3 +143,58 @@ def test_load_allowlist_skips_comments() -> None:
     mod = _load()
     ids = mod.load_allowlist(ALLOWLIST)
     assert "MIT" in ids
+
+
+@pytest.mark.parametrize(
+    ("sbom", "expected"),
+    [
+        ({}, []),
+        ({"components": {}}, ["sbom: components must be a list"]),
+        ({"components": ["x"]}, ["sbom: component entry is not an object"]),
+        ({"components": [{"bom-ref": "ref", "licenses": {}}]}, ["ref: licenses must be a list"]),
+        ({"components": [{"licenses": ["MIT"]}]}, ["<unnamed>: license entry is not an object"]),
+        (
+            {"components": [{"name": "a", "licenses": [{"license": {"name": "Rara"}}]}]},
+            ["a: license Rara not in allowlist"],
+        ),
+        (
+            {"components": [{"name": "a", "licenses": [{"expression": "MIT OR (ISC AND BSD-3-Clause)"}]}]},
+            ["a: mixed OR/AND/WITH expression not allowed in v1: MIT OR (ISC AND BSD-3-Clause)"],
+        ),
+        (
+            {"components": [{"name": "a", "licenses": [{"expression": "GPL-3.0-only OR Rara"}]}]},
+            ["a: no OR disjunct allowed: GPL-3.0-only OR Rara"],
+        ),
+        ({"components": [{"name": "a", "licenses": [{"expression": "()"}]}]}, []),
+        ({"components": [{"name": "a", "licenses": [{"expression": "NOASSERTION OR NONE"}]}]}, []),
+    ],
+)
+def test_sbom_shapes(sbom: dict[str, object], expected: list[str]) -> None:
+    assert _load().evaluate(sbom, {"MIT"}) == expected
+
+
+def test_cli_input_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    gate = _load()
+    allow = tmp_path / "allow.txt"
+    sbom = tmp_path / "sbom.json"
+
+    def run() -> tuple[int, str]:
+        code = gate.main(["--sbom", str(sbom), "--allowlist", str(allow)])
+        captured = capsys.readouterr()
+        return code, captured.out + captured.err
+
+    code, text = run()
+    assert (code, "cannot read allowlist" in text) == (1, True)
+    allow.write_text("MIT\n", encoding="utf-8")
+    code, text = run()
+    assert (code, "cannot read sbom" in text) == (1, True)
+    for content, expected in (
+        ("{", "malformed sbom JSON"),
+        ("[]", "root must be an object"),
+        ('{"components": 1}', "must be a list"),
+    ):
+        sbom.write_text(content, encoding="utf-8")
+        code, text = run()
+        assert (code, expected in text) == (1, True)
+    sbom.write_text("{}", encoding="utf-8")
+    assert run() == (0, "license-gate: OK\n")

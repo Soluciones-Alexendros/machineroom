@@ -100,21 +100,20 @@ def project_file(root: Path) -> Path:
     return root / ".machineroom" / "project.yaml"
 
 
-def run(root: Path) -> int:
-    ERRORS.clear()
+def _check(root: Path) -> None:
     project = project_file(root)
     if not project.is_file():
         err(f"falta {project.relative_to(root).as_posix()}")
-        return 1
+        return
     try:
         data = yaml.safe_load(project.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as exc:
         err(f"project.yaml: YAML inválido: {exc}")
-        return 1
+        return
     stack = data.get("stack") if isinstance(data, dict) else None
     if not isinstance(stack, dict):
         err("project.yaml: falta el bloque stack")
-        return 1
+        return
     declared_langs = set(_sequence(stack.get("languages")))
     declared_pm = set(_sequence(stack.get("package_managers")))
 
@@ -130,6 +129,10 @@ def run(root: Path) -> int:
     for pm in sorted(declared_pm - detected_pm):
         err(f"gestor declarado sin manifiesto en el repo: {pm}")
 
+
+def run(root: Path) -> int:
+    ERRORS.clear()
+    _check(root)
     print(f"errores: {len(ERRORS)}")
     for e in ERRORS:
         print("FAIL", e)

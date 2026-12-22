@@ -70,21 +70,19 @@ def _emit_not_run(reason: ConfigReason) -> int:
 
 
 def _load_raw_config() -> tuple[str | None, ConfigReason | None]:
-    found = False
-    for key in ENV_KEYS:
-        if key in os.environ:
-            found = True
-            raw = os.environ.get(key)
-            if raw is None:
-                continue
-            return raw, None
-    if not found:
+    values = [os.environ[key] for key in ENV_KEYS if key in os.environ]
+    if not values:
         return None, "CONFIG_MISSING"
-    return "", None
+    # Una variable vacía (un secreto sin definir) no tapa a la que sí tiene patrones.
+    return next((value for value in values if value.strip()), ""), None
+
+
+# La coma separa patrones, salvo la de un cuantificador `{2,4}`.
+SEPARATOR = re.compile(r"\n|,(?!\d*\})")
 
 
 def _parse_patterns(raw: str) -> tuple[list[re.Pattern[str]] | None, Code | None]:
-    lines = [ln.strip() for ln in raw.replace(",", "\n").splitlines()]
+    lines = [ln.strip() for ln in SEPARATOR.split(raw)]
     lines = [ln for ln in lines if ln]
     if not lines:
         return None, "CONFIG_EMPTY"

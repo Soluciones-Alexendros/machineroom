@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import tarfile
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+from readiness import release_gate
 from readiness.cli import main
 from readiness.release_gate import run_release_gate, sha256_file
 
@@ -268,3 +272,161 @@ def test_cli_verify_release_install_requires_sbom(tmp_path: Path) -> None:
         ]
     )
     assert rc == 1
+
+
+def _cosign_v3_bundle(digest: str) -> dict[str, object]:
+    """Forma que escribe `cosign sign-blob --bundle` desde la v3 (sigstore bundle v0.3)."""
+    return {
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "verificationMaterial": {"certificate": {"rawBytes": "Y2VydA=="}},
+        "messageSignature": {
+            "messageDigest": {
+                "algorithm": "SHA2_256",
+                "digest": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
+            },
+            "signature": "c2ln",
+        },
+    }
+
+
+def test_cosign_v3_bundle_is_recognized_and_bound_to_the_artifact(tmp_path: Path) -> None:
+    artifact = _write(tmp_path / "a.tar.gz", "x")
+    bundle = tmp_path / "a.tar.gz.sigstore.json"
+
+    def verdict(document: object) -> str:
+        bundle.write_text(json.dumps(document), encoding="utf-8")
+        return release_gate.verify_sigstore_bundle(artifact, bundle, required=True).verdict
+
+    assert verdict(_cosign_v3_bundle(sha256_file(artifact))) == "PASS"
+    assert verdict(_cosign_v3_bundle("0" * 64)) == "FAIL"
+    unreadable = _cosign_v3_bundle(sha256_file(artifact))
+    unreadable["messageSignature"] = {"signature": "x", "messageDigest": {"digest": "***"}}
+    assert verdict(unreadable) == "FAIL"
+    assert verdict({"mediaType": "x", "messageSignature": {}}) == "FAIL"
+    assert verdict({"mediaType": "x", "signature": "y"}) == "PASS"
+
+
+@pytest.mark.parametrize(
+    ("line", "verdict"),
+    [
+        ("{d}  mi paquete.bin", "PASS"),
+        ("{d} *mi paquete.bin", "PASS"),
+        ("{d}  ./mi paquete.bin", "PASS"),
+        ("{d}  otro.bin", "FAIL"),
+        ("{d}", "FAIL"),
+        ("# {d}  mi paquete.bin", "FAIL"),
+        ("zz  mi paquete.bin", "FAIL"),
+    ],
+)
+def test_sha256sums_line_forms(tmp_path: Path, line: str, verdict: str) -> None:
+    artifact = _write(tmp_path / "mi paquete.bin", "x")
+    sums = _write(tmp_path / "SHA256SUMS", line.format(d=sha256_file(artifact)) + "\n")
+    assert release_gate.verify_sha256sums_sidecar(artifact, sums, required=True).verdict == verdict
+
+
+def test_missing_artifact_with_its_sidecars_present_fails(tmp_path: Path) -> None:
+    _write(tmp_path / "a.zip.sigstore.json", "{}")
+    _write(tmp_path / "SHA256SUMS", "")
+    result = run_release_gate(artifact=tmp_path / "a.zip", dry_run=False)
+    assert result.overall == "FAIL"
+    failed = {check.name for check in result.checks if "missing" in check.detail or "extract failed" in check.detail}
+    assert failed >= {"artifact_digest", "signature", "provenance_checksums", "smoke_install"}
+
+
+@pytest.mark.parametrize(
+    ("document", "verdict"),
+    [
+        (None, "FAIL"),
+        ("{", "FAIL"),
+        ("[]", "FAIL"),
+        ("{}", "blocked"),
+        ('{"bomFormat": "CycloneDX"}', "PASS"),
+        ('{"spdxVersion": "SPDX-2.3"}', "PASS"),
+    ],
+)
+def test_sbom_documents(tmp_path: Path, document: str | None, verdict: str) -> None:
+    path = tmp_path / "sbom.json"
+    if document is not None:
+        path.write_text(document, encoding="utf-8")
+    assert release_gate.verify_sbom(path, required=True).verdict == verdict
+
+
+@pytest.mark.parametrize(
+    ("document", "verdict"),
+    [
+        (None, "FAIL"),
+        ("{", "FAIL"),
+        ('{"valid": false}', "FAIL"),
+        ('{"valid": true, "blocking_failures": 2}', "FAIL"),
+        ('{"valid": true}', "PASS"),
+    ],
+)
+def test_dod_documents(tmp_path: Path, document: str | None, verdict: str) -> None:
+    path = tmp_path / "readiness.json"
+    if document is not None:
+        path.write_text(document, encoding="utf-8")
+    assert release_gate.verify_dod_scores(path).verdict == verdict
+
+
+@pytest.mark.parametrize(
+    ("document", "verdict"),
+    [
+        (None, "FAIL"),
+        ("{", "FAIL"),
+        ("{}", "blocked"),
+        ('{"timestamp": "ayer"}', "FAIL"),
+        ('{"timestamp": "2026-01-01T12:00:00Z"}', "PASS"),
+        ('{"timestamp": "2026-01-01T12:00:00"}', "PASS"),
+        ('{"timestamp": "2026-01-03T00:00:00Z"}', "blocked"),
+        ('{"timestamp": "2025-12-31T00:00:00Z"}', "FAIL"),
+    ],
+)
+def test_evidence_freshness(tmp_path: Path, document: str | None, verdict: str) -> None:
+    path = tmp_path / "evidence.json"
+    if document is not None:
+        path.write_text(document, encoding="utf-8")
+    now = datetime(2026, 1, 2, tzinfo=UTC)
+    assert release_gate.verify_evidence_ttl(path, max_age=timedelta(hours=24), now=now).verdict == verdict
+
+
+def test_smoke_extract_formats(tmp_path: Path) -> None:
+    plain = _write(tmp_path / "x.txt", "x")
+    with tarfile.open(tmp_path / "a.tar", "w") as archive:
+        archive.add(plain, "x.txt")
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as archive_zip:
+        archive_zip.write(plain, "x.txt")
+    with tarfile.open(tmp_path / "vacio.tar", "w"):
+        pass
+    with tarfile.open(tmp_path / "escapa.tar", "w") as archive:
+        archive.add(plain, "../fuera.txt")
+    verdicts = {
+        name: release_gate.smoke_extract_install(tmp_path / name).verdict
+        for name in ("a.tar", "a.zip", "vacio.tar", "escapa.tar", "x.txt")
+    }
+    assert verdicts == {
+        "a.tar": "PASS",
+        "a.zip": "PASS",
+        "vacio.tar": "FAIL",
+        "escapa.tar": "FAIL",
+        "x.txt": "not_applicable",
+    }
+
+
+def test_repo_patterns_need_a_release_workflow(tmp_path: Path) -> None:
+    for probe in (release_gate.repo_signs_releases, release_gate.repo_uses_sha256sums):
+        assert not probe(None)
+        assert not probe(tmp_path)
+    _write_release_workflow(tmp_path)
+    for probe in (release_gate.repo_signs_releases, release_gate.repo_uses_sha256sums):
+        assert probe(tmp_path)
+
+
+def test_aggregate_never_promotes() -> None:
+    def overall(*verdicts: release_gate.GateVerdict) -> str:
+        return release_gate._aggregate([release_gate.CheckResult("x", verdict) for verdict in verdicts])
+
+    assert overall() == "not_applicable"
+    assert overall("PASS", "not_applicable") == "PASS"
+    assert overall("PASS", "not_run") == "not_run"
+    assert overall("not_run", "blocked") == "blocked"
+    assert overall("blocked", "FAIL") == "FAIL"

@@ -162,18 +162,8 @@ def check_keywords_array(skill: str, meta: dict[str, Any]) -> None:
 
 def check_cross_refs_in_frontmatter(skill: str, meta: dict[str, Any], names: set[str]) -> None:
     execution = meta.get("execution")
-    if execution and execution not in names:
+    if isinstance(execution, str) and execution and execution not in names:
         err(skill, f"metadata.execution apunta a skill inexistente: {execution}")
-
-
-def check_size_limits(skill: str, text: str) -> None:
-    body = text.split("\n---", 1)[-1]
-    body_lines = len(body.splitlines())
-    if body_lines > MAX_BODY_LINES:
-        err(skill, f"cuerpo {body_lines} líneas (> {MAX_BODY_LINES})")
-    body_tokens = estimate_tokens(body)
-    if body_tokens > MAX_BODY_TOKENS:
-        err(skill, f"cuerpo ~{body_tokens} tokens (> {MAX_BODY_TOKENS})")
 
 
 def err(skill: str, msg: str) -> None:
@@ -301,7 +291,7 @@ def check_skill_md_locations(root: Path) -> None:
     skip = {".git", ".worktrees", ".venv", "node_modules", "dist", ".cache", ".tmp-agent", "rendered"}
     skills = (root / "skills").resolve()
     for path in root.rglob("SKILL.md"):
-        if any(part in skip for part in path.parts):
+        if any(part in skip for part in path.relative_to(root).parts):
             continue
         try:
             path.resolve().relative_to(skills)
@@ -419,12 +409,18 @@ def check_headings(skill: str, body: str, needs_tools: bool) -> None:
         err(skill, "SKILL.md no puede documentar sudoers.d")
     # Patrones privados: MACHINEROOM_PRIVATE_PATTERNS (local) o secreto CI HYGIENE_DENYLIST.
     patterns_raw = os.environ.get("MACHINEROOM_PRIVATE_PATTERNS", "").strip()
-    for raw in patterns_raw.replace(",", "\n").splitlines():
+    for raw in re.split(r"\n|,(?!\d*\})", patterns_raw):
         pat = raw.strip()
         if not pat:
             continue
-        if re.search(pat, body, re.I):
-            err(skill, f"SKILL.md coincide con patrón privado configurado ({pat!r})")
+        # El patrón es privado: ni el error ni la salida lo enseñan.
+        try:
+            found = re.search(pat, body, re.I)
+        except re.error:
+            err(skill, "patrón privado configurado inválido")
+            continue
+        if found:
+            err(skill, "SKILL.md coincide con un patrón privado configurado")
 
 
 def _check_forbidden_layout(skill: str, sdir: Path) -> None:
@@ -536,11 +532,11 @@ def _check_metadata(skill: str, meta: dict[str, Any], root: Path) -> None:
     if ver and not SEMVER_RE.match(str(ver)):
         err(skill, f"version no semver X.Y.Z o X.Y.Z-prerelease: '{ver}'")
 
-    dom = meta.get("domain", "")
+    dom = str(meta.get("domain") or "")
     if dom and dom not in DOMINIOS:
         err(skill, f"unknown domain: {dom}")
 
-    tipo = meta.get("type", "")
+    tipo = str(meta.get("type") or "")
     if tipo and tipo not in TIPOS:
         err(skill, f"unknown type: {tipo} (must be one of: {', '.join(sorted(TIPOS))})")
 
@@ -614,7 +610,6 @@ def check_skill(root: Path, sdir: Path, names: set[str]) -> None:
     check_description_template(skill, str(fm.get("description", "")))
     check_keywords_array(skill, meta)
     check_cross_refs_in_frontmatter(skill, meta, names)
-    check_size_limits(skill, text)
 
     body = _check_body_size(skill, text)
     check_body_arrows(skill, body, names)

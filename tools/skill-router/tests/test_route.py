@@ -1,6 +1,8 @@
 """Integration tests for deterministic skill routing."""
 
 import importlib.util
+import io
+import json
 import math
 import sys
 from collections import Counter
@@ -101,3 +103,28 @@ def test_trigger_matches_whole_phrases_only():
     assert router.contains_phrase("hay inyeccion sql esta consulta", router.phrase("inyección SQL"))
     assert not router.contains_phrase("esta consulta", router.phrase("estado"))
     assert router.phrase("Qué falta para la Release") == "falta release"
+
+
+def _cli(monkeypatch, capsys, argv, stdin=""):
+    monkeypatch.setattr(sys, "argv", ["route.py", *argv])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin))
+    load().main()
+    return capsys.readouterr().out
+
+
+def test_cli_outputs(monkeypatch, capsys):
+    prompt = "audita la salud del sistema"
+    rows = json.loads(_cli(monkeypatch, capsys, ["--json", "--top", "1", prompt]))
+    assert [row["name"] for row in rows] == ["local-maintenance"]
+    assert rows[0]["score_kind"] == "lexical_not_probabilistic"
+    assert " local-maintenance -> skills/local-maintenance/SKILL.md" in _cli(monkeypatch, capsys, [], prompt)
+    assert _cli(monkeypatch, capsys, ["zzzz"]).startswith("ABSTAIN")
+    assert json.loads(_cli(monkeypatch, capsys, ["--json", "zzzz"]))["abstain"] is True
+
+
+def test_interactive_answers_every_prompt(monkeypatch, capsys):
+    stdin = "\nzzzz\naudita la salud del sistema\nexit\nzzzz\n"
+    out = _cli(monkeypatch, capsys, ["--interactive"], stdin)
+    assert out.count("ABSTAIN") == 1
+    assert "local-maintenance" in out
+    assert _cli(monkeypatch, capsys, ["--interactive"], "") == "prompt> "

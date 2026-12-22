@@ -174,8 +174,11 @@ def extract_region(text: str) -> str | None:
 def frontmatter(md: pathlib.Path) -> dict:
     """Frontmatter of one SKILL.md, or an empty mapping when it is not a mapping."""
     try:
-        data = yaml.safe_load(md.read_text(encoding="utf-8").split("---", 2)[1])
-    except (OSError, IndexError, yaml.YAMLError):
+        text = md.read_text(encoding="utf-8")
+        # Solo cierra un `---` a principio de línea, como en el índice nativo.
+        head, closed, _ = text.removeprefix("---\n").partition("\n---")
+        data = yaml.safe_load(head) if closed and text.startswith("---\n") else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -382,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
     except IndexUnavailableError as exc:
         print(f"not_run: {exc}", file=sys.stderr)
         return NOT_RUN_EXIT
+    except RuntimeError as exc:
+        return _report(str(exc).splitlines(), fail=True)
 
 
 if __name__ == "__main__":

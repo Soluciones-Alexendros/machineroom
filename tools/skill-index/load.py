@@ -58,9 +58,10 @@ def _stringify(value: Any) -> str:
 def _frontmatter(md: Path) -> dict[str, Any] | None:
     try:
         text = md.read_text(encoding="utf-8")
-        raw = text.split("---", 2)
-        data = yaml.safe_load(raw[1]) if len(raw) >= 3 else None
-    except (OSError, yaml.YAMLError):
+        # Solo cierra un `---` a principio de línea, como en el índice nativo.
+        head, closed, _ = text.removeprefix("---\n").partition("\n---")
+        data = yaml.safe_load(head) if closed and text.startswith("---\n") else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return None
     return data if isinstance(data, dict) else None
 

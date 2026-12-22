@@ -156,7 +156,7 @@ def candidate_files(root: Path) -> list[Path]:
         for path in sorted(base.rglob("*")):
             if not path.is_file() or path.suffix not in SUFFIXES:
                 continue
-            if any(part in EXCLUDED_DIR_NAMES for part in path.parts):
+            if any(part in EXCLUDED_DIR_NAMES for part in path.relative_to(root).parts):
                 continue
             if path.relative_to(root).as_posix().startswith(EXCLUDED_PREFIXES):
                 continue
