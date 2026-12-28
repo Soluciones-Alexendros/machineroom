@@ -15,7 +15,7 @@ metadata:
     - doctor
   language: "en"
   type: "orchestrator"
-  version: "4.0.3"
+  version: "4.0.4"
 ---
 
 # Project Machineroom

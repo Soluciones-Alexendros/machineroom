@@ -6,6 +6,12 @@ La versión `2.1.0` de `package.json` no se publicó (no hubo tag ni sección de
 
 ## [Unreleased]
 
+## [12.10.7] - 2026-12-28
+
+### Fixed
+
+- La referencia viva de harnesses describe el gancho actual de Cursor como `mr hook shell-gate --protocol cursor`, no como `shell_gate.py`. `project-machineroom` 4.0.3 -> 4.0.4.
+
 ## [12.10.6] - 2026-12-22
 
 ### Fixed

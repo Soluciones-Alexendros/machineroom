@@ -418,7 +418,7 @@ skills:
         sha256: eeda3dff49ca75f5ef166ed1f4c9688fc2f320adf1f138df144f26097188f040
         mode: '100755'
   - name: project-machineroom
-    version: 4.0.3
+    version: 4.0.4
     description: 'Audit and improve machineroom itself: canon map, control plane, harnesses, migrations and self-change protocol. Use when self-auditing machineroom or planning a pipeline change. Not for generic architecture (→ project-architecture) or product status (→ project-status).'
     domain: project
     type: orchestrator
@@ -434,7 +434,7 @@ skills:
     entry: skills/project-machineroom/SKILL.md
     files:
       - path: SKILL.md
-        sha256: 986e228647e3f288aa100902f8ca40a7c2b3dc9ce0c6f61bb29decb4b7cd78f0
+        sha256: 7816bda06aad080c1dac7fcb6dc868f558449a7fb0c5a9667a704109f6470f70
         mode: '100644'
       - path: references/canon-map.md
         sha256: 74f60fdd988c7b544c48dc2bc60fb79464551ebeda3a1edf0db05f8ba34f894c
@@ -443,7 +443,7 @@ skills:
         sha256: 91dd17369db7117002a6b3cebdd3c98f76971e1e7c68346b68c5ac93d4d92c50
         mode: '100644'
       - path: references/harnesses.md
-        sha256: c08c8bfe940b517783448a52fddaa2e60c9e5e847f287c36421ac3fe10d0c2c6
+        sha256: 269cbe49bdad7abef6c0674202dbf4773b48710da5b5d3b4dc211f5a72fe7f9a
         mode: '100644'
       - path: references/self-change-protocol.md
         sha256: 01cc709075ee6ee688417e95ef733f3395d02b6dd743fdc75c85d85d12f13360

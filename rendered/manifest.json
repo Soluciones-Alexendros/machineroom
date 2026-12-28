@@ -655,7 +655,7 @@
       "path": "rendered/claude-code/skills/project-machineroom/SKILL.md",
       "surface": "claude-code",
       "component": "skills",
-      "sha256": "050afe337a60f08f4d9302427af96a89104982addf600b7efdbcf83f2c27eb47",
+      "sha256": "d64aa1cb80e0d84f2a60471a7701b9a7761b3c90578d35ce9ba71e8d73cdf8b7",
       "capability": "instructed",
       "loss": [
         {
@@ -942,7 +942,7 @@
       "path": "rendered/codex/skills/project-machineroom/SKILL.md",
       "surface": "codex",
       "component": "skills",
-      "sha256": "29db0787f10fe501c774c3aaa3ec56e521c4ee5ba266c60d0dfeb0510b05b57d",
+      "sha256": "c52f32ad31db96897fbc49658434f2ee35f3aff26b8d7dfc3848a4b4f3c4e570",
       "capability": "instructed",
       "loss": [
         {
@@ -1197,7 +1197,7 @@
       "path": "rendered/cursor/skills/project-machineroom/SKILL.md",
       "surface": "cursor",
       "component": "skills",
-      "sha256": "29db0787f10fe501c774c3aaa3ec56e521c4ee5ba266c60d0dfeb0510b05b57d",
+      "sha256": "c52f32ad31db96897fbc49658434f2ee35f3aff26b8d7dfc3848a4b4f3c4e570",
       "capability": "instructed",
       "loss": [
         {
@@ -1754,7 +1754,7 @@
       "path": "rendered/grok-agents-window/skills/project-machineroom/SKILL.md",
       "surface": "grok-agents-window",
       "component": "skills",
-      "sha256": "f930b4e253fd3fa4b29867c19fa2c0398477c1564841def1870a26be587fd960",
+      "sha256": "f024aac88de9347b81484f1024c6ac114b1cd30036a505410647ac15fabb8948",
       "capability": "instructed",
       "loss": [
         {
@@ -2471,7 +2471,7 @@
       "path": "rendered/grok-tui/skills/project-machineroom/SKILL.md",
       "surface": "grok-tui",
       "component": "skills",
-      "sha256": "f930b4e253fd3fa4b29867c19fa2c0398477c1564841def1870a26be587fd960",
+      "sha256": "f024aac88de9347b81484f1024c6ac114b1cd30036a505410647ac15fabb8948",
       "capability": "instructed",
       "loss": [
         {
@@ -3132,7 +3132,7 @@
       "path": "rendered/opencode/skills/project-machineroom/SKILL.md",
       "surface": "opencode",
       "component": "skills",
-      "sha256": "92c68e2c1cb7d3d3827784781d9810b17bdaa11c26ed8ad1167352f3737ab503",
+      "sha256": "89134cb2cdbba9d4b27b13b3c1751910231decbae1ee6fec6fc558084d3900d3",
       "capability": "instructed",
       "loss": [
         {

@@ -12,7 +12,7 @@
 - Distribution: plugin (`.cursor-plugin/`) and `install.sh --components full`
 - Partial skills-only install must be reported as partial
 - Agents: `mr-planner`, `mr-worker`, `mr-verifier`
-- Hooks: `sessionStart`, `beforeShellExecution` (`shell_gate.py`)
+- Hooks: `sessionStart`, `beforeShellExecution` (`mr hook shell-gate --protocol cursor`)
 - Headless CLI: `agent` on PATH; version recorded in evidence
 
 ## Levels A / B / C
