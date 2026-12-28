@@ -443,7 +443,7 @@ skills:
         sha256: 91dd17369db7117002a6b3cebdd3c98f76971e1e7c68346b68c5ac93d4d92c50
         mode: '100644'
       - path: references/harnesses.md
-        sha256: c08c8bfe940b517783448a52fddaa2e60c9e5e847f287c36421ac3fe10d0c2c6
+        sha256: 269cbe49bdad7abef6c0674202dbf4773b48710da5b5d3b4dc211f5a72fe7f9a
         mode: '100644'
       - path: references/self-change-protocol.md
         sha256: 01cc709075ee6ee688417e95ef733f3395d02b6dd743fdc75c85d85d12f13360
