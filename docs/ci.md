@@ -96,22 +96,22 @@ decorativo.
 
 Bloquean el merge todos los jobs que evalúa `ci-gate`:
 
-| Bloqueante           | Qué prueba                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `preflight`          | Toolchain E10 disponible antes de cualquier lane (`reusable-preflight.yml`)                                  |
-| `pipeline-python`    | `uv` + pytest con umbral de cobertura (`reusable-python.yml`)                                                |
-| `pipeline-node`      | Formato y calidad JS/npm (`reusable-node.yml`); sin tests propios                                            |
-| `canon`              | `actionlint`, estructura de plantilla, tests y smoke del canon                                               |
-| `gates`              | Higiene, G1, `bash -n`, shellcheck, bump/cut_tag, SHA del caller, zizmor y `run-validation.sh --skip-pytest` |
-| `private-denylist`   | Denylist privada (solo push a `main`; skip declarado en PR)                                                  |
-| `changes`            | Filtro de rutas que alimenta `diagrams` y `readiness`                                                        |
-| `diagrams`           | Diagramas de arquitectura cuando cambian sus fuentes                                                         |
-| `readiness`          | Auditoría de readiness cuando cambian sus rutas                                                              |
-| `security`           | Escaneo de secretos, SBOM CycloneDX con allowlist de licencias y Semgrep (`p/python`, `r/bash`, ERROR)       |
-| `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning       |
-| `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)  |
-| `runtime-build`      | Build `musl` release de `mr` y `mr-mcp`, una sola vez, como artefacto `mr-runtime` para las lanes e2e        |
-| `e2e-install-matrix` | Matriz de instalación e2e, coexistencia y Claude install (ver más abajo)                                     |
+| Bloqueante           | Qué prueba                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preflight`          | Toolchain E10 disponible antes de cualquier lane (`reusable-preflight.yml`)                                                                                           |
+| `pipeline-python`    | `uv` + pytest con umbral de cobertura (`reusable-python.yml`)                                                                                                         |
+| `pipeline-node`      | Formato y calidad JS/npm (`reusable-node.yml`); sin tests propios                                                                                                     |
+| `canon`              | `actionlint`, estructura de plantilla, tests y smoke del canon                                                                                                        |
+| `gates`              | Higiene, G1, `bash -n`, shellcheck, bump/cut_tag, SHA del caller, zizmor y `run-validation.sh --skip-pytest`, con los tests de shell (`bats`, instalado con `npm ci`) |
+| `private-denylist`   | Denylist privada (solo push a `main`; skip declarado en PR)                                                                                                           |
+| `changes`            | Filtro de rutas que alimenta `diagrams` y `readiness`                                                                                                                 |
+| `diagrams`           | Diagramas de arquitectura cuando cambian sus fuentes                                                                                                                  |
+| `readiness`          | Auditoría de readiness cuando cambian sus rutas                                                                                                                       |
+| `security`           | Escaneo de secretos, SBOM CycloneDX con allowlist de licencias y Semgrep (`p/python`, `r/bash`, ERROR)                                                                |
+| `codeql`             | CodeQL (`python`, `actions`); el id debe seguir siendo `codeql` para la configuración de code scanning                                                                |
+| `runtime-rust`       | `cargo fmt`, clippy `-D warnings`, tests (incluido el ignorado de UID con `sudo`) y build estático (`musl`)                                                           |
+| `runtime-build`      | Build `musl` release de `mr` y `mr-mcp`, una sola vez, como artefacto `mr-runtime` para las lanes e2e                                                                 |
+| `e2e-install-matrix` | Matriz de instalación e2e, coexistencia y Claude install (ver más abajo)                                                                                              |
 
 Son informativas y no entran en `ci-gate`:
 
@@ -245,4 +245,4 @@ runtime una sola vez. No quedan lanes pendientes de unificar; cualquier lane nue
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runtime.rs::mcp_rejects_connected_peer_with_different_uid`         | `sudo` sin contraseña para cambiar de UID                                       | En `runtime-rust` de `ci.yml` con `--ignored`: los runners de GitHub tienen `sudo`.                                                                                                                                                                                                                                                                        |
 | `runtime.rs::registered_init_stays_in_workspace_across_cli_and_mcp` | bubblewrap, Landlock, un scope de usuario de systemd y el build estático `musl` | Solo en local: `cargo test --target x86_64-unknown-linux-musl --test runtime -- --ignored`. El invitado del sandbox no monta `/usr`, así que un binario glibc no puede ejecutarse dentro (`execvp /mr`); por eso la release es estática. Los runners no tienen scope de usuario de systemd, y esta exclusión se declara aquí en vez de contarla como PASS. |
-| `registered_guest.rs` (los seis)                                    | bubblewrap con espacios de nombres de usuario sin privilegios y Landlock        | En local, dentro de `run-validation.sh` (paso `[8g]`). Si bubblewrap no puede arrancar, el paso dice `not_run`.                                                                                                                                                                                                                                            |
+| `registered_guest.rs` (los seis)                                    | bubblewrap con espacios de nombres de usuario sin privilegios y Landlock        | Dentro de `run-validation.sh` (paso `[8g]`), en local y en el job `gates` de la CI. Si bubblewrap no puede arrancar, el paso dice `not_run`.                                                                                                                                                                                                               |

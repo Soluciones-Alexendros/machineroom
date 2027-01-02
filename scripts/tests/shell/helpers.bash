@@ -2,6 +2,10 @@
 # under BATS_TEST_TMPDIR and sees only the tools it stubs or links explicitly.
 bats_require_minimum_version 1.7.0
 
+# The caller's switches must not decide the result: CI runs with MR_PREFLIGHT_SKIP=1.
+unset MR_PREFLIGHT_SKIP MR_SMOKE_FIXTURE MR_ALLOW_SUDO ARCHIFY_DIR
+unset RED RATCHET NO_LLVM HEAD_SHA # read by the stubs
+
 ROOT=$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)
 
 # link_tools TOOL...: real tools that a script run through `isolated` can see.

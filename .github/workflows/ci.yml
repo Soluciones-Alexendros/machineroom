@@ -157,6 +157,9 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: zizmor offline
         run: zizmor --offline --min-severity=medium .github/workflows
+      # run-validation.sh runs the shell suite when node_modules/.bin/bats exists.
+      - name: Install bats (package-lock.json)
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Canonical validation (preflight already ran)
         env:
           MR_PREFLIGHT_SKIP: "1"
